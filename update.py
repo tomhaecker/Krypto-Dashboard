@@ -43,7 +43,7 @@ STAT_HORIZON = 10
 INDEX_COINS = 20
 CALIB_MAX_AGE_DAYS = 7
 CALIB_COINS = 40
-CALIB_VERSION = 16
+CALIB_VERSION = 17
 EXTEND_RANK = 60       # für Coins bis zu diesem Rang wird ältere Historie bei Bitfinex gesucht
 OUT_DIR = "site"
 
@@ -69,7 +69,7 @@ GROUP_OF = {
     "MACD dreht": "Wende", "RSI-Divergenz": "Wende", "Stoch-RSI Kreuzung": "Wende", "RSI-Schwung (3)": "Wende",
     "Erholung vom Tief": "Wende", "Volumen-Klimax": "Wende", "Kerzen-Docht": "Wende",
     "Zyklus 20 Tage": "Wende", "Zyklus 60 Tage": "Wende", "CVD-Divergenz": "Wende",
-    "Unterstützung/Widerstand": "Lage", "US-Zinsen 10J": "Markt", "Liquidations-Zonen": "Lage",
+    "Unterstützung/Widerstand": "Lage", "US-Zinsen 10J": "Markt", "Liquidations-Zonen": "Lage", "Chartmuster": "Wende",
     "Anchored VWAP": "Lage", "ADX (Trendstärke)": "Wende", "Volatilität (Squeeze)": "Wende", "OI-Veränderung": "Markt",
     "Top-Trader (Binance)": "Markt", "Top-Trader (Hyperliquid)": "Markt", "COT: Vermögensverwalter": "Markt",
     "Zyklus 1 Jahr": "Zyklus", "Zyklus 4 Jahre": "Zyklus", "Fed-Bilanz": "Zyklus", "Puell-Multiple": "Zyklus",
@@ -86,7 +86,7 @@ BASE_WEIGHTS = {"Lage in 100-Kerzen-Spanne": 2.5, "Lage in 300-Kerzen-Spanne": 0
                 "Liquidations-Zonen": 0.75, "Top-Trader (Binance)": 1.0, "Top-Trader (Hyperliquid)": 1.0,
                 "COT: Vermögensverwalter": 0.75,
                 "Erholung vom Tief": 2.0, "Stoch-RSI Kreuzung": 1.0, "RSI-Schwung (3)": 1.0, "MACD dreht": 1.0,
-                "RSI-Divergenz": 1.0, "Volumen-Klimax": 0.5, "Kerzen-Docht": 0.5,
+                "RSI-Divergenz": 1.0, "Volumen-Klimax": 0.5, "Kerzen-Docht": 0.5, "Chartmuster": 1.0,
                 "Zyklus 20 Tage": 0.75, "Zyklus 60 Tage": 0.75, "CVD-Divergenz": 1.0, "US-Zinsen 10J": 0.75,
                 "Fear & Greed": 1.0, "Dollar-Index (DXY)": 1.0, "Bitcoin/Gold": 1.0, "BTC-Dominanz": 1.0,
                 "Kreuz naht": 1.0, "BTC 200-Wochen-Ø": 1.0, "BTC Mayer-Multiple": 1.0, "BTC Pi-Cycle": 1.0,
@@ -163,6 +163,8 @@ IND_INFO = {
                            "Abflüsse = Anleger lagern ein (Kauf).",
     "BTC Pi-Cycle-Boden": "150-Tage-EMA gegen den 471-Tage-Durchschnitt × 0,745. Fällt der EMA darunter, war das bisher nahe "
                           "an den großen Tiefs. Reines Kaufsignal, sonst neutral.",
+    "Chartmuster": "Klassische Formationen (Doppelboden/-top, Schulter-Kopf-Schulter, Dreiecke, Flaggen) aus bestätigten "
+                   "Wendepunkten – Signal beim Ausbruch über bzw. unter die Musterlinie.",
     "Anchored VWAP": "Volumengewichteter Durchschnittspreis seit dem letzten großen Tief bzw. Hoch. Kurs nahe dem VWAP ab Tief "
                      "= Unterstützung (Kauf), nahe dem VWAP ab Hoch = Widerstand (Verkauf).",
     "ADX (Trendstärke)": "Filter: misst die Stärke eines Trends. Über 30–50 werden Signale gegen den Trend (z. B. „überverkauft“ im "
@@ -191,7 +193,7 @@ IND_LEAD = {
     "US-Geldmenge M2": 75, "Fed-Bilanz": 60, "Stablecoin-Menge": 21, "US-Zinsen 10J": 20, "Dollar-Index (DXY)": 20,
     "Börsen-Nettozufluss": 5, "Funding-Rate": 3, "Liquidations-Zonen": 2, "Top-Trader (Binance)": 3,
     "Top-Trader (Hyperliquid)": 3, "COT: Vermögensverwalter": 10, "OI-Veränderung": 1, "Anchored VWAP": 0,
-    "ADX (Trendstärke)": -3, "Volatilität (Squeeze)": 0, "CVD-Divergenz": 2, "RSI-Divergenz": 3, "Kreuz naht": 3,
+    "ADX (Trendstärke)": -3, "Volatilität (Squeeze)": 0, "CVD-Divergenz": 2, "RSI-Divergenz": 3, "Kreuz naht": 3, "Chartmuster": 0,
     "Zyklus 4 Jahre": 120, "Zyklus 1 Jahr": 30, "Zyklus 60 Tage": 7, "Zyklus 20 Tage": 2, "Halving-Phase": 90,
     "Hash Ribbons": 0, "Puell-Multiple": 0, "SOPR": 0, "MVRV Z-Score": 0, "BTC Pi-Cycle": 0, "BTC Pi-Cycle-Boden": 0,
     "Fear & Greed": 0, "RSI (14)": 0, "Bollinger %B": 0, "Unterstützung/Widerstand": 0, "Volumen-Klimax": 0,
@@ -1055,7 +1057,132 @@ def coin_long_scores(daily):
     return out
 
 
+PAT_NAMES = {"DB": "Doppelboden", "DT": "Doppeltop", "SKS": "Schulter-Kopf-Schulter", "iSKS": "Umgekehrte SKS",
+             "AD": "Aufsteigendes Dreieck", "ABD": "Absteigendes Dreieck", "SD": "Symmetrisches Dreieck",
+             "BF": "Bullen-Flagge", "BeF": "Bären-Flagge"}
+PAT_STATS = {}   # (Kürzel, Zeitrahmen) -> [Anzahl, Treffer, Summe Rendite]
+
+
+def chart_patterns(h, l, c, atr, n=5, decay=15, horizon=20):
+    """Klassische Chartmuster aus bestätigten Wendepunkten (je n Kerzen links/rechts, also erst n Kerzen später bekannt):
+    Doppelboden/-top, (umgekehrte) Schulter-Kopf-Schulter, Dreiecke (auf-, absteigend, symmetrisch) und Flaggen.
+    Ein Muster gilt erst beim Ausbruch über/unter seine Linie als Signal (vorher nur schwacher Hinweis).
+    Rückgabe: Wert −1 … +1 je Kerze, Linien (oben/unten) zum Einzeichnen, Ereignisliste [(Kerze, Kürzel, Richtung)]."""
+    N = len(c)
+    val, lo_line, up_line = np.zeros(N), np.full(N, np.nan), np.full(N, np.nan)
+    desc = [""] * N
+    if N < 6 * n:
+        return np.full(N, np.nan), up_line, lo_line, [], desc
+    w = 2 * n + 1
+    hs, ls = pd.Series(h), pd.Series(l)
+    ph = (hs == hs.rolling(w, center=True).max()).values
+    pl = (ls == ls.rolling(w, center=True).min()).values
+    piv = []                       # abwechselnd Hoch/Tief: (Kerze, Preis, "H"/"L")
+    pend, events, last = [], [], None
+    for i in range(N):
+        k = i - n
+        newp = False
+        if k >= n:
+            for typ, ok, pr in (("H", ph[k], h[k]), ("L", pl[k], l[k])):
+                if not ok:
+                    continue
+                if piv and piv[-1][2] == typ:          # gleiche Art hintereinander: das Extremere behalten
+                    if (typ == "H" and pr > piv[-1][1]) or (typ == "L" and pr < piv[-1][1]):
+                        piv[-1] = (k, pr, typ)
+                        newp = True
+                else:
+                    piv.append((k, pr, typ))
+                    newp = True
+            piv = piv[-8:]
+        a = atr[i] if np.isfinite(atr[i]) else np.nan
+        if newp and np.isfinite(a) and len(piv) >= 3:
+            tol = max(0.015 * c[i], 0.8 * a)
+            p = piv
+            def add(code, d, upf, lof, k0, trig):
+                # upf/lof: Linienfunktion (Kerze -> Preis) oder None; trig: "up"/"dn"/"both" – welche Linie den Ausbruch auslöst
+                pend.append({"code": code, "dir": d, "up": upf, "lo": lof, "k0": k0, "trig": trig, "exp": i + 3 * max(10, i - k0)})
+            flat = lambda y: (lambda kk, y=y: y)
+            line = lambda k1, y1, k2, y2: (lambda kk: y1 + (y2 - y1) / (k2 - k1) * (kk - k1))
+            (k1, y1, t1), (k2, y2, t2), (k3, y3, t3) = p[-3], p[-2], p[-1]
+            if t3 == "L" and abs(y3 - y1) <= tol and y2 - max(y1, y3) >= 2 * a and k3 - k1 >= 8:
+                add("DB", 1, flat(y2), flat(min(y1, y3)), k1, "up")
+            if t3 == "H" and abs(y3 - y1) <= tol and min(y1, y3) - y2 >= 2 * a and k3 - k1 >= 8:
+                add("DT", -1, flat(max(y1, y3)), flat(y2), k1, "dn")
+            if len(p) >= 5:
+                (q1, z1, s1), (q2, z2, s2), (q3, z3, s3), (q4, z4, s4), (q5, z5, s5) = p[-5:]
+                if s5 == "H" and z3 > z1 and z3 > z5 and abs(z1 - z5) <= 1.5 * tol and z3 - max(z1, z5) >= a:
+                    add("SKS", -1, None, line(q2, z2, q4, z4), q1, "dn")
+                if s5 == "L" and z3 < z1 and z3 < z5 and abs(z1 - z5) <= 1.5 * tol and min(z1, z5) - z3 >= a:
+                    add("iSKS", 1, line(q2, z2, q4, z4), None, q1, "up")
+            if len(p) >= 4:
+                hi = [x for x in p[-4:] if x[2] == "H"]
+                lo = [x for x in p[-4:] if x[2] == "L"]
+                if len(hi) == 2 and len(lo) == 2:
+                    (ha, ya, _), (hb, yb, _) = hi
+                    (la, za, _), (lb, zb, _) = lo
+                    up_f, lo_f = line(ha, ya, hb, yb), line(la, za, lb, zb)
+                    k0 = min(ha, la)
+                    if abs(yb - ya) <= tol and zb - za >= tol:
+                        add("AD", 1, up_f, lo_f, k0, "both")
+                    elif abs(zb - za) <= tol and ya - yb >= tol:
+                        add("ABD", -1, up_f, lo_f, k0, "both")
+                    elif ya - yb >= tol and zb - za >= tol:
+                        add("SD", 0, up_f, lo_f, k0, "both")
+            if len(p) >= 4:
+                (f0, g0, u0), (f1, g1, u1), (f2, g2, u2), (f3, g3, u3) = p[-4:]
+                # Bullen-Flagge: Tief -> Hoch (starker Anstieg), dann flacher Rücksetzer (Tief, tieferes/gleiches Hoch)
+                if u0 == "L" and u1 == "H" and u3 == "H" and g1 - g0 >= 6 * a and f1 - f0 <= 25 and g3 <= g1 and g2 >= g1 - 0.5 * (g1 - g0):
+                    add("BF", 1, line(f1, g1, f3, g3), flat(g2), f1, "up")
+                if u0 == "H" and u1 == "L" and u3 == "L" and g0 - g1 >= 6 * a and f1 - f0 <= 25 and g3 >= g1 and g2 <= g1 + 0.5 * (g0 - g1):
+                    add("BeF", -1, flat(g2), line(f1, g1, f3, g3), f1, "dn")
+            pend = pend[-6:]
+        # Ausbruch prüfen
+        keep = []
+        for m in pend:
+            if i > m["exp"]:
+                continue
+            u = m["up"](i) if m["up"] else None
+            d = m["lo"](i) if m["lo"] else None
+            hit = 0
+            if u is not None and m["trig"] in ("up", "both") and c[i] > u and (i == 0 or c[i - 1] <= (m["up"](i - 1))):
+                hit = 1
+            if d is not None and m["trig"] in ("dn", "both") and c[i] < d and (i == 0 or c[i - 1] >= (m["lo"](i - 1))):
+                hit = -1
+            # Muster ungültig: Kurs bricht auf der falschen Seite aus (bei Doppelboden/-top, SKS, Flaggen)
+            if m["trig"] != "both" and ((m["dir"] > 0 and d is not None and c[i] < d * 0.99 and m["code"] in ("DB", "BF")) or
+                                        (m["dir"] < 0 and u is not None and c[i] > u * 1.01 and m["code"] in ("DT", "BeF"))):
+                continue
+            for kk in range(max(m["k0"], i - 3 * max(10, i - m["k0"])), i + 1):
+                if m["up"]:
+                    up_line[kk] = m["up"](kk)
+                if m["lo"]:
+                    lo_line[kk] = m["lo"](kk)
+            if hit:
+                d_ = hit if m["code"] == "SD" or m["trig"] == "both" else m["dir"]
+                events.append((i, m["code"], int(d_)))
+                last = (i, m["code"], int(d_))
+                continue
+            keep.append(m)
+        pend = keep
+        # Wert: Ausbrüche der letzten `decay` Kerzen (abklingend) + offene Muster als schwacher Hinweis
+        v = 0.0
+        for (j, code, d_) in events[-6:]:
+            if i - j < decay:
+                v += d_ * (1 - (i - j) / decay)
+        v += 0.3 * sum(m["dir"] for m in pend)
+        val[i] = max(-1.0, min(1.0, v))
+        rec = [e for e in events[-6:] if i - e[0] < decay and (val[i] == 0 or e[2] * val[i] > 0)]
+        if rec:
+            e = rec[-1]
+            desc[i] = f"{PAT_NAMES[e[1]]}: Ausbruch {'nach oben' if e[2] > 0 else 'nach unten'} vor {i - e[0]} Kerzen"
+        elif pend:
+            desc[i] = f"{PAT_NAMES[pend[-1]['code']]} in Bildung (noch kein Ausbruch)"
+    val[:6 * n] = np.nan
+    return val, up_line, lo_line, events, desc
+
+
 def support_resistance(h, l, c, atr, n=5, keep=12):
+
     """Nächste Unterstützung und nächster Widerstand aus bestätigten Wendepunkten (n Kerzen links/rechts) und den
     Trendlinien durch die letzten zwei Tiefs bzw. Hochs. Nur Wendepunkte, die zum Zeitpunkt schon bestätigt waren.
     Ergebnis: Lage 0 (an der Unterstützung) … 1 (am Widerstand)."""
@@ -1715,6 +1842,7 @@ def components(df, macro, dom=None, oi=None, liq=False):
     hh300, ll300 = h.rolling(300, min_periods=120).max(), l.rolling(300, min_periods=120).min()
     rpos3 = (c - ll300) / (hh300 - ll300).replace(0, np.nan)
     sr, sr_sup, sr_res = support_resistance(h.values, l.values, c.values, atr.values)
+    pv, p_up, p_lo, p_ev, p_desc = chart_patterns(h.values.astype(float), l.values.astype(float), c.values.astype(float), atr.values)
     macd = ema(c, 12) - ema(c, 26)
     hist = macd - ema(macd, 9)
     hist_turn = (hist - hist.shift(2)) / (0.15 * atr)
@@ -1761,6 +1889,8 @@ def components(df, macro, dom=None, oi=None, liq=False):
                                       lambda x: "nahe Tief" if x < 0.15 else "nahe Hoch" if x > 0.85 else "Mitte"),
         "Lage in 300-Kerzen-Spanne": (lin(rpos3, 0, 1), rpos3, lambda x: f"{x * 100:.0f} %",
                                       lambda x: "nahe Langzeit-Tief" if x < 0.15 else "nahe Langzeit-Hoch" if x > 0.85 else "Mitte"),
+        "Chartmuster": (pd.Series(50 + 45 * pv), pd.Series(pv), lambda x, d=p_desc[-1]: d or "kein Muster",
+                        lambda x: "bullisches Muster" if x > 0.2 else "bärisches Muster" if x < -0.2 else "kein klares Muster"),
         "Unterstützung/Widerstand": (lin(pd.Series(sr), 0.1, 0.9), pd.Series(sr), lambda x: f"{x * 100:.0f} %",
                                      lambda x: "an Unterstützung" if x < 0.2 else "an Widerstand" if x > 0.8 else "dazwischen"),
         "MACD dreht": (tanh_score(hist_turn), hist_turn, lambda x: f"{x:+.2f}",
@@ -1840,6 +1970,7 @@ def components(df, macro, dom=None, oi=None, liq=False):
                             lambda x: "am VWAP ab Tief (Unterstützung)" if x < 0.2 else "am VWAP ab Hoch (Widerstand)" if x > 0.8
                             else "dazwischen")
     ov["Anchored VWAP"] = {"VWAP ab Tief": vwl, "VWAP ab Hoch": vwh}
+    ov["Chartmuster"] = {"Musterlinie oben": p_up, "Musterlinie unten": p_lo}
     if oi is not None and np.isfinite(oi).sum() > 100:
         k = max(3, int(round(86400 / max(1, np.median(np.diff(df["t"].values))))))
         ois = pd.Series(oi)
@@ -1854,7 +1985,7 @@ def components(df, macro, dom=None, oi=None, liq=False):
     subs = pd.DataFrame({name: np.asarray(v[0], dtype=float) for name, v in ind.items()})
     trend = ((c - ema(c, 20)) / atr).values        # über/unter dem 20er-EMA (für die Verkaufs-Bestätigung)
     return {"subs": subs, "ind": ind, "ct": ct, "t": df["t"].values, "c": df["c"].values,
-            "h": df["h"].values, "l": df["l"].values, "trend": trend, "ov": ov,
+            "h": df["h"].values, "l": df["l"].values, "trend": trend, "ov": ov, "pat": p_ev,
             "adx": adx.values, "didir": didir, "bwp": bwp.values}
 
 
@@ -2107,6 +2238,15 @@ def run(coins_loader=load_coins, macro_loader=load_macro, html=None):
             if mt_own and tf in ("1h", "4h", "1d"):
                 oi = align(close_times(df["t"].values), np.array(mt_own["t"], dtype="int64") + 3600, np.array(mt_own["oi"], float))
             cc[tf] = components(df, own, dom, oi, liq=tf in ("1h", "4h", "1d"))
+            # Bilanz je Chartmuster: lief der Kurs 20 Kerzen nach dem Ausbruch in die erwartete Richtung?
+            cv = cc[tf]["c"]
+            for i, code, d in cc[tf].get("pat", []):
+                if d and i + 20 < len(cv):
+                    r = (cv[i + 20] / cv[i] - 1) * d
+                    st = PAT_STATS.setdefault(code, {}).setdefault(tf, [0, 0, 0.0])
+                    st[0] += 1
+                    st[1] += int(r > 0)
+                    st[2] += float(r)
         comps.append(cc)
     log(f"Indikatoren berechnet nach {time.time() - started:.0f}s")
 
@@ -2273,7 +2413,8 @@ def run(coins_loader=load_coins, macro_loader=load_macro, html=None):
                         ovo[oname] = ll
                 extra["ovn"] = sorted(ovo)
                 with open(os.path.join(OUT_DIR, "data", "ind", f"{safe_name(meta['sym'])}_{tf}.json"), "w") as f:
-                    json.dump({"t0": int(df["t"].iloc[0]), "v": pane, "s": psub, "x": xx, "ov": ovo}, f, separators=(",", ":"))
+                    json.dump({"t0": int(df["t"].iloc[0]), "v": pane, "s": psub, "x": xx, "ov": ovo,
+                               "pat": [[int(i), code, int(d)] for i, code, d in C.get("pat", [])]}, f, separators=(",", ":"))
                 extra["ind"] = 1
             ct = close_times(df["t"].values)
             overall = {mode: overall_at(ct, mode, scores[mode]) for mode in MODES}
@@ -2311,6 +2452,8 @@ def run(coins_loader=load_coins, macro_loader=load_macro, html=None):
                              "w": {k: round((WM[m]["b"].get(k, 1.0) + WM[m]["s"].get(k, 1.0)) / 2, 3)
                                    for k in set(WM[m]["b"]) | set(WM[m]["s"])}} for m, M in MODES.items()},
                "lead": IND_LEAD, "srcs": IND_SRC, "young": YOUNG_DAYS, "minHist": MIN_HIST_DAYS, "filters": sorted(FILTERS),
+               "patnames": PAT_NAMES, "patstats": {k: {tf: [v[0], round(100 * v[1] / v[0]), round(100 * v[2] / v[0], 1)]
+                                                    for tf, v in d.items() if v[0]} for k, d in PAT_STATS.items()},
                "basew": {m: M["weights"] for m, M in MODES.items()},
                "cal": calib, "mkt": mk, "overall": OVERALL, "overall_k": OVERALL_K,
                "btcc": btc_cycle_points(btc.get("1d") if btc else None), "fx": fx, "coins": listing}
@@ -3539,6 +3682,9 @@ const DOC = {
  'BTC Pi-Cycle-Boden': ['Das Gegenstück zum Pi-Cycle-Top: 150-Tage-EMA im Verhältnis zum 471-Tage-Durchschnitt × 0,745.',
    'Fällt der EMA unter die Linie (Wert unter 1), markierte das in der Vergangenheit sehr genau die Zyklus-Tiefs. Darüber sagt er nichts.',
    'Reines Kaufsignal: Wert 1 oder darunter → 100, ab 1,2 → 50 (neutral).'],
+ 'Chartmuster': ['Sucht klassische Chartformationen in den bestätigten Wendepunkten (Hochs und Tiefs mit je 5 Kerzen links und rechts – sie sind erst 5 Kerzen später bekannt): Doppelboden (DB) und Doppeltop (DT), Schulter-Kopf-Schulter (SKS) und die umgekehrte Form (iSKS), aufsteigendes (AD), absteigendes (ABD) und symmetrisches Dreieck (SD) sowie Bullen- und Bären-Flaggen (BF, BeF).',
+   'Ein Muster zählt erst, wenn der Kurs aus ihm ausbricht – beim Doppelboden über die Nackenlinie, beim Dreieck über bzw. unter die Begrenzung. Vorher gibt es nur einen schwachen Hinweis. Mit dem Schalter „Chart“ siehst du die Musterlinien im Kurs-Chart und das Kürzel am Ausbruch. Die Tabelle unten zeigt, wie oft jedes Muster bei allen Coins in diesem Zeitrahmen gehalten hat, was es verspricht.',
+   'Ausbruch nach oben → bis 95, nach unten → bis 5, klingt über 15 Kerzen ab. Wie stark das Muster insgesamt zählt, bestimmt die Ereignisstudie.'],
  'Anchored VWAP': ['Der volumengewichtete Durchschnittspreis (VWAP) – „verankert“ am letzten großen Tief und am letzten großen Hoch (Wendepunkt mit 10 Kerzen links und rechts, erst 10 Kerzen später bestätigt). Er zeigt den durchschnittlichen Einstiegspreis aller, die seit diesem Punkt gekauft haben.',
    'Institutionelle Trader nutzen ihn als dynamische Unterstützung bzw. Widerstand: Der VWAP ab Tief stützt oft, der VWAP ab Hoch bremst. Mit dem Schalter „Chart“ siehst du beide Linien im Kurs-Chart.',
    'Lage zwischen den beiden Linien: am VWAP ab Tief → 100, am VWAP ab Hoch → 0. Gruppe Lage, bewusst niedrig gewichtet.'],
@@ -3675,6 +3821,14 @@ $('all').addEventListener('click', e => {
 });
 $('ibody').addEventListener('click', e => { if (e.target.closest('a, label')) return; const a = e.target.closest('tr[data-n]'); if (a) openFocus('ind', a.dataset.n); });
 $('ibody').addEventListener('change', e => { if (e.target.classList.contains('vis')) setVis(e.target.dataset.n, e.target.checked); });
+function patTable(){
+  const rows = Object.entries(D.patnames || {}).map(([k, nm]) => { const s0 = (D.patstats[k] || {})[ctf];
+    return `<tr><td><b>${k}</b> ${esc(nm)}</td><td class="v">${s0 ? s0[0] : 0}</td><td class="v">${s0 ? `<b class="${s0[1] >= 55 ? 'up' : s0[1] <= 45 ? 'dn' : ''}">${s0[1]} %</b>` : '–'}</td>
+      <td class="v">${s0 ? (s0[2] >= 0 ? '+' : '') + String(s0[2]).replace('.', ',') + ' %' : '–'}</td></tr>`; }).join('');
+  return `<h5>Wie gut haben die Muster funktioniert? (alle Coins, ${TFL[ctf]})</h5>
+    <table class="mem"><tr class="ih"><th>Muster</th><th class="v">Fälle</th><th class="v">Treffer</th><th class="v">Ø Ergebnis</th></tr>${rows}</table>
+    <p class="note">Treffer = Kurs stand 20 Kerzen nach dem Ausbruch in der erwarteten Richtung. Ø Ergebnis = mittlere Kursbewegung in diese Richtung. Unter 50 % war das Muster schlechter als Zufall.</p>`;
+}
 function renderFocus(T){
   const b = T.b || [], ws = weightShares(b), K = T['k' + sfx()] || {};
   const sec = (t, x) => x ? `<h5>${t}</h5><p>${x}</p>` : '';
@@ -3693,6 +3847,7 @@ function renderFocus(T){
         ${isOv(focus.name) ? 'Linien zusätzlich im Kurs-Chart zeigen' : 'wird als Fenster unter dem Kurs-Chart gezeigt'}</label>
       ${D.young && D.young[focus.name] != null ? `<p class="msg">Noch in der Aufbauphase: ${D.young[focus.name]} von ${D.minHist} Tagen Historie gesammelt. Bis dahin wird er nur angezeigt und zählt nicht im Score – danach bekommt er über die Ereignisstudie automatisch ein Gewicht.</p>` : ''}
       ${sec('Was misst er?', d[0])}${sec('Wie liest man ihn?', d[1])}${sec('So fließt er in den Score ein', d[2])}
+      ${focus.name === 'Chartmuster' && D.patstats ? patTable() : ''}
       <p class="note">Im Chart: lila Linie = der Indikator selbst, Hintergrund = sein Teil-Score (grün ab ${buyLv()[0]}, rot unter ${sellLv()[0]} – wie die erste Kauf- und Verkaufsstufe).
       Die gestrichelten Linien markieren die echten Hochs und Tiefs – so siehst du, ob er dort ausgeschlagen hat.</p>`;
   } else {
@@ -4098,6 +4253,9 @@ function draw(T, ind){
         const nums = N > 1 ? (ks.length > 2 ? ks[0] + '–' + ks[ks.length - 1] : ks.join(',')) : '';
         mk.push({time: T.c[j][0], position: buy ? 'belowBar' : 'aboveBar', color: buy ? '#22c55e' : '#ef4444',
           shape: buy ? 'arrowUp' : 'arrowDown', size: 0.8, text: dens > 0.08 ? '' : (buy ? 'K' : 'V') + nums}); });
+      // Chartmuster: Kürzel am Ausbruch (nur wenn „Chartmuster“ im Chart eingeblendet ist)
+      if (ovs.has('Chartmuster') && ind && ind.pat) ind.pat.forEach(([i, code, d]) => { const j = i + pre; if (j < 0 || j >= n) return;
+        mk.push({time: T.c[j][0], position: d > 0 ? 'belowBar' : 'aboveBar', color: '#c084fc', shape: 'circle', size: 0.7, text: code}); });
       mk.sort((a, b) => a.time - b.time);
       series.setMarkers(mk);
       MA.forEach(([k, l, col]) => { if (!mas.includes(k)) return; const v = maSeries(T.c, k); if (!v) return;
