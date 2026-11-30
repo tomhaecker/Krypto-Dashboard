@@ -43,7 +43,7 @@ STAT_HORIZON = 10
 INDEX_COINS = 20
 CALIB_MAX_AGE_DAYS = 7
 CALIB_COINS = 40
-CALIB_VERSION = 17
+CALIB_VERSION = 18
 EXTEND_RANK = 60       # für Coins bis zu diesem Rang wird ältere Historie bei Bitfinex gesucht
 OUT_DIR = "site"
 
@@ -69,7 +69,8 @@ GROUP_OF = {
     "MACD dreht": "Wende", "RSI-Divergenz": "Wende", "Stoch-RSI Kreuzung": "Wende", "RSI-Schwung (3)": "Wende",
     "Erholung vom Tief": "Wende", "Volumen-Klimax": "Wende", "Kerzen-Docht": "Wende",
     "Zyklus 20 Tage": "Wende", "Zyklus 60 Tage": "Wende", "CVD-Divergenz": "Wende",
-    "Unterstützung/Widerstand": "Lage", "US-Zinsen 10J": "Markt", "Liquidations-Zonen": "Lage", "Chartmuster": "Wende",
+    "Unterstützung/Widerstand": "Lage", "US-Zinsen 10J": "Markt", "Liquidations-Zonen": "Lage", "Chartmuster": "Wende", "Muster im RSI": "Wende",
+    "Token-Angebot": "Zyklus",
     "Anchored VWAP": "Lage", "ADX (Trendstärke)": "Wende", "Volatilität (Squeeze)": "Wende", "OI-Veränderung": "Markt",
     "Top-Trader (Binance)": "Markt", "Top-Trader (Hyperliquid)": "Markt", "COT: Vermögensverwalter": "Markt",
     "Zyklus 1 Jahr": "Zyklus", "Zyklus 4 Jahre": "Zyklus", "Fed-Bilanz": "Zyklus", "Puell-Multiple": "Zyklus",
@@ -86,7 +87,7 @@ BASE_WEIGHTS = {"Lage in 100-Kerzen-Spanne": 2.5, "Lage in 300-Kerzen-Spanne": 0
                 "Liquidations-Zonen": 0.75, "Top-Trader (Binance)": 1.0, "Top-Trader (Hyperliquid)": 1.0,
                 "COT: Vermögensverwalter": 0.75,
                 "Erholung vom Tief": 2.0, "Stoch-RSI Kreuzung": 1.0, "RSI-Schwung (3)": 1.0, "MACD dreht": 1.0,
-                "RSI-Divergenz": 1.0, "Volumen-Klimax": 0.5, "Kerzen-Docht": 0.5, "Chartmuster": 1.0,
+                "RSI-Divergenz": 1.0, "Volumen-Klimax": 0.5, "Kerzen-Docht": 0.5, "Chartmuster": 1.0, "Muster im RSI": 0.75, "Token-Angebot": 1.0,
                 "Zyklus 20 Tage": 0.75, "Zyklus 60 Tage": 0.75, "CVD-Divergenz": 1.0, "US-Zinsen 10J": 0.75,
                 "Fear & Greed": 1.0, "Dollar-Index (DXY)": 1.0, "Bitcoin/Gold": 1.0, "BTC-Dominanz": 1.0,
                 "Kreuz naht": 1.0, "BTC 200-Wochen-Ø": 1.0, "BTC Mayer-Multiple": 1.0, "BTC Pi-Cycle": 1.0,
@@ -99,16 +100,18 @@ MODES = {
               "weights": BASE_WEIGHTS,
               "default": {"wm": 0.35, "gb": 0.4, "kh": 0.5, "km": 0.5, "share": 0.04, "a0": 0.6, "ts": 0.4},
               "grid": {"wm": [0.0, 0.5], "gb": [0.2, 0.4, 0.6], "kh": [0.0, 0.5, 1.0],
-                       "km": [0.5], "share": [0.02, 0.04, 0.08], "a0": [0.45, 0.6, 0.75], "ts": [0.2, 0.5, 1.0]}},
+                       "km": [0.5], "share": [0.02, 0.04, 0.08], "a0": [0.45, 0.6, 0.75], "ts": [0.2, 0.5, 1.0],
+                       "wz": [0.0]}},
     "long": {"label": "Langfristig", "pivN": 30,
              "weights": dict(BASE_WEIGHTS, **{"Lage in 100-Kerzen-Spanne": 1.0, "Lage in 300-Kerzen-Spanne": 2.0,
                                               "Abstand SMA 200": 2.0, "Abstand EMA 50": 1.0, "RSI-Schwung (3)": 0.5,
                                               "Kerzen-Docht": 0.25, "Volumen-Klimax": 0.25,
                                               "Zyklus 20 Tage": 0.25, "Zyklus 60 Tage": 0.75, "Zyklus 1 Jahr": 1.5,
                                               "Fear & Greed": 1.5, "Bitcoin/Gold": 1.5}),
-             "default": {"wm": 0.5, "gb": 0.3, "kh": 1.0, "km": 0.5, "share": 0.04, "a0": 0.4, "ts": 0.4},
+             "default": {"wm": 0.5, "gb": 0.3, "kh": 1.0, "km": 0.5, "share": 0.04, "a0": 0.4, "ts": 0.4, "wz": 0.8},
              "grid": {"wm": [0.25, 0.75], "gb": [0.1, 0.3, 0.5], "kh": [0.5, 1.0, 1.5],
-                      "km": [0.5], "share": [0.02, 0.04, 0.08], "a0": [0.3, 0.4, 0.55], "ts": [0.2, 0.5, 1.0]}},
+                      "km": [0.5], "share": [0.02, 0.04, 0.08], "a0": [0.3, 0.4, 0.55], "ts": [0.2, 0.5, 1.0],
+                      "wz": [0.0, 0.8]}},
 }
 IND_INFO = {
     "RSI (14)": "Relative Stärke der letzten 14 Kerzen. Unter 30 = überverkauft (Kauf), über 70 = überkauft (Verkauf).",
@@ -163,6 +166,10 @@ IND_INFO = {
                            "Abflüsse = Anleger lagern ein (Kauf).",
     "BTC Pi-Cycle-Boden": "150-Tage-EMA gegen den 471-Tage-Durchschnitt × 0,745. Fällt der EMA darunter, war das bisher nahe "
                           "an den großen Tiefs. Reines Kaufsignal, sonst neutral.",
+    "Muster im RSI": "Chartmuster (Doppelboden/-top, SKS, Dreiecke, Flaggen) im Verlauf des RSI statt im Kurs – Ausbrüche im RSI "
+                     "kommen oft vor dem Ausbruch im Kurs.",
+    "Token-Angebot": "Wie schnell wächst die Menge der umlaufenden Token (Unlocks, Inflation)? Starkes Wachstum = Verkaufsdruck. "
+                     "Historie wird ab jetzt gesammelt.",
     "Chartmuster": "Klassische Formationen (Doppelboden/-top, Schulter-Kopf-Schulter, Dreiecke, Flaggen) aus bestätigten "
                    "Wendepunkten – Signal beim Ausbruch über bzw. unter die Musterlinie.",
     "Anchored VWAP": "Volumengewichteter Durchschnittspreis seit dem letzten großen Tief bzw. Hoch. Kurs nahe dem VWAP ab Tief "
@@ -193,7 +200,7 @@ IND_LEAD = {
     "US-Geldmenge M2": 75, "Fed-Bilanz": 60, "Stablecoin-Menge": 21, "US-Zinsen 10J": 20, "Dollar-Index (DXY)": 20,
     "Börsen-Nettozufluss": 5, "Funding-Rate": 3, "Liquidations-Zonen": 2, "Top-Trader (Binance)": 3,
     "Top-Trader (Hyperliquid)": 3, "COT: Vermögensverwalter": 10, "OI-Veränderung": 1, "Anchored VWAP": 0,
-    "ADX (Trendstärke)": -3, "Volatilität (Squeeze)": 0, "CVD-Divergenz": 2, "RSI-Divergenz": 3, "Kreuz naht": 3, "Chartmuster": 0,
+    "ADX (Trendstärke)": -3, "Volatilität (Squeeze)": 0, "CVD-Divergenz": 2, "RSI-Divergenz": 3, "Kreuz naht": 3, "Chartmuster": 0, "Muster im RSI": 2, "Token-Angebot": 30,
     "Zyklus 4 Jahre": 120, "Zyklus 1 Jahr": 30, "Zyklus 60 Tage": 7, "Zyklus 20 Tage": 2, "Halving-Phase": 90,
     "Hash Ribbons": 0, "Puell-Multiple": 0, "SOPR": 0, "MVRV Z-Score": 0, "BTC Pi-Cycle": 0, "BTC Pi-Cycle-Boden": 0,
     "Fear & Greed": 0, "RSI (14)": 0, "Bollinger %B": 0, "Unterstützung/Widerstand": 0, "Volumen-Klimax": 0,
@@ -212,7 +219,7 @@ IND_SRC = {
     "BTC Pi-Cycle-Boden": "BTC-Kurs", "Halving-Phase": "Halving-Termine", "Zyklus 4 Jahre": "BTC-Kurs",
     "Liquidations-Zonen": "Kurs, Volumen, Binance-OI (Schätzung)", "Top-Trader (Binance)": "Binance Futures (Archiv)",
     "Top-Trader (Hyperliquid)": "Hyperliquid-Bestenliste", "COT: Vermögensverwalter": "CFTC (COT-Bericht)",
-    "OI-Veränderung": "Binance Futures (Archiv)",
+    "OI-Veränderung": "Binance Futures (Archiv)", "Token-Angebot": "CoinGecko (Umlaufmenge)",
 }
 
 STABLE_SYMBOLS = {
@@ -288,6 +295,7 @@ def coins_from_coingecko():
     return [{"sym": (c.get("symbol") or "").upper(), "name": c.get("name") or "",
              "rank": c.get("market_cap_rank") or 9999, "price": c.get("current_price"),
              "mcap": c.get("market_cap"), "chg": c.get("price_change_percentage_24h"),
+             "circ": c.get("circulating_supply"), "tot": c.get("max_supply") or c.get("total_supply"),
              "stable": c.get("id") in stable_ids} for c in rows]
 
 
@@ -299,7 +307,8 @@ def coins_from_coinpaprika():
         q = (c.get("quotes") or {}).get("USD", {})
         out.append({"sym": (c.get("symbol") or "").upper(), "name": c.get("name") or "",
                     "rank": c.get("rank"), "price": q.get("price"), "mcap": q.get("market_cap"),
-                    "chg": q.get("percent_change_24h"), "stable": False})
+                    "chg": q.get("percent_change_24h"), "stable": False,
+                    "circ": c.get("circulating_supply"), "tot": c.get("max_supply") or c.get("total_supply")})
     return out
 
 
@@ -1254,11 +1263,14 @@ def with_groups(C, W):
     return out
 
 
-def side_base(lage, markt, wende, cfg):
-    wm = cfg["wm"]
+def side_base(lage, markt, wende, cfg, zyk=None):
+    """Richtung aus Lage (Technik) und Markt (Stimmung, Makro kurzfristig); im Langfrist-Modus zusätzlich mit Anteil wz
+    aus der Langfrist-Gruppe (Makro-Liquidität und On-Chain) – der „3-Säulen-Ansatz“, Anteil wird kalibriert."""
+    wm, wz = cfg["wm"], cfg.get("wz", 0.0)
     m = np.where(np.isnan(markt), lage, markt)
+    z = np.zeros(len(lage)) if zyk is None or wz == 0 else np.where(np.isnan(zyk), 50.0, zyk) - 50
     with np.errstate(invalid="ignore"):
-        d = ((lage - 50) + wm * (m - 50)) / (1 + wm) / 50
+        d = ((lage - 50) + wm * (m - 50) + wz * z) / (1 + wm + wz) / 50
         turn = np.nan_to_num((wende - 50) / 50)
         gate = np.clip(cfg["gb"] + (1 - cfg["gb"]) * turn * np.sign(d), 0.05, 1.0)
     return d * gate
@@ -1283,8 +1295,8 @@ def combine(C, cfg, htf_base=None, mkt_base=None):
     Kauf-Seite und Verkaufs-Seite werden mit eigenen Gewichten gerechnet. Verkäufe zählen erst voll, wenn der Trend
     bricht (Kurs unter dem 20er-EMA) – solange der Kurs darüber läuft, wird die Verkaufs-Seite mit „ts“ gedämpft."""
     with np.errstate(invalid="ignore"):
-        bb = np.clip(side_base(C["lage_b"], C["markt_b"], C["wende_b"], cfg), 0, None)
-        bs = np.clip(side_base(C["lage_s"], C["markt_s"], C["wende_s"], cfg), None, 0)
+        bb = np.clip(side_base(C["lage_b"], C["markt_b"], C["wende_b"], cfg, C.get("zyklus_b")), 0, None)
+        bs = np.clip(side_base(C["lage_s"], C["markt_s"], C["wende_s"], cfg, C.get("zyklus_s")), None, 0)
         tr = C.get("trend")
         if tr is not None:
             bs = bs * np.where(np.nan_to_num(tr) > 0, cfg.get("ts", 1.0), 1.0)
@@ -1533,8 +1545,9 @@ def calibrate(items, mode):
     best = (d_cfg, S0, base_res)
     G = M["grid"]
     import itertools
-    for wm, gb, kh, km, sh, a0, ts in itertools.product(G["wm"], G["gb"], G["kh"], G["km"], G["share"], G["a0"], G["ts"]):
-        cfg = {"wm": wm, "gb": gb, "kh": kh, "km": km, "share": sh, "a0": a0, "ts": ts}
+    for wm, gb, kh, km, sh, a0, ts, wz in itertools.product(G["wm"], G["gb"], G["kh"], G["km"], G["share"], G["a0"], G["ts"],
+                                                            G.get("wz", [0.0])):
+        cfg = {"wm": wm, "gb": gb, "kh": kh, "km": km, "share": sh, "a0": a0, "ts": ts, "wz": wz}
         S, r = evaluate(items, cfg, mode)
         if r["train"]["n"] >= 15 and r["train"]["obj"] > best[2]["train"]["obj"]:
             best = (cfg, S, r)
@@ -1748,6 +1761,24 @@ def anchored_vwap(h, l, c, v, n=10):
     return out_l, out_h
 
 
+def supply_score(e):
+    """Token-Angebot: Wachstum der Umlaufmenge über 90 Tage (bzw. so lange wie gesammelt). Starkes Wachstum durch
+    Freischaltungen (Unlocks) oder Inflation drückt den Kurs; schrumpfende Menge (Burn) hilft."""
+    if not e or len(e.get("t", [])) < 15:          # erst ab gut 2 Wochen Historie aussagekräftig
+        return {}
+    t = np.array(e["t"], dtype="int64")
+    c = pd.Series(e["c"], dtype=float)
+    lag = min(90, len(c) - 1)
+    g = (c / c.shift(lag) - 1) * (90 / max(lag, 1))
+    sc = np.clip(60 - 240 * g, 0, 70)
+    tot = e.get("tot")
+    share = f" · {c.iloc[-1] / tot * 100:.0f} % der Gesamtmenge im Umlauf" if tot else ""
+    return {"Token-Angebot": (t + 86400, sc.values, g.values,
+                              lambda v: "Menge wächst stark (Unlocks/Inflation)" if v > 0.05 else "Menge schrumpft (Burn)"
+                              if v < -0.005 else "Menge fast stabil",
+                              lambda v, s=share: f"{v * 100:+.1f} % / 90 T{s}", g.values)}
+
+
 def liquidation_zones(h, l, c, v, oi=None, W=100, last=1000):
     """Geschätzte Liquidations-Zonen: Jede Kerze der letzten W Kerzen gilt als Einstieg (Gewicht = Volumen oder
     Zuwachs des Open Interest). Liquidationen typischer Hebel (10×, 25×, 50×, 100×) liegen bei Longs 1/Hebel unter,
@@ -1842,6 +1873,8 @@ def components(df, macro, dom=None, oi=None, liq=False):
     hh300, ll300 = h.rolling(300, min_periods=120).max(), l.rolling(300, min_periods=120).min()
     rpos3 = (c - ll300) / (hh300 - ll300).replace(0, np.nan)
     sr, sr_sup, sr_res = support_resistance(h.values, l.values, c.values, atr.values)
+    rsv = rsi.values.astype(float)
+    rpv, _, _, rp_ev, rp_desc = chart_patterns(rsv, rsv, rsv, pd.Series(rsv).diff().abs().rolling(14).mean().values * 2.5)
     pv, p_up, p_lo, p_ev, p_desc = chart_patterns(h.values.astype(float), l.values.astype(float), c.values.astype(float), atr.values)
     macd = ema(c, 12) - ema(c, 26)
     hist = macd - ema(macd, 9)
@@ -1889,6 +1922,8 @@ def components(df, macro, dom=None, oi=None, liq=False):
                                       lambda x: "nahe Tief" if x < 0.15 else "nahe Hoch" if x > 0.85 else "Mitte"),
         "Lage in 300-Kerzen-Spanne": (lin(rpos3, 0, 1), rpos3, lambda x: f"{x * 100:.0f} %",
                                       lambda x: "nahe Langzeit-Tief" if x < 0.15 else "nahe Langzeit-Hoch" if x > 0.85 else "Mitte"),
+        "Muster im RSI": (pd.Series(50 + 45 * rpv), pd.Series(rpv), lambda x, d=rp_desc[-1]: d or "kein Muster",
+                          lambda x: "bullisches Muster im RSI" if x > 0.2 else "bärisches Muster im RSI" if x < -0.2 else "kein klares Muster"),
         "Chartmuster": (pd.Series(50 + 45 * pv), pd.Series(pv), lambda x, d=p_desc[-1]: d or "kein Muster",
                         lambda x: "bullisches Muster" if x > 0.2 else "bärisches Muster" if x < -0.2 else "kein klares Muster"),
         "Unterstützung/Widerstand": (lin(pd.Series(sr), 0.1, 0.9), pd.Series(sr), lambda x: f"{x * 100:.0f} %",
@@ -1985,7 +2020,7 @@ def components(df, macro, dom=None, oi=None, liq=False):
     subs = pd.DataFrame({name: np.asarray(v[0], dtype=float) for name, v in ind.items()})
     trend = ((c - ema(c, 20)) / atr).values        # über/unter dem 20er-EMA (für die Verkaufs-Bestätigung)
     return {"subs": subs, "ind": ind, "ct": ct, "t": df["t"].values, "c": df["c"].values,
-            "h": df["h"].values, "l": df["l"].values, "trend": trend, "ov": ov, "pat": p_ev,
+            "h": df["h"].values, "l": df["l"].values, "trend": trend, "ov": ov, "pat": p_ev, "rpat": rp_ev,
             "adx": adx.values, "didir": didir, "bwp": bwp.values}
 
 
@@ -2186,8 +2221,25 @@ def run(coins_loader=load_coins, macro_loader=load_macro, html=None):
         log(f"Hyperliquid: {len(hl['h']['t'])} Stunden Historie")
     except Exception as e:
         log("Hyperliquid:", e)
+    # Umlaufmenge je Coin (Token-Angebot, Unlocks): einmal am Tag mitspeichern, die Historie wächst
+    supply = {}
+    try:
+        supply = prev_json("data/supply.json") or {}
+        day = int(time.time()) // 86400 * 86400
+        for meta, src, frames in loaded:
+            cs = meta.get("circ")
+            if not cs:
+                continue
+            e = supply.setdefault(meta["sym"], {"t": [], "c": [], "tot": None})
+            if not e["t"] or e["t"][-1] != day:
+                e["t"].append(day)
+                e["c"].append(float(cs))
+            e["tot"] = meta.get("tot")
+        save_json("data/supply.json", supply)
+    except Exception as e:
+        log("Umlaufmenge:", e)
     # Junge Indikatoren zählen erst, wenn genug Historie da ist (vorher nur Anzeige, Gewicht 0)
-    young = {}
+    young = {"Token-Angebot": max([len(v["t"]) for v in supply.values()] or [0])}
     btc_m = metrics.get("BTC")
     young["Top-Trader (Binance)"] = (len(btc_m["t"]) / 24) if btc_m else 0
     young["OI-Veränderung"] = young["Top-Trader (Binance)"]
@@ -2227,6 +2279,7 @@ def run(coins_loader=load_coins, macro_loader=load_macro, html=None):
         own["_ov"] = ovd
         met = metrics.get(meta["sym"]) or metrics.get("BTC")
         own.update(metric_scores(met, hl["h"] if hl else None, meta["sym"]))
+        own.update(supply_score(supply.get(meta["sym"])))
         mt_own = metrics.get(meta["sym"])
         for tf, df in frames.items():
             if len(df) < SCORE_MIN:
@@ -2240,7 +2293,7 @@ def run(coins_loader=load_coins, macro_loader=load_macro, html=None):
             cc[tf] = components(df, own, dom, oi, liq=tf in ("1h", "4h", "1d"))
             # Bilanz je Chartmuster: lief der Kurs 20 Kerzen nach dem Ausbruch in die erwartete Richtung?
             cv = cc[tf]["c"]
-            for i, code, d in cc[tf].get("pat", []):
+            for i, code, d in cc[tf].get("pat", []) + [(i_, "RSI-" + c_, d_) for i_, c_, d_ in cc[tf].get("rpat", [])]:
                 if d and i + 20 < len(cv):
                     r = (cv[i + 20] / cv[i] - 1) * d
                     st = PAT_STATS.setdefault(code, {}).setdefault(tf, [0, 0, 0.0])
@@ -2452,7 +2505,7 @@ def run(coins_loader=load_coins, macro_loader=load_macro, html=None):
                              "w": {k: round((WM[m]["b"].get(k, 1.0) + WM[m]["s"].get(k, 1.0)) / 2, 3)
                                    for k in set(WM[m]["b"]) | set(WM[m]["s"])}} for m, M in MODES.items()},
                "lead": IND_LEAD, "srcs": IND_SRC, "young": YOUNG_DAYS, "minHist": MIN_HIST_DAYS, "filters": sorted(FILTERS),
-               "patnames": PAT_NAMES, "patstats": {k: {tf: [v[0], round(100 * v[1] / v[0]), round(100 * v[2] / v[0], 1)]
+               "patnames": dict(PAT_NAMES, **{"RSI-" + k: v for k, v in PAT_NAMES.items()}), "patstats": {k: {tf: [v[0], round(100 * v[1] / v[0]), round(100 * v[2] / v[0], 1)]
                                                     for tf, v in d.items() if v[0]} for k, d in PAT_STATS.items()},
                "basew": {m: M["weights"] for m, M in MODES.items()},
                "cal": calib, "mkt": mk, "overall": OVERALL, "overall_k": OVERALL_K,
@@ -2757,6 +2810,7 @@ b.lv{color:#22d3ee}b.lz{color:#94a3b8}b.lh{color:#fb923c}
 .optbox .chip{margin-top:6px}
 .rec{display:block;font-size:10.5px;color:#a78bfa;font-weight:600;margin-top:2px}
 .fcset{display:inline-flex;gap:4px}.fcset select{font-size:12px;padding:3px 4px;background:var(--card2);color:var(--txt);border:1px solid var(--line);border-radius:7px}
+.taxbox{font-size:12px;line-height:1.5;background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:8px 0 0}
 </style>
 </head>
 <body>
@@ -2847,7 +2901,7 @@ b.lv{color:#22d3ee}b.lz{color:#94a3b8}b.lh{color:#fb923c}
     <div class="simf">
       <label>Start<input type="date" id="simStart"></label>
       <label>Budget<input type="number" id="simBudget" min="1" step="100"></label>
-      <label>Produkt<select id="simProd"><option value="spot">Spot (Krypto direkt)</option><option value="etp">ETP (z. B. Scalable)</option><option value="fut">Futures (z. B. Bitget)</option></select></label>
+      <label>Produkt<select id="simProd"><option value="spot">Spot (Krypto direkt)</option><option value="etpL">ETP mit Lieferanspruch (physisch, wie Spot)</option><option value="etp">ETP/ETN ohne Lieferanspruch</option><option value="fut">Futures (z. B. Bitget)</option></select></label>
       <label>Gebühr % pro Trade<input type="number" id="simFee" min="0" step="0.01"></label>
       <label class="futonly">Hebel<input type="number" id="simLev" min="1" max="20" step="1"></label>
       <label class="futonly">Finanzierung % p. a.<input type="number" id="simFund" min="0" step="0.5"></label>
@@ -2855,7 +2909,11 @@ b.lv{color:#22d3ee}b.lz{color:#94a3b8}b.lh{color:#fb923c}
       <label class="spotonly">Freigrenze € / Jahr<input type="number" id="simFreeP" min="0" step="100"></label>
       <label class="capOnly">Abgeltungsteuer %<input type="number" id="simTaxC" min="0" max="60" step="0.005"></label>
       <label class="capOnly">Sparerpauschbetrag €<input type="number" id="simFreeC" min="0" step="100"></label>
+      <label>Steuerregel<select id="simRule"><option value="now">geltendes Recht (Haltefrist 1 Jahr)</option><option value="reform">Szenario Reform: Abgeltungsteuer ohne Haltefrist</option></select></label>
+      <label>Kirchensteuer<select id="simKist"><option value="0">keine</option><option value="8">8 % (BY, BW)</option><option value="9">9 % (übrige Länder)</option></select></label>
+      <label class="chk"><input type="checkbox" id="simMar"> verheiratet, Zusammenveranlagung</label>
     </div>
+    <div class="taxbox" id="taxbox"></div>
     <div class="msg" id="simoff" style="display:none">Die Simulation ist ausgeschaltet. Einschalten mit dem Schalter „Simulation“ über dem Chart.</div>
     <div class="grid3" id="simres" style="margin-top:10px"></div>
     <p class="note" id="simnote" style="margin:8px 0 0"></p>
@@ -3130,6 +3188,8 @@ function explain(){
   bestimmt die Langfrist-Gruppe: Ohne Rückenwind bleibt er bei normalen Zwischenhochs und -tiefs gemäßigt (höchstens etwa
   ${Math.round(50 - 50 * (cfg.a0 ?? 0.6))}–${Math.round(50 + 50 * (cfg.a0 ?? 0.6))}). Nur wenn auch die Langfrist-Bewertung extrem in dieselbe Richtung zeigt,
   geht er bis nahe 0 oder 100 – so stechen die großen Wendepunkte heraus. Der Grundausschlag ${String(cfg.a0 ?? 0.6).replace('.', ',')} wird mitkalibriert.</p>
+  <p><b>3 Säulen im Langfrist-Modus:</b> Makro-Liquidität und On-Chain-Daten bestimmen dort nicht nur die Stärke, sondern mit Anteil
+  ${String(cfg.wz ?? 0).replace('.', ',')} (kalibriert, 0 = nur Stärke) auch die Richtung – zusammen mit der Technik (Lage) und der Stimmung (Markt).</p>
   <p><b>Verkäufe erst beim Trendbruch:</b> Hochs dauern oft länger, als „überkauft“-Werte vermuten lassen. Darum wird die Verkaufs-Seite
   gedämpft (auf ${p(cfg.ts ?? 1)}), solange der Kurs noch über seinem 20er-EMA läuft. Volle Verkaufsstärke gibt es erst, wenn der Kurs darunter fällt –
   und ganz tiefe Werte nur, wenn auch die Langfrist-Bewertung überhitzt ist. Kauf- und Verkaufs-Seite werden mit eigenen Gewichten gerechnet.
@@ -3443,12 +3503,32 @@ function idxAt(t){ const c = G.T.c; let lo = 0, hi = c.length - 1; if (t < c[0][
 
 
 // ---------------- Simulation (Backtest) mit deutschen Steuer-Varianten (Schätzung)
-const SIMDEF = {start: '2022-01-01', budget: 10000, prod: 'spot', fee: 0.1, lev: 2, fund: 10, taxP: 35, freeP: 1000, taxC: 26.375, freeC: 1000};
+const SIMDEF = {start: '2022-01-01', budget: 10000, prod: 'spot', fee: 0.1, lev: 2, fund: 10, taxP: 35, freeP: 1000, taxC: 26.375, freeC: 1000,
+  rule: 'now', kist: '0', mar: false};
+// § 23 EStG (private Veräußerungsgeschäfte): Krypto direkt und ETPs mit Lieferanspruch – nicht im Reform-Szenario
+const priv23 = P => (P.prod === 'spot' || P.prod === 'etpL') && P.rule !== 'reform';
+// Steuer-Vorgaben nach geltendem Recht (Stand November 2026)
+function taxDefaults(P){
+  const k = +P.kist / 100, abg = 1 / (4 + k);                    // Abgeltungsteuer mit Kirchensteuer: 25 % / (1 + 25 % · KiSt-Satz)
+  return {taxC: Math.round(abg * (1 + 0.055 + k) * 100000) / 1000, freeC: P.mar ? 2000 : 1000, freeP: 1000};
+}
+function taxBox(){
+  const d = taxDefaults(SIM), f = v => String(v).replace('.', ',');
+  const same = d.taxC === SIM.taxC && d.freeC === SIM.freeC && d.freeP === SIM.freeP;
+  $('taxbox').innerHTML = `<b>Steuer-Vorgaben (geltendes Recht, Stand Nov. 2026)</b>: Abgeltungsteuer ${f(d.taxC)} % (25 % + Soli${+SIM.kist ? ' + Kirchensteuer' : ''}),
+    Sparerpauschbetrag ${d.freeC} €, Freigrenze private Veräußerungsgeschäfte ${d.freeP} € je Person.
+    ${same ? '<span class="up">✓ übernommen</span>' : '<button class="chip sm" id="taxApply">Vorgaben übernehmen</button>'}
+    <br><span class="mut">Den persönlichen Steuersatz (Grenzsteuersatz inkl. Soli) kennst nur du – typisch 30–45 %.
+    ${SIM.rule === 'reform' ? 'Reform-Szenario: Die geplante Abschaffung der Haltefrist ist noch nicht beschlossen; gerechnet wird ohne Bestandsschutz für alle Verkäufe.' : 'Eine Abschaffung der Haltefrist ist geplant, aber noch nicht beschlossen – mit „Steuerregel“ kannst du sie durchspielen.'}</span>`;
+}
+document.addEventListener('click', e => { if (e.target.id !== 'taxApply') return;
+  Object.assign(SIM, taxDefaults(SIM)); store('sim', JSON.stringify(SIM));
+  ['simTaxC', 'simFreeC', 'simFreeP'].forEach(id => $(id).value = SIM[SIMF[id]]); simulate(); });
 let SIM = Object.assign({}, SIMDEF); try { Object.assign(SIM, JSON.parse(store('sim') || '{}')); } catch (e) {}
 const SIMF = {simStart: 'start', simBudget: 'budget', simProd: 'prod', simFee: 'fee', simLev: 'lev', simFund: 'fund',
-  simTaxP: 'taxP', simFreeP: 'freeP', simTaxC: 'taxC', simFreeC: 'freeC'};
-Object.entries(SIMF).forEach(([id, k]) => { const el = $(id); el.value = SIM[k];
-  el.addEventListener('change', () => { SIM[k] = el.type === 'number' ? +el.value : el.value; store('sim', JSON.stringify(SIM)); simulate(); }); });
+  simTaxP: 'taxP', simFreeP: 'freeP', simTaxC: 'taxC', simFreeC: 'freeC', simRule: 'rule', simKist: 'kist', simMar: 'mar'};
+Object.entries(SIMF).forEach(([id, k]) => { const el = $(id); if (el.type === 'checkbox') el.checked = !!SIM[k]; else el.value = SIM[k];
+  el.addEventListener('change', () => { SIM[k] = el.type === 'checkbox' ? el.checked : el.type === 'number' ? +el.value : el.value; store('sim', JSON.stringify(SIM)); simulate(); }); });
 let simOn = store('simOn') !== '0';
 $('tgSim').addEventListener('click', () => { simOn = !simOn; store('simOn', simOn ? '1' : '0'); syncOpts(); simulate(); });
 function eqClear(){ if (G && G.eqS) { try { G.pc.removeSeries(G.eqS); } catch (e) {} G.eqS = null; } }
@@ -3460,9 +3540,15 @@ function simCore(c, Z, i0, i1, P){
   let cash = P.budget, lots = [], rows = [], fees = 0, taxes = 0, buyPlan = 0, sellPlan = 0, si = 0;
   const yr = {};   // Gewinne je Jahr: priv (privates Veräußerungsgeschäft) / cap (Kapitalerträge)
   const addGain = (t, kind, g) => { const y = new Date(t * 1000).getUTCFullYear(); yr[y] = yr[y] || {priv: 0, cap: 0, t}; yr[y][kind] += g; yr[y].t = t; };
+  // Steuer je Jahr. § 23: Freigrenze (bis dahin steuerfrei, darüber alles steuerpflichtig), Verluste nur mit § 23-Gewinnen
+  // verrechenbar und vortragbar. Kapitalerträge (ETP ohne Lieferanspruch, Futures): Verluste voll verrechenbar (die
+  // 20.000-€-Grenze für Termingeschäfte ist seit dem Jahressteuergesetz 2024 abgeschafft), Vortrag, dann Sparerpauschbetrag.
+  const carry = {priv: 0, cap: 0};
   const taxYear = y => { const g = yr[y]; if (!g || g.done) return 0; g.done = true; let tx = 0;
-    if (g.priv > 0 && g.priv > P.freeP * eurTo(g.t)) tx += g.priv * P.taxP / 100;          // Freigrenze: darüber alles steuerpflichtig
-    if (g.cap > 0) tx += Math.max(0, g.cap - P.freeC * eurTo(g.t)) * P.taxC / 100;        // Pauschbetrag: nur der Teil darüber
+    if (g.priv > 0 && g.priv >= P.freeP * eurTo(g.t)) { const net = g.priv + carry.priv; if (net > 0) { tx += net * P.taxP / 100; carry.priv = 0; } else carry.priv = net; }
+    else if (g.priv < 0) carry.priv += g.priv;
+    const nc = g.cap + carry.cap;
+    if (nc > 0) { tx += Math.max(0, nc - P.freeC * eurTo(g.t)) * P.taxC / 100; carry.cap = 0; } else carry.cap = nc;
     return tx; };
   const lotValue = (lt, px, t) => { const fundCost = lt.margin * (lt.lev - 1 > 0 || P.prod === 'fut' ? lt.lev : 0) * fund * (t - lt.t) / 31557600;
     return P.prod === 'fut' ? Math.max(0, lt.margin + lt.units * (px - lt.entry) - fundCost) : lt.units * px; };
@@ -3491,7 +3577,7 @@ function simCore(c, Z, i0, i1, P){
           const val = lotValue(lt, px, t) * fr, f = u * px * fee, net = Math.max(0, val - f), basis = lt.cost * fr;
           const gain = net - basis, held = (t - lt.t) / 86400;
           fees += f; cash += net;
-          let kind = P.prod === 'spot' ? (held > 365 ? null : 'priv') : 'cap';
+          let kind = priv23(P) ? (held > 365 ? null : 'priv') : 'cap';
           if (kind) addGain(t, kind, gain);
           rows.push([t, `Verk. ${nS > 1 ? k + '/' + nS : ''}`, px, net, basis ? (net / basis - 1) * 100 : 0,
             `Kauf ${fmtDate(lt.t)} @ ${price(lt.entry)} · ${Math.round(held)} T · ${kind ? 'steuerpflichtig' : 'steuerfrei (> 1 Jahr)'}`]);
@@ -3508,11 +3594,11 @@ function simCore(c, Z, i0, i1, P){
   // Steuer, falls die offenen Positionen heute verkauft würden (Schätzung)
   let taxOpen = 0;
   lots.forEach(lt => { const g = lotValue(lt, pN, tN) - lt.cost, held = (tN - lt.t) / 86400;
-    if (g > 0) taxOpen += P.prod === 'spot' ? (held > 365 ? 0 : g * P.taxP / 100) : g * P.taxC / 100; });
+    if (g > 0) taxOpen += priv23(P) ? (held > 365 ? 0 : g * P.taxP / 100) : g * P.taxC / 100; });
   const value = cash + open, after = value - taxOpen;
   // Vergleich: am Startdatum alles kaufen und halten (ohne Hebel)
   const p0 = c[i0][4], hold = P.budget * (1 - fee) / p0 * pN * (1 - fee), hg = hold - P.budget, heldD = (tN - c[i0][0]) / 86400;
-  const holdTax = hg > 0 ? (P.prod === 'spot' ? (heldD > 365 ? 0 : (hg > P.freeP * eurTo(tN) ? hg * P.taxP / 100 : 0)) : Math.max(0, hg - P.freeC * eurTo(tN)) * P.taxC / 100) : 0;
+  const holdTax = hg > 0 ? (priv23(P) ? (heldD > 365 ? 0 : (hg > P.freeP * eurTo(tN) ? hg * P.taxP / 100 : 0)) : Math.max(0, hg - P.freeC * eurTo(tN)) * P.taxC / 100) : 0;
   return {eq, rows, fees, taxes, taxOpen, open, lots, after, hold: hold - holdTax, holdRaw: hold, fee, L, tN, i0};
 }
 function simulate(){
@@ -3523,8 +3609,9 @@ function simulate(){
   if (!simOn) { eqClear(); return; }
   const T = G.T, c = T.c, Z = zArr(T), n = c.length, P = SIM;
   document.querySelectorAll('.futonly').forEach(e => e.style.display = P.prod === 'fut' ? '' : 'none');
-  document.querySelectorAll('.spotonly').forEach(e => e.style.display = P.prod === 'spot' ? '' : 'none');
-  document.querySelectorAll('.capOnly').forEach(e => e.style.display = P.prod === 'spot' ? 'none' : '');
+  document.querySelectorAll('.spotonly').forEach(e => e.style.display = priv23(P) ? '' : 'none');
+  document.querySelectorAll('.capOnly').forEach(e => e.style.display = priv23(P) ? 'none' : '');
+  taxBox();
   if (!Z) { $('simres').innerHTML = '<div class="cat">Kein Score für diesen Zeitrahmen.</div>'; $('trades').innerHTML = ''; $('simnote').textContent = ''; return; }
   const t0 = Date.parse(P.start + 'T00:00:00Z') / 1000;
   let i0 = c.findIndex(k => k[0] >= t0); if (i0 < 0) i0 = n - 1;
@@ -3547,10 +3634,13 @@ function simulate(){
     card('Steuern', money(taxes + taxOpen), taxOpen ? `inkl. ${money(taxOpen)} bei Verkauf heute` : 'bezahlt') +
     card('Gebühren', money(fees), `${rows.filter(r => r[2] != null).length} Trades`) +
     card('Zeitraum', `${fmtDate(c[i0][0])}`, `bis ${fmtDate(tN)} · ${TFL[ctf]}`);
-  const prodTxt = {spot: `Spot: Gewinne nach über 1 Jahr Haltedauer steuerfrei, sonst ${String(P.taxP).replace('.', ',')} % (Freigrenze ${P.freeP} € pro Jahr), Verkauf nach First in, First out.`,
-    etp: `ETP: Abgeltungsteuer ${String(P.taxC).replace('.', ',')} % auf Gewinne über ${P.freeC} € pro Jahr, keine Haltefrist.`,
-    fut: `Futures mit Hebel ${L}×: Abgeltungsteuer ${String(P.taxC).replace('.', ',')} % über ${P.freeC} €, Finanzierung ${String(P.fund).replace('.', ',')} % p. a. auf den Hebelbetrag, Liquidation bei Totalverlust der Position. Verlustverrechnung vereinfacht.`};
-  $('simnote').innerHTML = `${prodTxt[P.prod]} Ausführung zum Schlusskurs der Signal-Kerze; Tranchen und Volumen wie unter „Signale &amp; Tranchen“ eingestellt.
+  const f_ = v => String(v).replace('.', ',');
+  const p23 = `Gewinne nach über 1 Jahr Haltedauer steuerfrei, sonst persönlicher Steuersatz ${f_(P.taxP)} % (Freigrenze ${P.freeP} € pro Jahr und Person: darunter steuerfrei, darüber alles steuerpflichtig). Verluste nur mit privaten Veräußerungsgewinnen verrechenbar und vortragbar, Verkauf nach First in, First out.`;
+  const kap = `Abgeltungsteuer ${f_(P.taxC)} % auf Gewinne über dem Sparerpauschbetrag von ${P.freeC} €, keine Haltefrist, Verluste werden verrechnet und vorgetragen.`;
+  const prodTxt = P.rule === 'reform' && P.prod !== 'fut' ? `Reform-Szenario: ${kap}` : {spot: `Spot: ${p23}`, etpL: `ETP mit Lieferanspruch (physisch hinterlegt, Auslieferung möglich) – steuerlich wie Krypto direkt (BMF-Schreiben, analog Xetra-Gold): ${p23}`,
+    etp: `ETP/ETN ohne Lieferanspruch: ${kap}`,
+    fut: `Futures mit Hebel ${L}× (Termingeschäft): ${kap} Die frühere Grenze von 20.000 € für Verluste aus Termingeschäften gilt seit dem Jahressteuergesetz 2024 nicht mehr. Finanzierung ${f_(P.fund)} % p. a. auf den Hebelbetrag, Liquidation bei Totalverlust der Position.`}[P.prod];
+  $('simnote').innerHTML = `${prodTxt} Ausführung zum Schlusskurs der Signal-Kerze; Tranchen und Volumen wie unter „Signale &amp; Tranchen“ eingestellt.
     Steuern nur grob geschätzt – keine Steuerberatung. Die Einstellungen des Scores wurden mit Wissen über die Vergangenheit kalibriert, daher wirkt der Backtest eher zu gut.`;
   const show_ = rows.slice().reverse().slice(0, 300);
   $('trades').innerHTML = show_.length ? `<tr><th>Datum</th><th>Aktion</th><th>Preis</th><th>Betrag</th><th>Ergebnis</th></tr>` + show_.map(r =>
@@ -3565,7 +3655,7 @@ function simulate(){
 const OPT_GRID = {bStart: [60, 65, 70, 75, 80, 85, 90], bN: [1, 2, 3, 4], bStep: [3, 5, 8, 12], bRe: [30, 40, 50, 60],
   sStart: [10, 15, 20, 25, 30, 35, 40], sN: [1, 2, 3, 4], sStep: [3, 5, 8, 12], sRe: [40, 50, 60, 70],
   sSize: [25, 33.3, 50, 100], sAll: [true, false], tTurn: [0, 2, 3, 5, 8], sTrail: [0, 5, 10, 15, 25]};
-const SIM_GRID = [['spot', 1], ['etp', 1], ['fut', 2], ['fut', 3]];
+const SIM_GRID = [['spot', 1], ['etpL', 1], ['etp', 1], ['fut', 2], ['fut', 3]];
 const OPT_DAYS = 7;
 let optRun = null;
 const optKey = () => cur ? `opt|${cur.meta.s}|${trKey()}` : null;
@@ -3607,7 +3697,7 @@ function optShow(){
   const f = v => String(+(+v).toFixed(1)).replace('.', ',');
   const add = (id, txt) => { const el = $(id); if (!el) return; const lab = el.closest('label'); if (lab) lab.insertAdjacentHTML('beforeend', `<small class="rec">empfohlen: ${txt}</small>`); };
   Object.entries(o.rec).forEach(([k, v]) => add(k, typeof v === 'boolean' ? (v ? 'ja' : 'nein') : f(v)));
-  add('simProd', {spot: 'Spot', etp: 'ETP', fut: 'Futures'}[o.prod]); if (o.prod === 'fut') add('simLev', o.lev + '×');
+  add('simProd', {spot: 'Spot', etpL: 'ETP mit Lieferanspruch', etp: 'ETP ohne Lieferanspruch', fut: 'Futures'}[o.prod]); if (o.prod === 'fut') add('simLev', o.lev + '×');
   const pp = v => `<b class="${v >= 0 ? 'up' : 'dn'}">${v >= 0 ? '+' : ''}${f(v)} Pkt</b>`;
   $('optbox').innerHTML = `<b>Empfehlung</b> für ${esc(cur.meta.s)} · ${esc(SRCNAME())}${ssrc !== 'T' ? ' · ' + TFL[ctf] : ''} (gesucht am ${new Date(o.at).toLocaleDateString('de-DE')})<br>
     Vorsprung vor Kaufen &amp; Halten: Lernzeitraum ${fmtDate(o.from)}–${fmtDate(o.split)} ${pp(o.train)} · Prüfzeitraum bis ${fmtDate(o.to)} ${pp(o.test)}
@@ -3682,6 +3772,12 @@ const DOC = {
  'BTC Pi-Cycle-Boden': ['Das Gegenstück zum Pi-Cycle-Top: 150-Tage-EMA im Verhältnis zum 471-Tage-Durchschnitt × 0,745.',
    'Fällt der EMA unter die Linie (Wert unter 1), markierte das in der Vergangenheit sehr genau die Zyklus-Tiefs. Darüber sagt er nichts.',
    'Reines Kaufsignal: Wert 1 oder darunter → 100, ab 1,2 → 50 (neutral).'],
+ 'Muster im RSI': ['Dieselbe Mustersuche wie beim Indikator „Chartmuster“ – aber im Verlauf des RSI (14) statt im Kurs. Trader zeichnen Trendlinien, Doppelböden und Dreiecke oft auch in Oszillatoren ein.',
+   'Bricht der RSI aus einem Muster aus, bevor der Kurs es tut, kündigt sich die Wende früh an – zum Beispiel ein Doppelboden im RSI, während der Kurs noch ein tieferes Tief macht. Andere Indikatoren eignen sich dafür weniger: Gleitende Durchschnitte und Abstände bilden nur den Kurs nach, und Werte wie Funding oder Fear & Greed sind zu sprunghaft für saubere Wendepunkte.',
+   'Ausbruch nach oben → bis 95, nach unten → bis 5, klingt über 15 Kerzen ab. Die Tabelle zeigt, wie gut jedes Muster im RSI bei allen Coins funktioniert hat.'],
+ 'Token-Angebot': ['Die Menge der umlaufenden Token eines Coins (CoinGecko) und wie schnell sie wächst, hochgerechnet auf 90 Tage. Dazu: welcher Anteil der Gesamtmenge schon im Umlauf ist.',
+   'Bei vielen Altcoins werden laufend neue Token an Gründer und frühe Investoren freigeschaltet (Unlocks) – das drückt den Kurs, auch wenn der Chart gut aussieht. Ist erst ein kleiner Teil der Gesamtmenge im Umlauf, steht noch viel Angebot bevor. Bei Bitcoin wächst die Menge nur noch sehr langsam.',
+   'Wachstum 0 % → 60, +25 % in 90 Tagen → 0, schrumpfende Menge bis 70. Rückwirkende Daten gibt es kostenlos nicht – die Historie wird ab jetzt täglich gesammelt, bis dahin zählt der Indikator nicht im Score.'],
  'Chartmuster': ['Sucht klassische Chartformationen in den bestätigten Wendepunkten (Hochs und Tiefs mit je 5 Kerzen links und rechts – sie sind erst 5 Kerzen später bekannt): Doppelboden (DB) und Doppeltop (DT), Schulter-Kopf-Schulter (SKS) und die umgekehrte Form (iSKS), aufsteigendes (AD), absteigendes (ABD) und symmetrisches Dreieck (SD) sowie Bullen- und Bären-Flaggen (BF, BeF).',
    'Ein Muster zählt erst, wenn der Kurs aus ihm ausbricht – beim Doppelboden über die Nackenlinie, beim Dreieck über bzw. unter die Begrenzung. Vorher gibt es nur einen schwachen Hinweis. Mit dem Schalter „Chart“ siehst du die Musterlinien im Kurs-Chart und das Kürzel am Ausbruch. Die Tabelle unten zeigt, wie oft jedes Muster bei allen Coins in diesem Zeitrahmen gehalten hat, was es verspricht.',
    'Ausbruch nach oben → bis 95, nach unten → bis 5, klingt über 15 Kerzen ab. Wie stark das Muster insgesamt zählt, bestimmt die Ereignisstudie.'],
@@ -3821,9 +3917,9 @@ $('all').addEventListener('click', e => {
 });
 $('ibody').addEventListener('click', e => { if (e.target.closest('a, label')) return; const a = e.target.closest('tr[data-n]'); if (a) openFocus('ind', a.dataset.n); });
 $('ibody').addEventListener('change', e => { if (e.target.classList.contains('vis')) setVis(e.target.dataset.n, e.target.checked); });
-function patTable(){
-  const rows = Object.entries(D.patnames || {}).map(([k, nm]) => { const s0 = (D.patstats[k] || {})[ctf];
-    return `<tr><td><b>${k}</b> ${esc(nm)}</td><td class="v">${s0 ? s0[0] : 0}</td><td class="v">${s0 ? `<b class="${s0[1] >= 55 ? 'up' : s0[1] <= 45 ? 'dn' : ''}">${s0[1]} %</b>` : '–'}</td>
+function patTable(pre){
+  const rows = Object.entries(D.patnames || {}).filter(([k]) => pre ? k.startsWith(pre) : !k.includes('-')).map(([k, nm]) => { const s0 = (D.patstats[k] || {})[ctf];
+    return `<tr><td><b>${esc(k.replace(pre || '', ''))}</b> ${esc(nm)}</td><td class="v">${s0 ? s0[0] : 0}</td><td class="v">${s0 ? `<b class="${s0[1] >= 55 ? 'up' : s0[1] <= 45 ? 'dn' : ''}">${s0[1]} %</b>` : '–'}</td>
       <td class="v">${s0 ? (s0[2] >= 0 ? '+' : '') + String(s0[2]).replace('.', ',') + ' %' : '–'}</td></tr>`; }).join('');
   return `<h5>Wie gut haben die Muster funktioniert? (alle Coins, ${TFL[ctf]})</h5>
     <table class="mem"><tr class="ih"><th>Muster</th><th class="v">Fälle</th><th class="v">Treffer</th><th class="v">Ø Ergebnis</th></tr>${rows}</table>
@@ -3847,7 +3943,7 @@ function renderFocus(T){
         ${isOv(focus.name) ? 'Linien zusätzlich im Kurs-Chart zeigen' : 'wird als Fenster unter dem Kurs-Chart gezeigt'}</label>
       ${D.young && D.young[focus.name] != null ? `<p class="msg">Noch in der Aufbauphase: ${D.young[focus.name]} von ${D.minHist} Tagen Historie gesammelt. Bis dahin wird er nur angezeigt und zählt nicht im Score – danach bekommt er über die Ereignisstudie automatisch ein Gewicht.</p>` : ''}
       ${sec('Was misst er?', d[0])}${sec('Wie liest man ihn?', d[1])}${sec('So fließt er in den Score ein', d[2])}
-      ${focus.name === 'Chartmuster' && D.patstats ? patTable() : ''}
+      ${focus.name === 'Chartmuster' && D.patstats ? patTable('') : focus.name === 'Muster im RSI' && D.patstats ? patTable('RSI-') : ''}
       <p class="note">Im Chart: lila Linie = der Indikator selbst, Hintergrund = sein Teil-Score (grün ab ${buyLv()[0]}, rot unter ${sellLv()[0]} – wie die erste Kauf- und Verkaufsstufe).
       Die gestrichelten Linien markieren die echten Hochs und Tiefs – so siehst du, ob er dort ausgeschlagen hat.</p>`;
   } else {
@@ -3927,7 +4023,8 @@ function recompute(T, ind){
     return g; };
   const sideBase = (g, i, cfg) => { const lage = g.Lage[i], markt = isNaN(g.Markt[i]) ? lage : g.Markt[i], wende = g.Wende[i];
     if (isNaN(lage)) return NaN;
-    const d = ((lage - 50) + cfg.wm * (markt - 50)) / (1 + cfg.wm) / 50, turn = isNaN(wende) ? 0 : (wende - 50) / 50;
+    const wz = cfg.wz || 0, zy = wz && !isNaN(g.Zyklus[i]) ? g.Zyklus[i] - 50 : 0;
+    const d = ((lage - 50) + cfg.wm * (markt - 50) + wz * zy) / (1 + cfg.wm + wz) / 50, turn = isNaN(wende) ? 0 : (wende - 50) / 50;
     return d * Math.min(1, Math.max(0.05, cfg.gb + (1 - cfg.gb) * turn * Math.sign(d))); };
   ['short', 'long'].forEach(md => {
     const sx = md === 'long' ? 'l' : '', key = 'z' + sx; if (!T[key]) return;
@@ -4018,6 +4115,7 @@ const LINKS = {
   'COT: Vermögensverwalter': 'https://www.cftc.gov/MarketReports/CommitmentsofTraders/index.htm',
   'Liquidations-Zonen': 'https://www.coinglass.com/pro/futures/LiquidationHeatMap',
   'OI-Veränderung': 'https://www.binance.com/en/futures/funding-history/perpetual/trading-data',
+  'Token-Angebot': 'https://www.coingecko.com/',
 };
 const linkOf = k => LINKS[k] || (k.startsWith('BTC ') || k === 'Zyklus 4 Jahre' ? tvUrl('BTC') : tvUrl());
 const activePanes = () => focus ? [focus.kind === 'ind' ? focus.name : 'Score-Teil ' + focus.name] : panes;
@@ -4230,7 +4328,7 @@ function draw(T, ind){
   // Zyklen nach vorne fortschreiben: alle Fenster bekommen leere Zukunfts-Zeitpunkte, damit sie gleich bleiben
   const cfs = cycFits().filter(f => cycOn(f.n));
   const futC = list.some(p => p.name === 'Zyklen' || (p.name || '').startsWith('Zyklus ')) && cfs.length ? Math.max(20, Math.min(200, Math.round(Math.max(...cfs.map(f => f.P)) * 86400 / SEC[ctf] * 0.5))) : 0;
-  const futN = Math.max(futC, showFC && hasZ ? fcH + 2 : 0);
+  const futN = Math.max(futC, showFC && hasZ ? fcH + 2 : 0, 60);   // immer etwas Platz für das Fadenkreuz in der Zukunft
   const timesX = T.c.map(k => k[0]); for (let q = 1; q <= futN; q++) timesX.push(T.c[n - 1][0] + q * SEC[ctf]);
   const fut = timesX.slice(n).map(t => ({time: t}));
   const prec = lastP >= 1000 ? 2 : lastP >= 1 ? 3 : lastP >= 0.01 ? 5 : 8;
@@ -4297,7 +4395,7 @@ function draw(T, ind){
         cycFits().forEach(f => { const ls = chart.addLineSeries({color: CYC_COL[f.n], lineWidth: 2, visible: cycOn(f.n),
             priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false, autoscaleInfoProvider: () => ({priceRange: {minValue: -1.05, maxValue: 1.05}})});
           ls.setData(timesX.map(t => ({time: t, value: wave(t, f)}))); });
-        vals = T.c.map(k => cycAvg(k[0]));
+        vals = timesX.map(t => cycAvg(t));
         series = chart.addLineSeries({color: '#a78bfa', lineWidth: 2.5, priceLineVisible: false, lastValueVisible: !!cyt.avg, visible: !!cyt.avg,
           autoscaleInfoProvider: () => ({priceRange: {minValue: -1.05, maxValue: 1.05}}), priceFormat: {type: 'custom', formatter: v => num(v), minMove: 0.0001}});
         series.setData(timesX.map(t => { const v = cycAvg(t); return v == null ? {time: t} : {time: t, value: v}; }));
@@ -4310,7 +4408,7 @@ function draw(T, ind){
     }
     charts.push({kind: p.kind, name: p.name, chart, series, vals, svals, i});
   });
-  G = {T, n, nf: n + futN, charts, pc: charts[0].chart, cs: charts[0].series};
+  G = {T, n, nf: n + futN, tx: timesX, charts, pc: charts[0].chart, cs: charts[0].series};
   if (!view) view = {bars: Math.min(n, big() ? 150 : 120) + (showFC ? fcH : 0), to: n - 1 + (showFC && hasZ ? fcH + 2 : futN ? Math.min(futN, 40) : 4)};
   bindTouch(); clampView(); applyView();
   // alle Preisachsen gleich breit, damit die Linien exakt übereinander liegen
@@ -4331,7 +4429,7 @@ function redraw(){ drawPiv(); drawM(); }
 function labels(i){
   if (!G) return;
   G.charts.forEach(c => { if (c.kind === 'price') return; const el = $('plab' + c.i); if (!el) return;
-    const v = c.vals ? c.vals[Math.max(0, Math.min(G.n - 1, i))] : null;
+    const v = c.vals ? (c.vals[Math.max(0, Math.min((G.nf || G.n) - 1, i))] ?? (i >= G.n ? null : c.vals[Math.max(0, Math.min(G.n - 1, i))])) : null;
     const sv = c.svals ? c.svals[Math.max(0, Math.min(G.n - 1, i))] : null;
     el.innerHTML = (c.kind === 'score' ? `${esc(SRCNAME())}${G.T._z0 && ssrc === 'T' ? ' · eigene Auswahl (' + excl.size + ' aus)' : ''}` : esc(c.name)) + ` <b>${c.kind === 'score' ? (v == null ? '–' : Math.round(v)) : num(v)}</b>`
       + (c.svals ? ` · Score <b style="color:${color(sv)}">${sv == null ? '–' : sv}</b>` : '')
@@ -4435,16 +4533,16 @@ function pointAt(e){
 }
 function vline(idx){
   const el = $('vln'); if (!el) return;
-  const x = idx == null || idx < 0 || idx >= G.n ? null : G.pc.timeScale().timeToCoordinate(G.T.c[idx][0]);
+  const x = idx == null || idx < 0 || idx >= (G.nf || G.n) ? null : G.pc.timeScale().timeToCoordinate(G.tx[idx]);
   if (x == null) { el.style.display = 'none'; return; }
   el.style.display = ''; el.style.left = ($('ch0').getBoundingClientRect().left - $('cwrap').getBoundingClientRect().left + x) + 'px';
 }
 function cross(idx, priceVal){
   vline(idx);
   G.charts.forEach(c => {
-    if (idx < 0 || idx >= G.n) { c.chart.clearCrosshairPosition(); return; }
-    const t = G.T.c[idx][0];
-    if (c.kind === 'price') c.chart.setCrosshairPosition(priceVal ?? G.T.c[idx][4], t, c.series);
+    if (idx < 0 || idx >= (G.nf || G.n)) { c.chart.clearCrosshairPosition(); return; }
+    const t = G.tx[idx], fut = idx >= G.n;      // auch in der Zukunft (rechts der letzten Kerze)
+    if (c.kind === 'price') c.chart.setCrosshairPosition(priceVal ?? (fut ? G.T.c[G.n - 1][4] : G.T.c[idx][4]), t, c.series);
     else if (c.vals && c.vals[idx] != null) c.chart.setCrosshairPosition(c.vals[idx], t, c.series);
     else c.chart.clearCrosshairPosition();
   });
@@ -4461,7 +4559,7 @@ function drawM(){
   const layer = $('ml'); if (!layer) return; layer.innerHTML = '';
   if (!G || !M) { if (G) vline(null); return; }
   const ts = G.pc.timeScale(), pos = q => ({x: ts.logicalToCoordinate(q.l), y: G.cs.priceToCoordinate(q.p)});
-  const B = M.b, inData = B.l >= 0 && B.l < G.n;
+  const B = M.b, inData = B.l >= 0 && B.l < (G.nf || G.n);
   if (inData) cross(B.l, B.p); else { G.charts.forEach(c => c.chart.clearCrosshairPosition()); vline(null); }
   const pb = pos(B), W = $('cwrap').clientWidth; let html = '', res = '';
   if (M.moved) {
