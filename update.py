@@ -43,7 +43,7 @@ STAT_HORIZON = 10
 INDEX_COINS = 20
 CALIB_MAX_AGE_DAYS = 7
 CALIB_COINS = 40
-CALIB_VERSION = 15
+CALIB_VERSION = 16
 EXTEND_RANK = 60       # für Coins bis zu diesem Rang wird ältere Historie bei Bitfinex gesucht
 OUT_DIR = "site"
 
@@ -53,7 +53,7 @@ TIMEFRAMES = [("1h", "1 Std"), ("4h", "4 Std"), ("1d", "1 T"), ("5d", "5 T"), ("
 TF_SEC = {"1h": 3600, "4h": 14400, "1d": 86400, "5d": 432000, "1w": 604800, "2w": 1209600,
           "1M": 2629800, "6M": 15778800, "1y": 31557600}
 HTF = {"1h": "4h", "4h": "1d", "1d": "1w", "5d": "2w", "1w": "1M", "2w": "1M"}
-NATIVE_LIMIT = {"1h": INTRADAY_KEEP, "4h": INTRADAY_KEEP}
+NATIVE_LIMIT = {"1h": 3000, "4h": 2500}   # ca. 4 bzw. 14 Monate Score-Verlauf
 FULL_HISTORY = {"1d", "1w", "1M"}
 
 # Gesamt-Score: Kombination mehrerer Zeitrahmen (je nur die zuletzt abgeschlossene Kerze)
@@ -70,6 +70,7 @@ GROUP_OF = {
     "Erholung vom Tief": "Wende", "Volumen-Klimax": "Wende", "Kerzen-Docht": "Wende",
     "Zyklus 20 Tage": "Wende", "Zyklus 60 Tage": "Wende", "CVD-Divergenz": "Wende",
     "Unterstützung/Widerstand": "Lage", "US-Zinsen 10J": "Markt", "Liquidations-Zonen": "Lage",
+    "Anchored VWAP": "Lage", "ADX (Trendstärke)": "Wende", "Volatilität (Squeeze)": "Wende", "OI-Veränderung": "Markt",
     "Top-Trader (Binance)": "Markt", "Top-Trader (Hyperliquid)": "Markt", "COT: Vermögensverwalter": "Markt",
     "Zyklus 1 Jahr": "Zyklus", "Zyklus 4 Jahre": "Zyklus", "Fed-Bilanz": "Zyklus", "Puell-Multiple": "Zyklus",
     "SOPR": "Zyklus", "Börsen-Nettozufluss": "Zyklus", "BTC Pi-Cycle-Boden": "Zyklus", "Wochen-RSI": "Zyklus",
@@ -79,8 +80,9 @@ GROUP_OF = {
     "Stablecoin-Menge": "Zyklus", "Hash Ribbons": "Zyklus", "MVRV Z-Score": "Zyklus",
     "BTC 200-Wochen-Ø": "Zyklus", "BTC Mayer-Multiple": "Zyklus", "BTC Pi-Cycle": "Zyklus", "Halving-Phase": "Zyklus",
 }
-BASE_WEIGHTS = {"Lage in 100-Kerzen-Spanne": 2.5, "Lage in 300-Kerzen-Spanne": 0.5, "Abstand EMA 50": 1.5,
-                "Abstand SMA 200": 1.5, "Bollinger %B": 1.0, "RSI (14)": 0.75, "Unterstützung/Widerstand": 1.0,
+BASE_WEIGHTS = {"Lage in 100-Kerzen-Spanne": 2.5, "Lage in 300-Kerzen-Spanne": 0.5, "Abstand EMA 50": 1.0,
+                "Abstand SMA 200": 1.0, "Anchored VWAP": 0.5, "ADX (Trendstärke)": 0.0, "Volatilität (Squeeze)": 0.0,
+                "OI-Veränderung": 1.0, "Bollinger %B": 1.0, "RSI (14)": 0.75, "Unterstützung/Widerstand": 1.0,
                 "Liquidations-Zonen": 0.75, "Top-Trader (Binance)": 1.0, "Top-Trader (Hyperliquid)": 1.0,
                 "COT: Vermögensverwalter": 0.75,
                 "Erholung vom Tief": 2.0, "Stoch-RSI Kreuzung": 1.0, "RSI-Schwung (3)": 1.0, "MACD dreht": 1.0,
@@ -99,8 +101,8 @@ MODES = {
               "grid": {"wm": [0.0, 0.5], "gb": [0.2, 0.4, 0.6], "kh": [0.0, 0.5, 1.0],
                        "km": [0.5], "share": [0.02, 0.04, 0.08], "a0": [0.45, 0.6, 0.75], "ts": [0.2, 0.5, 1.0]}},
     "long": {"label": "Langfristig", "pivN": 30,
-             "weights": dict(BASE_WEIGHTS, **{"Lage in 100-Kerzen-Spanne": 1.0, "Lage in 300-Kerzen-Spanne": 3.0,
-                                              "Abstand SMA 200": 3.0, "Abstand EMA 50": 1.0, "RSI-Schwung (3)": 0.5,
+             "weights": dict(BASE_WEIGHTS, **{"Lage in 100-Kerzen-Spanne": 1.0, "Lage in 300-Kerzen-Spanne": 2.0,
+                                              "Abstand SMA 200": 2.0, "Abstand EMA 50": 1.0, "RSI-Schwung (3)": 0.5,
                                               "Kerzen-Docht": 0.25, "Volumen-Klimax": 0.25,
                                               "Zyklus 20 Tage": 0.25, "Zyklus 60 Tage": 0.75, "Zyklus 1 Jahr": 1.5,
                                               "Fear & Greed": 1.5, "Bitcoin/Gold": 1.5}),
@@ -161,6 +163,14 @@ IND_INFO = {
                            "Abflüsse = Anleger lagern ein (Kauf).",
     "BTC Pi-Cycle-Boden": "150-Tage-EMA gegen den 471-Tage-Durchschnitt × 0,745. Fällt der EMA darunter, war das bisher nahe "
                           "an den großen Tiefs. Reines Kaufsignal, sonst neutral.",
+    "Anchored VWAP": "Volumengewichteter Durchschnittspreis seit dem letzten großen Tief bzw. Hoch. Kurs nahe dem VWAP ab Tief "
+                     "= Unterstützung (Kauf), nahe dem VWAP ab Hoch = Widerstand (Verkauf).",
+    "ADX (Trendstärke)": "Filter: misst die Stärke eines Trends. Über 30–50 werden Signale gegen den Trend (z. B. „überverkauft“ im "
+                         "Crash) bis zur Hälfte abgeschwächt. Kein eigener Anteil am Score.",
+    "Volatilität (Squeeze)": "Filter: Breite der Bollinger-Bänder im Vergleich zum letzten Jahr. In sehr ruhigen Phasen (unterste 10 %) "
+                             "liefern Oszillatoren viele Fehlsignale – der Score wird dann um 30 % gedämpft. Kein eigener Anteil.",
+    "OI-Veränderung": "Kurs- und Open-Interest-Veränderung zusammen: Kurs ↑ + OI ↑ (neue Longs) oder Kurs ↓ + OI ↓ (Ausverkauf) "
+                      "= stark/Kauf, Kurs ↑ + OI ↓ (nur Short-Eindeckung) oder Kurs ↓ + OI ↑ (neue Shorts) = schwach.",
     "Liquidations-Zonen": "Geschätzte Zonen, in denen gehebelte Positionen liquidiert würden (aus Einstiegen mit viel "
                           "Volumen bzw. steigendem Open Interest und typischen Hebeln). Mehr Liquidationen über dem Kurs = Sog nach oben.",
     "Top-Trader (Binance)": "Long/Short-Verhältnis der Top-Trader auf Binance im Vergleich zu allen Konten: Top-Trader "
@@ -180,7 +190,8 @@ IND_INFO = {
 IND_LEAD = {
     "US-Geldmenge M2": 75, "Fed-Bilanz": 60, "Stablecoin-Menge": 21, "US-Zinsen 10J": 20, "Dollar-Index (DXY)": 20,
     "Börsen-Nettozufluss": 5, "Funding-Rate": 3, "Liquidations-Zonen": 2, "Top-Trader (Binance)": 3,
-    "Top-Trader (Hyperliquid)": 3, "COT: Vermögensverwalter": 10, "CVD-Divergenz": 2, "RSI-Divergenz": 3, "Kreuz naht": 3,
+    "Top-Trader (Hyperliquid)": 3, "COT: Vermögensverwalter": 10, "OI-Veränderung": 1, "Anchored VWAP": 0,
+    "ADX (Trendstärke)": -3, "Volatilität (Squeeze)": 0, "CVD-Divergenz": 2, "RSI-Divergenz": 3, "Kreuz naht": 3,
     "Zyklus 4 Jahre": 120, "Zyklus 1 Jahr": 30, "Zyklus 60 Tage": 7, "Zyklus 20 Tage": 2, "Halving-Phase": 90,
     "Hash Ribbons": 0, "Puell-Multiple": 0, "SOPR": 0, "MVRV Z-Score": 0, "BTC Pi-Cycle": 0, "BTC Pi-Cycle-Boden": 0,
     "Fear & Greed": 0, "RSI (14)": 0, "Bollinger %B": 0, "Unterstützung/Widerstand": 0, "Volumen-Klimax": 0,
@@ -199,6 +210,7 @@ IND_SRC = {
     "BTC Pi-Cycle-Boden": "BTC-Kurs", "Halving-Phase": "Halving-Termine", "Zyklus 4 Jahre": "BTC-Kurs",
     "Liquidations-Zonen": "Kurs, Volumen, Binance-OI (Schätzung)", "Top-Trader (Binance)": "Binance Futures (Archiv)",
     "Top-Trader (Hyperliquid)": "Hyperliquid-Bestenliste", "COT: Vermögensverwalter": "CFTC (COT-Bericht)",
+    "OI-Veränderung": "Binance Futures (Archiv)",
 }
 
 STABLE_SYMBOLS = {
@@ -335,9 +347,20 @@ def binance(base):
                     break
                 start = int(data[-1][0]) + 1
                 time.sleep(0.1)
-        else:
-            rows = http_get(f"{base}/api/v3/klines",
-                            {"symbol": f"{sym}USDT", "interval": tf, "limit": NATIVE_LIMIT[tf]})
+        else:                    # die letzten NATIVE_LIMIT Kerzen, seitenweise rückwärts
+            rows, end = [], None
+            while len(rows) < NATIVE_LIMIT[tf]:
+                p = {"symbol": f"{sym}USDT", "interval": tf, "limit": min(1000, NATIVE_LIMIT[tf] - len(rows))}
+                if end:
+                    p["endTime"] = end
+                data = http_get(f"{base}/api/v3/klines", p)
+                if not data:
+                    break
+                rows = data + rows
+                if len(data) < p["limit"]:
+                    break
+                end = int(data[0][0]) - 1
+                time.sleep(0.05)
         df = to_df([(int(k[0]) // 1000, k[1], k[2], k[3], k[4], k[5]) for k in rows])
         tb = {int(k[0]) // 1000: float(k[9]) for k in rows if len(k) > 9}
         if tb:
@@ -401,16 +424,18 @@ def aggregate(df, how):
 
 
 def bitstamp_daily(pair="btcusd"):
-    rows, start = [], 1313000000          # Bitstamp-Daten beginnen im August 2011
-    for _ in range(12):
-        d = http_get(f"https://www.bitstamp.net/api/v2/ohlc/{pair}/", {"step": 86400, "limit": 1000, "start": start})
+    # In festen Fenstern (Start UND Ende) laden – mit nur „start“ liefert Bitstamp teils einen falschen Zeitraum,
+    # was 2014 eine Lücke bis 2017 (scheinbarer Sprung von 400 auf 4.000 $) verursacht hat.
+    rows, start, now = [], 1313000000, int(time.time())
+    while start < now:
+        end = start + 900 * 86400
+        d = http_get(f"https://www.bitstamp.net/api/v2/ohlc/{pair}/", {"step": 86400, "limit": 1000, "start": start, "end": end})
         o = (d.get("data") or {}).get("ohlc") or []
-        if not o:
-            break
-        rows += [(int(x["timestamp"]), x["open"], x["high"], x["low"], x["close"], x["volume"]) for x in o]
-        if len(o) < 1000:
-            break
-        start = int(o[-1]["timestamp"]) + 86400
+        ok = [x for x in o if start - 86400 <= int(x["timestamp"]) <= end + 86400]
+        if len(ok) < len(o):
+            log(f"  Bitstamp: {len(o) - len(ok)} Kerzen außerhalb des angefragten Zeitraums verworfen")
+        rows += [(int(x["timestamp"]), x["open"], x["high"], x["low"], x["close"], x["volume"]) for x in ok]
+        start = end + 86400
         time.sleep(0.3)
     return to_df(rows) if rows else None
 
@@ -450,10 +475,45 @@ def splice(base, older, need_overlap=True):
             return base, 0
     elif need_overlap:
         return base, 0
-    old = older[older["t"] < first]
+    old = older[older["t"] < first].drop_duplicates("t").sort_values("t").reset_index(drop=True)
+    if old.empty:
+        return base, 0
+    old = check_older(old, base)
     if old.empty:
         return base, 0
     return pd.concat([old, base], ignore_index=True), len(old)
+
+
+def check_older(old, base, max_gap=4, max_jump=2.5):
+    """Datenprüfung für angehängte ältere Kerzen: Lücken über `max_gap` Tagen oder Sprünge um mehr als das
+    `max_jump`-Fache von einer Kerze zur nächsten (auch am Übergang zu den neueren Daten) gelten als Fehler –
+    alles vor der letzten Fehlerstelle wird verworfen."""
+    t = np.r_[old["t"].values, int(base["t"].iloc[0])]
+    c = np.r_[old["c"].values.astype(float), float(base["o"].iloc[0])]
+    gap = np.diff(t) > max_gap * 86400
+    with np.errstate(divide="ignore", invalid="ignore"):
+        jump = np.abs(np.diff(np.log(c))) > np.log(max_jump)
+    bad = np.where(gap | jump)[0]
+    if len(bad):
+        k = int(bad[-1])
+        when = datetime.fromtimestamp(int(t[k]), timezone.utc).strftime("%d.%m.%Y")
+        log(f"  Datenprüfung: {'Lücke' if gap[k] else 'Sprung'} am {when} – {k + 1} ältere Kerzen davor verworfen")
+        return old.iloc[k + 1:].reset_index(drop=True)
+    return old
+
+
+def check_jumps(sym, frames):
+    """Warnung ins Protokoll, wenn eine Kerze unplausibel weit von der vorigen entfernt ist."""
+    for tf, df in frames.items():
+        c = df["c"].values.astype(float)
+        if len(c) < 3:
+            continue
+        with np.errstate(divide="ignore", invalid="ignore"):
+            r = np.abs(np.diff(np.log(c)))
+        lim = np.log(3.0 if tf in ("1h", "4h", "1d") else 5.0)
+        for k in np.where(r > lim)[0][:3]:
+            when = datetime.fromtimestamp(int(df["t"].iloc[k + 1]), timezone.utc).strftime("%d.%m.%Y")
+            log(f"  Datenprüfung {sym} {tf}: Sprung ×{np.exp(r[k]):.1f} am {when}")
 
 
 def regroup(daily, how):
@@ -1077,6 +1137,20 @@ def side_base(lage, markt, wende, cfg):
     return d * gate
 
 
+def apply_filters(base, C):
+    """ADX: Signale gegen einen starken Trend (Kauf im starken Abwärtstrend, Verkauf im starken Aufwärtstrend) bis zur
+    Hälfte abschwächen. Squeeze: in den ruhigsten 10 % der Phasen (enge Bollinger-Bänder) den Score um 30 % dämpfen."""
+    adx, dd, bwp = C.get("adx"), C.get("didir"), C.get("bwp")
+    with np.errstate(invalid="ignore"):
+        if adx is not None:
+            g = 1 - 0.5 * np.clip((np.nan_to_num(adx) - 30) / 20, 0, 1)
+            opp = (np.sign(base) * dd) < 0
+            base = np.where(opp, base * g, base)
+        if bwp is not None:
+            base = np.where(np.nan_to_num(bwp, nan=1.0) < 0.1, base * 0.7, base)
+    return base
+
+
 def combine(C, cfg, htf_base=None, mkt_base=None):
     """Score-Formel. Gibt (Basis ohne Filter, Rohwert) zurück, beide etwa -1..1.
     Kauf-Seite und Verkaufs-Seite werden mit eigenen Gewichten gerechnet. Verkäufe zählen erst voll, wenn der Trend
@@ -1089,6 +1163,7 @@ def combine(C, cfg, htf_base=None, mkt_base=None):
             bs = bs * np.where(np.nan_to_num(tr) > 0, cfg.get("ts", 1.0), 1.0)
         base = np.nan_to_num(bb) + np.nan_to_num(bs)
         base[np.isnan(bb) & np.isnan(bs)] = np.nan
+        base = apply_filters(base, C)
         f = np.ones(len(base))
         for kk, b in ((cfg["kh"], htf_base), (cfg["km"], mkt_base)):
             if b is not None and kk > 0:
@@ -1376,6 +1451,7 @@ def save_json(path, obj):
 METRIC_START = "2021-12-01"       # ab hier gibt es das Binance-Futures-Kennzahlen-Archiv
 METRIC_BUDGET = {"BTC": 60}       # Tages-Dateien je Lauf (BTC zuerst voll), andere Coins je 25
 METRIC_COINS = 12
+FILTERS = {"ADX (Trendstärke)", "Volatilität (Squeeze)"}   # nur Filter, kein eigener Anteil am Score
 MIN_HIST_DAYS = 180               # so viel Historie braucht ein neuer Indikator, bevor er im Score zählt
 YOUNG_DAYS = {}
 
@@ -1515,6 +1591,34 @@ def metric_scores(met, hl_net, sym):
                                                "Top-Trader überwiegend short" if x < -0.3 else "gemischt",
                                                lambda x: f"{x:+.2f}", v.values)
     return out
+
+
+def anchored_vwap(h, l, c, v, n=10):
+    """VWAP ab dem letzten bestätigten großen Tief bzw. Hoch (Wendepunkt mit n Kerzen links/rechts, erst n Kerzen
+    später bekannt). Gibt (VWAP ab Tief, VWAP ab Hoch) je Kerze zurück."""
+    N = len(c)
+    tp = (h + l + c) / 3
+    vv = np.nan_to_num(v.astype(float))
+    pv = tp * vv
+    w = 2 * n + 1
+    hs, ls = pd.Series(h), pd.Series(l)
+    ph = (hs == hs.rolling(w, center=True).max()).values
+    pl = (ls == ls.rolling(w, center=True).min()).values
+    cpv, cv = np.r_[0, np.cumsum(pv)], np.r_[0, np.cumsum(vv)]
+    out_l, out_h = np.full(N, np.nan), np.full(N, np.nan)
+    al = ah = None
+    for i in range(N):
+        k = i - n
+        if k >= n:
+            if pl[k] and (al is None or True):
+                al = k
+            if ph[k]:
+                ah = k
+        for a, out in ((al, out_l), (ah, out_h)):
+            if a is not None:
+                vol = cv[i + 1] - cv[a]
+                out[i] = (cpv[i + 1] - cpv[a]) / vol if vol > 0 else tp[i]
+    return out_l, out_h
 
 
 def liquidation_zones(h, l, c, v, oi=None, W=100, last=1000):
@@ -1711,10 +1815,47 @@ def components(df, macro, dom=None, oi=None, liq=False):
                                lambda x: "steigt (Geld fließt zu BTC)" if x > 0.5 else "fällt (gut für Altcoins)"
                                if x < -0.5 else "stabil")
 
+    # Filter: ADX (Trendstärke) und Bollinger-Bandbreite (Squeeze)
+    up_m, dn_m = h.diff(), -l.diff()
+    pdm = pd.Series(np.where((up_m > dn_m) & (up_m > 0), up_m, 0.0))
+    mdm = pd.Series(np.where((dn_m > up_m) & (dn_m > 0), dn_m, 0.0))
+    tr_ = pd.concat([h - l, (h - c.shift()).abs(), (l - c.shift()).abs()], axis=1).max(axis=1)
+    atr14 = rma(tr_, 14)
+    pdi, mdi = 100 * rma(pdm, 14) / atr14, 100 * rma(mdm, 14) / atr14
+    adx = rma((100 * (pdi - mdi).abs() / (pdi + mdi).replace(0, np.nan)).fillna(0), 14)
+    didir = np.sign((pdi - mdi).fillna(0)).values
+    bw = (4 * bb_std / sma(c, 20)).replace([np.inf, -np.inf], np.nan)
+    bwp = bw.rolling(250, min_periods=60).rank(pct=True)
+    ind["ADX (Trendstärke)"] = (pd.Series(np.full(len(c), 50.0)), adx, lambda x: f"{x:.0f}",
+                                lambda x: "sehr starker Trend – Gegen-Signale stark gedämpft" if x > 45 else
+                                "starker Trend – Gegen-Signale gedämpft" if x > 30 else "kein starker Trend")
+    ind["Volatilität (Squeeze)"] = (pd.Series(np.full(len(c), 50.0)), bwp * 100, lambda x: f"{x:.0f} %",
+                                    lambda x: "Squeeze – Score gedämpft" if x < 10 else "ruhig" if x < 25 else "normal")
+    vwl, vwh = anchored_vwap(h.values.astype(float), l.values.astype(float), c.values.astype(float), v.values.astype(float))
+    with np.errstate(invalid="ignore", divide="ignore"):
+        lo_, hi_ = np.fmin(vwl, vwh), np.fmax(vwl, vwh)
+        vpos = np.where(hi_ - lo_ > 1e-12, (c.values - lo_) / np.where(hi_ - lo_ > 1e-12, hi_ - lo_, 1), 0.5)
+        vpos = np.where(np.isnan(vwl) | np.isnan(vwh), np.nan, vpos)
+    ind["Anchored VWAP"] = (lin(pd.Series(vpos), 0, 1), pd.Series(vpos), lambda x: f"{x * 100:.0f} %",
+                            lambda x: "am VWAP ab Tief (Unterstützung)" if x < 0.2 else "am VWAP ab Hoch (Widerstand)" if x > 0.8
+                            else "dazwischen")
+    ov["Anchored VWAP"] = {"VWAP ab Tief": vwl, "VWAP ab Hoch": vwh}
+    if oi is not None and np.isfinite(oi).sum() > 100:
+        k = max(3, int(round(86400 / max(1, np.median(np.diff(df["t"].values))))))
+        ois = pd.Series(oi)
+        dP = np.log(c / c.shift(k))
+        dO = np.log(ois / ois.shift(k))
+        zP = dP / dP.rolling(250, min_periods=50).std()
+        zO = dO / dO.rolling(250, min_periods=50).std()
+        q = np.tanh(zP / 1.5) * np.tanh(zO / 1.5)
+        ind["OI-Veränderung"] = (50 + 40 * q, q, lambda x: f"{x:+.2f}",
+                                 lambda x: "Kurs und OI im Gleichschritt (stark)" if x > 0.2 else
+                                 "Kurs und OI gegenläufig (schwach)" if x < -0.2 else "unauffällig")
     subs = pd.DataFrame({name: np.asarray(v[0], dtype=float) for name, v in ind.items()})
     trend = ((c - ema(c, 20)) / atr).values        # über/unter dem 20er-EMA (für die Verkaufs-Bestätigung)
     return {"subs": subs, "ind": ind, "ct": ct, "t": df["t"].values, "c": df["c"].values,
-            "h": df["h"].values, "l": df["l"].values, "trend": trend, "ov": ov}
+            "h": df["h"].values, "l": df["l"].values, "trend": trend, "ov": ov,
+            "adx": adx.values, "didir": didir, "bwp": bwp.values}
 
 
 # ----------------------------------------------------------------- Gesamtmarkt-Index
@@ -1880,6 +2021,8 @@ def run(coins_loader=load_coins, macro_loader=load_macro, html=None):
         if not sym or sym in seen:
             continue
         src, frames = load_all(sym, meta.get("rank") or 9999)
+        if frames:
+            check_jumps(sym, frames)
         if not frames:
             log(f"  {sym}: keine Kerzen – übersprungen")
             continue
@@ -1916,6 +2059,7 @@ def run(coins_loader=load_coins, macro_loader=load_macro, html=None):
     young = {}
     btc_m = metrics.get("BTC")
     young["Top-Trader (Binance)"] = (len(btc_m["t"]) / 24) if btc_m else 0
+    young["OI-Veränderung"] = young["Top-Trader (Binance)"]
     young["Top-Trader (Hyperliquid)"] = (len(hl["h"]["t"]) / 24) if hl else 0
     YOUNG_DAYS.clear()
     YOUNG_DAYS.update({k: round(v) for k, v in young.items() if v < MIN_HIST_DAYS})
@@ -1960,7 +2104,7 @@ def run(coins_loader=load_coins, macro_loader=load_macro, html=None):
             if meta["sym"] != "BTC" and btc is not None and tf in btc:
                 dom = dominance_z(btc[tf], alt_df.get(tf), df["t"].values)
             oi = None
-            if mt_own and tf in ("4h", "1d"):
+            if mt_own and tf in ("1h", "4h", "1d"):
                 oi = align(close_times(df["t"].values), np.array(mt_own["t"], dtype="int64") + 3600, np.array(mt_own["oi"], float))
             cc[tf] = components(df, own, dom, oi, liq=tf in ("1h", "4h", "1d"))
         comps.append(cc)
@@ -2068,17 +2212,19 @@ def run(coins_loader=load_coins, macro_loader=load_macro, html=None):
     for mode in MODES:
         OVERALL_K[mode] = 1.0
         base_tf = max(OVERALL[mode], key=OVERALL[mode].get)
-        ratios = []
+        dev = []
         for p in prepared[:40]:
             sc = p[7][mode]
             if base_tf not in sc:
                 continue
             ct, comp = sc[base_tf]
             ov = overall_at(ct, mode, sc)
-            ok = ~np.isnan(comp) & ~np.isnan(ov)
-            if ok.sum() > 100 and np.std(ov[ok]) > 0:
-                ratios.append(np.std(comp[ok]) / np.std(ov[ok]))
-        OVERALL_K[mode] = float(np.clip(np.median(ratios), 1.0, 2.5)) if ratios else 1.0
+            dev.append(np.abs(ov[~np.isnan(ov)] - 50))
+        # Beide Modi gleich weit spreizen: die stärksten 10 % der Ausschläge sollen jenseits von 20 bzw. 80 liegen.
+        # So sind Kurz- und Langfrist-Score vergleichbar; die Reihenfolge (große Wendepunkte am extremsten) bleibt.
+        dv = np.concatenate(dev) if dev else np.array([])
+        q = float(np.percentile(dv, 90)) if len(dv) > 200 else 0
+        OVERALL_K[mode] = float(np.clip(30 / q, 1.0, 4.0)) if q > 0 else 1.0
         log(f"Gesamt-Score {mode}: Spreizung {OVERALL_K[mode]:.2f}")
 
     for meta, src, frames, cc, gm, per_tf, extras, scores in prepared:
@@ -2110,7 +2256,8 @@ def run(coins_loader=load_coins, macro_loader=load_macro, html=None):
                              ("Score-Teil Zyklus", "zyklus")):
                     pane[g] = [r3(x) for x in gm["short"][tf][k]]
                 # Für die Neuberechnung im Browser (abgewählte Indikatoren): übergeordneter Zeitrahmen, Gesamtmarkt, Trend
-                xx = {"tr": [r3(x) for x in C["trend"]]}
+                xx = {"tr": [r3(x) for x in C["trend"]], "adx": [r3(x) for x in C["adx"]],
+                      "dd": [int(x) for x in C["didir"]], "bwp": [r3(x) for x in C["bwp"]]}
                 for mode, sx in (("short", ""), ("long", "l")):
                     pm = per_tf.get(tf, {}).get(mode)
                     if pm is not None:
@@ -2163,7 +2310,7 @@ def run(coins_loader=load_coins, macro_loader=load_macro, html=None):
                "modes": {m: {"label": M["label"], "pivN": M["pivN"], "wb": WM[m]["b"], "ws": WM[m]["s"],
                              "w": {k: round((WM[m]["b"].get(k, 1.0) + WM[m]["s"].get(k, 1.0)) / 2, 3)
                                    for k in set(WM[m]["b"]) | set(WM[m]["s"])}} for m, M in MODES.items()},
-               "lead": IND_LEAD, "srcs": IND_SRC, "young": YOUNG_DAYS, "minHist": MIN_HIST_DAYS,
+               "lead": IND_LEAD, "srcs": IND_SRC, "young": YOUNG_DAYS, "minHist": MIN_HIST_DAYS, "filters": sorted(FILTERS),
                "basew": {m: M["weights"] for m, M in MODES.items()},
                "cal": calib, "mkt": mk, "overall": OVERALL, "overall_k": OVERALL_K,
                "btcc": btc_cycle_points(btc.get("1d") if btc else None), "fx": fx, "coins": listing}
@@ -2458,6 +2605,11 @@ b.lv{color:#22d3ee}b.lz{color:#94a3b8}b.lh{color:#fb923c}
 .ph .plab{flex:1 1 0}
 .ph .pnote{order:9;flex-basis:100%;padding:0 0 3px}
 .pnote0{font-size:10.5px;color:#6b7280}
+.trkey{font-size:12.5px;color:var(--mut);margin:6px 0 8px;display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.trkey b{color:var(--txt)}
+.sseg button{font-size:12px;padding:5px 9px}
+.zlb{display:flex;gap:4px;margin-left:auto;flex:0 0 auto}
+.zlc{min-height:28px}
 </style>
 </head>
 <body>
@@ -2501,6 +2653,8 @@ b.lv{color:#22d3ee}b.lz{color:#94a3b8}b.lh{color:#fb923c}
   <div class="box"><h3><div class="seg mseg"><button data-m="short">Kurz</button><button data-m="long">Lang</button></div>
     <span style="display:flex;gap:6px"><button class="addb" id="addp">+ Indikator</button><button class="chip sm" id="now">Jetzt ⇥</button></span></h3>
     <div class="opts" id="opts">
+      <span class="lbl">Pfeile &amp; Simulation:</span><div class="seg sseg" id="sseg"><button data-s="K">Kurz</button><button data-s="L">Lang</button><button data-s="T">Zeitrahmen</button></div>
+      <button class="chip sm" id="tgBZ" style="--c:#4ade80">Kaufzone</button>
       <button class="chip sm" id="tgSim" style="--c:#e879f9">Simulation</button>
       <button class="chip sm" id="tgPiv">Hochs/Tiefs</button>
       <span class="thr" id="thrw"><input type="range" id="thr" min="3" max="80" step="1"><b id="thrv"></b></span>
@@ -2517,25 +2671,26 @@ b.lv{color:#22d3ee}b.lz{color:#94a3b8}b.lh{color:#fb923c}
     <p class="note">Das Score-Fenster zeigt immer den Gesamt-Score des gewählten Modus. Jeder Zeitrahmen hat zusätzlich einen eigenen Score – mit dem Schalter legst du seine Kurve ins Score-Fenster.</p></details></div>
   <div class="sec" id="ibox" style="display:none"><div id="ibody"></div></div>
   <div class="sec" id="trbox"><details data-k="tr" open><summary>Signale &amp; Tranchen</summary>
+    <div class="trkey" id="trkey"></div>
     <div class="trg">
       <div class="trc"><b class="up">▲ Kauf</b>
         <label>Anzahl Tranchen<input type="number" id="bN" min="1" max="20" step="1"></label>
-        <label>Erste Stufe: Score ≥<input type="number" id="bStart" min="50" max="100" step="0.5"></label>
+        <label>Kaufsignal ab Score<input type="number" id="bStart" min="50" max="100" step="0.5"></label>
         <label>Abstand je Tranche<input type="number" id="bStep" min="0" max="20" step="0.5"></label>
-        <label>Neue Runde, wenn Score ≤<input type="number" id="bRe" min="0" max="99" step="1"></label>
+        <label>Neues Kaufsignal erst, wenn Score unter<input type="number" id="bRe" min="0" max="99" step="1"></label>
         <label>Volumen je Tranche<span class="r2"><input type="number" id="bSize" min="0" step="1"><select id="bMode"><option value="pct">% vom Startkapital</option><option value="abs">Betrag</option></select></span></label>
       </div>
       <div class="trc"><b class="dn">▼ Verkauf</b>
         <label>Anzahl Tranchen<input type="number" id="sN" min="1" max="20" step="1"></label>
-        <label>Erste Stufe: Score ≤<input type="number" id="sStart" min="0" max="50" step="0.5"></label>
+        <label>Verkaufssignal ab Score unter<input type="number" id="sStart" min="0" max="50" step="0.5"></label>
         <label>Abstand je Tranche<input type="number" id="sStep" min="0" max="20" step="0.5"></label>
-        <label>Neue Runde, wenn Score ≥<input type="number" id="sRe" min="1" max="100" step="1"></label>
+        <label>Neues Verkaufssignal erst, wenn Score über<input type="number" id="sRe" min="1" max="100" step="1"></label>
         <label>Volumen je Tranche<span class="r2"><input type="number" id="sSize" min="0" step="1"><select id="sMode"><option value="pct">% der Position</option><option value="abs">Betrag</option></select></span></label>
-        <label>Nachlauf-Stopp % (0 = aus)<input type="number" id="sTrail" min="0" max="60" step="0.5"></label>
+        <label>Verkauf verzögern bis … % unter Hoch (0 = sofort verkaufen)<input type="number" id="sTrail" min="0" max="60" step="0.5"></label>
         <label class="chk"><input type="checkbox" id="sAll"> letzte Tranche verkauft alles</label>
       </div>
     </div>
-    <div class="trg3">Signal an der Wende: Score dreht um mindestens <input type="number" id="tTurn" min="0" max="20" step="0.5"> Punkte zurück <span class="mut">(0 = schon beim Erreichen der Stufe)</span></div>
+    <div class="trg3">Signal an der Wende: Score dreht um mindestens <input type="number" id="tTurn" min="0" max="20" step="0.5"> Punkte zurück <span class="mut">(0 = schon beim Erreichen der Stufe). Wende und Verkaufs-Verzögerung verzögern beide – meist reicht eines.</span></div>
     <p class="note" id="trnote" style="margin:8px 0 0"></p>
   </details></div>
   <div class="sec" id="simbox"><details data-k="sim" open><summary>Simulation (Backtest) mit diesen Signalen</summary>
@@ -2564,7 +2719,7 @@ b.lv{color:#22d3ee}b.lz{color:#94a3b8}b.lh{color:#fb923c}
     <div class="exbar" id="exbar"></div>
     <div class="tw"><table id="all"></table></div><p class="note" style="margin:6px 0 0" id="allnote"></p></details></div>
   <div class="sec exp" id="expbox"><details data-k="exp"><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-  <p class="note" id="dnote">▲ K = Kauf, ▼ V = Verkauf (mit Nummer der Tranche) laut „Signale &amp; Tranchen“. Lila Linie im Kurs-Chart = Wert der Simulation, umgerechnet auf den Kurs am Startdatum. Tippe in der Indikator-Liste auf einen Indikator oder eine Gruppe für Chart und Erklärung.
+  <p class="note" id="dnote">▲ K = Kauf, ▼ V = Verkauf (mit Nummer der Tranche) laut „Signale &amp; Tranchen“. Lila Linie im Kurs-Chart = Wert der Simulation, umgerechnet auf den Kurs am Startdatum. Grüne gestrichelte Linien = Kaufzone: geschätzter Preisbereich des Tiefs, sobald sich der Score der Kaufstufe nähert (nur aus früheren Fällen berechnet). Tippe in der Indikator-Liste auf einen Indikator oder eine Gruppe für Chart und Erklärung.
   Der Score nutzt nur Daten bis zur jeweiligen Kerze. Senkrechte gestrichelte Linien = echte Hochs (rot) und Tiefs (grün),
   die erst im Nachhinein feststehen. Datenquelle: <span id="src"></span>. Keine Anlageberatung.</p>
   </div>
@@ -2590,7 +2745,13 @@ let mode = store('mode') === 'long' ? 'long' : 'short';
 let ccy = store('ccy') === 'EUR' ? 'EUR' : 'USD';
 const TRDEF = {bN: 1, bStart: 80, bStep: 5, bRe: 50, bSize: 100, bMode: 'pct',
                sN: 3, sStart: 30, sStep: 10, sRe: 50, sSize: 33.3, sMode: 'pct', sAll: true, sTrail: 0, tTurn: 3};
-let TR = Object.assign({}, TRDEF); try { Object.assign(TR, JSON.parse(store('tr2') || '{}')); } catch (e) {}
+// Einstellungen getrennt je Signalquelle (Kurz-Gesamt, Lang-Gesamt, Zeitrahmen-Score je Modus) und je Zeitrahmen
+let ssrc = ['K', 'L', 'T'].includes(store('ssrc')) ? store('ssrc') : (store('mode') === 'long' ? 'L' : 'K');
+const TRBASE = Object.assign({}, TRDEF); try { Object.assign(TRBASE, JSON.parse(store('tr2') || '{}')); } catch (e) {}
+let TRALL = {}; try { TRALL = JSON.parse(store('tr3') || '{}') || {}; } catch (e) {}
+const trKey = () => ssrc === 'T' ? `T|${mode}|${ctf}` : `${ssrc}|${ctf}`;
+let TR = Object.assign({}, TRBASE), trCur = null;
+const SRCNAME = () => ssrc === 'K' ? 'Kurzfrist-Gesamt-Score' : ssrc === 'L' ? 'Langfrist-Gesamt-Score' : `Score ${TFL[ctf] || ctf} · ${D.modes[mode].label}`;
 const buyLv = () => { const out = []; for (let k = 0; k < TR.bN; k++) { const v = TR.bStart + k * TR.bStep; if (v <= 100 && !out.includes(v)) out.push(v); } return out; };
 const sellLv = () => { const out = []; for (let k = 0; k < TR.sN; k++) { const v = TR.sStart - k * TR.sStep; if (v >= 0 && !out.includes(v)) out.push(v); } return out; };
 let nB = 1, nS = 1;   // tatsächliche Anzahl Stufen (nach Grenzen)
@@ -2672,24 +2833,40 @@ function trSync(){
   const f = v => String(+(+v).toFixed(2)).replace('.', ',');
   $('trnote').innerHTML = `Kauf-Stufen: ${buyLv().map(v => '≥ ' + f(v)).join(' · ')} – je ${TR.bMode === 'pct' ? f(TR.bSize) + ' % vom Startkapital' : money(TR.bSize)}.
     Verkauf-Stufen: ${sellLv().map(v => '≤ ' + f(v)).join(' · ')} – je ${TR.sMode === 'pct' ? f(TR.sSize) + ' % der Position' : money(TR.sSize)}${TR.sAll ? ', letzte Stufe verkauft alles' : ''}.
-    ${TR.sTrail > 0 ? `Nachlauf-Stopp ${f(TR.sTrail)} %: Ein Verkaufssignal wird erst ausgeführt, wenn der Kurs danach ${f(TR.sTrail)} % unter sein höchstes Niveau seit dem Signal fällt – Gewinne laufen weiter.` : 'Verkauf sofort beim Signal (Nachlauf-Stopp aus).'}
+    ${TR.sTrail > 0 ? `Verkauf verzögert: Nach einem Verkaufssignal wird erst verkauft, wenn der Kurs ${f(TR.sTrail)} % unter sein höchstes Niveau seit dem Signal fällt – Gewinne laufen weiter.` : 'Verkauf sofort beim Signal.'}
     ${+TR.tTurn > 0 ? `Signale kommen an der Wende: Der Score muss die Stufe erreicht haben und danach um ${f(TR.tTurn)} Punkte von seinem Hoch (Kauf) bzw. Tief (Verkauf) zurückdrehen.` : 'Signale kommen sofort beim Erreichen der Stufe.'}
     Die Farbe der Score-Kurve folgt den ersten Stufen: grün ab ${f(buyLv()[0])}, rot unter ${f(sellLv()[0])}.
-    Jede Stufe löst einmal pro Runde aus; sie ist wieder scharf, sobald der Score die Grenze für eine neue Runde erreicht.
+    Jede Stufe löst einmal aus und ist erst wieder scharf, wenn der Score unter bzw. über die Grenze für ein neues Signal kommt.
     Für häufigeres Nachkaufen die Grenze näher an die Stufen setzen (z. B. 70 statt 50).`;
 }
-['bN', 'bStart', 'bStep', 'bRe', 'bSize', 'bMode', 'sN', 'sStart', 'sStep', 'sRe', 'sSize', 'sMode', 'sAll', 'sTrail', 'tTurn'].forEach(id => {
-  const el = $(id); if (el.type === 'checkbox') el.checked = !!TR[id]; else el.value = TR[id];
+const TRIDS = ['bN', 'bStart', 'bStep', 'bRe', 'bSize', 'bMode', 'sN', 'sStart', 'sStep', 'sRe', 'sSize', 'sMode', 'sAll', 'sTrail', 'tTurn'];
+function trForm(){ TRIDS.forEach(id => { const el = $(id); if (el.type === 'checkbox') el.checked = !!TR[id]; else el.value = TR[id]; }); }
+function ensureTR(){
+  const k = trKey(); if (k === trCur) return;
+  trCur = k; TR = Object.assign({}, TRBASE, TRALL[k] || {}); trForm(); trSync();
+  $('trkey').innerHTML = `Einstellungen für <b>${esc(SRCNAME())}</b>${ssrc !== 'T' ? ' · ' + (TFL[ctf] || ctf) : ''}
+    <button class="chip sm" id="trAll">auf alle Zeitrahmen übertragen</button>`;
+}
+TRIDS.forEach(id => {
+  const el = $(id);
   el.addEventListener('change', () => {
     TR[id] = el.type === 'checkbox' ? el.checked : el.tagName === 'SELECT' ? el.value : (+el.value || 0);
     if (id === 'bN' || id === 'sN') TR[id] = Math.max(1, Math.min(20, Math.round(TR[id])));
-    store('tr2', JSON.stringify(TR)); trSync(); explain(); if (cur && cur.data) show(true); });
+    TRALL[trCur || trKey()] = Object.assign({}, TR); store('tr3', JSON.stringify(TRALL)); trSync(); explain(); if (cur && cur.data) show(true); });
 });
-trSync();
+$('trkey').addEventListener('click', e => { if (e.target.id !== 'trAll') return;
+  const pre = ssrc === 'T' ? `T|${mode}|` : `${ssrc}|`;
+  D.tfs.forEach(([t]) => { TRALL[pre + t] = Object.assign({}, TR); }); store('tr3', JSON.stringify(TRALL));
+  e.target.textContent = '✓ übertragen'; });
+function setSsrc(v){ ssrc = v; store('ssrc', v); document.querySelectorAll('#sseg button').forEach(b => b.classList.toggle('on', b.dataset.s === v)); if (cur && cur.data) show(true); }
+$('sseg').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setSsrc(b.dataset.s); });
+document.querySelectorAll('#sseg button').forEach(b => b.classList.toggle('on', b.dataset.s === ssrc));
+ensureTR();
 
 // ---------------- Modus
 function setMode(m){
   mode = m; store('mode', m);
+  if (ssrc !== 'T') { ssrc = m === 'long' ? 'L' : 'K'; store('ssrc', ssrc); document.querySelectorAll('#sseg button').forEach(b => b.classList.toggle('on', b.dataset.s === ssrc)); }
   document.querySelectorAll('.mseg button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
   render(); explain();
   if (cur && cur.data) show(true);
@@ -2933,7 +3110,7 @@ $('sheetok').addEventListener('click', closeSheet);
 $('sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeSheet(); });
 
 // ---------------- Optionen: Linien, Schwelle, Score-Art
-const zArr = T => !T._z0 ? (T['zg' + sfx()] || T['z' + sfx()]) : (T['z' + sfx()] || null);
+const zArr = T => ssrc === 'K' ? (T.zg || T.z || null) : ssrc === 'L' ? (T.zgl || T.zl || null) : (T['z' + sfx()] || null);
 $('mas').innerHTML = MA.map(([k, l, c]) => `<button class="chip sm ma" data-k="${k}"><i style="background:${c}"></i>${l}</button>`).join('');
 $('mas').addEventListener('click', e => { const b = e.target.closest('.ma'); if (!b) return; const k = b.dataset.k;
   mas = mas.includes(k) ? mas.filter(x => x !== k) : mas.concat(k); store('mas', JSON.stringify(mas)); syncOpts(); if (cur && cur.data) show(true); });
@@ -2948,12 +3125,54 @@ function maSeries(c, k){
 }
 function syncOpts(){
   document.querySelectorAll('#mas .ma').forEach(b => b.classList.toggle('on', mas.includes(b.dataset.k)));
-  $('tgPiv').classList.toggle('on', showPiv); $('tgCyc').classList.toggle('on', showCyc); $('tgSim').classList.toggle('on', simOn);
+  $('tgPiv').classList.toggle('on', showPiv); $('tgCyc').classList.toggle('on', showCyc); $('tgSim').classList.toggle('on', simOn); $('tgBZ').classList.toggle('on', showBZ);
   $('thrw').style.opacity = showPiv ? 1 : .35; $('thr').value = thrGet(); $('thrv').textContent = thrGet() + ' %';
+}
+let showBZ = store('bz') === '1';
+$('tgBZ').addEventListener('click', () => { showBZ = !showBZ; store('bz', showBZ ? '1' : '0'); syncOpts(); show(true); });
+// Kaufzone: Sobald sich der Score der Kaufstufe nähert (10 Punkte davor), wird geschätzt, in welchem Preisbereich das
+// Tief wahrscheinlich liegt – aus früheren Fällen dieses Coins: wie weit (in ATR) lag das Tief danach unter dem Kurs?
+// Für jeden Fall werden nur frühere, schon abgeschlossene Fälle benutzt (keine Kenntnis der Zukunft).
+function buyZones(T, Z){
+  const c = T.c, n = c.length, b0 = buyLv()[0] ?? 80, on = b0 - 10, H = Math.max(10, (D.modes[mode].pivN || 20) * 2);
+  const atr = new Array(n).fill(null); let a = null;
+  for (let j = 1; j < n; j++) { const tr = Math.max(c[j][2] - c[j][3], Math.abs(c[j][2] - c[j - 1][4]), Math.abs(c[j][3] - c[j - 1][4]));
+    a = a == null ? tr : a + (tr - a) / 14; atr[j] = a; }
+  const ev = []; let armed = true;
+  for (let j = 1; j < n; j++) { const v = Z[j]; if (v == null) continue;
+    if (v <= TR.bRe) armed = true;
+    if (armed && v >= on && atr[j]) { armed = false; let lo = Infinity; for (let k = j; k < Math.min(n, j + H); k++) lo = Math.min(lo, c[k][3]);
+      ev.push({j, d: (c[j][4] - lo) / atr[j], done: j + H < n, end: Math.min(n - 1, j + H)}); } }
+  const q = (arr, p) => { const s = arr.slice().sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.max(0, Math.round(p * (s.length - 1))))]; };
+  const zones = []; let hit = 0, tot = 0;
+  ev.forEach((e, k) => { const past = ev.filter(f => f.done && f.end < e.j).map(f => f.d);
+    const lo = past.length >= 5 ? q(past, 0.8) : 2.5, hi = past.length >= 5 ? q(past, 0.2) : 0.3;
+    const z = {from: e.j, to: e.end, top: c[e.j][4] - hi * atr[e.j], bot: c[e.j][4] - lo * atr[e.j], n: past.length};
+    if (e.done) { let mn = Infinity; for (let k2 = e.j; k2 <= e.end; k2++) mn = Math.min(mn, c[k2][3]); tot++; if (mn <= z.top && mn >= z.bot) hit++; }
+    zones.push(z); });
+  return {zones, hit, tot};
+}
+function drawBuyZones(chart, T, Z, prec){
+  if (!showBZ || !Z) return '';
+  const {zones, hit, tot} = buyZones(T, Z), n = T.c.length, top = new Array(n).fill(null), bot = new Array(n).fill(null);
+  zones.forEach(z => { for (let j = z.from; j <= z.to; j++) { top[j] = z.top; bot[j] = z.bot; } });
+  [[top, 'Kaufzone oben'], [bot, 'Kaufzone unten']].forEach(([arr, title]) => {
+    const ls = chart.addLineSeries({color: '#4ade80', lineWidth: 2, lineStyle: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false,
+      priceFormat: {type: 'price', precision: prec, minMove: Math.pow(10, -prec)}});
+    ls.setData(T.c.map((c, j) => arr[j] == null ? {time: c[0]} : {time: c[0], value: arr[j]})); });
+  return `<span class="ovc"><span class="ovn"><i style="background:#4ade80"></i>Kaufzone${tot ? ` – Tief lag in ${Math.round(100 * hit / tot)} % von ${tot} Fällen darin` : ''}</span><button class="pbt x" id="bzx" aria-label="ausblenden">✕</button></span>`;
 }
 $('tgPiv').addEventListener('click', () => { showPiv = !showPiv; store('piv', showPiv ? '1' : '0'); syncOpts(); redraw(); });
 $('tgCyc').addEventListener('click', () => { showCyc = !showCyc; store('cyc', showCyc ? '1' : '0'); syncOpts(); redraw(); });
 $('thr').addEventListener('input', () => { store('thr_' + mode, $('thr').value); $('thrv').textContent = $('thr').value + ' %'; if (G) { G.zz = null; redraw(); } });
+// Zusätzliche Linien im Score-Fenster (bleiben beim Wechsel des Zeitrahmens)
+let zlines = new Set(); try { zlines = new Set(JSON.parse(store('zlines') || '[]') || []); } catch (e) {}
+function zlBar(){
+  return `<span class="zlb">${[['K', 'Kurz', '#38bdf8'], ['L', 'Lang', '#f472b6'], ['T', 'Zeitr.', '#facc15']].filter(([k]) => k !== ssrc)
+    .map(([k, l, c]) => `<button class="cyb zlc${zlines.has(k) ? ' on' : ''}" data-zl="${k}" style="--c:${c}">+ ${l}</button>`).join('')}</span>`;
+}
+document.addEventListener('click', e => { const b = e.target.closest('.zlc'); if (!b) return;
+  const k = b.dataset.zl; zlines.has(k) ? zlines.delete(k) : zlines.add(k); store('zlines', JSON.stringify([...zlines])); show(true); });
 // Scores je Zeitrahmen: Übersicht + Schalter, um einzelne Kurven zusätzlich ins Score-Fenster zu legen
 let tfc = new Set(); try { tfc = new Set(JSON.parse(store('tfc') || '[]') || []); } catch (e) {}
 const TF_COL = ['#38bdf8', '#f472b6', '#facc15', '#4ade80', '#fb923c', '#c084fc', '#2dd4bf', '#f87171', '#a3e635'];
@@ -3195,6 +3414,18 @@ const DOC = {
  'BTC Pi-Cycle-Boden': ['Das Gegenstück zum Pi-Cycle-Top: 150-Tage-EMA im Verhältnis zum 471-Tage-Durchschnitt × 0,745.',
    'Fällt der EMA unter die Linie (Wert unter 1), markierte das in der Vergangenheit sehr genau die Zyklus-Tiefs. Darüber sagt er nichts.',
    'Reines Kaufsignal: Wert 1 oder darunter → 100, ab 1,2 → 50 (neutral).'],
+ 'Anchored VWAP': ['Der volumengewichtete Durchschnittspreis (VWAP) – „verankert“ am letzten großen Tief und am letzten großen Hoch (Wendepunkt mit 10 Kerzen links und rechts, erst 10 Kerzen später bestätigt). Er zeigt den durchschnittlichen Einstiegspreis aller, die seit diesem Punkt gekauft haben.',
+   'Institutionelle Trader nutzen ihn als dynamische Unterstützung bzw. Widerstand: Der VWAP ab Tief stützt oft, der VWAP ab Hoch bremst. Mit dem Schalter „Chart“ siehst du beide Linien im Kurs-Chart.',
+   'Lage zwischen den beiden Linien: am VWAP ab Tief → 100, am VWAP ab Hoch → 0. Gruppe Lage, bewusst niedrig gewichtet.'],
+ 'ADX (Trendstärke)': ['Der Average Directional Index misst, wie stark ein Trend ist – unabhängig von der Richtung (0 = kein Trend, über 30 = starker, über 45 = sehr starker Trend). Die Richtung kommt aus +DI und −DI.',
+   'In einem starken Abwärtstrend ist „überverkauft“ kein gutes Kaufsignal – der Kurs kann weiter crashen (fallendes Messer). Deshalb arbeitet der ADX als Filter: Signale gegen einen starken Trend werden abgeschwächt.',
+   'Kein eigener Anteil am Score. Ab ADX 30 wird ein Signal gegen die Trendrichtung schrittweise gedämpft, ab ADX 50 auf die Hälfte.'],
+ 'Volatilität (Squeeze)': ['Die Breite der Bollinger-Bänder im Vergleich zum letzten Jahr (Rang in Prozent: 0 % = so eng wie nie, 100 % = so weit wie nie).',
+   'In sehr ruhigen Seitwärtsphasen („Squeeze“) pendeln Oszillatoren wie der RSI ständig hin und her und erzeugen viele Fehlsignale. Danach folgt oft eine starke Bewegung – nur die Richtung ist offen.',
+   'Kein eigener Anteil am Score. In den ruhigsten 10 % der Zeit wird der Score um 30 % gedämpft.'],
+ 'OI-Veränderung': ['Kurs- und Open-Interest-Veränderung der letzten 24 Stunden bzw. 3 Tage zusammen betrachtet (Binance-Futures-Archiv).',
+   'Kurs ↑ + OI ↑: neue Long-Positionen, der Anstieg ist echt (stark). Kurs ↑ + OI ↓: nur Short-Eindeckung (schwach). Kurs ↓ + OI ↑: neue Shorts drücken (schwach). Kurs ↓ + OI ↓: Longs werden ausverkauft – der Druck lässt nach (oft nahe am Tief).',
+   'Gleichlauf → über 50, Gegenlauf → unter 50. Wie die Top-Trader-Werte erst im Score, wenn genug Historie gesammelt ist.'],
  'Liquidations-Zonen': ['Eine Schätzung, wo gehebelte Positionen liquidiert würden – ohne echte Liquidationsdaten. Jede der letzten 100 Kerzen gilt als Einstieg, gewichtet nach Volumen bzw. (bei den großen Coins, 4 Std und 1 Tag) nach dem Zuwachs des Open Interest auf Binance. Für typische Hebel (10×, 25×, 50×, 100×) liegen die Liquidationen von Longs 1/Hebel unter und von Shorts 1/Hebel über dem Einstieg. Zonen, die der Kurs seitdem erreicht hat, gelten als abgeräumt.',
    'Liegen über dem Kurs mehr ungeräumte Liquidationen als darunter, wird der Kurs oft dorthin „gezogen“ (Sog nach oben) – und umgekehrt. Mit dem Schalter „Chart“ siehst du die stärkste geschätzte Zone oben und unten als Linien im Kurs-Chart. Wichtig: Welcher Hebel wirklich benutzt wurde und ob die Positionen noch offen sind, ist unbekannt – die Zonen zeigen, wo Liquidationen wahrscheinlich wären, nicht, wo sie tatsächlich liegen.',
    'Ungleichgewicht +1 (alles oben) → 95, −1 (alles unten) → 5. Nur für 1 Std, 4 Std und 1 Tag.'],
@@ -3429,7 +3660,10 @@ function recompute(T, ind){
       bb = isNaN(bb) ? NaN : Math.max(0, bb); bs = isNaN(bs) ? NaN : Math.min(0, bs);
       if (!isNaN(bs) && (tr[i] ?? 0) > 0) bs *= ts;
       if (isNaN(bb) && isNaN(bs)) continue;
-      const base = (isNaN(bb) ? 0 : bb) + (isNaN(bs) ? 0 : bs);
+      let base = (isNaN(bb) ? 0 : bb) + (isNaN(bs) ? 0 : bs);
+      const ax = ind.x.adx ? ind.x.adx[i] : null, dd = ind.x.dd ? ind.x.dd[i] : 0, bw = ind.x.bwp ? ind.x.bwp[i] : null;
+      if (ax != null && Math.sign(base) * dd < 0) base *= 1 - 0.5 * Math.min(1, Math.max(0, (ax - 30) / 20));
+      if (bw != null && bw < 0.1) base *= 0.7;
       let f = 1;
       [[cfg.kh, hb], [cfg.km, mb]].forEach(([kk, b]) => { if (b && kk > 0) { const v = b[i]; const a = (nan(v) ? 0 : Math.tanh(3 * v)) * Math.sign(base);
         f *= Math.min(1.6, Math.max(0.25, 1 + 0.6 * kk * a)); } });
@@ -3471,6 +3705,7 @@ function drawOverlays(chart, T, ind, prec){
   return leg.join('');
 }
 $('cwrap').addEventListener('click', e => {
+  if (e.target.id === 'bzx') { showBZ = false; store('bz', '0'); syncOpts(); show(true); return; }
   const b = e.target.closest('.pbt'); if (!b || b.disabled) return; e.stopPropagation();
   const n = b.dataset.n, a = b.dataset.a;
   if (a === 'x') return setVis(n, false);
@@ -3501,6 +3736,7 @@ const LINKS = {
   'Top-Trader (Hyperliquid)': 'https://app.hyperliquid.xyz/leaderboard',
   'COT: Vermögensverwalter': 'https://www.cftc.gov/MarketReports/CommitmentsofTraders/index.htm',
   'Liquidations-Zonen': 'https://www.coinglass.com/pro/futures/LiquidationHeatMap',
+  'OI-Veränderung': 'https://www.binance.com/en/futures/funding-history/perpetual/trading-data',
 };
 const linkOf = k => LINKS[k] || (k.startsWith('BTC ') || k === 'Zyklus 4 Jahre' ? tvUrl('BTC') : tvUrl());
 const activePanes = () => focus ? [focus.kind === 'ind' ? focus.name : 'Score-Teil ' + focus.name] : panes;
@@ -3521,6 +3757,7 @@ async function show(keep){
   document.querySelectorAll('.mseg button').forEach(b => b.classList.toggle('on', b.dataset.m === mode));
   header();
   const T = tfs[ctf];
+  ensureTR();
   const ind = await loadInd(T);
   if (!cur || !cur.data || cur.data.tf[ctf] !== T) return;
   recompute(T, ind);
@@ -3602,7 +3839,7 @@ function indTable(T){
      <td class="cb"><label class="sw" title="${isOv(x[0]) ? 'im Kurs-Chart' : 'als Fenster unter dem Chart'}"><input type="checkbox" class="vis" data-n="${esc(x[0])}" ${isVis(x[0]) ? 'checked' : ''}><span></span></label>${isOv(x[0]) ? '<small class="ovt">Kurs</small>' : ''}</td>
      <td>${ldot(x[0])}<span class="lnk">${esc(x[0])} ›</span>${isort !== 'group' ? ` <small class="gtag">${GNAMES[x[1]]}</small>` : ''}<br><span style="color:var(--mut);font-size:11px">${esc(x[4])}</span></td>
      <td class="v"><span class="mini"><i style="width:${x[2]}%;background:${color(x[2])}"></i></span> <b style="color:${color(x[2])}">${x[2]}</b></td>
-     <td class="v">${off ? 'aus' : D.young && D.young[x[0]] != null ? `<span class="mut" title="zählt erst ab ${D.minHist} Tagen Historie">0 %<br>${D.young[x[0]]}/${D.minHist} T</span>` : (ws[x[0]] || 0).toFixed(1).replace('.', ',') + ' %'}</td>
+     <td class="v">${(D.filters || []).includes(x[0]) ? '<span class="mut">Filter</span>' : off ? 'aus' : D.young && D.young[x[0]] != null ? `<span class="mut" title="zählt erst ab ${D.minHist} Tagen Historie">0 %<br>${D.young[x[0]]}/${D.minHist} T</span>` : (ws[x[0]] || 0).toFixed(1).replace('.', ',') + ' %'}</td>
      <td class="v ld">${leadTxt(x[0])}</td><td class="v">${esc(x[3])}</td><td class="srcc">${esc(srcOf(x[0]))}</td></tr>`; };
   let html = head;
   if (isort === 'group') html += G4.filter(cnt).map(g => `<tr class="grow" data-g="${g}"><td colspan="8" class="gh"><span class="lnk">${GNAMES[g]} (${cnt(g)}) ›</span>
@@ -3682,8 +3919,8 @@ function draw(T, ind){
     const btns = p.kind === 'ind' && !focus ? `<span class="pbg"><button class="pbt" data-a="up" data-n="${esc(p.name)}" ${k <= 0 ? 'disabled' : ''} aria-label="nach oben">▲</button><button class="pbt x" data-a="x" data-n="${esc(p.name)}" aria-label="ausblenden">✕</button><button class="pbt" data-a="dn" data-n="${esc(p.name)}" ${k >= indNames.length - 1 ? 'disabled' : ''} aria-label="nach unten">▼</button></span>` : '';
     const note = p.kind === 'ind' && p.name === 'Zyklen' ? '<span class="pnote">glatt = heutige Sicht, im Rückblick geschönt</span>'
       : p.kind === 'ind' && p.name.startsWith('Zyklus ') ? '<span class="pnote">Stufen = damals (im Score) · glatt = heute</span>' : '';
-    const head = p.kind === 'price' ? (ovList.length ? `<div class="ph" id="ph0"></div>` : '')
-      : `<div class="ph"><div class="plab" id="plab${i}">${esc(p.name || '')}</div>${note}${p.name === 'Zyklen' ? cycBar() : ''}${btns}</div>`;
+    const head = p.kind === 'price' ? (ovList.length || (showBZ && Z) ? `<div class="ph" id="ph0"></div>` : '')
+      : `<div class="ph"><div class="plab" id="plab${i}">${esc(p.name || '')}</div>${note}${p.name === 'Zyklen' ? cycBar() : ''}${p.kind === 'score' ? zlBar() : ''}${btns}</div>`;
     const bot = i === list.length - 1 ? AXH() : 0;
     return head + `<div class="cw" style="height:${h}px"><div class="ch" id="ch${i}" style="height:${h}px"></div>
       ${p.kind === 'price' ? '<div class="layer" id="ml"></div>' : ''}
@@ -3739,13 +3976,18 @@ function draw(T, ind){
         const ls = chart.addLineSeries({color: col, lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false,
           crosshairMarkerVisible: false, priceFormat: {type: 'price', precision: prec, minMove: Math.pow(10, -prec)}});
         ls.setData(T.c.map((c, j) => v[j] == null ? {time: c[0]} : {time: c[0], value: v[j]})); });
-      const leg = drawOverlays(chart, T, ind, prec);
+      const leg = drawOverlays(chart, T, ind, prec) + drawBuyZones(chart, T, Z, prec);
       if (leg && $('ph0')) $('ph0').innerHTML = `<span class="pnote0">Im Kurs-Chart:</span>${leg}`;
     } else if (p.kind === 'score') {
       vals = Z;
       series = triScore(chart, T.c.map((k, j) => Z[j] == null ? {time: k[0]} : {time: k[0], value: Z[j]}).concat(fut), {w: 2, a: 0.32, last: true});
       buyLv().forEach((lv, q) => series.createPriceLine({price: lv, color: '#22c55e', lineWidth: 1, lineStyle: 2, axisLabelVisible: q === 0, title: q === 0 ? 'Kauf' : ''}));
       sellLv().forEach((lv, q) => series.createPriceLine({price: lv, color: '#ef4444', lineWidth: 1, lineStyle: 2, axisLabelVisible: q === 0, title: q === 0 ? 'Verk.' : ''}));
+      [['K', T.zg, '#38bdf8', 'Kurz'], ['L', T.zgl, '#f472b6', 'Lang'], ['T', T['z' + sfx()], '#facc15', TFL[ctf]]].forEach(([k, arr, col, lab]) => {
+        if (k === ssrc || !zlines.has(k) || !arr) return;
+        const ls = chart.addLineSeries({color: col, lineWidth: 1.5, priceLineVisible: false, lastValueVisible: true, title: lab,
+          crosshairMarkerVisible: false, autoscaleInfoProvider: () => ({priceRange: {minValue: 0, maxValue: 100}})});
+        ls.setData(T.c.map((c2, j) => arr[j] == null ? {time: c2[0]} : {time: c2[0], value: arr[j]})); });
       D.tfs.forEach(([t2, l2], q) => { if (!tfc.has(t2)) return; const v = tfCurve(t2, T); if (!v) return;
         const ls = chart.addLineSeries({color: TF_COL[q % 9], lineWidth: 1.5, priceLineVisible: false, lastValueVisible: true, title: l2,
           crosshairMarkerVisible: false, autoscaleInfoProvider: () => ({priceRange: {minValue: 0, maxValue: 100}})});
@@ -3805,7 +4047,7 @@ function labels(i){
   G.charts.forEach(c => { if (c.kind === 'price') return; const el = $('plab' + c.i); if (!el) return;
     const v = c.vals ? c.vals[Math.max(0, Math.min(G.n - 1, i))] : null;
     const sv = c.svals ? c.svals[Math.max(0, Math.min(G.n - 1, i))] : null;
-    el.innerHTML = (c.kind === 'score' ? `${G.T._z0 ? 'Score ' + TFL[ctf] + ' · eigene Auswahl (' + excl.size + ' aus)' : 'Gesamt-Score'} · ${esc(D.modes[mode].label)}` : esc(c.name)) + ` <b>${c.kind === 'score' ? (v == null ? '–' : Math.round(v)) : num(v)}</b>`
+    el.innerHTML = (c.kind === 'score' ? `${esc(SRCNAME())}${G.T._z0 && ssrc === 'T' ? ' · eigene Auswahl (' + excl.size + ' aus)' : ''}` : esc(c.name)) + ` <b>${c.kind === 'score' ? (v == null ? '–' : Math.round(v)) : num(v)}</b>`
       + (c.svals ? ` · Score <b style="color:${color(sv)}">${sv == null ? '–' : sv}</b>` : '')
       + (c.kind === 'ind' ? ` <span class="psrc">· ${esc(c.name === 'Zyklen' ? 'Tageskurs' : srcOf(c.name))}</span>` : ''); });
 }
@@ -3877,7 +4119,23 @@ function drawPiv(){
 
 // ---------------- Messen: 1 Finger = Start fest, Ende folgt; 2 Finger = jeder Finger hält einen Punkt
 let M = null;
-const fingers = new Map();
+const fingers = new Map(), fpos = new Map();
+let edgeT = null;
+// Beim Messen: Finger am linken/rechten Rand → Chart zoomt heraus, damit weiter gemessen werden kann;
+// zwei Finger ganz nah beieinander → Chart zoomt hinein.
+function edgeTick(){
+  if (!G || !M || !M.moved || !fingers.size) { clearInterval(edgeT); edgeT = null; return; }
+  const r = $('ch0').getBoundingClientRect(), W = plotWidth(), pts = [...fingers.keys()].map(id => fpos.get(id)).filter(Boolean);
+  let act = false;
+  pts.forEach(p => { const x = p.x - r.left;
+    if (x < 26) { view.bars *= 1.05; act = true; }
+    else if (x > W - 26) { const add = view.bars * 0.05; view.bars += add; view.to += add; act = true; } });
+  if (pts.length === 2 && Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) < 48) { view.bars = Math.max(MINB, view.bars * 0.95); act = true; }
+  if (!act) return;
+  clampView(); applyView();
+  fingers.forEach((role, id) => { const p = fpos.get(id); const q = p && pointAt({clientX: p.x + (M.off && role === M.drag ? M.off.x : 0), clientY: p.y + (M.off && role === M.drag ? M.off.y : 0)}); if (q) M[role] = q; });
+  drawM();
+}
 function timeOf(l){
   if (l >= 0 && l < G.n) return G.T.c[Math.round(l)][0];
   const step = SEC[ctf];
@@ -3950,6 +4208,8 @@ function bindTouch(){
     if (i === 0) {
       el.addEventListener('pointerdown', e => {
         if (!G) return; e.preventDefault(); cap(el, e);
+        fpos.set(e.pointerId, {x: e.clientX, y: e.clientY});
+        if (!edgeT) edgeT = setInterval(edgeTick, 90);
         const q = pointAt(e); if (!q) return;
         // Offene Messung: Blase (oder Punkt) greifen = diesen Messpunkt nachjustieren, der andere bleibt stehen
         if (fingers.size === 0 && M && M.moved) {
@@ -3971,6 +4231,7 @@ function bindTouch(){
       });
       el.addEventListener('pointermove', e => {
         if (!G) return;
+        if (fpos.has(e.pointerId)) fpos.set(e.pointerId, {x: e.clientX, y: e.clientY});
         const role = fingers.get(e.pointerId);
         const q = M && M.drag && role === M.drag && M.off ? pointAt({clientX: e.clientX + M.off.x, clientY: e.clientY + M.off.y}) : pointAt(e);
         if (!q) return;
@@ -3979,7 +4240,7 @@ function bindTouch(){
         if (!M.moved) M.a = q;            // ein Finger: nur Fadenkreuz, kein Messfeld
         drawM();
       });
-      ['pointerup', 'pointercancel'].forEach(ev => el.addEventListener(ev, e => { fingers.delete(e.pointerId);
+      ['pointerup', 'pointercancel'].forEach(ev => el.addEventListener(ev, e => { fingers.delete(e.pointerId); fpos.delete(e.pointerId);
         if (M && M.drag && fingers.size === 0) { M.drag = null; M.off = null; drawM(); } }));
       el.addEventListener('pointerleave', () => { if (M && M.hover) { M = null; drawM(); $('mres').innerHTML = ''; } });
     } else {
