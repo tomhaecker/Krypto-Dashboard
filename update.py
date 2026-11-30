@@ -1168,14 +1168,15 @@ def chart_patterns(h, l, c, atr, n=5, decay=15, horizon=20):
                     lo_line[kk] = m["lo"](kk)
             if hit:
                 d_ = hit if m["code"] == "SD" or m["trig"] == "both" else m["dir"]
-                events.append((i, m["code"], int(d_)))
+                lvl = float(u if hit > 0 else d)          # Ausbruchs-Niveau (für Retest-Strategien)
+                events.append((i, m["code"], int(d_), lvl))
                 last = (i, m["code"], int(d_))
                 continue
             keep.append(m)
         pend = keep
         # Wert: Ausbrüche der letzten `decay` Kerzen (abklingend) + offene Muster als schwacher Hinweis
         v = 0.0
-        for (j, code, d_) in events[-6:]:
+        for (j, code, d_, _) in events[-6:]:
             if i - j < decay:
                 v += d_ * (1 - (i - j) / decay)
         v += 0.3 * sum(m["dir"] for m in pend)
@@ -2293,7 +2294,7 @@ def run(coins_loader=load_coins, macro_loader=load_macro, html=None):
             cc[tf] = components(df, own, dom, oi, liq=tf in ("1h", "4h", "1d"))
             # Bilanz je Chartmuster: lief der Kurs 20 Kerzen nach dem Ausbruch in die erwartete Richtung?
             cv = cc[tf]["c"]
-            for i, code, d in cc[tf].get("pat", []) + [(i_, "RSI-" + c_, d_) for i_, c_, d_ in cc[tf].get("rpat", [])]:
+            for i, code, d in [e[:3] for e in cc[tf].get("pat", [])] + [(e[0], "RSI-" + e[1], e[2]) for e in cc[tf].get("rpat", [])]:
                 if d and i + 20 < len(cv):
                     r = (cv[i + 20] / cv[i] - 1) * d
                     st = PAT_STATS.setdefault(code, {}).setdefault(tf, [0, 0, 0.0])
@@ -2467,7 +2468,7 @@ def run(coins_loader=load_coins, macro_loader=load_macro, html=None):
                 extra["ovn"] = sorted(ovo)
                 with open(os.path.join(OUT_DIR, "data", "ind", f"{safe_name(meta['sym'])}_{tf}.json"), "w") as f:
                     json.dump({"t0": int(df["t"].iloc[0]), "v": pane, "s": psub, "x": xx, "ov": ovo,
-                               "pat": [[int(i), code, int(d)] for i, code, d in C.get("pat", [])]}, f, separators=(",", ":"))
+                               "pat": [[int(e[0]), e[1], int(e[2]), float(f"{e[3]:.6g}")] for e in C.get("pat", [])]}, f, separators=(",", ":"))
                 extra["ind"] = 1
             ct = close_times(df["t"].values)
             overall = {mode: overall_at(ct, mode, scores[mode]) for mode in MODES}
@@ -2809,8 +2810,19 @@ b.lv{color:#22d3ee}b.lz{color:#94a3b8}b.lh{color:#fb923c}
 .optbox{font-size:12.5px;line-height:1.5;background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:0 0 10px}
 .optbox .chip{margin-top:6px}
 .rec{display:block;font-size:10.5px;color:#a78bfa;font-weight:600;margin-top:2px}
-.fcset{display:inline-flex;gap:4px}.fcset select{font-size:12px;padding:3px 4px;background:var(--card2);color:var(--txt);border:1px solid var(--line);border-radius:7px}
+.fcset{display:inline-flex;gap:4px;align-items:center;flex-wrap:wrap}.fcset input[type=range]{width:110px;accent-color:#a78bfa}.fcset input[type=number]{width:46px;font-size:12px;padding:3px 4px;background:var(--card2);color:var(--txt);border:1px solid var(--line);border-radius:7px}.fcset small{color:var(--mut);font-size:11px}.fcset select{font-size:12px;padding:3px 4px;background:var(--card2);color:var(--txt);border:1px solid var(--line);border-radius:7px}
 .taxbox{font-size:12px;line-height:1.5;background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:8px 0 0}
+.pic{display:inline-flex;align-items:center;justify-content:center;width:32px;height:28px;border-radius:8px;border:1px solid var(--line);background:var(--card2);color:var(--mut);padding:0}
+.pic.on{color:var(--txt);border-color:#c084fc;background:rgba(192,132,252,.14)}
+#hint{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(20px);opacity:0;pointer-events:none;background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:10px;padding:8px 12px;font-size:13px;max-width:88vw;z-index:99;transition:.25s}
+#hint.on{opacity:1;transform:translateX(-50%) translateY(0)}
+
+.mandbox{margin:10px 0;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card2);font-size:13px;display:flex;flex-direction:column;gap:4px}
+.mandbox input[type=number]{width:54px;font-size:13px;padding:2px 4px;background:var(--card);color:var(--txt);border:1px solid var(--line);border-radius:6px}
+.rec2{color:#facc15;font-size:11px;margin-left:24px}
+.rank{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:6px}.rank th,.rank td{padding:4px 5px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}.rank th:first-child,.rank td:first-child{text-align:left}
+.rank tr.base td{color:var(--mut)}.rank tr.best td:first-child{font-weight:700}
+.addb{white-space:nowrap}
 </style>
 </head>
 <body>
@@ -2852,12 +2864,12 @@ b.lv{color:#22d3ee}b.lz{color:#94a3b8}b.lh{color:#fb923c}
   </div>
   <div id="dmain">
   <div class="box"><h3><div class="seg mseg"><button data-m="short">Kurz</button><button data-m="long">Lang</button></div>
-    <span style="display:flex;gap:6px"><button class="addb" id="addp">+ Indikator</button><button class="chip sm" id="now">Jetzt ⇥</button></span></h3>
+    <span style="display:flex;gap:6px"><button class="pic" id="tgPat" aria-label="Chartmuster und Trendlinien" title="Chartmuster und Trendlinien"><svg viewBox="0 0 24 24" width="18" height="18"><polyline points="2,17 7,9 11,14 16,5 22,11" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><line x1="2" y1="21" x2="22" y2="13" stroke="#c084fc" stroke-width="1.8" stroke-dasharray="3 2"/></svg></button><button class="pic" id="tgLine" aria-label="Kerzen oder Linie" title="Kerzen oder Linie"><svg viewBox="0 0 24 24" width="18" height="18" id="icLine"></svg></button><button class="addb" id="addp">+ Indikator</button><button class="chip sm" id="now">Jetzt ⇥</button></span></h3>
     <div class="opts" id="opts">
       <span class="lbl">Pfeile &amp; Simulation:</span><div class="seg sseg" id="sseg"><button data-s="K">Kurz</button><button data-s="L">Lang</button><button data-s="T">Zeitrahmen</button></div>
       <button class="chip sm" id="tgBZ" style="--c:#4ade80">Kaufzone</button>
       <button class="chip sm" id="tgFC" style="--c:#a78bfa">Prognose</button>
-      <span class="fcset" id="fcset"><select id="fcH"><option value="10">10 Kerzen</option><option value="20">20 Kerzen</option><option value="50">50 Kerzen</option><option value="100">100 Kerzen</option></select><select id="fcP"><option value="50">50 %</option><option value="80">80 %</option><option value="90">90 %</option></select></span>
+      <span class="fcset" id="fcset"><input type="range" id="fcR" min="0" max="1000" step="1" aria-label="Prognose-Weite"><input type="number" id="fcD" min="0" max="365" inputmode="numeric" aria-label="Tage"><small>T</small><input type="number" id="fcHh" min="0" max="23" inputmode="numeric" aria-label="Stunden"><small>Std</small><select id="fcP"><option value="50">50 %</option><option value="80">80 %</option><option value="90">90 %</option></select></span>
       <button class="chip sm" id="tgSim" style="--c:#e879f9">Simulation</button>
       <button class="chip sm" id="tgPiv">Hochs/Tiefs</button>
       <span class="thr" id="thrw"><input type="range" id="thr" min="3" max="80" step="1"><b id="thrv"></b></span>
@@ -2899,6 +2911,13 @@ b.lv{color:#22d3ee}b.lz{color:#94a3b8}b.lh{color:#fb923c}
   </details></div>
   <div class="sec" id="simbox"><details data-k="sim" open><summary>Simulation (Backtest) mit diesen Signalen</summary>
     <div class="simf">
+      <label>Strategie<select id="simStrat"><option value="tranche">Tranchen (feste Beträge je Stufe)</option><option value="dauer">Dauer-Tranchen (x % von Cash/Bestand)</option><option value="pyra">Pyramide (Futures, Retest + Nachkauf aus Gewinn)</option><option value="dca">Sparplan wöchentlich (Vergleich)</option></select></label>
+      <label class="stD">Anteil je Signal %<input type="number" id="simDPct" min="0.5" max="100" step="0.5"></label>
+      <label class="stP">Einsatz vom Cash %<input type="number" id="simPStake" min="5" max="100" step="5"></label>
+      <label class="stP">Stop unter Ausbruchslinie %<input type="number" id="simPStop" min="0.5" max="30" step="0.5"></label>
+      <label class="stP">Nachkauf alle + %<input type="number" id="simPAdd" min="1" max="100" step="1"></label>
+      <label class="stP">Max. Nachkäufe<input type="number" id="simPMax" min="0" max="10" step="1"></label>
+      <label class="stP">Retest-Fenster Kerzen<input type="number" id="simPRet" min="2" max="200" step="1"></label>
       <label>Start<input type="date" id="simStart"></label>
       <label>Budget<input type="number" id="simBudget" min="1" step="100"></label>
       <label>Produkt<select id="simProd"><option value="spot">Spot (Krypto direkt)</option><option value="etpL">ETP mit Lieferanspruch (physisch, wie Spot)</option><option value="etp">ETP/ETN ohne Lieferanspruch</option><option value="fut">Futures (z. B. Bitget)</option></select></label>
@@ -2918,6 +2937,10 @@ b.lv{color:#22d3ee}b.lz{color:#94a3b8}b.lh{color:#fb923c}
     <div class="grid3" id="simres" style="margin-top:10px"></div>
     <p class="note" id="simnote" style="margin:8px 0 0"></p>
     <details style="margin-top:8px" data-k="trades"><summary>Trade-Übersicht</summary><div class="tradew"><table id="trades"></table></div></details>
+  </details></div>
+  <div class="sec" id="rankbox"><details data-k="rank" open><summary>Strategien im Vergleich (Rangliste)</summary>
+    <div id="rank1"></div>
+    <div id="rankAll" style="margin-top:12px"></div>
   </details></div>
   <div class="sec" id="statbox"><details data-k="stat" open><summary>Bilanz der Signale (gesamte Historie, Standard-Tranchen)</summary><div class="grid2" id="stat"></div><div class="grid4" id="stat2"></div></details></div>
   <div class="sec" id="fbox"><details data-k="filt" open><summary>Filter &amp; Zyklen</summary><div class="grid2" id="filt"></div></details></div>
@@ -3045,8 +3068,34 @@ function trSync(){
     ${+TR.tTurn > 0 ? `Signale kommen an der Wende: Der Score muss die Stufe erreicht haben und danach um ${f(TR.tTurn)} Punkte von seinem Hoch (Kauf) bzw. Tief (Verkauf) zurückdrehen.` : 'Signale kommen sofort beim Erreichen der Stufe.'}
     Die Farbe der Score-Kurve folgt den ersten Stufen: grün ab ${f(buyLv()[0])}, rot unter ${f(sellLv()[0])}.
     Jede Stufe löst einmal aus und ist erst wieder scharf, wenn der Score unter bzw. über die Grenze für ein neues Signal kommt.
-    Für häufigeres Nachkaufen die Grenze näher an die Stufen setzen (z. B. 70 statt 50).`;
+    Für häufigeres Nachkaufen die Grenze näher an die Stufen setzen (z. B. 70 statt 50).
+    ${hasMand() ? '<br><b>Pflicht-Bedingungen:</b> ' + Object.entries(TR.mand).filter(([, m]) => m && (m.b != null || m.s != null))
+      .map(([k, m]) => esc(k) + (m.b != null ? ` Kauf nur ab ${f(m.b)}` : '') + (m.s != null ? ` Verkauf nur bis ${f(m.s)}` : '')).join(' · ') + ' (Teil-Score des Indikators).' : ''}`;
 }
+// Pflicht-Bedingung je Indikator setzen (side 'b' / 's', thr = Zahl oder null) und für den aktuellen Schlüssel speichern
+function setMand(name, side, thr){
+  TR.mand = Object.assign({}, TR.mand || {}); const m = Object.assign({}, TR.mand[name] || {});
+  if (thr == null || !isFinite(thr)) delete m[side]; else m[side] = Math.max(0, Math.min(100, thr));
+  if (m.b == null && m.s == null) delete TR.mand[name]; else TR.mand[name] = m;
+  TRALL[trCur || trKey()] = Object.assign({}, TR); store('tr3', JSON.stringify(TRALL)); trSync(); show(true);
+}
+function mandBox(name){
+  const m = (TR.mand || {})[name] || {}, o = optGet(), r = o && o.mand ? o.mand[name] : undefined;
+  const recTxt = side => { if (!o) return ''; const v = o.mand && o.mand[name] && o.mand[name][side];
+    return `<small class="rec2">empfohlen: ${v != null ? (side === 'b' ? 'Pflicht ab ' : 'Pflicht bis ') + v : 'keine Pflicht'}</small>`; };
+  return `<div class="mandbox"><b>Pflicht-Bedingung</b> <span class="mut">– Signale kommen nur, wenn der Teil-Score dieses Indikators passt:</span>
+    <label class="chk"><input type="checkbox" class="mand" data-n="${esc(name)}" data-s="b" ${m.b != null ? 'checked' : ''}> Kauf nur, wenn Teil-Score ≥
+      <input type="number" class="mandv" data-n="${esc(name)}" data-s="b" min="0" max="100" step="1" value="${m.b ?? 55}"></label>${recTxt('b')}
+    <label class="chk"><input type="checkbox" class="mand" data-n="${esc(name)}" data-s="s" ${m.s != null ? 'checked' : ''}> Verkauf nur, wenn Teil-Score ≤
+      <input type="number" class="mandv" data-n="${esc(name)}" data-s="s" min="0" max="100" step="1" value="${m.s ?? 45}"></label>${recTxt('s')}
+    <span class="mut">Gilt für ${esc(SRCNAME())}${ssrc !== 'T' ? ' · ' + TFL[ctf] : ''}. „Beste Einstellungen suchen“ prüft auch Pflicht-Bedingungen (Lern- und Prüfzeitraum).</span></div>`;
+}
+document.addEventListener('change', e => {
+  const t = e.target; if (!t.classList || !(t.classList.contains('mand') || t.classList.contains('mandv'))) return;
+  const name = t.dataset.n, side = t.dataset.s, box = t.closest('.mandbox');
+  const cb = box.querySelector(`.mand[data-s="${side}"]`), val = box.querySelector(`.mandv[data-s="${side}"]`);
+  setMand(name, side, cb.checked ? +val.value : null);
+});
 const TRIDS = ['bN', 'bStart', 'bStep', 'bRe', 'bSize', 'bMode', 'sN', 'sStart', 'sStep', 'sRe', 'sSize', 'sMode', 'sAll', 'sTrail', 'tTurn'];
 function trForm(){ TRIDS.forEach(id => { const el = $(id); if (el.type === 'checkbox') el.checked = !!TR[id]; else el.value = TR[id]; }); }
 function ensureTR(){
@@ -3340,10 +3389,22 @@ function syncOpts(){
 }
 // ---------------- Prognose-Trichter: frühere Situationen mit ähnlichem Score und ähnlichem Schwung suchen und schauen,
 // wie sich der Kurs danach entwickelt hat. Daraus die Spanne, in der der Kurs mit x % Wahrscheinlichkeit nach h Kerzen lag.
-let showFC = store('fc') === '1', fcH = +(store('fcH') || 20), fcP = +(store('fcP') || 80);
-$('fcH').value = fcH; $('fcP').value = fcP;
+// Weite der Prognose in Stunden (1 Stunde bis 1 Jahr); in Kerzen umgerechnet für den gewählten Zeitrahmen
+const FC_MAXH = 8760, FC_CAP = 400;
+let showFC = store('fc') === '1', fcHours = Math.min(FC_MAXH, Math.max(1, +(store('fcHours') || 72))), fcP = +(store('fcP') || 80);
+const fcHraw = () => Math.max(1, Math.round(fcHours * 3600 / (SEC[ctf] || 3600)));
+const fcHget = () => Math.min(FC_CAP, fcHraw());
+let fcH = 20;   // wird vor dem Zeichnen aus fcHours berechnet
+const fcSlider = h => Math.round(1000 * Math.log(h) / Math.log(FC_MAXH)), fcFromSlider = v => Math.max(1, Math.round(Math.exp(v / 1000 * Math.log(FC_MAXH))));
+function fcSync(){ $('fcR').value = fcSlider(fcHours); $('fcD').value = Math.floor(fcHours / 24); $('fcHh').value = fcHours % 24; }
+fcSync(); $('fcP').value = fcP;
+let fcT = null;
+const fcSet = (h, redraw) => { fcHours = Math.min(FC_MAXH, Math.max(1, Math.round(h) || 1)); store('fcHours', fcHours); fcSync();
+  clearTimeout(fcT); if (redraw) fcT = setTimeout(() => { view = null; show(true); }, 250); };
 $('tgFC').addEventListener('click', () => { showFC = !showFC; store('fc', showFC ? '1' : '0'); syncOpts(); view = null; show(true); });
-$('fcH').addEventListener('change', () => { fcH = +$('fcH').value; store('fcH', fcH); view = null; show(true); });
+$('fcR').addEventListener('input', () => { const h = fcFromSlider(+$('fcR').value); fcHours = h; $('fcD').value = Math.floor(h / 24); $('fcHh').value = h % 24; });
+$('fcR').addEventListener('change', () => fcSet(fcFromSlider(+$('fcR').value), true));
+['fcD', 'fcHh'].forEach(id => $(id).addEventListener('change', () => fcSet((+$('fcD').value || 0) * 24 + (+$('fcHh').value || 0), true)));
 $('fcP').addEventListener('change', () => { fcP = +$('fcP').value; store('fcP', fcP); show(true); });
 function fcFeat(c, Z){
   const n = c.length, lr = new Array(n).fill(0), mom = new Array(n).fill(null);
@@ -3354,7 +3415,7 @@ function fcFeat(c, Z){
   return mom;
 }
 // Spanne für Kerze `now` aus Fällen j ≤ upto (deren Ergebnis nach H Kerzen schon bekannt war)
-function fcBand(c, Z, mom, now, upto, H, P){
+function fcBand(c, Z, mom, now, upto, H, P, lastOnly){
   const z0 = Z[now], m0 = mom[now]; if (z0 == null || m0 == null) return null;
   const cand = [];
   for (let j = 100; j <= upto; j++) { if (Z[j] == null || mom[j] == null) continue;
@@ -3364,27 +3425,33 @@ function fcBand(c, Z, mom, now, upto, H, P){
   const k = Math.max(30, Math.min(150, Math.round(cand.length * 0.08))), nb = cand.slice(0, k).map(x => x[1]);
   const lo = (1 - P / 100) / 2, q = (arr, p) => arr[Math.min(arr.length - 1, Math.max(0, Math.round(p * (arr.length - 1))))];
   const out = [];
-  for (let h = 1; h <= H; h++) { const r = nb.map(j => Math.log(c[j + h][4] / c[j][4])).sort((a, b) => a - b);
+  for (let h = lastOnly ? H : 1; h <= H; h++) { const r = nb.map(j => Math.log(c[j + h][4] / c[j][4])).sort((a, b) => a - b);
     out.push([q(r, lo), q(r, 0.5), q(r, 1 - lo)]); }
   return out;
 }
+const fcLabel = () => { const d = Math.floor(fcHours / 24), h = fcHours % 24; return [d ? d + (d === 1 ? ' Tag' : ' Tage') : '', h ? h + ' Std' : ''].filter(Boolean).join(' ') + ` (${fcH} Kerzen)`; };
 function drawForecast(chart, T, Z, prec, timesX){
   if (!showFC || !Z) return '';
   const c = T.c, n = c.length, H = fcH, mom = fcFeat(c, Z);
-  const band = fcBand(c, Z, mom, n - 1, n - 1 - H, H, fcP);
-  if (!band) return '<span class="ovc"><span class="ovn">Prognose: zu wenig vergleichbare Fälle</span></span>';
+  const band = H < n / 3 ? fcBand(c, Z, mom, n - 1, n - 1 - H, H, fcP) : null;
+  if (!band) return `<span class="ovc"><span class="ovn">Prognose: zu wenig vergleichbare Fälle für ${fcLabel()} – kürzere Weite oder größeren Zeitrahmen wählen</span></span>`;
   const p0 = c[n - 1][4], t0 = c[n - 1][0];
   const mk = (k, col, st, w) => { const ls = chart.addLineSeries({color: col, lineWidth: w, lineStyle: st, priceLineVisible: false, lastValueVisible: true,
       crosshairMarkerVisible: false, priceFormat: {type: 'price', precision: prec, minMove: Math.pow(10, -prec)}});
     ls.setData([{time: t0, value: p0}].concat(band.map((b, h) => ({time: timesX[n + h] || t0 + (h + 1) * SEC[ctf], value: p0 * Math.exp(b[k])})))); };
-  mk(2, '#a78bfa', 2, 2); mk(1, '#c4b5fd', 1, 1); mk(0, '#a78bfa', 2, 2);
-  // Trefferquote: an bis zu 120 früheren Zeitpunkten dieselbe Rechnung (nur mit damals bekannten Fällen) und prüfen,
-  // ob der Kurs H Kerzen später wirklich in der Spanne lag.
-  let hit = 0, tot = 0; const from = Math.max(300, Math.floor(n * 0.3)), stepN = Math.max(1, Math.floor((n - H - from) / 120));
-  for (let i = from; i < n - H; i += stepN) { const b = fcBand(c, Z, mom, i, i - H, H, fcP); if (!b) continue;
-    const r = Math.log(c[i + H][4] / c[i][4]); tot++; if (r >= b[H - 1][0] && r <= b[H - 1][2]) hit++; }
-  const e = band[H - 1];
-  return `<span class="ovc"><span class="ovn"><i style="background:#a78bfa"></i>Prognose ${H} Kerzen, ${fcP} %: ${price(p0 * Math.exp(e[0]))} – ${price(p0 * Math.exp(e[2]))}${tot ? ` · traf früher ${Math.round(100 * hit / tot)} % (${tot} Tests)` : ''}</span><button class="pbt x" id="fcx" aria-label="ausblenden">✕</button></span>`;
+  mk(2, '#a78bfa', 0, 2); mk(1, '#c4b5fd', 2, 1); mk(0, '#a78bfa', 0, 2);
+  // Rückblick: für frühere Zeitpunkte i dieselbe Rechnung (nur mit damals bekannten Fällen) und die Spanne dort
+  // einzeichnen, wo sie hingehört – H Kerzen später. So sieht man direkt, ob der Kurs im vorhergesagten Band lag.
+  let hit = 0, tot = 0; const from = Math.max(150, Math.min(n - H - 20, 2 * H + 100)), stepN = Math.max(1, Math.floor((n - H - from) / 220));
+  const pl = [[], [], []];
+  for (let i = from; i < n - H; i += stepN) { const b = fcBand(c, Z, mom, i, i - H, H, fcP, true); if (!b) continue;
+    const e = b[b.length - 1], r = Math.log(c[i + H][4] / c[i][4]); tot++; if (r >= e[0] && r <= e[2]) hit++;
+    for (let k = 0; k < 3; k++) pl[k].push({time: c[i + H][0], value: c[i][4] * Math.exp(e[k])}); }
+  const fmtP = {type: 'price', precision: prec, minMove: Math.pow(10, -prec)};
+  [[0, 'rgba(167,139,250,.38)', 0], [1, 'rgba(196,181,253,.28)', 2], [2, 'rgba(167,139,250,.38)', 0]].forEach(([k, col, st]) => { if (pl[k].length < 2) return;
+    chart.addLineSeries({color: col, lineWidth: 1, lineStyle: st, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false, priceFormat: fmtP}).setData(pl[k]); });
+  const e = band[H - 1], capped = fcHraw() > FC_CAP ? ` (auf ${FC_CAP} Kerzen begrenzt)` : '';
+  return `<span class="ovc"><span class="ovn"><i style="background:#a78bfa"></i>Prognose ${fcLabel()}${capped}, ${fcP} %: ${price(p0 * Math.exp(e[0]))} – ${price(p0 * Math.exp(e[2]))}${tot ? ` · blasses Band = frühere Vorhersagen, traf ${Math.round(100 * hit / tot)} % (${tot} Tests)` : ''}</span><button class="pbt x" id="fcx" aria-label="ausblenden">✕</button></span>`;
 }
 let showBZ = store('bz') === '1';
 $('tgBZ').addEventListener('click', () => { showBZ = !showBZ; store('bz', showBZ ? '1' : '0'); syncOpts(); show(true); });
@@ -3457,6 +3524,19 @@ function tfCurve(t2, T){
 // Signale: Kauf-Tranche k beim ersten Eintritt über ihre Schwelle je Runde, Verkauf-Tranche k beim ersten Eintritt
 // unter ihre Schwelle. Eine neue Runde beginnt, wenn der Score wieder die Mitte (50) erreicht.
 // Signal an der Wende: Score war in der Zone (≥ Stufe bzw. ≤ Stufe) und dreht um mindestens TR.tTurn Punkte zurück
+// Kontext für Pflicht-Bedingungen und Musterausbrüche: Teil-Scores (ind.s) und Ereignisse (ind.pat) des angezeigten Charts
+var MCTX = {ind: null, pre: 0, lv: (j, v) => v};
+// Pflicht-Bedingung: Ein Kauf- (Verkaufs-)Signal kommt nur, wenn alle als Pflicht markierten Indikatoren zu diesem
+// Zeitpunkt mindestens (höchstens) ihren Schwellenwert haben. Fehlt ein Wert, gilt die Bedingung als erfüllt.
+function mandOK(i, side){
+  const m = TR.mand; if (!m) return true;
+  for (const k in m) { const thr = m[k] && m[k][side]; if (thr == null) continue;
+    const a = MCTX.ind && MCTX.ind.s && MCTX.ind.s[k]; if (!a) continue;
+    const v = a[i - MCTX.pre]; if (v == null) continue;
+    if (side === 'b' ? v < thr : v > thr) return false; }
+  return true;
+}
+function hasMand(){ return !!(TR && TR.mand && Object.values(TR.mand).some(x => x && (x.b != null || x.s != null))); }
 function signalsJS(z, from){
   const out = [], f0 = from || 0, tn = Math.max(0, +TR.tTurn || 0);
   const run = (lv, up, code) => { let armed = true, ext = null;
@@ -3464,7 +3544,7 @@ function signalsJS(z, from){
       if (!armed) { if (up ? v <= TR.bRe : v >= TR.sRe) { armed = true; ext = null; } continue; }
       if (ext == null) { if (up ? v >= lv : v <= lv) ext = v; if (ext == null || tn > 0) continue; }
       ext = up ? Math.max(ext, v) : Math.min(ext, v);
-      if (up ? v <= ext - tn : v >= ext + tn) { out.push([i, code]); armed = false; ext = null; } } };
+      if ((up ? v <= ext - tn : v >= ext + tn) && mandOK(i, up ? 'b' : 's')) { out.push([i, code]); armed = false; ext = null; } } };
   buyLv().forEach((lv, k) => run(lv, true, 'B' + (k + 1)));
   sellLv().forEach((lv, k) => run(lv, false, 'S' + (k + 1)));
   return out.sort((a, b) => a[0] - b[0] || (a[1] < b[1] ? -1 : 1));
@@ -3504,7 +3584,9 @@ function idxAt(t){ const c = G.T.c; let lo = 0, hi = c.length - 1; if (t < c[0][
 
 // ---------------- Simulation (Backtest) mit deutschen Steuer-Varianten (Schätzung)
 const SIMDEF = {start: '2022-01-01', budget: 10000, prod: 'spot', fee: 0.1, lev: 2, fund: 10, taxP: 35, freeP: 1000, taxC: 26.375, freeC: 1000,
-  rule: 'now', kist: '0', mar: false};
+  rule: 'now', kist: '0', mar: false,
+  strat: 'tranche', dPct: 5, pStake: 50, pStop: 3, pAdd: 10, pMax: 3, pRet: 20};
+const STRATS = {tranche: 'Tranchen', dauer: 'Dauer-Tranchen', pyra: 'Pyramide (Futures)', dca: 'Sparplan wöchentlich', hold: 'Kaufen & Halten'};
 // § 23 EStG (private Veräußerungsgeschäfte): Krypto direkt und ETPs mit Lieferanspruch – nicht im Reform-Szenario
 const priv23 = P => (P.prod === 'spot' || P.prod === 'etpL') && P.rule !== 'reform';
 // Steuer-Vorgaben nach geltendem Recht (Stand November 2026)
@@ -3526,14 +3608,19 @@ document.addEventListener('click', e => { if (e.target.id !== 'taxApply') return
   ['simTaxC', 'simFreeC', 'simFreeP'].forEach(id => $(id).value = SIM[SIMF[id]]); simulate(); });
 let SIM = Object.assign({}, SIMDEF); try { Object.assign(SIM, JSON.parse(store('sim') || '{}')); } catch (e) {}
 const SIMF = {simStart: 'start', simBudget: 'budget', simProd: 'prod', simFee: 'fee', simLev: 'lev', simFund: 'fund',
-  simTaxP: 'taxP', simFreeP: 'freeP', simTaxC: 'taxC', simFreeC: 'freeC', simRule: 'rule', simKist: 'kist', simMar: 'mar'};
+  simTaxP: 'taxP', simFreeP: 'freeP', simTaxC: 'taxC', simFreeC: 'freeC', simRule: 'rule', simKist: 'kist', simMar: 'mar',
+  simStrat: 'strat', simDPct: 'dPct', simPStake: 'pStake', simPStop: 'pStop', simPAdd: 'pAdd', simPMax: 'pMax', simPRet: 'pRet'};
 Object.entries(SIMF).forEach(([id, k]) => { const el = $(id); if (el.type === 'checkbox') el.checked = !!SIM[k]; else el.value = SIM[k];
-  el.addEventListener('change', () => { SIM[k] = el.type === 'checkbox' ? el.checked : el.type === 'number' ? +el.value : el.value; store('sim', JSON.stringify(SIM)); simulate(); }); });
+  el.addEventListener('change', () => { SIM[k] = el.type === 'checkbox' ? el.checked : el.type === 'number' ? +el.value : el.value; store('sim', JSON.stringify(SIM));
+    if (k === 'strat' || k === 'pRet' || k === 'pStop' || k === 'dPct' || k === 'pStake' || k === 'pAdd' || k === 'pMax') show(true); else simulate(); }); });
 let simOn = store('simOn') !== '0';
 $('tgSim').addEventListener('click', () => { simOn = !simOn; store('simOn', simOn ? '1' : '0'); syncOpts(); simulate(); });
 function eqClear(){ if (G && G.eqS) { try { G.pc.removeSeries(G.eqS); } catch (e) {} G.eqS = null; } }
 // Kern der Simulation: von Kerze i0 bis i1, mit Einstellungen P (Simulation) und den aktuellen Tranchen (TR)
 function simCore(c, Z, i0, i1, P){
+  const strat = P.strat || 'tranche';
+  if (strat === 'pyra') P = Object.assign({}, P, {prod: 'fut'});       // Pyramide = gehebelte Futures
+  if (strat === 'hold') { const r = simCore(c, Z, i0, i1, Object.assign({}, P, {strat: 'dca', _hold: true})); return r; }
   const fee = P.fee / 100, L = P.prod === 'fut' ? Math.max(1, P.lev) : 1, fund = P.prod === 'fut' ? P.fund / 100 : 0;
   const eurTo = t => ccy === 'EUR' ? 1 : (fxAt(t) || 1.1);        // Steuer-Freigrenzen sind in Euro
   const sig = sigTrail(signalsJS(Z, i0), c).filter(x => x[0] <= i1);
@@ -3554,23 +3641,59 @@ function simCore(c, Z, i0, i1, P){
     return P.prod === 'fut' ? Math.max(0, lt.margin + lt.units * (px - lt.entry) - fundCost) : lt.units * px; };
   let curYear = new Date(c[i0][0] * 1000).getUTCFullYear();
   const eq = new Array(c.length).fill(null);
+  const buyLot = (t, px, amt, label) => { const f = amt * fee, inv = amt - f; fees += f; cash -= amt;
+    lots.push({t, entry: px, units: inv * L / px, margin: inv, cost: amt, lev: L}); rows.push([t, label, px, amt, null, '']); };
+  // Sparplan: gleicher Betrag jede Woche
+  const weeks = Math.max(1, Math.round((c[i1][0] - c[i0][0]) / 604800) + 1), dcaAmt = P._hold ? P.budget : P.budget / weeks; let nextDca = c[i0][0];
+  // Pyramide: Musterausbruch nach oben → Retest der Ausbruchslinie → Einstieg; Stop unter der Linie;
+  // Gewinne als Marge für Nachkäufe, Stop dann auf Einstand. Ausstieg bei Stop, Verkaufssignal oder Ausbruch nach unten.
+  const pev = new Map(); let pend = null, stop = 0, adds = 0, lastAdd = 0;
+  if (strat === 'pyra' && MCTX.ind && MCTX.ind.pat) MCTX.ind.pat.forEach(e => { const j = e[0] + MCTX.pre;
+    if (j >= i0 && j <= i1) { if (!pev.has(j)) pev.set(j, []); pev.get(j).push({d: e[2], lvl: MCTX.lv(j, e[3])}); } });
+  const sellIdx = new Set(strat === 'pyra' ? sig.filter(x => x[1][0] === 'S').map(x => x[0]) : []);
+  const closeAll = (t, xp, label) => { lots.forEach(lt => { const val = lotValue(lt, xp, t), f = lt.units * xp * fee, net = Math.max(0, val - f), gain = net - lt.cost;
+      fees += f; cash += net; addGain(t, 'cap', gain); rows.push([t, label, xp, net, lt.cost ? (net / lt.cost - 1) * 100 : null, `Einstieg ${fmtDate(lt.t)} @ ${price(lt.entry)}`]); }); lots = []; };
   for (let i = i0; i <= i1; i++) {
     const [t, , hi, lo, px] = c[i], y = new Date(t * 1000).getUTCFullYear();
     if (y !== curYear) { const tx = taxYear(curYear); if (tx) { cash -= tx; taxes += tx; rows.push([t, 'Steuer ' + curYear, null, tx, null, '']); } curYear = y; }
     if (P.prod === 'fut') lots = lots.filter(lt => { if (lotValue(lt, lo, t) > 0) return true;
       rows.push([t, 'Liquidation', lo, 0, -100, `Kauf ${fmtDate(lt.t)} @ ${price(lt.entry)}`]); addGain(t, 'cap', -lt.cost); return false; });
-    while (si < sig.length && sig[si][0] === i) {
+    if (strat === 'dca') { if (t >= nextDca && cash >= 1) { buyLot(t, px, Math.min(cash, dcaAmt), 'Sparplan'); nextDca += 604800; } }
+    else if (strat === 'pyra') {
+      (pev.get(i) || []).forEach(e => { if (e.d > 0) pend = {lvl: e.lvl, from: i, until: i + P.pRet}; else if (lots.length) closeAll(t, px, 'Verk. (Muster ↓)'); });
+      if (lots.length) {
+        if (lo <= stop) closeAll(t, Math.min(c[i][1], stop) * 0.997, 'Stop');     // Kurslücke unter den Stop: Ausführung zum Eröffnungskurs
+        else if (sellIdx.has(i)) closeAll(t, px, 'Verk. (Signal)');
+        else if (adds < P.pMax && px >= lastAdd * (1 + P.pAdd / 100)) {
+          const val = lots.reduce((a, lt) => a + lotValue(lt, px, t), 0), mar = lots.reduce((a, lt) => a + lt.margin, 0), U = val - mar;
+          if (U > 1 && mar > 0) {
+            lots.forEach(lt => lt.margin -= U * lt.margin / mar);              // Buchgewinn als Marge herausziehen …
+            const f = U * L * fee; fees += f;
+            lots.push({t, entry: px, units: (U - f) * L / px, margin: U - f, cost: 0, lev: L});   // … und damit nachkaufen
+            rows.push([t, 'Nachkauf', px, U, null, 'aus Buchgewinn']);
+            const su = lots.reduce((a, lt) => a + lt.units, 0), sc = lots.reduce((a, lt) => a + lt.cost, 0);
+            const sm = lots.reduce((a, lt) => a + lt.margin, 0), se = lots.reduce((a, lt) => a + lt.units * lt.entry, 0);
+            stop = Math.max(stop, (sc - sm + se) / su * (1 + 2 * fee));          // Stop auf Einstand der Gesamtposition
+            adds++; lastAdd = px;
+          }
+        }
+      } else if (pend && i > pend.from && i <= pend.until && lo <= pend.lvl * 1.005 && px >= pend.lvl && cash >= 1) {
+        buyLot(t, px, cash * P.pStake / 100, 'Kauf (Retest)'); stop = pend.lvl * (1 - P.pStop / 100); adds = 0; lastAdd = px; pend = null;
+      }
+      if (pend && i > pend.until) pend = null;
+    }
+    else while (si < sig.length && sig[si][0] === i) {
       const code = sig[si][1], k = +code.slice(1); si++;
       if (code[0] === 'B') {
-        const want = TR.bMode === 'pct' ? P.budget * TR.bSize / 100 : TR.bSize;
+        const want = strat === 'dauer' ? cash * P.dPct / 100 : TR.bMode === 'pct' ? P.budget * TR.bSize / 100 : TR.bSize;
         const amt = Math.min(want, cash); if (amt < 1) continue;
         const f = amt * fee, inv = amt - f; fees += f; cash -= amt;
         lots.push({t, entry: px, units: inv * L / px, margin: inv, cost: amt, lev: L});
         rows.push([t, `Kauf ${nB > 1 ? k + '/' + nB : ''}`, px, amt, null, '']);
       } else {
         const total = lots.reduce((a, lt) => a + lt.units, 0); if (total <= 0) continue;
-        let need = TR.sMode === 'pct' ? total * TR.sSize / 100 : TR.sSize / px;
-        if (TR.sAll && k === nS) need = total;
+        let need = strat === 'dauer' ? total * P.dPct / 100 : TR.sMode === 'pct' ? total * TR.sSize / 100 : TR.sSize / px;
+        if (strat !== 'dauer' && TR.sAll && k === nS) need = total;
         need = Math.min(need, total);
         while (need > 1e-12 && lots.length) {
           const lt = lots[0], u = Math.min(lt.units, need), fr = u / lt.units;
@@ -3599,7 +3722,9 @@ function simCore(c, Z, i0, i1, P){
   // Vergleich: am Startdatum alles kaufen und halten (ohne Hebel)
   const p0 = c[i0][4], hold = P.budget * (1 - fee) / p0 * pN * (1 - fee), hg = hold - P.budget, heldD = (tN - c[i0][0]) / 86400;
   const holdTax = hg > 0 ? (priv23(P) ? (heldD > 365 ? 0 : (hg > P.freeP * eurTo(tN) ? hg * P.taxP / 100 : 0)) : Math.max(0, hg - P.freeC * eurTo(tN)) * P.taxC / 100) : 0;
-  return {eq, rows, fees, taxes, taxOpen, open, lots, after, hold: hold - holdTax, holdRaw: hold, fee, L, tN, i0};
+  let pk = -Infinity, mdd = 0; for (let i = i0; i <= i1; i++) { const v = eq[i]; if (v == null) continue; pk = Math.max(pk, v); if (pk > 0) mdd = Math.max(mdd, 1 - v / pk); }
+  const nTr = rows.filter(r => r[2] != null).length;
+  return {eq, rows, fees, taxes, taxOpen, open, lots, after, hold: hold - holdTax, holdRaw: hold, fee, L, tN, i0, mdd: mdd * 100, nTr};
 }
 function simulate(){
   if (!G) return;
@@ -3607,8 +3732,11 @@ function simulate(){
   $('simoff').style.display = simOn ? 'none' : '';
   document.querySelectorAll('.simf, #simbox details[data-k="trades"]').forEach(e => e.style.display = simOn ? '' : 'none');
   if (!simOn) { eqClear(); return; }
-  const T = G.T, c = T.c, Z = zArr(T), n = c.length, P = SIM;
+  const T = G.T, c = T.c, Z = zArr(T), n = c.length, P = SIM.strat === 'pyra' ? Object.assign({}, SIM, {prod: 'fut'}) : SIM;
   document.querySelectorAll('.futonly').forEach(e => e.style.display = P.prod === 'fut' ? '' : 'none');
+  document.querySelectorAll('.stD').forEach(e => e.style.display = SIM.strat === 'dauer' ? '' : 'none');
+  document.querySelectorAll('.stP').forEach(e => e.style.display = SIM.strat === 'pyra' ? '' : 'none');
+  $('simProd').closest('label').style.display = SIM.strat === 'pyra' ? 'none' : '';
   document.querySelectorAll('.spotonly').forEach(e => e.style.display = priv23(P) ? '' : 'none');
   document.querySelectorAll('.capOnly').forEach(e => e.style.display = priv23(P) ? 'none' : '');
   taxBox();
@@ -3632,7 +3760,7 @@ function simulate(){
     card('Kaufen & Halten', money(hold - holdTax), pct(hp), hp >= 0 ? 'var(--buy)' : 'var(--sell)') +
     card('Davon offen investiert', money(open), lots.length ? `${lots.length} Position${lots.length > 1 ? 'en' : ''}` : 'alles verkauft') +
     card('Steuern', money(taxes + taxOpen), taxOpen ? `inkl. ${money(taxOpen)} bei Verkauf heute` : 'bezahlt') +
-    card('Gebühren', money(fees), `${rows.filter(r => r[2] != null).length} Trades`) +
+    card('Gebühren', money(fees), `${rows.filter(r => r[2] != null).length} Trades · max. Rückgang −${Math.round(R.mdd)} %`) +
     card('Zeitraum', `${fmtDate(c[i0][0])}`, `bis ${fmtDate(tN)} · ${TFL[ctf]}`);
   const f_ = v => String(v).replace('.', ',');
   const p23 = `Gewinne nach über 1 Jahr Haltedauer steuerfrei, sonst persönlicher Steuersatz ${f_(P.taxP)} % (Freigrenze ${P.freeP} € pro Jahr und Person: darunter steuerfrei, darüber alles steuerpflichtig). Verluste nur mit privaten Veräußerungsgewinnen verrechenbar und vortragbar, Verkauf nach First in, First out.`;
@@ -3640,14 +3768,89 @@ function simulate(){
   const prodTxt = P.rule === 'reform' && P.prod !== 'fut' ? `Reform-Szenario: ${kap}` : {spot: `Spot: ${p23}`, etpL: `ETP mit Lieferanspruch (physisch hinterlegt, Auslieferung möglich) – steuerlich wie Krypto direkt (BMF-Schreiben, analog Xetra-Gold): ${p23}`,
     etp: `ETP/ETN ohne Lieferanspruch: ${kap}`,
     fut: `Futures mit Hebel ${L}× (Termingeschäft): ${kap} Die frühere Grenze von 20.000 € für Verluste aus Termingeschäften gilt seit dem Jahressteuergesetz 2024 nicht mehr. Finanzierung ${f_(P.fund)} % p. a. auf den Hebelbetrag, Liquidation bei Totalverlust der Position.`}[P.prod];
-  $('simnote').innerHTML = `${prodTxt} Ausführung zum Schlusskurs der Signal-Kerze; Tranchen und Volumen wie unter „Signale &amp; Tranchen“ eingestellt.
+  const stTxt = {tranche: 'Strategie Tranchen: feste Beträge je Kauf-/Verkaufsstufe wie unter „Signale &amp; Tranchen“.',
+    dauer: `Strategie Dauer-Tranchen: Jedes Kaufsignal kauft ${f_(SIM.dPct)} % des freien Geldes, jedes Verkaufssignal verkauft ${f_(SIM.dPct)} % des Bestands – das Budget geht nie ganz aus, die Beträge werden aber kleiner.`,
+    pyra: `Strategie Pyramide (Futures, Hebel ${L}×): Nach einem Chartmuster-Ausbruch nach oben wird bis zu ${SIM.pRet} Kerzen auf einen Retest der Ausbruchslinie gewartet; hält sie (Schluss darüber), Einstieg mit ${f_(SIM.pStake)} % des Geldes, Stop ${f_(SIM.pStop)} % unter der Linie. Steigt der Kurs je ${f_(SIM.pAdd)} %, wird der Buchgewinn als Marge für einen Nachkauf genutzt (höchstens ${SIM.pMax}×) und der Stop auf den Einstand der Gesamtposition gezogen. Ausstieg bei Stop, Verkaufssignal oder Ausbruch nach unten.
+      Ehrlich gesagt: Gestoppt wird zum Stop-Kurs abzüglich 0,3 % Schlupf, bei Kurslücken schlechter; Dochte innerhalb der Kerze lösen den Stop aus, auch wenn der Schlusskurs darüber liegt. Mit Hebel und Nachkäufen liegt der Einstand nah am Kurs – ein normaler Rücksetzer kann die Pyramide beenden. Ohne Ausbruchsdaten (Chartmuster) gibt es keine Trades.`,
+    dca: 'Vergleich Sparplan: jede Woche derselbe Betrag (Budget geteilt durch die Wochen bis heute), nie verkauft.'}[SIM.strat || 'tranche'] || '';
+  $('simnote').innerHTML = `${stTxt} ${prodTxt} Ausführung zum Schlusskurs der Signal-Kerze.
     Steuern nur grob geschätzt – keine Steuerberatung. Die Einstellungen des Scores wurden mit Wissen über die Vergangenheit kalibriert, daher wirkt der Backtest eher zu gut.`;
   const show_ = rows.slice().reverse().slice(0, 300);
   $('trades').innerHTML = show_.length ? `<tr><th>Datum</th><th>Aktion</th><th>Preis</th><th>Betrag</th><th>Ergebnis</th></tr>` + show_.map(r =>
-    `<tr><td>${fmtDate(r[0])}</td><td class="${r[1].startsWith('Kauf') ? 'up' : 'dn'}">${esc(r[1])}</td><td>${r[2] == null ? '' : price(r[2])}</td>
+    `<tr><td>${fmtDate(r[0])}</td><td class="${/^(Kauf|Sparplan|Nachkauf)/.test(r[1]) ? 'up' : 'dn'}">${esc(r[1])}</td><td>${r[2] == null ? '' : price(r[2])}</td>
      <td>${money(r[3])}</td><td>${r[4] == null ? '' : `<b class="${r[4] >= 0 ? 'up' : 'dn'}">${pct(r[4])}</b>`}<br><small>${esc(r[5])}</small></td></tr>`).join('')
     : '<tr><td>Keine Signale im gewählten Zeitraum.</td></tr>';
+  renderRank();
 }
+
+// ---------------- Ranglisten: welche Strategie hätte am besten funktioniert? Gleiche Aufteilung wie bei der Suche:
+// erste 70 % der Daten = Lernzeitraum, letzte 30 % = Prüfzeitraum. Ergebnis nach Steuern (inkl. Steuer bei Verkauf am Ende).
+const RANK_S = ['tranche', 'dauer', 'pyra', 'dca', 'hold'];
+function stratRuns(c, Z){
+  const i0 = Z.findIndex(v => v != null); if (i0 < 0 || c.length - i0 < 120) return null;
+  const n1 = c.length - 1, split = i0 + Math.floor((n1 - i0) * 0.7);
+  const res = RANK_S.map(st => { const P = Object.assign({}, SIM, {strat: st}); if (st === 'dca' || st === 'hold') P.prod = SIM.prod === 'fut' ? 'spot' : SIM.prod;
+    const a = simCore(c, Z, i0, split, P), b = simCore(c, Z, split, n1, P);
+    return {st, tr: (a.after / P.budget - 1) * 100, te: (b.after / P.budget - 1) * 100, dTr: a.mdd, dTe: b.mdd, nTr: a.nTr, nTe: b.nTr}; });
+  return {res, from: c[i0][0], split: c[split][0], to: c[n1][0]};
+}
+const pc1 = v => v == null || !isFinite(v) ? '–' : `<b class="${v >= 0 ? 'up' : 'dn'}">${v >= 0 ? '+' : ''}${Math.round(v).toLocaleString('de-DE')} %</b>`;
+function rankTable(rows, avg){
+  const best = rows.filter(r => r.st !== 'dca' && r.st !== 'hold')[0];
+  return `<table class="rank"><tr><th>Strategie</th><th>Prüfz.</th><th>max. Rückgang</th><th>Trades</th><th>Lernz.</th><th>max. Rückgang</th>${avg ? '<th>schlägt Halten</th>' : ''}</tr>` +
+    rows.map((r, k) => `<tr class="${r.st === 'dca' || r.st === 'hold' ? 'base' : ''}${best && r === best ? ' best' : ''}"><td>${k + 1}. ${esc(STRATS[r.st])}</td><td>${pc1(r.te)}</td><td>−${Math.round(r.dTe)} %</td><td>${Math.round(r.nTe)}</td>
+      <td>${pc1(r.tr)}</td><td>−${Math.round(r.dTr)} %</td>${avg ? `<td>${r.win}/${r.cnt}</td>` : ''}</tr>`).join('') + '</table>';
+}
+let rankT = null;
+function renderRank(){
+  clearTimeout(rankT); rankT = setTimeout(async () => {
+    if (!G || !cur) return; const T = G.T, Z = zArr(T); if (!Z) { $('rank1').innerHTML = '<span class="mut">Kein Score für diesen Zeitrahmen.</span>'; return; }
+    await ensureInd(T); if (!G || G.T !== T) return;
+    const R = stratRuns(T.c, Z); if (!R) { $('rank1').innerHTML = '<span class="mut">Zu wenig Daten.</span>'; return; }
+    R.res.sort((a, b) => b.te - a.te);
+    $('rank1').innerHTML = `<b>${esc(cur.meta.s)}</b> · ${esc(SRCNAME())}${ssrc !== 'T' ? ' · ' + TFL[ctf] : ''} – Gewinn nach Steuern, sortiert nach dem Prüfzeitraum
+      (${fmtDate(R.split)}–${fmtDate(R.to)}; Lernzeitraum ab ${fmtDate(R.from)}). ${rankTable(R.res)}
+      <span class="mut">Gerechnet mit deinen aktuellen Einstellungen je Strategie (Budget, Gebühren, Steuern, Tranchen, Pflicht-Bedingungen). Sparplan und Kaufen &amp; Halten (grau) sind die Messlatte.
+      Max. Rückgang = größter Verlust vom Höchststand des Depots.</span>`;
+    rankAllShow();
+  }, 300);
+}
+const RANK_DAYS = 7, rankKey = () => `rankall|${trKey()}|${ctf}|${JSON.stringify([SIM.budget, SIM.prod, SIM.lev, SIM.fee, SIM.dPct, SIM.pStake, SIM.pStop, SIM.pAdd, SIM.pMax, SIM.pRet, SIM.rule, SIM.taxP, SIM.taxC])}`;
+let rankRun = false;
+function rankAllShow(){
+  let o = null; try { o = JSON.parse(store(rankKey()) || 'null'); } catch (e) {}
+  if (!o || Date.now() - o.at > RANK_DAYS * 864e5) { if (!rankRun) $('rankAll').innerHTML = `<b>Über alle großen Coins</b><br><button class="chip sm" id="rankGo">Top 10 vergleichen</button> <span class="mut">rechnet im Browser (einige Sekunden), Ergebnis wird 7 Tage gemerkt</span>`; return; }
+  $('rankAll').innerHTML = `<b>Über alle großen Coins</b> (${o.coins.join(', ')} · ${TFL[ctf]} · berechnet am ${new Date(o.at).toLocaleDateString('de-DE')}) – Durchschnitt je Strategie, sortiert nach dem Prüfzeitraum:
+    ${rankTable(o.rows, true)}<span class="mut">„Schlägt Halten“ = bei wie vielen Coins die Strategie im Prüfzeitraum mehr gebracht hat als Kaufen &amp; Halten.
+    Durchschnitte über Coins verdecken große Unterschiede – ein Coin mit +900 % zieht den Schnitt stark hoch.</span> <button class="chip sm" id="rankGo">Neu rechnen</button>`;
+}
+async function rankAll(){
+  if (rankRun) return; rankRun = true;
+  const coins = D.coins.slice().sort((a, b) => (a.r || 999) - (b.r || 999)).slice(0, 10), key = rankKey(), keepM = MCTX, acc = {}, done = [];
+  RANK_S.forEach(st => acc[st] = {st, tr: 0, te: 0, dTr: 0, dTe: 0, nTr: 0, nTe: 0, win: 0, cnt: 0});
+  try {
+    for (const m of coins) {
+      $('rankAll').innerHTML = `<span class="mut">Rechne ${esc(m.s)} … (${done.length + 1}/${coins.length})</span>`;
+      await new Promise(r => setTimeout(r, 20));
+      try {
+        if (!cache[m.f]) { const r = await fetch('data/' + m.f + '.json?v=' + encodeURIComponent(D.updated)); if (!r.ok) continue; cache[m.f] = await r.json(); }
+        const T = cache[m.f].tf && cache[m.f].tf[ctf]; if (!T) continue; const Z = zArr(T); if (!Z) continue;
+        let ind = null; const ik = m.f + '_' + ctf;
+        if (T.ind) { if (!indCache[ik]) { const r = await fetch('data/ind/' + ik + '.json?v=' + encodeURIComponent(D.updated)); indCache[ik] = r.ok ? await r.json() : {v: {}}; } ind = indCache[ik]; }
+        MCTX = {ind, pre: T.pre || 0, lv: (j, v) => v};
+        const R = stratRuns(T.c, Z); if (!R) continue;
+        const hold = R.res.find(x => x.st === 'hold').te;
+        R.res.forEach(x => { const a = acc[x.st]; ['tr', 'te', 'dTr', 'dTe', 'nTr', 'nTe'].forEach(k => a[k] += x[k]); a.cnt++; if (x.te > hold + 0.01) a.win++; });
+        done.push(m.s);
+      } catch (e) {}
+    }
+  } finally { MCTX = keepM; rankRun = false; }
+  if (!done.length) { $('rankAll').innerHTML = '<span class="mut">Keine Daten für diesen Zeitrahmen.</span>'; return; }
+  const rows = Object.values(acc).filter(a => a.cnt).map(a => { const o = {st: a.st, win: a.win, cnt: a.cnt}; ['tr', 'te', 'dTr', 'dTe', 'nTr', 'nTe'].forEach(k => o[k] = a[k] / a.cnt); return o; })
+    .sort((a, b) => b.te - a.te);
+  store(key, JSON.stringify({at: Date.now(), coins: done, rows})); rankAllShow();
+}
+document.addEventListener('click', e => { if (e.target.id === 'rankGo') rankAll(); });
 
 // ---------------- Beste Einstellungen suchen (im Browser, je Coin, Signalquelle und Zeitrahmen; Ergebnis 7 Tage gemerkt)
 // Ziel: größter Vorsprung der Simulation vor dem reinen Kurs (Kaufen & Halten). Gesucht wird auf den ersten 70 % der
@@ -3658,34 +3861,76 @@ const OPT_GRID = {bStart: [60, 65, 70, 75, 80, 85, 90], bN: [1, 2, 3, 4], bStep:
 const SIM_GRID = [['spot', 1], ['etpL', 1], ['etp', 1], ['fut', 2], ['fut', 3]];
 const OPT_DAYS = 7;
 let optRun = null;
-const optKey = () => cur ? `opt|${cur.meta.s}|${trKey()}` : null;
+const optKey = () => cur ? `opt|${cur.meta.s}|${trKey()}|${SIM.strat || 'tranche'}` : null;
 function optGet(){ try { const o = JSON.parse(store(optKey()) || 'null'); return o && Date.now() - o.at < OPT_DAYS * 864e5 ? o : null; } catch (e) { return null; } }
 function withTR(tr, f){ const s0 = TR, b0 = nB, s1 = nS; TR = tr; nB = buyLv().length; nS = sellLv().length; try { return f(); } finally { TR = s0; nB = b0; nS = s1; } }
-function optEval(c, Z, a, b, tr, prod){
-  const P = Object.assign({}, SIM, {prod: prod[0], lev: prod[1]});
+// Teil-Scores (für Pflicht-Bedingungen und Pyramide) laden, auch wenn keine Indikator-Fenster offen sind
+async function ensureInd(T){
+  if (!T.ind || !cur) return null;
+  const key = cur.meta.f + '_' + ctf;
+  if (!indCache[key]) { try { const r = await fetch('data/ind/' + key + '.json?v=' + encodeURIComponent(D.updated)); indCache[key] = r.ok ? await r.json() : {v: {}}; } catch (e) { indCache[key] = {v: {}}; } }
+  const ind = indCache[key]; MCTX = Object.assign({}, MCTX, {ind, pre: T.pre || 0}); return ind;
+}
+const PYRA_GRID = {pStake: [25, 50, 75, 100], pStop: [1, 2, 3, 5, 8], pAdd: [5, 10, 20, 40], pMax: [0, 1, 2, 3, 5], pRet: [5, 10, 20, 40], lev: [2, 3, 5]};
+const DAUER_GRID = {dPct: [2, 3, 5, 10, 15, 25]};
+const MAND_CAND = {b: ['Erholung vom Tief', 'MACD dreht', 'RSI-Schwung (3)', 'Chartmuster', 'RSI (14)', 'Trend (ADX)'],
+                   s: ['Erholung vom Tief', 'MACD dreht', 'MVRV Z-Score', 'BTC Mayer-Multiple', 'RSI (14)', 'Chartmuster']};
+const MAND_THR = {b: [55, 60, 65], s: [45, 40, 35]};
+function optEval(c, Z, a, b, tr, prod, sp){
+  const P = Object.assign({}, SIM, {prod: prod[0], lev: prod[1]}, sp || {});
   const r = withTR(Object.assign({}, tr, {bSize: Math.round(1000 / tr.bN) / 10, bMode: 'pct', sMode: 'pct'}), () => simCore(c, Z, a, b, P));
   return (r.after / SIM.budget - 1) * 100 - (c[b][4] / c[a][4] - 1) * 100;       // Vorsprung in Prozentpunkten
 }
-function optimize(force){
+async function optimize(force){
   if (!G || !cur || optRun) return;
   const T = G.T, c = T.c, Z = zArr(T); if (!Z) return;
   if (!force && optGet()) { optShow(); return; }
+  const ind = await ensureInd(T);
+  if (!G || G.T !== T) return;
+  const strat = SIM.strat || 'tranche';
   const i0 = Z.findIndex(v => v != null); if (i0 < 0 || c.length - i0 < 120) { $('optbox').innerHTML = '<span class="mut">Zu wenig Daten für die Suche.</span>'; return; }
   const split = i0 + Math.floor((c.length - 1 - i0) * 0.7), key = optKey();
-  let best = Object.assign({}, TR), bestP = [SIM.prod, SIM.prod === 'fut' ? SIM.lev : 1], bestV = optEval(c, Z, i0, split, best, bestP);
-  const jobs = []; for (let pass = 0; pass < 2; pass++) { Object.keys(OPT_GRID).forEach(k => jobs.push(k)); jobs.push('prod'); }
+  let best = Object.assign({}, TR, {mand: {}}), bestP = strat === 'pyra' ? ['fut', SIM.lev] : [SIM.prod, SIM.prod === 'fut' ? SIM.lev : 1];
+  let bestS = {}; (strat === 'pyra' ? Object.keys(PYRA_GRID).filter(k => k !== 'lev') : strat === 'dauer' ? ['dPct'] : []).forEach(k => bestS[k] = SIM[k]);
+  const ev = (tr, p, sp) => optEval(c, Z, i0, split, tr, p, Object.assign({}, bestS, sp || {}));
+  let bestV = ev(best, bestP);
+  // Pflicht-Kandidaten: nur Indikatoren, deren Teil-Scores für diesen Zeitrahmen vorliegen
+  const mandJobs = [];
+  if (ind && ind.s) ['b', 's'].forEach(side => MAND_CAND[side].filter(k => ind.s[k]).forEach(k => mandJobs.push(['mand', side, k])));
+  const trKeys = strat === 'pyra' ? ['sStart', 'sN', 'sStep', 'sRe', 'tTurn'] : Object.keys(OPT_GRID).filter(k => strat !== 'dauer' || !/Size|sAll/.test(k));
+  const jobs = [];
+  for (let pass = 0; pass < 2; pass++) {
+    trKeys.forEach(k => jobs.push(k));
+    if (strat === 'pyra') Object.keys(PYRA_GRID).forEach(k => jobs.push(['pyra', k]));
+    else if (strat === 'dauer') jobs.push(['dauer', 'dPct']);
+    if (strat !== 'pyra' && strat !== 'dca') jobs.push('prod');
+    mandJobs.forEach(j => jobs.push(j));
+  }
   let done = 0; const total = jobs.length;
   optRun = true; $('optbox').innerHTML = '<span class="mut">Suche läuft … 0 %</span>';
   const step = () => {
     if (!cur || optKey() !== key) { optRun = null; return; }
     const k = jobs.shift();
-    if (k === 'prod') SIM_GRID.forEach(p => { const v = optEval(c, Z, i0, split, best, p); if (v > bestV + 0.01) { bestV = v; bestP = p; } });
-    else OPT_GRID[k].forEach(x => { const tr = Object.assign({}, best, {[k]: x}); const v = optEval(c, Z, i0, split, tr, bestP); if (v > bestV + 0.01) { bestV = v; best = tr; } });
+    if (k === 'prod') SIM_GRID.forEach(p => { const v = ev(best, p); if (v > bestV + 0.01) { bestV = v; bestP = p; } });
+    else if (Array.isArray(k) && k[0] === 'pyra') PYRA_GRID[k[1]].forEach(x => { if (k[1] === 'lev') { const p = ['fut', x], v = ev(best, p); if (v > bestV + 0.01) { bestV = v; bestP = p; } }
+      else { const v = ev(best, bestP, {[k[1]]: x}); if (v > bestV + 0.01) { bestV = v; bestS = Object.assign({}, bestS, {[k[1]]: x}); } } });
+    else if (Array.isArray(k) && k[0] === 'dauer') DAUER_GRID.dPct.forEach(x => { const v = ev(best, bestP, {dPct: x}); if (v > bestV + 0.01) { bestV = v; bestS = Object.assign({}, bestS, {dPct: x}); } });
+    else if (Array.isArray(k) && k[0] === 'mand') { const [, side, name] = k;
+      // Pflicht nur übernehmen, wenn sie den Lernzeitraum um mindestens 1 Punkt verbessert (sonst eher Zufall)
+      [null].concat(MAND_THR[side]).forEach(x => { const m = Object.assign({}, best.mand), e = Object.assign({}, m[name] || {});
+        if (x == null) delete e[side]; else e[side] = x;
+        if (e.b == null && e.s == null) delete m[name]; else m[name] = e;
+        const tr = Object.assign({}, best, {mand: m}), v = ev(tr, bestP), had = best.mand[name] && best.mand[name][side] != null;
+        if (v > bestV + (x == null || had ? 0.01 : 1)) { bestV = v; best = tr; } }); }
+    else OPT_GRID[k].forEach(x => { const tr = Object.assign({}, best, {[k]: x}); const v = ev(tr, bestP); if (v > bestV + 0.01) { bestV = v; best = tr; } });
     done++; $('optbox').innerHTML = `<span class="mut">Suche läuft … ${Math.round(100 * done / total)} %</span>`;
     if (jobs.length) return setTimeout(step, 0);
-    const test = optEval(c, Z, split, c.length - 1, best, bestP), cur0 = optEval(c, Z, split, c.length - 1, TR, [SIM.prod, SIM.prod === 'fut' ? SIM.lev : 1]);
-    const rec = {}; Object.keys(OPT_GRID).forEach(k2 => rec[k2] = best[k2]); rec.bSize = Math.round(1000 / best.bN) / 10;
-    store(key, JSON.stringify({at: Date.now(), rec, prod: bestP[0], lev: bestP[1], train: bestV, test, cur: cur0,
+    const test = optEval(c, Z, split, c.length - 1, best, bestP, bestS), cur0 = optEval(c, Z, split, c.length - 1, TR, strat === 'pyra' ? ['fut', SIM.lev] : [SIM.prod, SIM.prod === 'fut' ? SIM.lev : 1]);
+    // Pflicht-Empfehlung zusätzlich im Prüfzeitraum gegenprüfen: hilft sie dort nicht, wird sie verworfen
+    let mand = best.mand;
+    if (Object.keys(mand).length) { const noM = optEval(c, Z, split, c.length - 1, Object.assign({}, best, {mand: {}}), bestP, bestS); if (noM > test + 0.01) mand = {}; }
+    const rec = {}; trKeys.forEach(k2 => rec[k2] = best[k2]); if (strat !== 'pyra' && strat !== 'dauer') rec.bSize = Math.round(1000 / best.bN) / 10;
+    store(key, JSON.stringify({at: Date.now(), strat, rec, sim: bestS, mand, prod: bestP[0], lev: bestP[1], train: bestV, test, cur: cur0,
       from: c[i0][0], split: c[split][0], to: c[c.length - 1][0]}));
     optRun = null; optShow();
   };
@@ -3697,19 +3942,27 @@ function optShow(){
   const f = v => String(+(+v).toFixed(1)).replace('.', ',');
   const add = (id, txt) => { const el = $(id); if (!el) return; const lab = el.closest('label'); if (lab) lab.insertAdjacentHTML('beforeend', `<small class="rec">empfohlen: ${txt}</small>`); };
   Object.entries(o.rec).forEach(([k, v]) => add(k, typeof v === 'boolean' ? (v ? 'ja' : 'nein') : f(v)));
-  add('simProd', {spot: 'Spot', etpL: 'ETP mit Lieferanspruch', etp: 'ETP ohne Lieferanspruch', fut: 'Futures'}[o.prod]); if (o.prod === 'fut') add('simLev', o.lev + '×');
+  if (o.strat !== 'pyra') add('simProd', {spot: 'Spot', etpL: 'ETP mit Lieferanspruch', etp: 'ETP ohne Lieferanspruch', fut: 'Futures'}[o.prod]);
+  if (o.prod === 'fut') add('simLev', o.lev + '×');
+  const SIMID = {dPct: 'simDPct', pStake: 'simPStake', pStop: 'simPStop', pAdd: 'simPAdd', pMax: 'simPMax', pRet: 'simPRet'};
+  Object.entries(o.sim || {}).forEach(([k, v]) => SIMID[k] && add(SIMID[k], f(v)));
+  const mTxt = Object.entries(o.mand || {}).map(([k, m]) => esc(k) + (m.b != null ? ' Kauf ab ' + m.b : '') + (m.s != null ? ' Verkauf bis ' + m.s : '')).join(' · ');
   const pp = v => `<b class="${v >= 0 ? 'up' : 'dn'}">${v >= 0 ? '+' : ''}${f(v)} Pkt</b>`;
   $('optbox').innerHTML = `<b>Empfehlung</b> für ${esc(cur.meta.s)} · ${esc(SRCNAME())}${ssrc !== 'T' ? ' · ' + TFL[ctf] : ''} (gesucht am ${new Date(o.at).toLocaleDateString('de-DE')})<br>
     Vorsprung vor Kaufen &amp; Halten: Lernzeitraum ${fmtDate(o.from)}–${fmtDate(o.split)} ${pp(o.train)} · Prüfzeitraum bis ${fmtDate(o.to)} ${pp(o.test)}
     (deine Einstellungen im Prüfzeitraum: ${pp(o.cur)})<br>
+    Strategie: ${esc(STRATS[o.strat || 'tranche'])} · Pflicht-Bedingungen: ${mTxt || 'keine empfohlen'} <span class="mut">(Details je Indikator in seiner Ansicht)</span><br>
+    ${o.test < o.cur ? '<span class="dn"><b>Achtung:</b> Im Prüfzeitraum schneidet die Empfehlung schlechter ab als deine jetzigen Einstellungen – sie ist vermutlich an die Vergangenheit überangepasst. Übernehmen eher nicht.</span><br>' : ''}
     <span class="mut">Nur der Prüfzeitraum zeigt, ob die Empfehlung auch auf unbekannten Daten funktioniert. Was früher am besten war, muss es künftig nicht sein.</span><br>
     <button class="chip sm" id="optApply">Empfehlung übernehmen</button> <button class="chip sm" id="optGo">Neu suchen</button>`;
 }
 document.addEventListener('click', e => {
   if (e.target.id === 'optGo') optimize(true);
   if (e.target.id === 'optApply') { const o = optGet(); if (!o) return;
-    Object.assign(TR, o.rec, {bMode: 'pct', sMode: 'pct'}); TRALL[trCur || trKey()] = Object.assign({}, TR); store('tr3', JSON.stringify(TRALL)); trForm(); trSync();
-    SIM.prod = o.prod; if (o.prod === 'fut') SIM.lev = o.lev; store('sim', JSON.stringify(SIM)); try { $('simProd').value = SIM.prod; $('simLev').value = SIM.lev; } catch (x) {}
+    Object.assign(TR, o.rec, {mand: Object.assign({}, o.mand || {})}); if (o.strat !== 'pyra' && o.strat !== 'dauer') Object.assign(TR, {bMode: 'pct', sMode: 'pct'});
+    TRALL[trCur || trKey()] = Object.assign({}, TR); store('tr3', JSON.stringify(TRALL)); trForm(); trSync();
+    if (o.strat !== 'pyra') SIM.prod = o.prod; if (o.prod === 'fut') SIM.lev = o.lev; Object.assign(SIM, o.sim || {}); store('sim', JSON.stringify(SIM));
+    Object.entries(SIMF).forEach(([id, k]) => { const el = $(id); if (!el) return; if (el.type === 'checkbox') el.checked = !!SIM[k]; else el.value = SIM[k]; });
     show(true); }
 });
 
@@ -3942,6 +4195,7 @@ function renderFocus(T){
       <label class="chk"><input type="checkbox" class="vis" data-n="${esc(focus.name)}" ${isOv(focus.name) && ovs.has(focus.name) ? 'checked' : ''} ${isOv(focus.name) ? '' : 'disabled'}>
         ${isOv(focus.name) ? 'Linien zusätzlich im Kurs-Chart zeigen' : 'wird als Fenster unter dem Kurs-Chart gezeigt'}</label>
       ${D.young && D.young[focus.name] != null ? `<p class="msg">Noch in der Aufbauphase: ${D.young[focus.name]} von ${D.minHist} Tagen Historie gesammelt. Bis dahin wird er nur angezeigt und zählt nicht im Score – danach bekommt er über die Ereignisstudie automatisch ein Gewicht.</p>` : ''}
+      ${x ? mandBox(focus.name) : ''}
       ${sec('Was misst er?', d[0])}${sec('Wie liest man ihn?', d[1])}${sec('So fließt er in den Score ein', d[2])}
       ${focus.name === 'Chartmuster' && D.patstats ? patTable('') : focus.name === 'Muster im RSI' && D.patstats ? patTable('RSI-') : ''}
       <p class="note">Im Chart: lila Linie = der Indikator selbst, Hintergrund = sein Teil-Score (grün ab ${buyLv()[0]}, rot unter ${sellLv()[0]} – wie die erste Kauf- und Verkaufsstufe).
@@ -4063,10 +4317,25 @@ const isOv = k => { const T = cur && cur.data && cur.data.tf[ctf]; return !!(T &
 const isVis = k => isOv(k) ? ovs.has(k) : panes.includes(k);
 const ovActive = T => !!(T && T.ovn && T.ovn.some(k => ovs.has(k)));
 function setVis(k, on){
-  if (isOv(k)) { on ? ovs.add(k) : ovs.delete(k); store('ovs', JSON.stringify([...ovs])); }
+  if (isOv(k)) { on ? ovs.add(k) : ovs.delete(k); store('ovs', JSON.stringify([...ovs])); try { picSync(); } catch (e) {} }
   else { panes = panes.filter(x => x !== k); if (on) panes.push(k); store('panes', JSON.stringify(panes)); }
   show(true);
 }
+// Piktogramm-Knöpfe über dem Chart: Muster + Trendlinien gemeinsam, Kerzen ↔ Linie
+const PAT_OV = ['Chartmuster', 'Unterstützung/Widerstand'];
+let lineMode = store('line') === '1';
+function hint(msg){ let h = $('hint'); if (!h) { h = document.createElement('div'); h.id = 'hint'; document.body.appendChild(h); }
+  h.textContent = msg; h.classList.add('on'); clearTimeout(hint.t); hint.t = setTimeout(() => h.classList.remove('on'), 2600); }
+const ICON_CANDLE = '<line x1="7" y1="3" x2="7" y2="21" stroke="#22c55e" stroke-width="1.5"/><rect x="4.5" y="7" width="5" height="9" fill="#22c55e"/><line x1="17" y1="3" x2="17" y2="21" stroke="#ef4444" stroke-width="1.5"/><rect x="14.5" y="6" width="5" height="10" fill="#ef4444"/>';
+const ICON_LINE = '<polyline points="2,18 7,12 11,15 16,6 22,9" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>';
+function picSync(){ const on = PAT_OV.every(k => ovs.has(k)); $('tgPat').classList.toggle('on', on); $('tgLine').classList.toggle('on', lineMode);
+  $('icLine').innerHTML = lineMode ? ICON_LINE : ICON_CANDLE; }
+$('tgPat').addEventListener('click', () => { const on = !PAT_OV.every(k => ovs.has(k)); PAT_OV.forEach(k => on ? ovs.add(k) : ovs.delete(k));
+  store('ovs', JSON.stringify([...ovs])); picSync();
+  hint(on ? 'Chartmuster (Kürzel am Ausbruch) und Unterstützungen/Widerstände samt Trendlinien eingeblendet' : 'Chartmuster und Trendlinien ausgeblendet'); show(true); });
+$('tgLine').addEventListener('click', () => { lineMode = !lineMode; store('line', lineMode ? '1' : '0'); picSync();
+  hint(lineMode ? 'Linien-Chart: Schlusskurs jeder Kerze (gilt für alle Coins)' : 'Kerzen-Chart (gilt für alle Coins)'); show(true); });
+picSync();
 const OV_COL = ['#e2e8f0', '#38bdf8', '#f472b6', '#facc15', '#4ade80', '#fb923c', '#c084fc', '#2dd4bf'];
 function drawOverlays(chart, T, ind, prec){
   if (!ind || !ind.ov || !T.ovn) return '';
@@ -4120,7 +4389,7 @@ const LINKS = {
 const linkOf = k => LINKS[k] || (k.startsWith('BTC ') || k === 'Zyklus 4 Jahre' ? tvUrl('BTC') : tvUrl());
 const activePanes = () => focus ? [focus.kind === 'ind' ? focus.name : 'Score-Teil ' + focus.name] : panes;
 async function loadInd(T){
-  if ((!activePanes().length && !excl.size && !ovActive(T)) || !T.ind) return null;
+  if ((!activePanes().length && !excl.size && !ovActive(T) && !hasMand() && SIM.strat !== 'pyra') || !T.ind) return null;
   const key = cur.meta.f + '_' + ctf;
   if (!indCache[key]) {
     try { const r = await fetch('data/ind/' + key + '.json?v=' + encodeURIComponent(D.updated)); indCache[key] = r.ok ? await r.json() : {v: {}}; }
@@ -4156,6 +4425,7 @@ async function show(keep){
   explain();
   if (!keep) M = null;
   const Tc = convT(T);
+  MCTX = {ind, pre: T.pre || 0, lv: (j, v) => Tc === T || !T.c[j] ? v : v * Tc.c[j][4] / T.c[j][4]};
   destroy();
   waitLib(() => { draw(Tc, ind); simulate(); });
 }
@@ -4328,6 +4598,7 @@ function draw(T, ind){
   // Zyklen nach vorne fortschreiben: alle Fenster bekommen leere Zukunfts-Zeitpunkte, damit sie gleich bleiben
   const cfs = cycFits().filter(f => cycOn(f.n));
   const futC = list.some(p => p.name === 'Zyklen' || (p.name || '').startsWith('Zyklus ')) && cfs.length ? Math.max(20, Math.min(200, Math.round(Math.max(...cfs.map(f => f.P)) * 86400 / SEC[ctf] * 0.5))) : 0;
+  fcH = fcHget();
   const futN = Math.max(futC, showFC && hasZ ? fcH + 2 : 0, 60);   // immer etwas Platz für das Fadenkreuz in der Zukunft
   const timesX = T.c.map(k => k[0]); for (let q = 1; q <= futN; q++) timesX.push(T.c[n - 1][0] + q * SEC[ctf]);
   const fut = timesX.slice(n).map(t => ({time: t}));
@@ -4339,18 +4610,36 @@ function draw(T, ind){
       if (f0) chart[fn] = o => f0(Object.assign({crosshairMarkerRadius: 2, crosshairMarkerBorderWidth: 0}, o)); });
     let series, vals = null, svals = null;
     if (p.kind === 'price') {
-      series = chart.addCandlestickSeries({upColor: '#22c55e', downColor: '#ef4444', borderVisible: false,
-        wickUpColor: '#22c55e', wickDownColor: '#ef4444', priceFormat: {type: 'price', precision: prec, minMove: Math.pow(10, -prec)}});
-      series.setData(T.c.map(k => ({time: k[0], open: k[1], high: k[2], low: k[3], close: k[4]})).concat(fut));
+      if (lineMode) {   // Linien-Chart: Schlusskurs jeder Kerze
+        series = chart.addLineSeries({color: '#e2e8f0', lineWidth: 2, priceLineVisible: true, lastValueVisible: true, priceFormat: {type: 'price', precision: prec, minMove: Math.pow(10, -prec)}});
+        series.setData(T.c.map(k => ({time: k[0], value: k[4]})).concat(fut));
+      } else {
+        series = chart.addCandlestickSeries({upColor: '#22c55e', downColor: '#ef4444', borderVisible: false,
+          wickUpColor: '#22c55e', wickDownColor: '#ef4444', priceFormat: {type: 'price', precision: prec, minMove: Math.pow(10, -prec)}});
+        series.setData(T.c.map(k => ({time: k[0], open: k[1], high: k[2], low: k[3], close: k[4]})).concat(fut));
+      }
       // Signale je Kerze zusammenfassen und kurz beschriften (K = Kauf, V = Verkauf, Zahl = Tranche)
-      const sg = hasZ ? sigTrail(signalsJS(Z), T.c) : [], grp = new Map(), mk = [];
-      sg.forEach(([j, code]) => { if (j < 0 || j >= n) return; const key = j + code[0];
-        if (!grp.has(key)) grp.set(key, {j, buy: code[0] === 'B', ks: []}); grp.get(key).ks.push(+code.slice(1)); });
-      const dens = grp.size / Math.max(1, n);
-      [...grp.values()].forEach(({j, buy, ks}) => { const N = buy ? nB : nS;
-        const nums = N > 1 ? (ks.length > 2 ? ks[0] + '–' + ks[ks.length - 1] : ks.join(',')) : '';
-        mk.push({time: T.c[j][0], position: buy ? 'belowBar' : 'aboveBar', color: buy ? '#22c55e' : '#ef4444',
-          shape: buy ? 'arrowUp' : 'arrowDown', size: 0.8, text: dens > 0.08 ? '' : (buy ? 'K' : 'V') + nums}); });
+      // Pfeile mit Beträgen: bei eingeschalteter Simulation die echten Beträge (Kauf: eingesetzt, Verkauf: Erlös),
+      // sonst die eingestellte Tranchengröße. Bei Pyramide und Sparplan zeigen die Pfeile die Trades der Simulation.
+      const mk = [], strat = SIM.strat || 'tranche';
+      let simRows = null;
+      if (hasZ && simOn) { try { const t0s = Date.parse(SIM.start + 'T00:00:00Z') / 1000; let a = T.c.findIndex(k => k[0] >= t0s); if (a < 0) a = n - 1;
+        simRows = simCore(T.c, Z, a, n - 1, SIM).rows; } catch (e) { simRows = null; } }
+      const idxOf = new Map(T.c.map((k, j) => [k[0], j]));
+      const byBar = new Map(); (simRows || []).forEach(r => { if (r[2] == null) return; const j = idxOf.get(r[0]); if (j == null) return;
+        const buy = /^(Kauf|Sparplan|Nachkauf)/.test(r[1]), key = j + (buy ? 'B' : 'S'); const g = byBar.get(key) || {j, buy, amt: 0, stop: false};
+        g.amt += r[3] || 0; if (r[1] === 'Stop') g.stop = true; byBar.set(key, g); });
+      const mkAmt = v => Math.round(v).toLocaleString('de-DE') + (ccy === 'EUR' ? ' €' : ' $');
+      const cfgTxt = buy => strat === 'dauer' ? `${String(SIM.dPct).replace('.', ',')} %` : buy ? (TR.bMode === 'pct' ? `${String(TR.bSize).replace('.', ',')} %` : mkAmt(TR.bSize))
+        : (TR.sMode === 'pct' ? `${String(TR.sSize).replace('.', ',')} %` : mkAmt(TR.sSize));
+      const groups = new Map();
+      if ((strat === 'pyra' || strat === 'dca') && simRows) byBar.forEach((g, key) => groups.set(key, {j: g.j, buy: g.buy, txt: (g.buy ? 'K ' : g.stop ? 'Stop ' : 'V ') + mkAmt(g.amt)}));
+      else (hasZ ? sigTrail(signalsJS(Z), T.c) : []).forEach(([j, code]) => { if (j < 0 || j >= n) return;
+        const buy = code[0] === 'B', key = j + (buy ? 'B' : 'S'); if (groups.has(key)) return;
+        const g = byBar.get(key); groups.set(key, {j, buy, txt: (buy ? 'K ' : 'V ') + (g ? mkAmt(g.amt) : cfgTxt(buy))}); });
+      const dens = groups.size / Math.max(1, n);
+      groups.forEach(({j, buy, txt}) => mk.push({time: T.c[j][0], position: buy ? 'belowBar' : 'aboveBar', color: buy ? '#22c55e' : '#ef4444',
+        shape: buy ? 'arrowUp' : 'arrowDown', size: 0.8, text: dens > 0.08 ? '' : txt}));
       // Chartmuster: Kürzel am Ausbruch (nur wenn „Chartmuster“ im Chart eingeblendet ist)
       if (ovs.has('Chartmuster') && ind && ind.pat) ind.pat.forEach(([i, code, d]) => { const j = i + pre; if (j < 0 || j >= n) return;
         mk.push({time: T.c[j][0], position: d > 0 ? 'belowBar' : 'aboveBar', color: '#c084fc', shape: 'circle', size: 0.7, text: code}); });
