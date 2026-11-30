@@ -2610,6 +2610,10 @@ b.lv{color:#22d3ee}b.lz{color:#94a3b8}b.lh{color:#fb923c}
 .sseg button{font-size:12px;padding:5px 9px}
 .zlb{display:flex;gap:4px;margin-left:auto;flex:0 0 auto}
 .zlc{min-height:28px}
+.optbox{font-size:12.5px;line-height:1.5;background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:0 0 10px}
+.optbox .chip{margin-top:6px}
+.rec{display:block;font-size:10.5px;color:#a78bfa;font-weight:600;margin-top:2px}
+.fcset{display:inline-flex;gap:4px}.fcset select{font-size:12px;padding:3px 4px;background:var(--card2);color:var(--txt);border:1px solid var(--line);border-radius:7px}
 </style>
 </head>
 <body>
@@ -2655,6 +2659,8 @@ b.lv{color:#22d3ee}b.lz{color:#94a3b8}b.lh{color:#fb923c}
     <div class="opts" id="opts">
       <span class="lbl">Pfeile &amp; Simulation:</span><div class="seg sseg" id="sseg"><button data-s="K">Kurz</button><button data-s="L">Lang</button><button data-s="T">Zeitrahmen</button></div>
       <button class="chip sm" id="tgBZ" style="--c:#4ade80">Kaufzone</button>
+      <button class="chip sm" id="tgFC" style="--c:#a78bfa">Prognose</button>
+      <span class="fcset" id="fcset"><select id="fcH"><option value="10">10 Kerzen</option><option value="20">20 Kerzen</option><option value="50">50 Kerzen</option><option value="100">100 Kerzen</option></select><select id="fcP"><option value="50">50 %</option><option value="80">80 %</option><option value="90">90 %</option></select></span>
       <button class="chip sm" id="tgSim" style="--c:#e879f9">Simulation</button>
       <button class="chip sm" id="tgPiv">Hochs/Tiefs</button>
       <span class="thr" id="thrw"><input type="range" id="thr" min="3" max="80" step="1"><b id="thrv"></b></span>
@@ -2672,6 +2678,7 @@ b.lv{color:#22d3ee}b.lz{color:#94a3b8}b.lh{color:#fb923c}
   <div class="sec" id="ibox" style="display:none"><div id="ibody"></div></div>
   <div class="sec" id="trbox"><details data-k="tr" open><summary>Signale &amp; Tranchen</summary>
     <div class="trkey" id="trkey"></div>
+    <div class="optbox" id="optbox"></div>
     <div class="trg">
       <div class="trc"><b class="up">▲ Kauf</b>
         <label>Anzahl Tranchen<input type="number" id="bN" min="1" max="20" step="1"></label>
@@ -3125,8 +3132,56 @@ function maSeries(c, k){
 }
 function syncOpts(){
   document.querySelectorAll('#mas .ma').forEach(b => b.classList.toggle('on', mas.includes(b.dataset.k)));
-  $('tgPiv').classList.toggle('on', showPiv); $('tgCyc').classList.toggle('on', showCyc); $('tgSim').classList.toggle('on', simOn); $('tgBZ').classList.toggle('on', showBZ);
+  $('tgPiv').classList.toggle('on', showPiv); $('tgCyc').classList.toggle('on', showCyc); $('tgSim').classList.toggle('on', simOn); $('tgBZ').classList.toggle('on', showBZ); $('tgFC').classList.toggle('on', showFC); $('fcset').style.display = showFC ? '' : 'none';
   $('thrw').style.opacity = showPiv ? 1 : .35; $('thr').value = thrGet(); $('thrv').textContent = thrGet() + ' %';
+}
+// ---------------- Prognose-Trichter: frühere Situationen mit ähnlichem Score und ähnlichem Schwung suchen und schauen,
+// wie sich der Kurs danach entwickelt hat. Daraus die Spanne, in der der Kurs mit x % Wahrscheinlichkeit nach h Kerzen lag.
+let showFC = store('fc') === '1', fcH = +(store('fcH') || 20), fcP = +(store('fcP') || 80);
+$('fcH').value = fcH; $('fcP').value = fcP;
+$('tgFC').addEventListener('click', () => { showFC = !showFC; store('fc', showFC ? '1' : '0'); syncOpts(); view = null; show(true); });
+$('fcH').addEventListener('change', () => { fcH = +$('fcH').value; store('fcH', fcH); view = null; show(true); });
+$('fcP').addEventListener('change', () => { fcP = +$('fcP').value; store('fcP', fcP); show(true); });
+function fcFeat(c, Z){
+  const n = c.length, lr = new Array(n).fill(0), mom = new Array(n).fill(null);
+  for (let j = 1; j < n; j++) lr[j] = Math.log(c[j][4] / c[j - 1][4]);
+  let s2 = 0;
+  for (let j = 1; j < n; j++) { s2 += lr[j] * lr[j]; if (j > 100) s2 -= lr[j - 100] * lr[j - 100];
+    if (j >= 100) { const sd = Math.sqrt(Math.max(s2, 0) / 100) * Math.sqrt(20); mom[j] = sd > 0 ? Math.log(c[j][4] / c[j - 20][4]) / sd : 0; } }
+  return mom;
+}
+// Spanne für Kerze `now` aus Fällen j ≤ upto (deren Ergebnis nach H Kerzen schon bekannt war)
+function fcBand(c, Z, mom, now, upto, H, P){
+  const z0 = Z[now], m0 = mom[now]; if (z0 == null || m0 == null) return null;
+  const cand = [];
+  for (let j = 100; j <= upto; j++) { if (Z[j] == null || mom[j] == null) continue;
+    cand.push([((Z[j] - z0) / 10) ** 2 + (mom[j] - m0) ** 2, j]); }
+  if (cand.length < 40) return null;
+  cand.sort((a, b) => a[0] - b[0]);
+  const k = Math.max(30, Math.min(150, Math.round(cand.length * 0.08))), nb = cand.slice(0, k).map(x => x[1]);
+  const lo = (1 - P / 100) / 2, q = (arr, p) => arr[Math.min(arr.length - 1, Math.max(0, Math.round(p * (arr.length - 1))))];
+  const out = [];
+  for (let h = 1; h <= H; h++) { const r = nb.map(j => Math.log(c[j + h][4] / c[j][4])).sort((a, b) => a - b);
+    out.push([q(r, lo), q(r, 0.5), q(r, 1 - lo)]); }
+  return out;
+}
+function drawForecast(chart, T, Z, prec, timesX){
+  if (!showFC || !Z) return '';
+  const c = T.c, n = c.length, H = fcH, mom = fcFeat(c, Z);
+  const band = fcBand(c, Z, mom, n - 1, n - 1 - H, H, fcP);
+  if (!band) return '<span class="ovc"><span class="ovn">Prognose: zu wenig vergleichbare Fälle</span></span>';
+  const p0 = c[n - 1][4], t0 = c[n - 1][0];
+  const mk = (k, col, st, w) => { const ls = chart.addLineSeries({color: col, lineWidth: w, lineStyle: st, priceLineVisible: false, lastValueVisible: true,
+      crosshairMarkerVisible: false, priceFormat: {type: 'price', precision: prec, minMove: Math.pow(10, -prec)}});
+    ls.setData([{time: t0, value: p0}].concat(band.map((b, h) => ({time: timesX[n + h] || t0 + (h + 1) * SEC[ctf], value: p0 * Math.exp(b[k])})))); };
+  mk(2, '#a78bfa', 2, 2); mk(1, '#c4b5fd', 1, 1); mk(0, '#a78bfa', 2, 2);
+  // Trefferquote: an bis zu 120 früheren Zeitpunkten dieselbe Rechnung (nur mit damals bekannten Fällen) und prüfen,
+  // ob der Kurs H Kerzen später wirklich in der Spanne lag.
+  let hit = 0, tot = 0; const from = Math.max(300, Math.floor(n * 0.3)), stepN = Math.max(1, Math.floor((n - H - from) / 120));
+  for (let i = from; i < n - H; i += stepN) { const b = fcBand(c, Z, mom, i, i - H, H, fcP); if (!b) continue;
+    const r = Math.log(c[i + H][4] / c[i][4]); tot++; if (r >= b[H - 1][0] && r <= b[H - 1][2]) hit++; }
+  const e = band[H - 1];
+  return `<span class="ovc"><span class="ovn"><i style="background:#a78bfa"></i>Prognose ${H} Kerzen, ${fcP} %: ${price(p0 * Math.exp(e[0]))} – ${price(p0 * Math.exp(e[2]))}${tot ? ` · traf früher ${Math.round(100 * hit / tot)} % (${tot} Tests)` : ''}</span><button class="pbt x" id="fcx" aria-label="ausblenden">✕</button></span>`;
 }
 let showBZ = store('bz') === '1';
 $('tgBZ').addEventListener('click', () => { showBZ = !showBZ; store('bz', showBZ ? '1' : '0'); syncOpts(); show(true); });
@@ -3254,22 +3309,11 @@ Object.entries(SIMF).forEach(([id, k]) => { const el = $(id); el.value = SIM[k];
 let simOn = store('simOn') !== '0';
 $('tgSim').addEventListener('click', () => { simOn = !simOn; store('simOn', simOn ? '1' : '0'); syncOpts(); simulate(); });
 function eqClear(){ if (G && G.eqS) { try { G.pc.removeSeries(G.eqS); } catch (e) {} G.eqS = null; } }
-function simulate(){
-  if (!G) return;
-  ['simres', 'simnote'].forEach(id => $(id).style.display = simOn ? '' : 'none');
-  $('simoff').style.display = simOn ? 'none' : '';
-  document.querySelectorAll('.simf, #simbox details[data-k="trades"]').forEach(e => e.style.display = simOn ? '' : 'none');
-  if (!simOn) { eqClear(); return; }
-  const T = G.T, c = T.c, Z = zArr(T), n = c.length, P = SIM;
-  document.querySelectorAll('.futonly').forEach(e => e.style.display = P.prod === 'fut' ? '' : 'none');
-  document.querySelectorAll('.spotonly').forEach(e => e.style.display = P.prod === 'spot' ? '' : 'none');
-  document.querySelectorAll('.capOnly').forEach(e => e.style.display = P.prod === 'spot' ? 'none' : '');
-  if (!Z) { $('simres').innerHTML = '<div class="cat">Kein Score für diesen Zeitrahmen – schalte auf „Gesamt“.</div>'; $('trades').innerHTML = ''; $('simnote').textContent = ''; return; }
-  const t0 = Date.parse(P.start + 'T00:00:00Z') / 1000;
-  let i0 = c.findIndex(k => k[0] >= t0); if (i0 < 0) i0 = n - 1;
+// Kern der Simulation: von Kerze i0 bis i1, mit Einstellungen P (Simulation) und den aktuellen Tranchen (TR)
+function simCore(c, Z, i0, i1, P){
   const fee = P.fee / 100, L = P.prod === 'fut' ? Math.max(1, P.lev) : 1, fund = P.prod === 'fut' ? P.fund / 100 : 0;
   const eurTo = t => ccy === 'EUR' ? 1 : (fxAt(t) || 1.1);        // Steuer-Freigrenzen sind in Euro
-  const sig = sigTrail(signalsJS(Z, i0), c);
+  const sig = sigTrail(signalsJS(Z, i0), c).filter(x => x[0] <= i1);
   let cash = P.budget, lots = [], rows = [], fees = 0, taxes = 0, buyPlan = 0, sellPlan = 0, si = 0;
   const yr = {};   // Gewinne je Jahr: priv (privates Veräußerungsgeschäft) / cap (Kapitalerträge)
   const addGain = (t, kind, g) => { const y = new Date(t * 1000).getUTCFullYear(); yr[y] = yr[y] || {priv: 0, cap: 0, t}; yr[y][kind] += g; yr[y].t = t; };
@@ -3280,8 +3324,8 @@ function simulate(){
   const lotValue = (lt, px, t) => { const fundCost = lt.margin * (lt.lev - 1 > 0 || P.prod === 'fut' ? lt.lev : 0) * fund * (t - lt.t) / 31557600;
     return P.prod === 'fut' ? Math.max(0, lt.margin + lt.units * (px - lt.entry) - fundCost) : lt.units * px; };
   let curYear = new Date(c[i0][0] * 1000).getUTCFullYear();
-  const eq = new Array(n).fill(null);
-  for (let i = i0; i < n; i++) {
+  const eq = new Array(c.length).fill(null);
+  for (let i = i0; i <= i1; i++) {
     const [t, , hi, lo, px] = c[i], y = new Date(t * 1000).getUTCFullYear();
     if (y !== curYear) { const tx = taxYear(curYear); if (tx) { cash -= tx; taxes += tx; rows.push([t, 'Steuer ' + curYear, null, tx, null, '']); } curYear = y; }
     if (P.prod === 'fut') lots = lots.filter(lt => { if (lotValue(lt, lo, t) > 0) return true;
@@ -3315,15 +3359,7 @@ function simulate(){
     }
     eq[i] = cash + lots.reduce((a, lt) => a + lotValue(lt, px, t), 0);
   }
-  // Wert der Simulation als Linie im Kurs-Chart, umgerechnet auf den Kurs am Startdatum (gleiche Skala wie der Coin)
-  eqClear();
-  try {
-    const p0c = c[i0][4], prec = p0c >= 1000 ? 2 : p0c >= 1 ? 3 : p0c >= 0.01 ? 5 : 8;
-    G.eqS = G.pc.addLineSeries({color: '#e879f9', lineWidth: 2, priceLineVisible: false, lastValueVisible: true, title: 'Sim.',
-      crosshairMarkerVisible: false, priceFormat: {type: 'price', precision: prec, minMove: Math.pow(10, -prec)}});
-    G.eqS.setData(c.map((k, j) => eq[j] == null ? {time: k[0]} : {time: k[0], value: eq[j] / P.budget * p0c}));
-  } catch (e) {}
-  const tN = c[n - 1][0], pN = c[n - 1][4];
+  const tN = c[i1][0], pN = c[i1][4];
   const due = taxYear(curYear); cash -= due; taxes += due;            // Steuer des laufenden Jahres (bereits realisiert)
   const open = lots.reduce((a, lt) => a + lotValue(lt, pN, tN), 0);
   // Steuer, falls die offenen Positionen heute verkauft würden (Schätzung)
@@ -3334,6 +3370,31 @@ function simulate(){
   // Vergleich: am Startdatum alles kaufen und halten (ohne Hebel)
   const p0 = c[i0][4], hold = P.budget * (1 - fee) / p0 * pN * (1 - fee), hg = hold - P.budget, heldD = (tN - c[i0][0]) / 86400;
   const holdTax = hg > 0 ? (P.prod === 'spot' ? (heldD > 365 ? 0 : (hg > P.freeP * eurTo(tN) ? hg * P.taxP / 100 : 0)) : Math.max(0, hg - P.freeC * eurTo(tN)) * P.taxC / 100) : 0;
+  return {eq, rows, fees, taxes, taxOpen, open, lots, after, hold: hold - holdTax, holdRaw: hold, fee, L, tN, i0};
+}
+function simulate(){
+  if (!G) return;
+  ['simres', 'simnote'].forEach(id => $(id).style.display = simOn ? '' : 'none');
+  $('simoff').style.display = simOn ? 'none' : '';
+  document.querySelectorAll('.simf, #simbox details[data-k="trades"]').forEach(e => e.style.display = simOn ? '' : 'none');
+  if (!simOn) { eqClear(); return; }
+  const T = G.T, c = T.c, Z = zArr(T), n = c.length, P = SIM;
+  document.querySelectorAll('.futonly').forEach(e => e.style.display = P.prod === 'fut' ? '' : 'none');
+  document.querySelectorAll('.spotonly').forEach(e => e.style.display = P.prod === 'spot' ? '' : 'none');
+  document.querySelectorAll('.capOnly').forEach(e => e.style.display = P.prod === 'spot' ? 'none' : '');
+  if (!Z) { $('simres').innerHTML = '<div class="cat">Kein Score für diesen Zeitrahmen.</div>'; $('trades').innerHTML = ''; $('simnote').textContent = ''; return; }
+  const t0 = Date.parse(P.start + 'T00:00:00Z') / 1000;
+  let i0 = c.findIndex(k => k[0] >= t0); if (i0 < 0) i0 = n - 1;
+  const R = simCore(c, Z, i0, n - 1, P), {eq, rows, fees, taxes, taxOpen, open, lots, after, L, tN} = R;
+  // Wert der Simulation als Linie im Kurs-Chart, umgerechnet auf den Kurs am Startdatum (gleiche Skala wie der Coin)
+  eqClear();
+  try {
+    const p0c = c[i0][4], prec = p0c >= 1000 ? 2 : p0c >= 1 ? 3 : p0c >= 0.01 ? 5 : 8;
+    G.eqS = G.pc.addLineSeries({color: '#e879f9', lineWidth: 2, priceLineVisible: false, lastValueVisible: true, title: 'Sim.',
+      crosshairMarkerVisible: false, priceFormat: {type: 'price', precision: prec, minMove: Math.pow(10, -prec)}});
+    G.eqS.setData(c.map((k, j) => eq[j] == null ? {time: k[0]} : {time: k[0], value: eq[j] / P.budget * p0c}));
+  } catch (e) {}
+  const hold = R.holdRaw, holdTax = R.holdRaw - R.hold;
   const card = (l, v, sub, col) => `<div class="cat">${l}<b style="color:${col || 'var(--txt)'}">${v}</b>${sub || ''}</div>`;
   const gp = (after / P.budget - 1) * 100, hp = ((hold - holdTax) / P.budget - 1) * 100;
   $('simres').innerHTML =
@@ -3354,6 +3415,70 @@ function simulate(){
      <td>${money(r[3])}</td><td>${r[4] == null ? '' : `<b class="${r[4] >= 0 ? 'up' : 'dn'}">${pct(r[4])}</b>`}<br><small>${esc(r[5])}</small></td></tr>`).join('')
     : '<tr><td>Keine Signale im gewählten Zeitraum.</td></tr>';
 }
+
+// ---------------- Beste Einstellungen suchen (im Browser, je Coin, Signalquelle und Zeitrahmen; Ergebnis 7 Tage gemerkt)
+// Ziel: größter Vorsprung der Simulation vor dem reinen Kurs (Kaufen & Halten). Gesucht wird auf den ersten 70 % der
+// Daten (Lernzeitraum), geprüft auf den letzten 30 % (Prüfzeitraum) – nur dieser zeigt, ob es auch „neu“ funktioniert.
+const OPT_GRID = {bStart: [60, 65, 70, 75, 80, 85, 90], bN: [1, 2, 3, 4], bStep: [3, 5, 8, 12], bRe: [30, 40, 50, 60],
+  sStart: [10, 15, 20, 25, 30, 35, 40], sN: [1, 2, 3, 4], sStep: [3, 5, 8, 12], sRe: [40, 50, 60, 70],
+  sSize: [25, 33.3, 50, 100], sAll: [true, false], tTurn: [0, 2, 3, 5, 8], sTrail: [0, 5, 10, 15, 25]};
+const SIM_GRID = [['spot', 1], ['etp', 1], ['fut', 2], ['fut', 3]];
+const OPT_DAYS = 7;
+let optRun = null;
+const optKey = () => cur ? `opt|${cur.meta.s}|${trKey()}` : null;
+function optGet(){ try { const o = JSON.parse(store(optKey()) || 'null'); return o && Date.now() - o.at < OPT_DAYS * 864e5 ? o : null; } catch (e) { return null; } }
+function withTR(tr, f){ const s0 = TR, b0 = nB, s1 = nS; TR = tr; nB = buyLv().length; nS = sellLv().length; try { return f(); } finally { TR = s0; nB = b0; nS = s1; } }
+function optEval(c, Z, a, b, tr, prod){
+  const P = Object.assign({}, SIM, {prod: prod[0], lev: prod[1]});
+  const r = withTR(Object.assign({}, tr, {bSize: Math.round(1000 / tr.bN) / 10, bMode: 'pct', sMode: 'pct'}), () => simCore(c, Z, a, b, P));
+  return (r.after / SIM.budget - 1) * 100 - (c[b][4] / c[a][4] - 1) * 100;       // Vorsprung in Prozentpunkten
+}
+function optimize(force){
+  if (!G || !cur || optRun) return;
+  const T = G.T, c = T.c, Z = zArr(T); if (!Z) return;
+  if (!force && optGet()) { optShow(); return; }
+  const i0 = Z.findIndex(v => v != null); if (i0 < 0 || c.length - i0 < 120) { $('optbox').innerHTML = '<span class="mut">Zu wenig Daten für die Suche.</span>'; return; }
+  const split = i0 + Math.floor((c.length - 1 - i0) * 0.7), key = optKey();
+  let best = Object.assign({}, TR), bestP = [SIM.prod, SIM.prod === 'fut' ? SIM.lev : 1], bestV = optEval(c, Z, i0, split, best, bestP);
+  const jobs = []; for (let pass = 0; pass < 2; pass++) { Object.keys(OPT_GRID).forEach(k => jobs.push(k)); jobs.push('prod'); }
+  let done = 0; const total = jobs.length;
+  optRun = true; $('optbox').innerHTML = '<span class="mut">Suche läuft … 0 %</span>';
+  const step = () => {
+    if (!cur || optKey() !== key) { optRun = null; return; }
+    const k = jobs.shift();
+    if (k === 'prod') SIM_GRID.forEach(p => { const v = optEval(c, Z, i0, split, best, p); if (v > bestV + 0.01) { bestV = v; bestP = p; } });
+    else OPT_GRID[k].forEach(x => { const tr = Object.assign({}, best, {[k]: x}); const v = optEval(c, Z, i0, split, tr, bestP); if (v > bestV + 0.01) { bestV = v; best = tr; } });
+    done++; $('optbox').innerHTML = `<span class="mut">Suche läuft … ${Math.round(100 * done / total)} %</span>`;
+    if (jobs.length) return setTimeout(step, 0);
+    const test = optEval(c, Z, split, c.length - 1, best, bestP), cur0 = optEval(c, Z, split, c.length - 1, TR, [SIM.prod, SIM.prod === 'fut' ? SIM.lev : 1]);
+    const rec = {}; Object.keys(OPT_GRID).forEach(k2 => rec[k2] = best[k2]); rec.bSize = Math.round(1000 / best.bN) / 10;
+    store(key, JSON.stringify({at: Date.now(), rec, prod: bestP[0], lev: bestP[1], train: bestV, test, cur: cur0,
+      from: c[i0][0], split: c[split][0], to: c[c.length - 1][0]}));
+    optRun = null; optShow();
+  };
+  setTimeout(step, 30);
+}
+function optShow(){
+  document.querySelectorAll('.rec').forEach(e => e.remove());
+  const o = optGet(); if (!o) { $('optbox').innerHTML = `<button class="chip sm" id="optGo">Beste Einstellungen suchen</button>`; return; }
+  const f = v => String(+(+v).toFixed(1)).replace('.', ',');
+  const add = (id, txt) => { const el = $(id); if (!el) return; const lab = el.closest('label'); if (lab) lab.insertAdjacentHTML('beforeend', `<small class="rec">empfohlen: ${txt}</small>`); };
+  Object.entries(o.rec).forEach(([k, v]) => add(k, typeof v === 'boolean' ? (v ? 'ja' : 'nein') : f(v)));
+  add('simProd', {spot: 'Spot', etp: 'ETP', fut: 'Futures'}[o.prod]); if (o.prod === 'fut') add('simLev', o.lev + '×');
+  const pp = v => `<b class="${v >= 0 ? 'up' : 'dn'}">${v >= 0 ? '+' : ''}${f(v)} Pkt</b>`;
+  $('optbox').innerHTML = `<b>Empfehlung</b> für ${esc(cur.meta.s)} · ${esc(SRCNAME())}${ssrc !== 'T' ? ' · ' + TFL[ctf] : ''} (gesucht am ${new Date(o.at).toLocaleDateString('de-DE')})<br>
+    Vorsprung vor Kaufen &amp; Halten: Lernzeitraum ${fmtDate(o.from)}–${fmtDate(o.split)} ${pp(o.train)} · Prüfzeitraum bis ${fmtDate(o.to)} ${pp(o.test)}
+    (deine Einstellungen im Prüfzeitraum: ${pp(o.cur)})<br>
+    <span class="mut">Nur der Prüfzeitraum zeigt, ob die Empfehlung auch auf unbekannten Daten funktioniert. Was früher am besten war, muss es künftig nicht sein.</span><br>
+    <button class="chip sm" id="optApply">Empfehlung übernehmen</button> <button class="chip sm" id="optGo">Neu suchen</button>`;
+}
+document.addEventListener('click', e => {
+  if (e.target.id === 'optGo') optimize(true);
+  if (e.target.id === 'optApply') { const o = optGet(); if (!o) return;
+    Object.assign(TR, o.rec, {bMode: 'pct', sMode: 'pct'}); TRALL[trCur || trKey()] = Object.assign({}, TR); store('tr3', JSON.stringify(TRALL)); trForm(); trSync();
+    SIM.prod = o.prod; if (o.prod === 'fut') SIM.lev = o.lev; store('sim', JSON.stringify(SIM)); try { $('simProd').value = SIM.prod; $('simLev').value = SIM.lev; } catch (x) {}
+    show(true); }
+});
 
 // ---------------- Ausführliche Erklärungen zu jedem Indikator und jeder Gruppe
 const DOC = {
@@ -3706,6 +3831,7 @@ function drawOverlays(chart, T, ind, prec){
 }
 $('cwrap').addEventListener('click', e => {
   if (e.target.id === 'bzx') { showBZ = false; store('bz', '0'); syncOpts(); show(true); return; }
+  if (e.target.id === 'fcx') { showFC = false; store('fc', '0'); syncOpts(); view = null; show(true); return; }
   const b = e.target.closest('.pbt'); if (!b || b.disabled) return; e.stopPropagation();
   const n = b.dataset.n, a = b.dataset.a;
   if (a === 'x') return setVis(n, false);
@@ -3758,6 +3884,7 @@ async function show(keep){
   header();
   const T = tfs[ctf];
   ensureTR();
+  setTimeout(() => { if (!focus) optimize(false); }, 1500);
   const ind = await loadInd(T);
   if (!cur || !cur.data || cur.data.tf[ctf] !== T) return;
   recompute(T, ind);
@@ -3919,7 +4046,7 @@ function draw(T, ind){
     const btns = p.kind === 'ind' && !focus ? `<span class="pbg"><button class="pbt" data-a="up" data-n="${esc(p.name)}" ${k <= 0 ? 'disabled' : ''} aria-label="nach oben">▲</button><button class="pbt x" data-a="x" data-n="${esc(p.name)}" aria-label="ausblenden">✕</button><button class="pbt" data-a="dn" data-n="${esc(p.name)}" ${k >= indNames.length - 1 ? 'disabled' : ''} aria-label="nach unten">▼</button></span>` : '';
     const note = p.kind === 'ind' && p.name === 'Zyklen' ? '<span class="pnote">glatt = heutige Sicht, im Rückblick geschönt</span>'
       : p.kind === 'ind' && p.name.startsWith('Zyklus ') ? '<span class="pnote">Stufen = damals (im Score) · glatt = heute</span>' : '';
-    const head = p.kind === 'price' ? (ovList.length || (showBZ && Z) ? `<div class="ph" id="ph0"></div>` : '')
+    const head = p.kind === 'price' ? (ovList.length || ((showBZ || showFC) && Z) ? `<div class="ph" id="ph0"></div>` : '')
       : `<div class="ph"><div class="plab" id="plab${i}">${esc(p.name || '')}</div>${note}${p.name === 'Zyklen' ? cycBar() : ''}${p.kind === 'score' ? zlBar() : ''}${btns}</div>`;
     const bot = i === list.length - 1 ? AXH() : 0;
     return head + `<div class="cw" style="height:${h}px"><div class="ch" id="ch${i}" style="height:${h}px"></div>
@@ -3947,7 +4074,8 @@ function draw(T, ind){
   const n = T.c.length, lastP = T.c[n - 1][4];
   // Zyklen nach vorne fortschreiben: alle Fenster bekommen leere Zukunfts-Zeitpunkte, damit sie gleich bleiben
   const cfs = cycFits().filter(f => cycOn(f.n));
-  const futN = list.some(p => p.name === 'Zyklen' || (p.name || '').startsWith('Zyklus ')) && cfs.length ? Math.max(20, Math.min(200, Math.round(Math.max(...cfs.map(f => f.P)) * 86400 / SEC[ctf] * 0.5))) : 0;
+  const futC = list.some(p => p.name === 'Zyklen' || (p.name || '').startsWith('Zyklus ')) && cfs.length ? Math.max(20, Math.min(200, Math.round(Math.max(...cfs.map(f => f.P)) * 86400 / SEC[ctf] * 0.5))) : 0;
+  const futN = Math.max(futC, showFC && hasZ ? fcH + 2 : 0);
   const timesX = T.c.map(k => k[0]); for (let q = 1; q <= futN; q++) timesX.push(T.c[n - 1][0] + q * SEC[ctf]);
   const fut = timesX.slice(n).map(t => ({time: t}));
   const prec = lastP >= 1000 ? 2 : lastP >= 1 ? 3 : lastP >= 0.01 ? 5 : 8;
@@ -3976,7 +4104,7 @@ function draw(T, ind){
         const ls = chart.addLineSeries({color: col, lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false,
           crosshairMarkerVisible: false, priceFormat: {type: 'price', precision: prec, minMove: Math.pow(10, -prec)}});
         ls.setData(T.c.map((c, j) => v[j] == null ? {time: c[0]} : {time: c[0], value: v[j]})); });
-      const leg = drawOverlays(chart, T, ind, prec) + drawBuyZones(chart, T, Z, prec);
+      const leg = drawOverlays(chart, T, ind, prec) + drawBuyZones(chart, T, Z, prec) + drawForecast(chart, T, Z, prec, timesX);
       if (leg && $('ph0')) $('ph0').innerHTML = `<span class="pnote0">Im Kurs-Chart:</span>${leg}`;
     } else if (p.kind === 'score') {
       vals = Z;
@@ -4025,7 +4153,7 @@ function draw(T, ind){
     charts.push({kind: p.kind, name: p.name, chart, series, vals, svals, i});
   });
   G = {T, n, nf: n + futN, charts, pc: charts[0].chart, cs: charts[0].series};
-  if (!view) view = {bars: Math.min(n, big() ? 150 : 120), to: n - 1 + (futN ? Math.min(futN, 40) : 4)};
+  if (!view) view = {bars: Math.min(n, big() ? 150 : 120) + (showFC ? fcH : 0), to: n - 1 + (showFC && hasZ ? fcH + 2 : futN ? Math.min(futN, 40) : 4)};
   bindTouch(); clampView(); applyView();
   // alle Preisachsen gleich breit, damit die Linien exakt übereinander liegen
   requestAnimationFrame(() => {
@@ -4070,7 +4198,7 @@ function applyView(){
   requestAnimationFrame(redraw);
   if (view.to - view.bars < 15) loadOlder();
 }
-$('now').addEventListener('click', () => { if (!G) return; view.to = G.n - 1 + 4; clampView(); applyView(); });
+$('now').addEventListener('click', () => { if (!G) return; view.to = G.n - 1 + (showFC ? fcH + 2 : 4); clampView(); applyView(); });
 function cap(el, e){ try { el.setPointerCapture(e.pointerId); } catch (x) {} }
 
 // ---------------- Hoch/Tief-Linien mit Preis + goldene Bitcoin-Zyklus-Linien
