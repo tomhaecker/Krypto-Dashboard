@@ -2951,6 +2951,15 @@ b.lv{color:#22d3ee}b.lz{color:#94a3b8}b.lh{color:#fb923c}
 .rapply{padding:2px 7px;font-size:11px}
 .fcinfo{flex-basis:100%;margin:6px 0;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card2);font-size:12.5px;line-height:1.45}.fcinfo p{margin:6px 0 0}
 .manw{width:52px;font-size:12px;padding:2px 4px;background:var(--card2);color:var(--txt);border:1px solid #facc15;border-radius:6px;text-align:right}
+.cwp{background:#131821}.cwp .ch{position:relative;z-index:1}.usv{position:absolute;left:0;top:0;width:100%;height:100%;z-index:0;pointer-events:none}
+.bestall{display:block;width:100%;margin:8px 0 10px;padding:13px 12px;font-size:16px;font-weight:700;color:#0b0f17;background:linear-gradient(90deg,#facc15,#fb923c);border:0;border-radius:12px;box-shadow:0 2px 12px rgba(250,204,21,.25)}
+.sortable{cursor:pointer;white-space:nowrap}.sortable .sarr{font-size:9px;margin-left:3px;opacity:.45}.sortable.on .sarr{opacity:1;color:var(--acc)}
+.manw:not(.on){border-color:var(--line)}
+.wprof{display:inline-flex;gap:4px;align-items:center;flex-wrap:wrap}.wprof select,.wprof input{font-size:12px;padding:3px 5px;background:var(--card2);color:var(--txt);border:1px solid var(--line);border-radius:7px;max-width:130px}
+.occ{margin-top:12px}.occ select{font-size:12px;padding:3px 5px;background:var(--card2);color:var(--txt);border:1px solid var(--line);border-radius:7px;margin:4px 4px 6px 0}
+.occl{max-height:340px;overflow:auto;display:flex;flex-direction:column;gap:3px}
+.occi{display:grid;grid-template-columns:1.2fr 1.4fr 1fr 1fr;gap:6px;text-align:left;font-size:12px;padding:6px 8px;background:var(--card2);color:var(--txt);border:1px solid var(--line);border-radius:8px}
+.mtp{width:44px;font-size:12px;padding:2px 4px;background:var(--card2);color:var(--txt);border:1px solid var(--line);border-radius:6px}
 </style>
 </head>
 <body>
@@ -2992,10 +3001,11 @@ b.lv{color:#22d3ee}b.lz{color:#94a3b8}b.lh{color:#fb923c}
   </div>
   <div id="dmain">
   <div class="box"><h3><div class="seg mseg"><button data-m="short">Kurz</button><button data-m="long">Lang</button></div>
-    <span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="pic" id="tgPat" aria-label="Chartmuster und Trendlinien" title="Chartmuster und Trendlinien"><svg viewBox="0 0 24 24" width="18" height="18"><polyline points="2,17 7,9 11,14 16,5 22,11" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><line x1="2" y1="21" x2="22" y2="13" stroke="#c084fc" stroke-width="1.8" stroke-dasharray="3 2"/></svg></button><button class="pic" id="tgLine" aria-label="Kerzen oder Linie" title="Kerzen oder Linie"><svg viewBox="0 0 24 24" width="18" height="18" id="icLine"></svg></button><button class="pic" id="tgZov" aria-label="Score über den Kurs legen" title="Score über den Kurs legen"><svg viewBox="0 0 24 24" width="18" height="18"><polyline points="2,16 7,10 12,13 17,6 22,9" fill="none" stroke="#e2e8f0" stroke-width="1.6"/><polyline points="2,8 7,14 12,11 17,18 22,15" fill="none" stroke="#ef4444" stroke-width="1.6" stroke-dasharray="2 2"/></svg></button><button class="pic" id="tgDraw" aria-label="Linien zeichnen" title="Linien zeichnen"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M4 20l4-1 11-11-3-3L5 16z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></button><button class="addb" id="addp">+ Indikator</button><button class="chip sm" id="now">Jetzt ⇥</button></span></h3>
+    <span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="pic" id="tgPat" aria-label="Chartmuster und Trendlinien" title="Chartmuster und Trendlinien"><svg viewBox="0 0 24 24" width="18" height="18"><polyline points="2,17 7,9 11,14 16,5 22,11" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><line x1="2" y1="21" x2="22" y2="13" stroke="#c084fc" stroke-width="1.8" stroke-dasharray="3 2"/></svg></button><button class="pic" id="tgLine" aria-label="Kerzen oder Linie" title="Kerzen oder Linie"><svg viewBox="0 0 24 24" width="18" height="18" id="icLine"></svg></button><button class="pic" id="tgZov" aria-label="Score über den Kurs legen" title="Score über den Kurs legen"><svg viewBox="0 0 24 24" width="18" height="18"><polyline points="2,16 7,10 12,13 17,6 22,9" fill="none" stroke="#e2e8f0" stroke-width="1.6"/><polyline points="2,8 7,14 12,11 17,18 22,15" fill="none" stroke="#ef4444" stroke-width="1.6" stroke-dasharray="2 2"/></svg></button><button class="pic" id="tgMeas" aria-label="Messen" title="Messen"><svg viewBox="0 0 24 24" width="18" height="18"><rect x="2" y="8" width="20" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6 8v4M10 8v3M14 8v4M18 8v3" stroke="currentColor" stroke-width="1.4"/></svg></button><button class="pic" id="tgAuto" aria-label="Preisskala automatisch" title="Preisskala automatisch" style="display:none;width:auto;padding:0 6px;font-size:11px">↕ Auto</button><button class="pic" id="tgDraw" aria-label="Linien zeichnen" title="Linien zeichnen"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M4 20l4-1 11-11-3-3L5 16z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></button><button class="addb" id="addp">+ Indikator</button><button class="chip sm" id="now">Jetzt ⇥</button></span></h3>
+    <button class="bestall" id="bestAll">★ Alles auf die beste Einstellung</button>
     <div class="opts" id="opts">
       <span class="lbl">Pfeile &amp; Simulation:</span><div class="seg sseg" id="sseg"><button data-s="K">Kurz</button><button data-s="L">Lang</button><button data-s="T">Zeitrahmen</button></div>
-      <button class="chip sm" id="tgBZ" style="--c:#4ade80">Kaufzone</button>
+      <button class="chip sm" id="tgBZ" style="--c:#4ade80">Kaufzone</button><button class="chip sm" id="tgSZ" style="--c:#f87171">Verkaufszone</button>
       <button class="chip sm" id="tgFC" style="--c:#a78bfa">Prognose</button>
       <span class="fcset" id="fcset"><input type="range" id="fcR" min="0" max="1000" step="1" aria-label="Prognose-Weite"><input type="number" id="fcD" min="0" max="365" inputmode="numeric" aria-label="Tage"><small>T</small><input type="number" id="fcHh" min="0" max="23" inputmode="numeric" aria-label="Stunden"><small>Std</small><button class="pbt" id="fcInfo" aria-label="Erklärung zur Prognose">ⓘ</button><select id="fcP"><option value="50">50 %</option><option value="80">80 %</option><option value="90">90 %</option></select></span>
       <button class="chip sm" id="tgSim" style="--c:#e879f9">Simulation</button>
@@ -3080,6 +3090,7 @@ b.lv{color:#22d3ee}b.lz{color:#94a3b8}b.lh{color:#fb923c}
     <div id="rankAll" style="margin-top:12px"></div>
   </details></div>
   <div class="sec" id="patevbox"><details data-k="patev"><summary>Chartmuster-Auswertung</summary>
+    <div id="patfb"></div>
     <div class="chips" id="patevSel" style="margin:6px 0"><button class="chip sm" data-pe="BTC">Bitcoin</button><button class="chip sm" data-pe="cur">geöffneter Coin</button><button class="chip sm" data-pe="all">alle Coins</button></div>
     <div id="patev"><span class="mut">Auswahl antippen.</span></div>
   </details></div>
@@ -3126,6 +3137,7 @@ const TRBASE = Object.assign({}, TRDEF); try { Object.assign(TRBASE, JSON.parse(
 let TRALL = {}; try { TRALL = JSON.parse(store('tr3') || '{}') || {}; } catch (e) {}
 const trKey = () => ssrc === 'T' ? `T|${mode}|${ctf}` : `${ssrc}|${ctf}`;
 let TR = Object.assign({}, TRBASE), trCur = null;
+var minTP = +(store('minTP') || 2), minLT = +(store('minLT') || 2);   // Mindest-Berührungen: Musterlinien / eigene Linien
 const SRCNAME = () => ssrc === 'K' ? 'Kurzfrist-Gesamt-Score' : ssrc === 'L' ? 'Langfrist-Gesamt-Score' : `Score ${TFL[ctf] || ctf} · ${D.modes[mode].label}`;
 const buyLv = () => { const out = []; for (let k = 0; k < TR.bN; k++) { const v = TR.bStart + k * TR.bStep; if (v <= 100 && !out.includes(v)) out.push(v); } return out; };
 const sellLv = () => { const out = []; for (let k = 0; k < TR.sN; k++) { const v = TR.sStart - k * TR.sStep; if (v >= 0 && !out.includes(v)) out.push(v); } return out; };
@@ -3534,7 +3546,7 @@ function maSeries(c, k){
 }
 function syncOpts(){
   document.querySelectorAll('#mas .ma').forEach(b => b.classList.toggle('on', mas.includes(b.dataset.k)));
-  $('tgPiv').classList.toggle('on', showPiv); $('tgCyc').classList.toggle('on', showCyc); $('tgSim').classList.toggle('on', simOn); $('tgBZ').classList.toggle('on', showBZ); $('tgFC').classList.toggle('on', showFC); $('fcset').style.display = showFC ? '' : 'none';
+  $('tgPiv').classList.toggle('on', showPiv); $('tgCyc').classList.toggle('on', showCyc); $('tgSim').classList.toggle('on', simOn); $('tgBZ').classList.toggle('on', showBZ); $('tgSZ').classList.toggle('on', showSZ); $('tgFC').classList.toggle('on', showFC); $('fcset').style.display = showFC ? '' : 'none';
   $('thrw').style.opacity = showPiv ? 1 : .35; $('thr').value = thrGet(); $('thrv').textContent = thrGet() + ' %';
 }
 // ---------------- Prognose-Trichter: frühere Situationen mit ähnlichem Score und ähnlichem Schwung suchen und schauen,
@@ -3602,6 +3614,10 @@ function drawForecast(chart, T, Z, prec, timesX){
       crosshairMarkerVisible: false, priceFormat: {type: 'price', precision: prec, minMove: Math.pow(10, -prec)}});
     ls.setData([{time: t0, value: p0}].concat(band.map((b, h) => ({time: timesX[n + h] || t0 + (h + 1) * SEC[ctf], value: p0 * Math.exp(b[k])})))); };
   mk(2, '#a78bfa', 0, 2); mk(1, '#c4b5fd', 2, 1); mk(0, '#a78bfa', 0, 2);
+  // Fläche zwischen den Linien (hinter den Kerzen): kräftig für heute, blass für das Band der früheren Prognosen
+  const fut2 = [{time: t0, value: p0}].concat(band.map((b, h) => ({time: timesX[n + h] || t0 + (h + 1) * SEC[ctf], value: p0 * Math.exp(b[2])})));
+  const futL = [{time: t0, value: p0}].concat(band.map((b, h) => ({time: timesX[n + h] || t0 + (h + 1) * SEC[ctf], value: p0 * Math.exp(b[0])})));
+  UNDER.push({up: fut2, lo: futL, fill: 'url(#gFc)'});
   // Rückblick: für frühere Zeitpunkte i dieselbe Rechnung (nur mit damals bekannten Fällen) und die Spanne dort
   // einzeichnen, wo sie hingehört – H Kerzen später. So sieht man direkt, ob der Kurs im vorhergesagten Band lag.
   let hit = 0, tot = 0; const from = Math.max(150, Math.min(n - H - 20, 2 * H + 100)), stepN = Math.max(1, Math.floor((n - H - from) / 220));
@@ -3615,44 +3631,64 @@ function drawForecast(chart, T, Z, prec, timesX){
     if (j < n) { const r = Math.log(c[j][4] / c[i][4]); tot++; if (r >= e[0] && r <= e[2]) hit++; }
     for (let k = 0; k < 3; k++) pl[k].push({time: t, value: c[i][4] * Math.exp(e[k])}); }
   const fmtP = {type: 'price', precision: prec, minMove: Math.pow(10, -prec)};
+  if (pl[0].length > 1) UNDER.unshift({up: pl[2], lo: pl[0], fill: 'rgba(167,139,250,.16)'});
   [[0, 'rgba(167,139,250,.38)', 0], [1, 'rgba(196,181,253,.28)', 2], [2, 'rgba(167,139,250,.38)', 0]].forEach(([k, col, st]) => { if (pl[k].length < 2) return;
     chart.addLineSeries({color: col, lineWidth: 1, lineStyle: st, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false, priceFormat: fmtP}).setData(pl[k]); });
   const e = band[H - 1], capped = fcHraw() > FC_CAP ? ` (auf ${FC_CAP} Kerzen begrenzt)` : '';
   return `<span class="ovc"><span class="ovn"><i style="background:#a78bfa"></i>Prognose ${fcLabel()}${capped}, ${fcP} %: ${price(p0 * Math.exp(e[0]))} – ${price(p0 * Math.exp(e[2]))}${tot ? ` · blasses Band = frühere Vorhersagen, traf ${Math.round(100 * hit / tot)} % (${tot} Tests)` : ''}</span><button class="pbt x" id="fcx" aria-label="ausblenden">✕</button></span>`;
 }
-let showBZ = store('bz') === '1';
+let showBZ = store('bz') === '1', showSZ = store('sz') === '1';
 $('tgBZ').addEventListener('click', () => { showBZ = !showBZ; store('bz', showBZ ? '1' : '0'); syncOpts(); show(true); });
+$('tgSZ').addEventListener('click', () => { showSZ = !showSZ; store('sz', showSZ ? '1' : '0'); syncOpts(); show(true); });
 // Kaufzone: Sobald sich der Score der Kaufstufe nähert (10 Punkte davor), wird geschätzt, in welchem Preisbereich das
 // Tief wahrscheinlich liegt – aus früheren Fällen dieses Coins: wie weit (in ATR) lag das Tief danach unter dem Kurs?
 // Für jeden Fall werden nur frühere, schon abgeschlossene Fälle benutzt (keine Kenntnis der Zukunft).
-function buyZones(T, Z){
-  const c = T.c, n = c.length, b0 = buyLv()[0] ?? 80, on = b0 - 10, H = Math.max(10, (D.modes[mode].pivN || 20) * 2);
+function buyZones(T, Z, side){
+  const sell = side === 's', c = T.c, n = c.length, b0 = sell ? (sellLv()[0] ?? 20) : (buyLv()[0] ?? 80), on = sell ? b0 + 10 : b0 - 10, H = Math.max(10, (D.modes[mode].pivN || 20) * 2);
   const atr = new Array(n).fill(null); let a = null;
   for (let j = 1; j < n; j++) { const tr = Math.max(c[j][2] - c[j][3], Math.abs(c[j][2] - c[j - 1][4]), Math.abs(c[j][3] - c[j - 1][4]));
     a = a == null ? tr : a + (tr - a) / 14; atr[j] = a; }
   const ev = []; let armed = true;
   for (let j = 1; j < n; j++) { const v = Z[j]; if (v == null) continue;
-    if (v <= TR.bRe) armed = true;
-    if (armed && v >= on && atr[j]) { armed = false; let lo = Infinity; for (let k = j; k < Math.min(n, j + H); k++) lo = Math.min(lo, c[k][3]);
-      ev.push({j, d: (c[j][4] - lo) / atr[j], done: j + H < n, end: Math.min(n - 1, j + H)}); } }
+    if (sell ? v >= TR.sRe : v <= TR.bRe) armed = true;
+    if (armed && (sell ? v <= on : v >= on) && atr[j]) { armed = false; let ex = sell ? -Infinity : Infinity;
+      for (let k = j; k < Math.min(n, j + H); k++) ex = sell ? Math.max(ex, c[k][2]) : Math.min(ex, c[k][3]);
+      ev.push({j, d: sell ? (ex - c[j][4]) / atr[j] : (c[j][4] - ex) / atr[j], done: j + H < n, end: Math.min(n - 1, j + H)}); } }
   const q = (arr, p) => { const s = arr.slice().sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.max(0, Math.round(p * (s.length - 1))))]; };
   const zones = []; let hit = 0, tot = 0;
   ev.forEach((e, k) => { const past = ev.filter(f => f.done && f.end < e.j).map(f => f.d);
     const lo = past.length >= 5 ? q(past, 0.8) : 2.5, hi = past.length >= 5 ? q(past, 0.2) : 0.3;
-    const z = {from: e.j, to: e.end, top: c[e.j][4] - hi * atr[e.j], bot: c[e.j][4] - lo * atr[e.j], n: past.length};
-    if (e.done) { let mn = Infinity; for (let k2 = e.j; k2 <= e.end; k2++) mn = Math.min(mn, c[k2][3]); tot++; if (mn <= z.top && mn >= z.bot) hit++; }
+    const z = sell ? {from: e.j, to: e.end, bot: c[e.j][4] + hi * atr[e.j], top: c[e.j][4] + lo * atr[e.j], n: past.length}
+      : {from: e.j, to: e.end, top: c[e.j][4] - hi * atr[e.j], bot: c[e.j][4] - lo * atr[e.j], n: past.length};
+    if (e.done) { let mn = sell ? -Infinity : Infinity; for (let k2 = e.j; k2 <= e.end; k2++) mn = sell ? Math.max(mn, c[k2][2]) : Math.min(mn, c[k2][3]);
+      tot++; if (mn <= z.top && mn >= z.bot) hit++; }
     zones.push(z); });
   return {zones, hit, tot};
 }
-function drawBuyZones(chart, T, Z, prec){
-  if (!showBZ || !Z) return '';
-  const {zones, hit, tot} = buyZones(T, Z), n = T.c.length, top = new Array(n).fill(null), bot = new Array(n).fill(null);
-  zones.forEach(z => { for (let j = z.from; j <= z.to; j++) { top[j] = z.top; bot[j] = z.bot; } });
-  [[top, 'Kaufzone oben'], [bot, 'Kaufzone unten']].forEach(([arr, title]) => {
-    const ls = chart.addLineSeries({color: '#4ade80', lineWidth: 2, lineStyle: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false,
-      priceFormat: {type: 'price', precision: prec, minMove: Math.pow(10, -prec)}});
-    ls.setData(T.c.map((c, j) => arr[j] == null ? {time: c[0]} : {time: c[0], value: arr[j]})); });
-  return `<span class="ovc"><span class="ovn"><i style="background:#4ade80"></i>Kaufzone${tot ? ` – Tief lag in ${Math.round(100 * hit / tot)} % von ${tot} Fällen darin` : ''}</span><button class="pbt x" id="bzx" aria-label="ausblenden">✕</button></span>`;
+// Zonen als Flächen mit Farbverlauf (hinter den Kerzen): Kaufzone hellgrün (oben, nahe am Kurs) → dunkelgrün,
+// Verkaufszone hellrot (unten) → dunkelrot. Ränder gestrichelt.
+function drawZones(chart, T, Z, prec, side){
+  const on = side === 's' ? showSZ : showBZ; if (!on || !Z) return '';
+  const {zones, hit, tot} = buyZones(T, Z, side), col = side === 's' ? '#f87171' : '#4ade80';
+  zones.forEach(z => { const t1 = T.c[z.from][0], t2 = T.c[z.to][0];
+    UNDER.push({up: [{time: t1, value: z.top}, {time: t2, value: z.top}], lo: [{time: t1, value: z.bot}, {time: t2, value: z.bot}], fill: side === 's' ? 'url(#gSZ)' : 'url(#gBZ)', edge: col}); });
+  const nm = side === 's' ? 'Verkaufszone' : 'Kaufzone', what = side === 's' ? 'Hoch' : 'Tief';
+  return `<span class="ovc"><span class="ovn"><i style="background:${col}"></i>${nm}${tot ? ` – ${what} lag in ${Math.round(100 * hit / tot)} % von ${tot} Fällen darin` : ''}</span><button class="pbt x" id="${side === 's' ? 'szx' : 'bzx'}" aria-label="ausblenden">✕</button></span>`;
+}
+let UNDER = [];
+// Flächen hinter dem Kurs-Chart zeichnen (wird bei jedem Schieben/Zoomen neu berechnet)
+function usvRender(){
+  const sv = $('usv'); if (!sv || !G) return;
+  const ts = G.pc.timeScale(), X = t => ts.timeToCoordinate(t), Y = v => G.cs.priceToCoordinate(v), W = sv.clientWidth;
+  const defs = `<defs><linearGradient id="gBZ" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#86efac" stop-opacity=".55"/><stop offset="1" stop-color="#14532d" stop-opacity=".8"/></linearGradient>
+    <linearGradient id="gSZ" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#fca5a5" stop-opacity=".55"/><stop offset="1" stop-color="#7f1d1d" stop-opacity=".8"/></linearGradient>
+    <linearGradient id="gFc" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#a78bfa" stop-opacity=".45"/><stop offset="1" stop-color="#7c3aed" stop-opacity=".25"/></linearGradient></defs>`;
+  const out = [];
+  UNDER.forEach(u => { const up = u.up.map(p => [X(p.time), Y(p.value)]).filter(p => p[0] != null && p[1] != null), lo = u.lo.map(p => [X(p.time), Y(p.value)]).filter(p => p[0] != null && p[1] != null);
+    if (up.length < 2 || lo.length < 2) return; if (Math.max(...up.map(p => p[0])) < -5 || Math.min(...up.map(p => p[0])) > W + 5) return;
+    out.push(`<polygon points="${up.concat(lo.slice().reverse()).map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ')}" fill="${u.fill}"/>`);
+    if (u.edge) [up, lo].forEach(L => out.push(`<line x1="${L[0][0]}" y1="${L[0][1]}" x2="${L[L.length - 1][0]}" y2="${L[L.length - 1][1]}" stroke="${u.edge}" stroke-width="1.3" stroke-dasharray="4 3"/>`)); });
+  sv.innerHTML = defs + out.join('');
 }
 $('tgPiv').addEventListener('click', () => { showPiv = !showPiv; store('piv', showPiv ? '1' : '0'); syncOpts(); redraw(); });
 $('tgCyc').addEventListener('click', () => { showCyc = !showCyc; store('cyc', showCyc ? '1' : '0'); syncOpts(); redraw(); });
@@ -3866,7 +3902,7 @@ function simCore(c, Z, i0, i1, P){
   // Pyramide: Musterausbruch nach oben → Retest der Ausbruchslinie → Einstieg; Stop unter der Linie;
   // Gewinne als Marge für Nachkäufe, Stop dann auf Einstand. Ausstieg bei Stop, Verkaufssignal oder Ausbruch nach unten.
   const pev = new Map(); let pend = null, stop = 0, adds = 0, lastAdd = 0;
-  if (strat === 'pyra' && MCTX.ind && MCTX.ind.pat) MCTX.ind.pat.forEach(e => { const j = e[0] + MCTX.pre;
+  if (strat === 'pyra' && MCTX.ind && MCTX.ind.pat) MCTX.ind.pat.forEach(e => { if (!patOK(e)) return; const j = e[0] + MCTX.pre;
     if (j >= i0 && j <= i1) { if (!pev.has(j)) pev.set(j, []); pev.get(j).push({d: e[2], lvl: MCTX.lv(j, e[3]), tgt: e[4] == null ? null : MCTX.lv(j, e[4])}); } });
   const sellIdx = new Set(strat === 'pyra' || strat === 'tpyra' ? sig.filter(x => x[1][0] === 'S').map(x => x[0]) : []);
   const buyIdx = new Set(strat === 'tpyra' ? sig.filter(x => x[1][0] === 'B').map(x => x[0]) : []);
@@ -4122,29 +4158,62 @@ function rankTable(rows, many){
       <td>${r.inv == null ? '–' : Math.round(r.inv) + ' %'}</td><td>${Math.round(r.trades)}</td><td>${f1(r.cost)} %</td>
       <td>${r.win}/${r.nf}${many ? '' : ' Fenster'}</td></tr>`).join('') + '</table></div>';
 }
+// ---------------- Großer Knopf: alles auf die beste Einstellung (persönliche Angaben wie Budget, Startdatum und Steuern bleiben)
+async function bestAll(){
+  if (!cur) return; const done = [];
+  // Signale & Tranchen: Grundeinstellung, dann die Empfehlung der Suche, wenn sie im Prüfzeitraum besser war
+  Object.keys(TR).forEach(k => delete TR[k]); Object.assign(TR, TRBASE, {mand: {}});
+  const o = optGet(); if (o && o.test >= o.cur) { Object.assign(TR, o.rec, {mand: Object.assign({}, o.mand || {})}); done.push('Signale laut Suche'); } else done.push('Signale auf Grundeinstellung');
+  TRALL[trCur || trKey()] = Object.assign({}, TR); store('tr3', JSON.stringify(TRALL)); try { trForm(); trSync(); } catch (e) {}
+  // Indikatoren: alle aktiv; Gewichtung: beste laut Rangliste (sonst Standard)
+  const wPrev = wmode; excl.clear(); saveExcl(); const bw = bestWMode(); wmode = bw || 'std'; store('wmode', wmode); done.push('Gewichtung ' + WMODES[wmode]);
+  // Linien und Muster
+  LW = 15; store('lw', 15); minLT = 2; store('minLT', 2); minTP = 2; store('minTP', 2); DRW.ver++;
+  // Prognose
+  fcHours = 72; store('fcHours', 72); fcP = 80; store('fcP', 80); try { fcSync(); $('fcP').value = 80; } catch (e) {}
+  prOv = null;
+  // Strategie: beste laut Rangliste (ohne Messlatten), mit deren Einstellungen
+  ['strat', 'tf', 'crv', 'dPct', 'pStake', 'pStop', 'pAdd', 'pMax', 'pRet', 'slip', 'lsL', 'lsS', 'lsT', 'lsC', 'trN', 'lev', 'prod'].forEach(k => SIM[k] = SIMDEF[k]);
+  let r1 = null; try { r1 = [wmode, wPrev, 'std'].map(m => JSON.parse(store(rank1KeyFor(m)) || 'null')).find(Boolean) || null; } catch (e) {}
+  const best = r1 && r1.rows ? r1.rows.filter(r => !BASES.has(sBase(r.st))).sort((a, b) => b.oos - a.oos)[0] : null;
+  if (best) { const cfg = best.cfg || {}; SIM.strat = sBase(best.st); SIM.tf = sFlt(best.st); Object.assign(SIM, cfg.sp || {}); if (cfg.lev) SIM.lev = cfg.lev;
+    if (cfg.tr && Object.keys(cfg.tr).length) { Object.assign(TR, cfg.tr); TRALL[trCur || trKey()] = Object.assign({}, TR); store('tr3', JSON.stringify(TRALL)); try { trForm(); trSync(); } catch (e) {} }
+    done.push('Strategie ' + sName(best.st)); }
+  else done.push('Strategie Tranchen (Rangliste fehlt noch)');
+  store('sim', JSON.stringify(SIM)); Object.entries(SIMF).forEach(([id, k]) => { const el = $(id); if (!el) return; if (el.type === 'checkbox') el.checked = !!SIM[k]; else el.value = SIM[k]; });
+  try { picSync(); } catch (e) {}
+  hint('Beste Einstellung: ' + done.join(' · ') + (r1 ? '' : ' – Rangliste rechnet, danach nochmal tippen für Strategie und Gewichtung'), 5000);
+  view = null; show(true);
+}
+$('bestAll').addEventListener('click', bestAll);
 // ---- Chartmuster-Auswertung: je Muster und Zeitrahmen, wie oft es vorkam und wie oft die Erwartung erfüllt wurde
 // (a) Richtung: Kurs 20 Kerzen nach dem Ausbruch in Musterrichtung; (b) Kursziel (Measured Move) innerhalb von 3 × Musterlänge erreicht
 const PE_TFS = () => (D.tfs || []).map(x => Array.isArray(x) ? x[0] : x);
 async function patEval(which){
   const box = $('patev'); document.querySelectorAll('#patevSel .chip').forEach(b => b.classList.toggle('on', b.dataset.pe === which));
-  const tfs = PE_TFS(), names = D.patnames || {}, res = {};      // res[code][tf] = {n, ok, tn, tok}
+  const tfs = PE_TFS(), names = D.patnames || {}, res = {}, occ = [];      // res[code][tf] = {n, ok, tn, tok, mv}
+  patEval.last = which; let msym = null;
   if (which === 'all') {
     Object.entries(D.patstats || {}).forEach(([code, m]) => { if (code.startsWith('RSI-')) return;
       Object.entries(m).forEach(([tf, v]) => { (res[code] = res[code] || {})[tf] = {n: v[0], ok: Math.round(v[0] * v[1] / 100), tq: v[3]}; }); });
   } else {
     const meta = which === 'BTC' ? D.coins.find(c => c.s === 'BTC') : cur && cur.meta; if (!meta) { box.innerHTML = '<span class="mut">Coin nicht gefunden.</span>'; return; }
+    msym = meta.s;
     box.innerHTML = `<span class="mut">Lade ${esc(meta.s)} …</span>`;
     try { if (!cache[meta.f]) { const r = await fetch('data/' + meta.f + '.json?v=' + encodeURIComponent(D.updated)); cache[meta.f] = await r.json(); } } catch (e) { box.innerHTML = '<span class="mut">Laden fehlgeschlagen.</span>'; return; }
     for (const tf of tfs) { const T = cache[meta.f].tf && cache[meta.f].tf[tf]; if (!T || !T.ind) continue;
       const ik = meta.f + '_' + tf; box.innerHTML = `<span class="mut">Werte ${esc(meta.s)} ${TFL[tf] || tf} aus …</span>`;
       if (!indCache[ik]) { try { const r = await fetch('data/ind/' + ik + '.json?v=' + encodeURIComponent(D.updated)); indCache[ik] = r.ok ? await r.json() : {v: {}}; } catch (e) { indCache[ik] = {v: {}}; } }
-      const ind = indCache[ik], c = T.c, n = c.length, pre = T.pre || 0;
-      (ind.pat || []).forEach(e => { const [i, code, d, lvl, tgt, pts] = e; if (!d) return; const j = i + pre; if (j < 0 || j + 20 >= n) return;
-        const R = ((res[code] = res[code] || {})[tf] = res[code][tf] || {n: 0, ok: 0, tn: 0, tok: 0});
-        R.n++; if ((c[j + 20][4] - c[j][4]) * d > 0) R.ok++;
-        if (tgt != null && pts) { const k0 = Math.min(...pts.map(p => p[0])) + pre, w = Math.min(200, Math.max(20, 3 * (j - k0)));
-          if (j + 1 < n) { let hit = false; for (let q = j + 1; q <= Math.min(n - 1, j + w); q++) if (d > 0 ? c[q][2] >= tgt : c[q][3] <= tgt) { hit = true; break; }
-            R.tn++; if (hit) R.tok++; } } });
+      const ind = indCache[ik], c = T.c, n = c.length, pre = T.pre || 0; patTP(ind, T);
+      (ind.pat || []).forEach(e => { const [i, code, d, lvl, tgt, pts] = e; if (!d || !patOK(e)) return; const j = i + pre; if (j < 0 || j + 20 >= n) return;
+        const R = ((res[code] = res[code] || {})[tf] = res[code][tf] || {n: 0, ok: 0, tn: 0, tok: 0, mv: 0});
+        const mv = (c[j + 20][4] / c[j][4] - 1) * 100 * d, ok = mv > 0;
+        R.n++; R.mv += mv; if (ok) R.ok++;
+        const k0 = pts ? Math.min(...pts.map(p => p[0])) + pre : j - 10; let hit = null;
+        if (tgt != null && pts) { const w = Math.min(200, Math.max(20, 3 * (j - k0)));
+          if (j + 1 < n) { hit = false; for (let q = j + 1; q <= Math.min(n - 1, j + w); q++) if (d > 0 ? c[q][2] >= tgt : c[q][3] <= tgt) { hit = true; break; }
+            R.tn++; if (hit) R.tok++; } }
+        occ.push({tf, t: c[j][0], t0: c[Math.max(0, k0)][0], code, ok, mv, hit, tp: e.tp}); });
     }
     Object.values(res).forEach(m => Object.values(m).forEach(R => R.tq = R.tn ? Math.round(100 * R.tok / R.tn) : null));
   }
@@ -4152,17 +4221,45 @@ async function patEval(which){
   if (!codes.length) { box.innerHTML = '<span class="mut">Keine Chartmuster gefunden.</span>'; return; }
   const usedTf = tfs.filter(tf => codes.some(c2 => res[c2][tf]));
   const cell = R => { if (!R || !R.n) return '<td class="v"><span class="mut">–</span></td>'; const q = Math.round(100 * R.ok / R.n);
-    return `<td class="v"><b>${R.n}×</b><br><span class="up">✓${R.ok}</span> <span class="dn">✗${R.n - R.ok}</span><br><b class="${q >= 55 ? 'up' : q <= 45 ? 'dn' : ''}">${q} %</b>${R.tq != null ? `<br><small class="mut">Ziel ${R.tq} %</small>` : ''}</td>`; };
-  const tot = code => { const a = Object.values(res[code]); const n = a.reduce((x, r) => x + r.n, 0), ok = a.reduce((x, r) => x + r.ok, 0);
+    const mv = R.mv != null && R.n ? R.mv / R.n : null;
+    return `<td class="v"><b>${R.n}×</b><br><span class="up">✓${R.ok}</span> <span class="dn">✗${R.n - R.ok}</span><br><b class="${q >= 55 ? 'up' : q <= 45 ? 'dn' : ''}">${q} %</b>${mv != null ? `<br><small class="${mv >= 0 ? 'up' : 'dn'}">Ø ${mv >= 0 ? '+' : '−'}${Math.abs(mv).toFixed(1).replace('.', ',')} %</small>` : ''}${R.tq != null ? `<br><small class="mut">Ziel ${R.tq} %</small>` : ''}</td>`; };
+  const tot = code => { const a = Object.values(res[code]); const n = a.reduce((x, r) => x + r.n, 0), ok = a.reduce((x, r) => x + r.ok, 0), mvS = a.some(r => r.mv == null) ? null : a.reduce((x, r) => x + r.mv, 0);
     const tn = a.reduce((x, r) => x + (r.tn ?? (r.tq != null ? r.n : 0)), 0), tok = a.reduce((x, r) => x + (r.tok ?? (r.tq != null ? r.n * r.tq / 100 : 0)), 0);
-    return {n, ok, tq: tn ? Math.round(100 * tok / tn) : null}; };
+    return {n, ok, mv: mvS, tq: tn ? Math.round(100 * tok / tn) : null}; };
   box.innerHTML = `<div class="tradew"><table class="rank pe"><tr><th>Muster</th><th>gesamt</th>${usedTf.map(tf => `<th>${TFL[tf] || tf}</th>`).join('')}</tr>
     ${codes.map(code => { const dir = (PAT_DIR[code] ?? 0); return `<tr><td>${esc(names[code] || code)}<br><small class="mut">${code} · ${dir > 0 ? 'erwartet steigend' : dir < 0 ? 'erwartet fallend' : 'Richtung = Ausbruch'}</small></td>${cell(tot(code))}${usedTf.map(tf => cell(res[code][tf])).join('')}</tr>`; }).join('')}</table></div>
     <span class="mut">Je Zelle: wie oft das Muster vorkam (mit Ausbruch), ✓ = Erwartung erfüllt (Kurs 20 Kerzen später in Ausbruchsrichtung), ✗ = nicht erfüllt, dazu die Quote (50 % = Zufall)
     und darunter, wie oft das klassische Kursziel innerhalb von 3 × Musterlänge erreicht wurde. ${which === 'all' ? 'Alle Coins zusammen, aus der stündlichen Server-Auswertung.' : 'Nur dieser Coin – bei wenigen Fällen (unter ~20) ist die Quote stark vom Zufall geprägt.'}
-    Die Muster werden automatisch erkannt; ein geübtes Auge zeichnet manche anders ein.</span>`;
+    Ø = durchschnittliche Kursbewegung 20 Kerzen nach dem Ausbruch in erwarteter Richtung (positiv = wie erwartet aufgelöst).
+    Die Muster werden automatisch erkannt; ein geübtes Auge zeichnet manche anders ein.${which === 'all' ? ' Der Berührungs-Filter gilt hier nicht (Server-Auswertung).' : ''}</span>
+    ${occ.length ? occList(occ, msym, codes) : ''}`;
+  patEval.occ = occ; patEval.sym = msym;
 }
+// Liste der einzelnen Muster zum Antippen: Chart springt hin (Zeitrahmen wird umgestellt, Muster eingeblendet)
+function occList(occ, sym, codes){
+  const sel = patEval.fc || '', tsel = patEval.ft || '', names = D.patnames || {};
+  const L = occ.map((o, q) => Object.assign({q}, o)).filter(o => (!sel || o.code === sel) && (!tsel || o.tf === tsel)).sort((a, b) => b.t - a.t).slice(0, 300);
+  return `<div class="occ"><b>Einzelne Muster (${esc(sym)})</b> <select id="occC"><option value="">alle Muster</option>${codes.map(c2 => `<option value="${c2}"${c2 === sel ? ' selected' : ''}>${esc(names[c2] || c2)}</option>`).join('')}</select>
+    <select id="occT"><option value="">alle Zeitrahmen</option>${PE_TFS().map(tf => `<option value="${tf}"${tf === tsel ? ' selected' : ''}>${TFL[tf] || tf}</option>`).join('')}</select>
+    <div class="occl">${L.map(o => `<button class="occi" data-q="${o.q}"><span>${fmtDate(o.t)} · ${TFL[o.tf] || o.tf}</span><span>${esc(names[o.code] || o.code)}</span>
+      <span class="${o.ok ? 'up' : 'dn'}">${o.ok ? '✓' : '✗'} ${o.mv >= 0 ? '+' : '−'}${Math.abs(o.mv).toFixed(1).replace('.', ',')} %</span><span class="mut">${o.hit == null ? '' : o.hit ? 'Ziel ✓' : 'Ziel ✗'}${o.tp != null ? ' · ' + o.tp + ' Ber.' : ''}</span></button>`).join('')}</div>
+    <span class="mut">Antippen = Chart springt zu diesem Muster (Zeitrahmen wird umgestellt).</span></div>`;
+}
+let pendFocus = null;
+document.addEventListener('change', e => { if (e.target.id === 'occC') { patEval.fc = e.target.value; patEval(patEval.last); } if (e.target.id === 'occT') { patEval.ft = e.target.value; patEval(patEval.last); } });
+document.addEventListener('click', async e => { const b = e.target.closest('.occi'); if (!b || !patEval.occ) return; const o = patEval.occ[+b.dataset.q]; if (!o) return;
+  pendFocus = {sym: patEval.sym, tf: o.tf, t0: o.t0, t1: o.t};
+  if (!ovs.has('Chartmuster')) { ovs.add('Chartmuster'); store('ovs', JSON.stringify([...ovs])); try { picSync(); } catch (x) {} }
+  if (!cur || cur.meta.s !== patEval.sym) { history.pushState({c: patEval.sym}, '', '#' + encodeURIComponent(patEval.sym)); ctf = o.tf; store('ctf', ctf); await openCoin(patEval.sym); }
+  else { ctf = o.tf; store('ctf', ctf); view = null; prOv = null; show(); }
+  $('dmain').scrollTop = 0; $('detail').scrollTop = 0; try { $('cwrap').scrollIntoView({block: 'start'}); } catch (x) {} });
+// Muster-Filter: Mindest-Berührungen je Musterlinie
+function patFilterBar(){ return `<div class="chips" style="margin:4px 0"><span class="lbl">Muster nur mit mind.</span><input type="number" id="minTP" min="2" max="8" step="1" value="${minTP}" class="mtp"> <span class="lbl">Berührungen je Linie</span>
+  <button class="chip sm" id="minTPdef">⟲ Grundeinstellung</button><span class="mut" style="flex-basis:100%">Jede Musterlinie läuft durch 2 Wendepunkte; weitere Berührungen (Docht innerhalb 0,3 ATR) machen sie aussagekräftiger. Gilt für Anzeige, Auswertung und Pyramide.</span></div>`; }
+document.addEventListener('change', e => { if (e.target.id !== 'minTP') return; minTP = Math.max(2, Math.min(8, +e.target.value || 2)); store('minTP', minTP); if (patEval.last) patEval(patEval.last); show(true); });
+document.addEventListener('click', e => { if (e.target.id !== 'minTPdef') return; minTP = 2; store('minTP', 2); $('minTP').value = 2; if (patEval.last) patEval(patEval.last); show(true); });
 const PAT_DIR = {DB: 1, DT: -1, SKS: -1, iSKS: 1, AD: 1, ABD: -1, SD: 0, BF: 1, BeF: -1, CH: 1, SK: -1, FK: 1, BW: 1, BeW: -1};
+$('patfb').innerHTML = patFilterBar();
 $('patevSel').addEventListener('click', e => { const b = e.target.closest('[data-pe]'); if (b) patEval(b.dataset.pe); });
 // ---- Ursachen-Analyse: Warum schneiden die Tranchen ab, wie sie abschneiden? (mit deinen aktuellen Einstellungen, ganze Historie)
 function diagnose(c, Z){
@@ -4217,7 +4314,8 @@ document.addEventListener('click', e => {
 const RANK_DAYS = 7;
 const simSig = () => JSON.stringify([SIM.budget, SIM.prod, SIM.lev, SIM.fee, SIM.slip, SIM.fund, SIM.dPct, SIM.pStake, SIM.pMax, SIM.lsL, SIM.lsS, SIM.rule, SIM.taxP, SIM.taxC, SIM.freeP, SIM.freeC, TR.mand || {}, TR.bN, TR.sN, TR.bStep, TR.sStep, TR.bRe, TR.sRe, TR.sSize]);
 const linesSig = () => { if (!cur) return ''; const a = JSON.stringify(linesGet(cur.meta.s, ctf)); let h = 0; for (let i = 0; i < a.length; i++) h = (h * 31 + a.charCodeAt(i)) | 0; return h.toString(36); };
-const rank1Key = () => cur ? `rank3|${wmode}|${wmode === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
+const rank1Key = () => rank1KeyFor(wmode);
+const rank1KeyFor = wm => cur ? `rank3|${wm}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
 let rankBusy = null, rankChart = null, rankHide = new Set();
 try { rankHide = new Set(JSON.parse(store('rankHide') || '[]')); } catch (e) {}
 function renderRank(){
@@ -4311,7 +4409,7 @@ async function rankAll(){
         const T = cache[m.f].tf && cache[m.f].tf[ctf]; if (!T) continue; const Z = zArr(T); if (!Z) continue;
         let ind = null; const ik = m.f + '_' + ctf;
         if (T.ind) { if (!indCache[ik]) { try { const r = await fetch('data/ind/' + ik + '.json?v=' + encodeURIComponent(D.updated)); indCache[ik] = r.ok ? await r.json() : {v: {}}; } catch (e) { indCache[ik] = {v: {}}; } } ind = indCache[ik]; }
-        MCTX = {ind, pre: T.pre || 0, lv: (j, v) => v};
+        MCTX = {ind, pre: T.pre || 0, lv: (j, v) => v}; try { patTP(ind, T); } catch (e) {}
         T._sym = m.s;
         const res = await rankCoin(T.c, zArr(T), st => { $('rankAll').innerHTML = `<span class="mut">Rechne ${esc(m.s)} (${done.length + 1}/${coins.length}) · ${esc(sName(st))}</span>`; });
         MCTX = keepM; if (!res) continue;
@@ -4353,7 +4451,7 @@ async function ensureInd(T){
   if (!T.ind || !cur) return null;
   const key = cur.meta.f + '_' + ctf;
   if (!indCache[key]) { try { const r = await fetch('data/ind/' + key + '.json?v=' + encodeURIComponent(D.updated)); indCache[key] = r.ok ? await r.json() : {v: {}}; } catch (e) { indCache[key] = {v: {}}; } }
-  const ind = indCache[key]; MCTX = Object.assign({}, MCTX, {ind, pre: T.pre || 0}); return ind;
+  const ind = indCache[key]; try { patTP(ind, cur.data.tf[ctf]); } catch (e) {} MCTX = Object.assign({}, MCTX, {ind, pre: T.pre || 0}); return ind;
 }
 const PYRA_GRID = {pStake: [25, 50, 75, 100], pStop: [1, 2, 3, 5, 8], pAdd: [5, 10, 20, 40], pMax: [0, 1, 2, 3, 5], pRet: [5, 10, 20, 40], lev: [2, 3, 5]};
 const DAUER_GRID = {dPct: [2, 3, 5, 10, 15, 25]};
@@ -4713,7 +4811,7 @@ function destroy(){ if (G) G.charts.forEach(c => c.chart.remove()); G = null; }
 function closeCoin(){ if (desktop() && D.coins.length) { openCoin(D.coins[0].s); return; }
   destroy(); cur = null; $('detail').classList.remove('open'); document.body.style.overflow = ''; }
 $('tfc').innerHTML = D.tfs.map(([k, l]) => `<button class="chip" data-t="${k}">${l}</button>`).join('');
-$('tfc').addEventListener('click', e => { const b = e.target.closest('.chip'); if (b && !b.disabled) { ctf = b.dataset.t; store('ctf', ctf); view = null; M = null; show(); } });
+$('tfc').addEventListener('click', e => { const b = e.target.closest('.chip'); if (b && !b.disabled) { ctf = b.dataset.t; store('ctf', ctf); view = null; M = null; prOv = null; picSync(); show(); } });
 function header(){
   const meta = cur.meta;
   $('dt').textContent = focus ? meta.s + ' · ' + (focus.kind === 'grp' ? GNAMES[focus.name] : focus.name) : landscape() ? meta.s : meta.s + ' · ' + meta.n;
@@ -4722,7 +4820,7 @@ function header(){
 async function openCoin(sym, f){
   focus = f || null;
   const meta = D.coins.find(x => x.s === sym); if (!meta) return closeCoin();
-  destroy(); view = null; M = null;
+  destroy(); view = null; M = null; prOv = null; try { picSync(); } catch (e) {}
   $('detail').classList.add('open'); $('dmain').scrollTop = 0; $('detail').scrollTop = 0;
   document.body.style.overflow = desktop() ? '' : 'hidden';
   document.querySelectorAll('li.row').forEach(li => li.classList.toggle('sel', li.dataset.s === sym));
@@ -4816,6 +4914,14 @@ function hitStats(T, ind){
   ind._hit = {n, tab, wt, split, adx, pre};
   return ind._hit;
 }
+// aktuelle (heutige) Gewichte des gewählten Modus je Indikator
+function curW(list, m){
+  m = m || wmode; const ind = curInd(), H = ind && ind._hit, w = {};
+  list.forEach(x => { const k = x[0];
+    if (m === 'hit' && H && H.wt[k]) { const a = H.wt[k].b, b = H.wt[k].s, p = a[0].length - 1; w[k] = (a[0][p] + a[1][p] + b[0][p] + b[1][p]) / 4; }
+    else { const fb = weightFn(m, ind, 'b'), fs = weightFn(m, ind, 's'); w[k] = (fb(k, 0) + fs(k, 0)) / 2; } });
+  return w;
+}
 // ---------------- Gewichtungs-Modi
 const WMODES = {std: 'Standard', hit: 'Trefferquote', lead: 'Vorlauf', eq: 'Gleich', man: 'Manuell'};
 let wmode = store('wmode') || 'std';
@@ -4898,16 +5004,21 @@ function setVis(k, on){
 }
 // Piktogramm-Knöpfe über dem Chart: Muster + Trendlinien gemeinsam, Kerzen ↔ Linie
 const PAT_OV = ['Chartmuster', 'Unterstützung/Widerstand'];
+var prOv = null, measOn = false;
 var DRW = {on: false, lines: [], sel: null, p1: null, drag: null, ver: 0, moved: false};
 let lineMode = store('line') === '1';
-function hint(msg){ let h = $('hint'); if (!h) { h = document.createElement('div'); h.id = 'hint'; document.body.appendChild(h); }
-  h.textContent = msg; h.classList.add('on'); clearTimeout(hint.t); hint.t = setTimeout(() => h.classList.remove('on'), 2600); }
+function hint(msg, ms){ let h = $('hint'); if (!h) { h = document.createElement('div'); h.id = 'hint'; document.body.appendChild(h); }
+  h.textContent = msg; h.classList.add('on'); clearTimeout(hint.t); hint.t = setTimeout(() => h.classList.remove('on'), ms || 2600); }
 const ICON_CANDLE = '<line x1="7" y1="3" x2="7" y2="21" stroke="#22c55e" stroke-width="1.5"/><rect x="4.5" y="7" width="5" height="9" fill="#22c55e"/><line x1="17" y1="3" x2="17" y2="21" stroke="#ef4444" stroke-width="1.5"/><rect x="14.5" y="6" width="5" height="10" fill="#ef4444"/>';
 const ICON_LINE = '<polyline points="2,18 7,12 11,15 16,6 22,9" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>';
 let zOver = store('zov') === '1';
+$('tgMeas').addEventListener('click', () => { measOn = !measOn; if (measOn && DRW.on) { DRW.on = false; drwBar(); drwRender(); } M = null; drawM(); picSync();
+  hint(measOn ? 'Messen: im Chart von Punkt A nach Punkt B ziehen (Finger oder Maus). Nochmal tippen = Messen aus.' : 'Messen aus – 2 Finger im Chart = zoomen, 1 Finger = Fadenkreuz'); });
+$('tgAuto').addEventListener('click', () => { prOv = null; picSync(); if (G) { try { G.pc.priceScale('right').applyOptions({autoScale: true}); } catch (e) {} applyView(); } });
 $('tgZov').addEventListener('click', () => { zOver = !zOver; store('zov', zOver ? '1' : '0'); picSync();
   hint(zOver ? 'Score liegt über dem Kurs (Skala 0–100 links): rote Spitzen = verkaufen, grüne Täler = kaufen' : 'Score-Linie aus dem Kurs-Chart entfernt'); show(true); });
-function picSync(){ const on = PAT_OV.every(k => ovs.has(k)); $('tgPat').classList.toggle('on', on); $('tgLine').classList.toggle('on', lineMode); $('tgZov').classList.toggle('on', zOver);
+function picSync(){ $('tgMeas').classList.toggle('on', measOn); $('tgAuto').style.display = prOv ? '' : 'none';
+  const on = PAT_OV.every(k => ovs.has(k)); $('tgPat').classList.toggle('on', on); $('tgLine').classList.toggle('on', lineMode); $('tgZov').classList.toggle('on', zOver);
   $('tgDraw').classList.toggle('on', !!DRW.on);
   $('icLine').innerHTML = lineMode ? ICON_LINE : ICON_CANDLE; }
 $('tgPat').addEventListener('click', () => { const on = !PAT_OV.every(k => ovs.has(k)); PAT_OV.forEach(k => on ? ovs.add(k) : ovs.delete(k));
@@ -4933,6 +5044,7 @@ function drawOverlays(chart, T, ind, prec){
 }
 $('cwrap').addEventListener('click', e => {
   if (e.target.id === 'bzx') { showBZ = false; store('bz', '0'); syncOpts(); show(true); return; }
+  if (e.target.id === 'szx') { showSZ = false; store('sz', '0'); syncOpts(); show(true); return; }
   if (e.target.id === 'fcx') { showFC = false; store('fc', '0'); syncOpts(); view = null; show(true); return; }
   const b = e.target.closest('.pbt'); if (!b || b.disabled) return; e.stopPropagation();
   const n = b.dataset.n, a = b.dataset.a;
@@ -4977,6 +5089,7 @@ async function loadInd(T){
     try { const r = await fetch('data/ind/' + key + '.json?v=' + encodeURIComponent(D.updated)); indCache[key] = r.ok ? await r.json() : {v: {}}; }
     catch (e) { indCache[key] = {v: {}}; }
   }
+  try { patTP(indCache[key], T); } catch (e) {}
   return indCache[key];
 }
 async function show(keep){
@@ -5033,10 +5146,8 @@ function details(T){
 // kalibrierten Markt-Anteil), die Wende die Bestätigung (≈ 20 %), der Bitcoin-Zyklus den Bonus (≈ 10 %).
 function weightShares(list){
   list = list.filter(x => !excl.has(x[0]));
-  const wm = D.cal.modes[mode].cfg.wm, ind = G && G.ind, H = ind && ind._hit;
-  const w = {}; list.forEach(x => { const k = x[0];
-    if (wmode === 'hit' && H && H.wt[k]) { const a = H.wt[k].b, b = H.wt[k].s, p = a[0].length - 1; w[k] = (a[0][p] + a[1][p] + b[0][p] + b[1][p]) / 4; }
-    else { const fb = weightFn(wmode, ind, 'b'), fs = weightFn(wmode, ind, 's'); w[k] = (fb(k, 0) + fs(k, 0)) / 2; } });
+  const wm = D.cal.modes[mode].cfg.wm, w = curW(list);
+
   const gf = {Lage: 0.7 / (1 + wm), Markt: 0.7 * wm / (1 + wm), Wende: 0.2, Zyklus: 0.1}, gs = {}, out = {};
   list.forEach(x => gs[x[1]] = (gs[x[1]] || 0) + (w[x[0]] ?? 1));
   let tot = 0;
@@ -5044,7 +5155,8 @@ function weightShares(list){
   Object.keys(out).forEach(k => out[k] = tot ? out[k] / tot * 100 : 0);
   return out;
 }
-let isort = store('isort') || 'group';
+let isort = store('isort') || 'group', idir = store('idir') || 'desc';
+let wprof = {}; try { wprof = JSON.parse(store('wprof') || '{}') || {}; } catch (e) {}
 $('exbar').addEventListener('change', e => {
   if (e.target.id === 'visAll') {
     if (!e.target.checked) { store('visSaved', JSON.stringify({panes, ovs: [...ovs]})); panes = []; ovs = new Set(); }
@@ -5064,36 +5176,59 @@ function srcOf(k){ const s = D.srcs && D.srcs[k]; if (s) return s;
   return k.startsWith('Zyklus') || k === 'Abstand zum Allzeithoch' || k === 'Log-Trendkanal' || k === 'Wochen-RSI' ? `Tageskurs (${src})` : `Kurs & Volumen (${src})`; }
 $('isort').addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b) return; isort = b.dataset.s; store('isort', isort); if (cur && cur.data) indTable(cur.data.tf[ctf]); });
 // Trefferquote-Zellen: Prüfzeitraum-Quote der im Lernzeitraum gewählten Einstellung; darunter Einstellung und Marktphasen
-function hitTab(){ const ind = G && G.ind; return ind && ind._hit ? ind._hit.tab : null; }
+function curInd(){ return (G && G.ind) || (cur && indCache[cur.meta.f + '_' + ctf]) || null; }
+function hitTab(){ const ind = curInd(); return ind && ind._hit ? ind._hit.tab : null; }
 function hitCell(x, side){
   const t = hitTab(), h = t && t[x[0]] && t[x[0]][side];
   if (!h) { const r = x[5]; return side === 'b' && r ? `<td class="v"><b class="${r[0] >= 55 ? 'up' : r[0] <= 45 ? 'dn' : ''}">${r[0]} %</b><br><small class="mut">${r[1]}× · beide Seiten</small></td>` : '<td class="v"><span class="mut">–</span></td>'; }
   const q = h.test || h.all; if (!q) return '<td class="v"><span class="mut">–</span></td>';
   const ph = (a, nm) => a && a[1] >= 5 ? `${nm} ${a[0]}` : '';
-  return `<td class="v"><b class="${q[0] >= 55 ? 'up' : q[0] <= 45 ? 'dn' : ''}">${q[0]} %</b> <small class="mut">${q[1]}×</small><br><small class="mut">${cfgTxt(h.g)}${side === 's' ? '↓' : '↑'}<br>${[ph(h.tr, 'Trend'), ph(h.rg, 'Seitw.')].filter(Boolean).join(' · ')}</small></td>`;
+  return `<td class="v"><b class="${q[0] >= 55 ? 'up' : q[0] <= 45 ? 'dn' : ''}">${q[0]} %</b><br><small class="mut">${cfgTxt(h.g)}${side === 's' ? '↓' : '↑'}<br>${[ph(h.tr, 'Trend'), ph(h.rg, 'Seitw.')].filter(Boolean).join(' · ')}</small></td>`;
 }
+function hitVal(x, side){ const t = hitTab(), h = t && t[x[0]] && t[x[0]][side], q = h && (h.test || h.all); return q && q[1] >= 5 ? q[0] : -1; }
+function hitN(x, side){ const t = hitTab(), h = t && t[x[0]] && t[x[0]][side]; return h && h.all ? h.all[1] : 0; }
+function nCell(x, side){ const t = hitTab(), h = t && t[x[0]] && t[x[0]][side]; if (!h || !h.all) return '<td class="v"><span class="mut">–</span></td>';
+  return `<td class="v"><b>${h.all[1]}×</b>${h.test ? `<br><small class="mut">${h.test[1]}× geprüft</small>` : ''}</td>`; }
 function hitKey(x){ const t = hitTab(), h = t && t[x[0]];
   if (!h) return x[5] && x[5][1] >= 20 ? x[5][0] : 0;
   const v = ['b', 's'].map(s2 => h[s2] && h[s2].test && h[s2].test[1] >= 10 ? h[s2].test[0] : 0); return Math.max(...v); }
 function wmodeBar(){
   $('wmodes').innerHTML = `<span class="lbl">Gewichtung:</span>${Object.entries(WMODES).map(([k, n]) => `<button class="chip sm${wmode === k ? ' on' : ''}" data-w="${k}">${n}</button>`).join('')}
-    ${wmode === 'man' ? '<button class="chip sm" data-w="reset">Zurücksetzen</button>' : ''}
+    <button class="chip sm" data-w="reset">⟲ Grundeinstellung</button><button class="chip sm" data-w="best">★ Beste laut Rangliste</button>
+    <span class="wprof"><select id="wpSel"><option value="">Profil laden …</option>${Object.keys(wprof).map(n2 => `<option value="${esc(n2)}">${esc(n2)}</option>`).join('')}</select>
+      <input id="wpName" placeholder="Name" maxlength="24"><button class="chip sm" data-w="psave">Profil speichern</button>${Object.keys(wprof).length ? '<button class="chip sm" data-w="pdel">Profil löschen</button>' : ''}</span>
     <span class="mut" style="flex-basis:100%">${{std: 'Standard: Gewichte aus der wöchentlichen Kalibrierung.',
       hit: 'Trefferquote: wer öfter richtig lag, zählt mehr – getrennt nach Kauf/Verkauf und Trend/Seitwärts, mit eigenem Prüfabstand, eigener Schwelle und ggf. Signal an der Wende. Zu jedem Zeitpunkt nur aus Fällen, deren Ergebnis da schon feststand (ehrlicher Backtest).',
       lead: 'Vorlauf: vorlaufende Indikatoren zählen 1,6-fach, nachlaufende 0,4-fach (Basis: Standard).', eq: 'Gleich: jeder Indikator zählt in seiner Gruppe gleich viel.',
       man: 'Manuell: Anteil in der Spalte „Gewicht“ eintippen, die übrigen passen sich an. „Zurücksetzen“ = wieder Standard.'}[wmode]}
       ${wmode !== 'std' ? ' Gilt für den Zeitrahmen-Score (Quelle „Zeitrahmen“); Liste und Gesamt-Score bleiben beim Standard.' : ''}</span>`;
 }
+$('all').addEventListener('click', e => { const h = e.target.closest('th[data-sk]'); if (!h) return; const k = h.dataset.sk;
+  if (isort === k) idir = idir === 'asc' ? 'desc' : 'asc'; else { isort = k; idir = k === 'name' ? 'asc' : 'desc'; }
+  store('isort', isort); store('idir', idir); indTable(cur.data.tf[ctf]); });
 $('wmodes').addEventListener('click', e => { const b = e.target.closest('[data-w]'); if (!b) return;
-  if (b.dataset.w === 'reset') { manW = {}; store('manW', '{}'); hint('Gewichte auf Standard zurückgesetzt'); }
+  if (b.dataset.w === 'reset') { manW = {}; store('manW', '{}'); wmode = 'std'; store('wmode', 'std'); hint('Gewichtung auf Grundeinstellung (Standard) zurückgesetzt'); }
+  else if (b.dataset.w === 'best') { const m = bestWMode(); if (!m) { hint('Noch keine Rangliste für diesen Coin/Zeitrahmen – sie wird gerade berechnet, dann nochmal tippen.'); renderRank(); return; }
+    wmode = m; store('wmode', m); hint(`Beste Gewichtung laut Rangliste: ${WMODES[m]}`); }
+  else if (b.dataset.w === 'psave') { const nm = ($('wpName').value || '').trim(); if (!nm) { hint('Bitte einen Namen für das Profil eingeben.'); return; }
+    const list = cur.data.tf[ctf].b.filter(x => !excl.has(x[0])); wprof[nm] = wmode === 'man' && Object.keys(manW).length ? Object.assign({}, manW) : curW(list);
+    store('wprof', JSON.stringify(wprof)); hint(`Profil „${nm}“ gespeichert`); }
+  else if (b.dataset.w === 'pdel') { const nm = $('wpSel').value || ($('wpName').value || '').trim(); if (!wprof[nm]) { hint('Erst ein Profil in der Liste wählen.'); return; }
+    delete wprof[nm]; store('wprof', JSON.stringify(wprof)); hint(`Profil „${nm}“ gelöscht`); }
   else { wmode = b.dataset.w; store('wmode', wmode); if (wmode !== 'std' && ssrc !== 'T') hint('Hinweis: Die Gewichtung wirkt auf den Zeitrahmen-Score – Quelle „Zeitrahmen“ wählen, um sie in Signalen und Simulation zu sehen.'); }
   show(true); });
+$('wmodes').addEventListener('change', e => { if (e.target.id !== 'wpSel' || !e.target.value) return; const nm = e.target.value;
+  manW = Object.assign({}, wprof[nm]); store('manW', JSON.stringify(manW)); wmode = 'man'; store('wmode', 'man'); hint(`Profil „${nm}“ geladen`); show(true); });
+function bestWMode(){ let o = null; try { o = JSON.parse(store(rank1KeyFor('std')) || 'null') || JSON.parse(store(rank1Key()) || 'null'); } catch (e) {}
+  if (!o || !o.modes || !o.modes.length) return null; return o.modes.slice().sort((a, b) => b.oos - a.oos)[0].m; }
 $('all').addEventListener('change', e => { const el = e.target; if (!el.classList.contains('manw')) return;
   const T = cur.data.tf[ctf], list = T.b.filter(x => !excl.has(x[0])), k = el.dataset.n, x = list.find(y => y[0] === k); if (!x) return;
-  // aktuelle Gewichte als Ausgangspunkt übernehmen
+  // Eintippen in einem anderen Modus: dessen Gewichte als Ausgangspunkt übernehmen und auf „Manuell“ wechseln
+  if (wmode !== 'man') { manW = curW(list); wmode = 'man'; store('wmode', 'man'); hint('Auf „Manuell“ umgeschaltet – Ausgangspunkt sind die bisherigen Gewichte.'); }
   list.forEach(y => { if (manW[y[0]] == null) manW[y[0]] = (stdW(y[0], 'b') + stdW(y[0], 's')) / 2; });
   const wm = D.cal.modes[mode].cfg.wm, gf = {Lage: 0.7 / (1 + wm), Markt: 0.7 * wm / (1 + wm), Wende: 0.2, Zyklus: 0.1};
   const groups = [...new Set(list.map(y => y[1]))], tot = groups.reduce((a, g) => a + (gf[g] || 0), 0);
+  if (!(gf[x[1]] > 0)) { hint(`Die Gruppe ${GNAMES[x[1]] || x[1]} zählt im aktuellen Modus nicht (laut Kalibrierung) – ihr Gewicht lässt sich hier nicht erhöhen.`, 4000); show(true); return; }
   const A = Math.min(0.95, Math.max(0, (+el.value || 0) / 100 * tot / (gf[x[1]] || 1)));
   const So = list.filter(y => y[1] === x[1] && y[0] !== k).reduce((a, y) => a + manW[y[0]], 0);
   if (So <= 0) { hint('Einziger Indikator seiner Gruppe – sein Anteil ergibt sich aus der Gruppe.'); return; }
@@ -5112,19 +5247,22 @@ function indTable(T){
   const G4 = ['Lage', 'Markt', 'Wende', 'Zyklus'], K = T['k' + sfx()] || {};
   const ws = weightShares(T.b), cnt = g => T.b.filter(x => x[1] === g).length;
   $('allsum').textContent = `Alle Indikatoren (${T.b.length})`;
-  const head = `<tr class="ih"><th title="zählt im Score">Aktiv</th><th title="im Chart anzeigen">Chart</th><th>Indikator</th><th class="v">Score</th><th class="v">Gewicht</th><th class="v">Vorlauf</th><th class="v" title="Trefferquote im Prüfzeitraum (letzte 30 %), Einstellung im Lernzeitraum gewählt">Treffer Kauf</th><th class="v">Treffer Verkauf</th><th class="v">Wert</th><th>Quelle</th></tr>`;
+  const th = (k, txt, tip) => `<th class="v sortable${isort === k ? ' on' : ''}" data-sk="${k}"${tip ? ` title="${tip}"` : ''}>${txt}<span class="sarr">${isort === k ? (idir === 'asc' ? '▲' : '▼') : '▲▼'}</span></th>`;
+  const head = `<tr class="ih"><th title="zählt im Score">Aktiv</th><th title="im Chart anzeigen">Chart</th>${th('name', 'Indikator').replace('class="v ', 'class="')}${th('score', 'Score')}${th('weight', 'Gewicht')}${th('lead', 'Vorlauf')}${th('hb', 'Treffer Kauf', 'Quote im Prüfzeitraum (letzte 30 %)')}${th('nb', 'Anzahl Kauf', 'so oft gab der Indikator ein Kaufsignal (ganze Historie)')}${th('hs', 'Treffer Verk.', 'Quote im Prüfzeitraum (letzte 30 %)')}${th('ns', 'Anzahl Verk.', 'so oft gab der Indikator ein Verkaufssignal')}<th class="v">Wert</th><th>Quelle</th></tr>`;
   const row = x => { const off = excl.has(x[0]);
     return `<tr class="irow${off ? ' off' : ''}" data-n="${esc(x[0])}"><td class="cb"><input type="checkbox" class="exc" data-n="${esc(x[0])}" ${off ? '' : 'checked'}></td>
      <td class="cb"><label class="sw" title="${isOv(x[0]) ? 'im Kurs-Chart' : 'als Fenster unter dem Chart'}"><input type="checkbox" class="vis" data-n="${esc(x[0])}" ${isVis(x[0]) ? 'checked' : ''}><span></span></label>${isOv(x[0]) ? '<small class="ovt">Kurs</small>' : ''}</td>
      <td>${ldot(x[0])}<span class="lnk">${esc(x[0])} ›</span>${isort !== 'group' ? ` <small class="gtag">${GNAMES[x[1]]}</small>` : ''}<br><span style="color:var(--mut);font-size:11px">${esc(x[4])}</span></td>
      <td class="v"><span class="mini"><i style="width:${100 - x[2]}%;background:${color(x[2])}"></i></span> <b style="color:${color(x[2])}">${sn(x[2])}</b></td>
-     <td class="v">${(D.filters || []).includes(x[0]) ? '<span class="mut">Filter</span>' : off ? 'aus' : wmode === 'man' ? `<input type="number" class="manw" data-n="${esc(x[0])}" min="0" max="60" step="0.5" value="${(ws[x[0]] || 0).toFixed(1)}"> %` : D.young && D.young[x[0]] != null ? `<span class="mut" title="zählt erst ab ${D.minHist} Tagen Historie">0 %<br>${D.young[x[0]]}/${D.minHist} T</span>` : (ws[x[0]] || 0).toFixed(1).replace('.', ',') + ' %'}</td>
-     <td class="v ld">${leadTxt(x[0])}</td>${hitCell(x, 'b')}${hitCell(x, 's')}<td class="v">${esc(x[3])}</td><td class="srcc">${esc(srcOf(x[0]))}</td></tr>`; };
+     <td class="v">${(D.filters || []).includes(x[0]) ? '<span class="mut">Filter</span>' : off ? 'aus' : D.go && D.go[x[0]] ? `<input type="number" class="manw${wmode === 'man' ? ' on' : ''}" data-n="${esc(x[0])}" min="0" max="60" step="0.5" value="${(ws[x[0]] || 0).toFixed(1)}"> %` : D.young && D.young[x[0]] != null ? `<span class="mut" title="zählt erst ab ${D.minHist} Tagen Historie">0 %<br>${D.young[x[0]]}/${D.minHist} T</span>` : (ws[x[0]] || 0).toFixed(1).replace('.', ',') + ' %'}</td>
+     <td class="v ld">${leadTxt(x[0])}</td>${hitCell(x, 'b')}${nCell(x, 'b')}${hitCell(x, 's')}${nCell(x, 's')}<td class="v">${esc(x[3])}</td><td class="srcc">${esc(srcOf(x[0]))}</td></tr>`; };
   let html = head;
-  if (isort === 'group') html += G4.filter(cnt).map(g => `<tr class="grow" data-g="${g}"><td colspan="10" class="gh"><span class="lnk">${GNAMES[g]} (${cnt(g)}) ›</span>
+  if (isort === 'group') html += G4.filter(cnt).map(g => `<tr class="grow" data-g="${g}"><td colspan="12" class="gh"><span class="lnk">${GNAMES[g]} (${cnt(g)}) ›</span>
       <span class="gs">&nbsp; ${(T.b.filter(x => x[1] === g).reduce((a, x) => a + (ws[x[0]] || 0), 0)).toFixed(0)} % · Score <b style="color:${color(K[g])}">${sn(K[g])}</b></span></td></tr>` + T.b.filter(x => x[1] === g).map(row).join('')).join('');
-  else html += [...T.b].sort((a, b) => isort === 'weight' ? (ws[b[0]] || 0) - (ws[a[0]] || 0)
-    : isort === 'lead' ? (D.lead[b[0]] ?? 0) - (D.lead[a[0]] ?? 0) : isort === 'hit' ? hitKey(b) - hitKey(a) : b[2] - a[2]).map(row).join('');
+  else { const key = x => isort === 'weight' ? (ws[x[0]] || 0) : isort === 'lead' ? (D.lead[x[0]] ?? 0) : isort === 'hit' ? hitKey(x)
+      : isort === 'hb' ? hitVal(x, 'b') : isort === 'hs' ? hitVal(x, 's') : isort === 'nb' ? hitN(x, 'b') : isort === 'ns' ? hitN(x, 's') : isort === 'name' ? x[0].toLowerCase() : 100 - x[2];
+    const sg = idir === 'asc' ? 1 : -1;
+    html += [...T.b].sort((a, b) => { const p = key(a), q = key(b); return (p < q ? -1 : p > q ? 1 : 0) * sg; }).map(row).join(''); }
   $('all').innerHTML = html;
   const anyVis = panes.length > 0 || [...ovs].length > 0;
   $('exbar').innerHTML = LEG + `<label class="chk bigsw"><span class="sw big"><input type="checkbox" id="visAll" ${anyVis ? 'checked' : ''}><span></span></span> Indikatoren im Chart ${anyVis ? '(alle ausblenden)' : store('visSaved') ? '(letzte Auswahl zurückholen)' : ''}</label>`
@@ -5200,10 +5338,10 @@ function draw(T, ind){
     const btns = p.kind === 'ind' && !focus ? `<span class="pbg"><button class="pbt" data-a="up" data-n="${esc(p.name)}" ${k <= 0 ? 'disabled' : ''} aria-label="nach oben">▲</button><button class="pbt x" data-a="x" data-n="${esc(p.name)}" aria-label="ausblenden">✕</button><button class="pbt" data-a="dn" data-n="${esc(p.name)}" ${k >= indNames.length - 1 ? 'disabled' : ''} aria-label="nach unten">▼</button></span>` : '';
     const note = p.kind === 'ind' && p.name === 'Zyklen' ? '<span class="pnote">glatt = heutige Sicht, im Rückblick geschönt</span>'
       : p.kind === 'ind' && p.name.startsWith('Zyklus ') ? '<span class="pnote">Stufen = damals (im Score) · glatt = heute</span>' : '';
-    const head = p.kind === 'price' ? (ovList.length || ((showBZ || showFC) && Z) ? `<div class="ph" id="ph0"></div>` : '')
+    const head = p.kind === 'price' ? (ovList.length || ((showBZ || showSZ || showFC) && Z) ? `<div class="ph" id="ph0"></div>` : '')
       : `<div class="ph"><div class="plab" id="plab${i}">${esc(p.name || '')}</div>${note}${p.name === 'Zyklen' ? cycBar() : ''}${p.kind === 'score' ? zlBar() : ''}${btns}</div>`;
     const bot = i === list.length - 1 ? AXH() : 0;
-    return head + `<div class="cw" style="height:${h}px"><div class="ch" id="ch${i}" style="height:${h}px"></div>
+    return head + `<div class="cw${p.kind === 'price' ? ' cwp' : ''}" style="height:${h}px">${p.kind === 'price' ? '<svg class="usv" id="usv"></svg>' : ''}<div class="ch" id="ch${i}" style="height:${h}px"></div>
       ${p.kind === 'price' ? '<div class="layer" id="ml"></div>' : ''}
       <div class="touch${i ? ' pany' : ''}" data-i="${i}" style="bottom:${bot}px;right:78px"></div>
       <div class="pscroll" style="bottom:${bot}px"></div></div>`;
@@ -5237,6 +5375,11 @@ function draw(T, ind){
   const charts = [];
   list.forEach((p, i) => {
     const chart = L.createChart($('ch' + i), opt(i === list.length - 1));
+    if (p.kind === 'price') { chart.applyOptions({layout: {background: {type: 'solid', color: 'rgba(0,0,0,0)'}}});
+      // Preis-Zoom: alle Reihen auf der rechten Skala nehmen den eingestellten Bereich, solange einer gesetzt ist
+      ['addLineSeries', 'addAreaSeries', 'addBaselineSeries', 'addCandlestickSeries', 'addHistogramSeries', 'addBarSeries'].forEach(fn => { const f0 = chart[fn] && chart[fn].bind(chart); if (!f0) return;
+        chart[fn] = o => { o = o || {}; if (o.priceScaleId && o.priceScaleId !== 'right') return f0(o); const prev = o.autoscaleInfoProvider;
+          return f0(Object.assign({}, o, {autoscaleInfoProvider: base => prOv ? {priceRange: {minValue: prOv[0], maxValue: prOv[1]}} : (prev ? prev(base) : base())})); }; }); }
     ['addLineSeries', 'addBaselineSeries', 'addAreaSeries'].forEach(fn => { const f0 = chart[fn] && chart[fn].bind(chart);
       if (f0) chart[fn] = o => f0(Object.assign({crosshairMarkerRadius: 2, crosshairMarkerBorderWidth: 0}, o)); });
     let series, vals = null, svals = null;
@@ -5281,7 +5424,8 @@ function draw(T, ind){
         const ls = chart.addLineSeries({color: col, lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false,
           crosshairMarkerVisible: false, priceFormat: {type: 'price', precision: prec, minMove: Math.pow(10, -prec)}});
         ls.setData(T.c.map((c, j) => v[j] == null ? {time: c[0]} : {time: c[0], value: v[j]})); });
-      const leg = drawOverlays(chart, T, ind, prec) + drawBuyZones(chart, T, Z, prec) + drawForecast(chart, T, Z, prec, timesX);
+      UNDER = [];
+      const leg = drawOverlays(chart, T, ind, prec) + drawZones(chart, T, Z, prec, 'b') + drawZones(chart, T, Z, prec, 's') + drawForecast(chart, T, Z, prec, timesX);
       if (leg && $('ph0')) $('ph0').innerHTML = `<span class="pnote0">Im Kurs-Chart:</span>${leg}`;
     } else if (p.kind === 'score') {
       vals = Z;
@@ -5331,6 +5475,8 @@ function draw(T, ind){
   });
   G = {T, n, nf: n + futN, tx: timesX, charts, pc: charts[0].chart, cs: charts[0].series, ind};
   DRW.lines = linesGet(cur.meta.s, ctf); if (!DRW.lines.some(x => x.id === DRW.sel)) DRW.sel = null; drwBar();
+  if (pendFocus && cur && pendFocus.sym === cur.meta.s && pendFocus.tf === ctf) { const c0 = T.c, idx = t => { let a = 0, b = c0.length - 1; while (a < b) { const m = (a + b) >> 1; if (c0[m][0] < t) a = m + 1; else b = m; } return a; };
+    const l0 = idx(pendFocus.t0), l1 = idx(pendFocus.t1), sp = Math.max(8, l1 - l0); view = {bars: Math.max(MINB, sp * 2.4 + 10), to: l1 + sp * 0.9 + 4}; pendFocus = null; }
   if (!view) view = {bars: Math.min(n, big() ? 150 : 120) + (showFC ? fcH : 0), to: n - 1 + (showFC && hasZ ? fcH + 2 : futN ? Math.min(futN, 40) : 4)};
   bindTouch(); clampView(); applyView();
   // alle Preisachsen gleich breit, damit die Linien exakt übereinander liegen
@@ -5347,7 +5493,7 @@ function draw(T, ind){
   G.pc.timeScale().subscribeVisibleLogicalRangeChange(() => requestAnimationFrame(redraw));
   labels(n - 1);
 }
-function redraw(){ drawPiv(); drawM(); drwRender(); }
+function redraw(){ drawPiv(); drawM(); drwRender(); usvRender(); }
 function labels(i){
   if (!G) return;
   G.charts.forEach(c => { if (c.kind === 'price') return; const el = $('plab' + c.i); if (!el) return;
@@ -5358,6 +5504,46 @@ function labels(i){
       + (c.kind === 'ind' ? ` <span class="psrc">· ${esc(c.name === 'Zyklen' ? 'Tageskurs' : srcOf(c.name))}</span>` : ''); });
 }
 
+// ---------------- Zoomen und Schieben im Kurs-Chart (ohne Messmodus)
+// 2 Finger: waagerecht auseinander = mehr/weniger Kerzen, senkrecht = Preisskala strecken; Mitte verschieben = schieben.
+// Maus: ziehen = schieben, Mausrad = Zeit-Zoom, Umschalt+Mausrad oder Mausrad über der Preisskala = Preis-Zoom.
+const GP = new Map(); let PZ = null, PAN = null;
+function curRange(){ const h = $('ch0').clientHeight - (G.charts.length === 1 ? AXH() : 0); const a = G.cs.coordinateToPrice(4), b = G.cs.coordinateToPrice(h - 4);
+  return a != null && b != null && a > 0 && b > 0 ? [Math.min(a, b), Math.max(a, b), h] : null; }
+function setPr(lo, hi){ if (!(lo > 0) || !(hi > lo)) return; prOv = [lo, hi]; try { G.pc.priceScale('right').applyOptions({autoScale: true}); G.pc.applyOptions({}); } catch (e) {} picSync(); requestAnimationFrame(redraw); }
+function priceZoom(f, yPix){   // f > 1 = hineinzoomen (Kerzen werden länger)
+  const R = curRange(); if (!R) return; const [lo, hi, h] = R, L0 = Math.log(lo), L1 = Math.log(hi), ym = L1 - (L1 - L0) * Math.max(0, Math.min(1, yPix / h));
+  setPr(Math.exp(ym - (ym - L0) / f), Math.exp(ym + (L1 - ym) / f)); }
+function timeZoom(f, xPix){ const W = plotWidth(), anchor = view.to - view.bars + xPix / W * view.bars;
+  view.bars = Math.max(MINB, Math.min(maxBars(), view.bars / f)); view.to = anchor - xPix / W * view.bars + view.bars; clampView(); applyView(); }
+function gestDown(e){
+  GP.set(e.pointerId, {x: e.clientX, y: e.clientY, t: e.pointerType});
+  const r0 = $('ch0').getBoundingClientRect();
+  if (e.pointerType === 'mouse') { PAN = {x: e.clientX, y: e.clientY, to: view.to, bars: view.bars, R: curRange()}; return true; }
+  if (GP.size === 2) { const [a, b] = [...GP.values()], R = curRange();
+    PZ = {dx: Math.abs(a.x - b.x), dy: Math.abs(a.y - b.y), mx: (a.x + b.x) / 2 - r0.left, my: (a.y + b.y) / 2 - r0.top, to: view.to, bars: view.bars, R,
+      vert: Math.abs(a.y - b.y) > Math.abs(a.x - b.x) * 1.2};
+    M = null; drawM(); fingers.clear(); return true; }
+  return GP.size > 2;
+}
+function gestMove(e){
+  if (GP.has(e.pointerId)) GP.set(e.pointerId, {x: e.clientX, y: e.clientY, t: e.pointerType});
+  const r0 = $('ch0').getBoundingClientRect(), W = plotWidth();
+  if (PZ && GP.size >= 2) { const [a, b] = [...GP.values()], mx = (a.x + b.x) / 2 - r0.left, my = (a.y + b.y) / 2 - r0.top;
+    if (PZ.vert && PZ.R) { const d = Math.abs(a.y - b.y), f = PZ.dy > 10 && d > 10 ? d / PZ.dy : 1, [lo, hi, h] = PZ.R, L0 = Math.log(lo), L1 = Math.log(hi);
+      const ym = L1 - (L1 - L0) * PZ.my / h, nl = ym - (ym - L0) / f, nh = ym + (L1 - ym) / f, sh = (my - PZ.my) / h * (nh - nl);
+      setPr(Math.exp(nl + sh), Math.exp(nh + sh)); }
+    else { const d = Math.abs(a.x - b.x); let bars = PZ.bars; if (PZ.dx > 10 && d > 10) bars = PZ.bars * PZ.dx / d;
+      const anchor = PZ.to - PZ.bars + PZ.mx / W * PZ.bars; bars = Math.max(MINB, Math.min(maxBars(), bars));
+      view.bars = bars; view.to = anchor - mx / W * bars + bars; clampView(); applyView(); }
+    return true; }
+  if (PAN && e.pointerType === 'mouse' && e.buttons) { const dx = e.clientX - PAN.x, dy = e.clientY - PAN.y;
+    view.to = PAN.to - dx / W * PAN.bars; clampView(); applyView();
+    if (prOv && PAN.R) { const [lo, hi, h] = PAN.R, k = dy / h * (Math.log(hi) - Math.log(lo)); setPr(lo * Math.exp(k), hi * Math.exp(k)); }
+    return true; }
+  return false;
+}
+function gestUp(e){ GP.delete(e.pointerId); if (GP.size < 2) PZ = null; if (e.pointerType === 'mouse') PAN = null; }
 // ---------------- Ansicht: Schieben und Zoomen auf der Zeitachse
 const MINB = 10;
 const maxBars = () => Math.max(MINB + 1, (G.nf || G.n) + 8);
@@ -5423,6 +5609,32 @@ function drawPiv(){
   el.innerHTML = out.join('');
 }
 
+// ---------------- Berührungspunkte von Linien: Wie oft hat der Kurs die Linie berührt (Docht innerhalb 0,3 ATR,
+// Schlusskurs auf der richtigen Seite) und wie genau (je näher, desto besser)? Mehr und genauere Berührungen = aussagekräftiger.
+function atrArr(T){ if (T._atr && T._atr.length === T.c.length) return T._atr; const c = T.c, a = new Array(c.length).fill(null); let v = null;
+  for (let j = 1; j < c.length; j++) { const tr = Math.max(c[j][2] - c[j][3], Math.abs(c[j][2] - c[j - 1][4]), Math.abs(c[j][3] - c[j - 1][4])); v = v == null ? tr : v + (tr - v) / 14; a[j] = v; }
+  T._atr = a; return a; }
+// Liste der Berührungen [Kerze, Genauigkeit 0…1] zwischen from und to (lineAt(k) = Preis der Linie bei Kerze k)
+function touches(T, lineAt, from, to){
+  const c = T.c, atr = atrArr(T), out = []; let last = -99;
+  for (let k = Math.max(1, Math.ceil(from)); k <= Math.min(c.length - 1, Math.floor(to)); k++) {
+    const y = lineAt(k), tol = 0.3 * (atr[k] || 0); if (!(y > 0) || !tol) continue;
+    const above = c[k][4] >= y, d = above ? Math.abs(c[k][3] - y) : Math.abs(c[k][2] - y);
+    if (d <= tol && k - last >= 3) { out.push([k, 1 - d / tol]); last = k; } }
+  return out;
+}
+
+// Berührungen je Chartmuster (kleinster Wert über seine Begrenzungslinien), einmal je Datei berechnet
+function patTP(ind, T){
+  if (!ind || !ind.pat || !T) return; if (ind._tpN === T.c.length) return; const pre = T.pre || 0;
+  ind.pat.forEach(e => { const ln = e[6] || []; if (!ln.length) { e.tp = 0; e.acc = 0; return; }
+    let mn = Infinity, accS = 0, accN = 0;
+    ln.forEach(([a, ya, b, yb]) => { const f = k => ya + (yb - ya) * (b === a ? 0 : (k - pre - a) / (b - a));
+      const t = touches(T, f, a + pre, e[0] + pre - 1); mn = Math.min(mn, t.length); t.forEach(q => { accS += q[1]; accN++; }); });
+    e.tp = mn === Infinity ? 0 : mn; e.acc = accN ? accS / accN : 0; });
+  ind._tpN = T.c.length;
+}
+const patOK = e => minTP <= 2 || (e.tp ?? 99) >= minTP;
 // ---------------- Eigene Linien zeichnen (je Coin und Zeitrahmen gespeichert, Preise intern in US-Dollar)
 // Zeichenmodus: 2 Punkte antippen = neue Linie. Linie antippen = auswählen; Endpunkte ziehen = Länge/Winkel ändern,
 // Mitte ziehen = verschieben. Leiste: Art (Unterstützung/Widerstand/Trend), Kopieren, Löschen.
@@ -5450,10 +5662,15 @@ function drwBar(){
   if (!DRW.on) { b.style.display = 'none'; return; }
   b.style.display = '';
   const L = DRW.lines.find(x => x.id === DRW.sel);
-  b.innerHTML = L ? `${Object.entries(LTYPE).map(([k, [n, c]]) => `<button class="chip sm dt${L.k === k ? ' on' : ''}" data-dk="${k}" style="--c:${c}">${n}</button>`).join('')}
+  let tinfo = '';
+  if (L && G) { const R = rawT() || G.T, l1 = liOf(L.t1), l2 = liOf(L.t2), P1 = Math.log(L.p1), P2 = Math.log(L.p2);
+    const t = touches(R, j => Math.exp(P1 + (P2 - P1) * (l2 === l1 ? 0 : (j - l1) / (l2 - l1))), l1, R.c.length - 1);
+    tinfo = `<span class="mut">${t.length} Berührungen · Genauigkeit ${t.length ? Math.round(100 * t.reduce((a, q) => a + q[1], 0) / t.length) : 0} %${t.length < minLT ? ` · zählt erst ab ${minLT}` : ''}</span>`; }
+  b.innerHTML = L ? `${tinfo}${Object.entries(LTYPE).map(([k, [n, c]]) => `<button class="chip sm dt${L.k === k ? ' on' : ''}" data-dk="${k}" style="--c:${c}">${n}</button>`).join('')}
       <button class="chip sm" data-da="copy">Kopieren</button><button class="chip sm" data-da="del">Löschen</button><button class="chip sm" data-da="done">Fertig</button>`
     : `<span class="mut">${DRW.p1 ? 'Zweiten Punkt antippen …' : 'Zwei Punkte antippen = neue Linie · Linie antippen = bearbeiten'}</span>
-      <label class="mut lwl">Gewicht im Score <input type="number" id="lwIn" min="0" max="50" step="5" value="${LW}"> %</label><button class="chip sm" data-da="off">Zeichnen beenden</button>`;
+      <label class="mut lwl">Gewicht im Score <input type="number" id="lwIn" min="0" max="50" step="5" value="${LW}"> %</label>
+      <label class="mut lwl">Linie zählt ab <input type="number" id="ltIn" min="1" max="10" step="1" value="${minLT}"> Berührungen</label><button class="chip sm" data-da="ltdef">⟲ Grundeinstellung</button><button class="chip sm" data-da="off">Zeichnen beenden</button>`;
 }
 function drwRender(){
   const sv = $('dsv'); if (!sv || !G) return;
@@ -5464,7 +5681,7 @@ function drwRender(){
       Y = (l, p) => { const y = G.cs.priceToCoordinate(MCTX.lv(Math.min(G.n - 1, Math.round(l)), p)); return y == null ? null : y + oy; };
     const names = D.patnames || {};
     let lastLab = -1e9;
-    G.ind.pat.forEach(e => { const [i, code, d, lvl, tgt, pts, ln] = e; if (!pts) return;
+    G.ind.pat.forEach(e => { const [i, code, d, lvl, tgt, pts, ln] = e; if (!pts || !patOK(e)) return;
       const j = i + pre, k0 = Math.min(...pts.map(p => p[0])) + pre, xa = X(k0), xb = X(j); if (xa == null || xb == null || xb < -20 || xa > W + 20) return;
       const col = d > 0 ? '#4ade80' : d < 0 ? '#f87171' : '#facc15';
       (ln || []).forEach(([a, ya, b2, yb]) => { const x1 = X(a + pre), y1 = Y(a + pre, ya), x2 = X(b2 + pre), y2 = Y(b2 + pre, yb);
@@ -5537,9 +5754,11 @@ document.addEventListener('click', e => {
     const C = Object.assign({}, L, {id: Date.now().toString(36), t1: tOf(l1 + sh), t2: tOf(l2 + sh), at: Math.floor(Date.now() / 1000)});
     DRW.lines.push(C); DRW.sel = C.id; linesSave(DRW.lines); hint('Kopie erstellt – in der Mitte anfassen und an die gewünschte Stelle ziehen'); }
   else if (b.dataset.da === 'done') DRW.sel = null;
+  else if (b.dataset.da === 'ltdef') { minLT = 2; store('minLT', 2); LW = 15; store('lw', 15); DRW.ver++; hint('Linien: Gewicht 15 %, zählt ab 2 Berührungen'); show(true); }
   else if (b.dataset.da === 'off') { DRW.on = false; DRW.sel = null; DRW.p1 = null; picSync(); }
   drwBar(); drwRender(); if (b.dataset.dk || b.dataset.da === 'del') show(true);
 });
+document.addEventListener('change', e => { if (e.target.id !== 'ltIn') return; minLT = Math.max(1, Math.min(10, +e.target.value || 2)); store('minLT', minLT); DRW.ver++; show(true); });
 document.addEventListener('change', e => { if (e.target.id !== 'lwIn') return; LW = Math.max(0, Math.min(50, +e.target.value || 0)); store('lw', LW); DRW.ver++; show(true); });
 $('tgDraw').addEventListener('click', () => { DRW.on = !DRW.on; DRW.sel = null; DRW.p1 = null; picSync(); drwBar(); drwRender();
   hint(DRW.on ? 'Zeichnen: zwei Punkte antippen = Linie. Linie antippen = Endpunkte ziehen, verschieben, kopieren, löschen.' : 'Zeichnen beendet'); });
@@ -5549,15 +5768,19 @@ $('tgDraw').addEventListener('click', () => { DRW.on = !DRW.on; DRW.sel = null; 
 function linesScore(T, lines){
   const c = T.c, n = c.length, out = new Array(n).fill(null); if (!lines.length) return out;
   const tIdx = t => { let a = 0, b = n - 1; if (t >= c[n - 1][0]) return n - 1 + (t - c[n - 1][0]) / SEC[ctf]; while (a < b) { const m = (a + b) >> 1; if (c[m][0] < t) a = m + 1; else b = m; } return a; };
-  const Ls = lines.map(L => ({k: L.k, l1: tIdx(L.t1), l2: tIdx(L.t2), p1: Math.log(L.p1), p2: Math.log(L.p2), from: Math.max(tIdx(L.at), tIdx(L.t1))}));
+  const Ls = lines.map(L => { const o = {k: L.k, l1: tIdx(L.t1), l2: tIdx(L.t2), p1: Math.log(L.p1), p2: Math.log(L.p2), from: Math.max(tIdx(L.at), tIdx(L.t1))};
+    o.tch = touches(T, j => Math.exp(o.p1 + (o.p2 - o.p1) * (o.l2 === o.l1 ? 0 : (j - o.l1) / (o.l2 - o.l1))), o.l1, n - 1); return o; });
+  // Gewicht je Linie zum Zeitpunkt i: erst ab minLT Berührungen; mehr und genauere Berührungen zählen mehr (nur Berührungen vor i)
+  const lw = (L, i) => { let t = 0, a = 0; for (const q of L.tch) { if (q[0] >= i) break; t++; a += q[1]; }
+    if (t < minLT) return 0; return Math.min(2.5, 0.6 + 0.3 * t) * (0.5 + 0.5 * a / t); };
   for (let i = 1; i < n; i++) { let s = 0, any = false;
-    for (const L of Ls) { if (i < L.from) continue; any = true;
+    for (const L of Ls) { if (i < L.from) continue; const wl = lw(L, i); if (!wl) continue; any = true;
       const at = j => Math.exp(L.p1 + (L.p2 - L.p1) * (L.l2 === L.l1 ? 0 : (j - L.l1) / (L.l2 - L.l1)));
       const y = at(i), y0 = at(i - 1), cl = c[i][4], c0 = c[i - 1][4], dist = cl / y - 1;
-      if (c0 <= y0 && cl > y) s += L.k === 'S' ? 0.4 : 1;            // Ausbruch nach oben
-      else if (c0 >= y0 && cl < y) s -= L.k === 'R' ? 0.4 : 1;       // Bruch nach unten
-      else if (dist < 0 && dist > -0.015 && L.k !== 'S') s -= 0.35;   // knapp unter Widerstand
-      else if (dist > 0 && dist < 0.015 && L.k !== 'R') s += 0.35;    // knapp über Unterstützung
+      if (c0 <= y0 && cl > y) s += wl * (L.k === 'S' ? 0.4 : 1);            // Ausbruch nach oben
+      else if (c0 >= y0 && cl < y) s -= wl * (L.k === 'R' ? 0.4 : 1);       // Bruch nach unten
+      else if (dist < 0 && dist > -0.015 && L.k !== 'S') s -= wl * 0.35;     // knapp unter Widerstand
+      else if (dist > 0 && dist < 0.015 && L.k !== 'R') s += wl * 0.35;      // knapp über Unterstützung
     }
     if (!any) continue;
     // Ausbrüche klingen über 5 Kerzen ab
@@ -5569,7 +5792,7 @@ function linesScore(T, lines){
 function zBlend(T, z){
   if (!z || !T || !T._sym || !LW) return z;
   const lines = linesGet(T._sym, ctf); if (!lines.length) return z;
-  const key = `${ssrc}|${mode}|${ctf}|${LW}|${DRW.ver}|${z.length}|${T.c.length}`;
+  const key = `${ssrc}|${mode}|${ctf}|${LW}|${minLT}|${DRW.ver}|${z.length}|${T.c.length}`;
   if (T._lz && T._lz.key === key && T._lz.src === z) return T._lz.z;
   const R = T._raw || T, ls = linesScore(R, lines), w = LW / 100;
   const out = z.map((v, i) => v == null || ls[i] == null ? v : (1 - w) * v + w * ls[i]);
@@ -5673,6 +5896,7 @@ function bindTouch(){
       el.addEventListener('pointerdown', e => {
         if (!G) return; e.preventDefault(); cap(el, e);
         if (DRW.on) { drwDown(e); return; }
+        if (!measOn && gestDown(e)) return;
         fpos.set(e.pointerId, {x: e.clientX, y: e.clientY});
         if (!edgeT) edgeT = setInterval(edgeTick, 90);
         const q = pointAt(e); if (!q) return;
@@ -5690,25 +5914,28 @@ function bindTouch(){
             M.drag = role; fingers.set(e.pointerId, role); drawM(); return;
           }
         }
-        if (fingers.size === 0 || !M) { fingers.clear(); fingers.set(e.pointerId, 'b'); M = {a: q, b: q, moved: false, x0: e.clientX, y0: e.clientY}; }
+        if (fingers.size === 0 || !M || (measOn && fingers.size === 0)) { fingers.clear(); fingers.set(e.pointerId, 'b'); M = {a: q, b: q, moved: measOn, x0: e.clientX, y0: e.clientY}; }
         else if (fingers.size === 1) { fingers.set(e.pointerId, 'a'); M.a = q; M.moved = true; }
         drawM();
       });
       el.addEventListener('pointermove', e => {
         if (!G) return;
         if (DRW.on) { drwMove(e); return; }
+        if (!measOn && gestMove(e)) return;
         if (fpos.has(e.pointerId)) fpos.set(e.pointerId, {x: e.clientX, y: e.clientY});
         const role = fingers.get(e.pointerId);
         const q = M && M.drag && role === M.drag && M.off ? pointAt({clientX: e.clientX + M.off.x, clientY: e.clientY + M.off.y}) : pointAt(e);
         if (!q) return;
-        if (!role) { if (e.pointerType === 'mouse' && fingers.size === 0) { M = {a: q, b: q, moved: false, hover: true}; drawM(); } return; }
+        if (!role) { if (e.pointerType === 'mouse' && fingers.size === 0 && !(M && M.moved && !M.hover)) { M = {a: q, b: q, moved: false, hover: true}; drawM(); } return; }
         M[role] = q;
         if (!M.moved) M.a = q;            // ein Finger: nur Fadenkreuz, kein Messfeld
         drawM();
       });
-      ['pointerup', 'pointercancel'].forEach(ev => el.addEventListener(ev, e => { if (DRW.on) { drwUp(); return; } fingers.delete(e.pointerId); fpos.delete(e.pointerId);
+      ['pointerup', 'pointercancel'].forEach(ev => el.addEventListener(ev, e => { if (DRW.on) { drwUp(); return; } gestUp(e); fingers.delete(e.pointerId); fpos.delete(e.pointerId);
         if (M && M.drag && fingers.size === 0) { M.drag = null; M.off = null; drawM(); } }));
       el.addEventListener('pointerleave', () => { if (M && M.hover) { M = null; drawM(); $('mres').innerHTML = ''; } });
+      el.addEventListener('wheel', e => { if (!G) return; e.preventDefault(); const r0 = $('ch0').getBoundingClientRect(), f = e.deltaY > 0 ? 0.87 : 1.15;
+        if (e.shiftKey || e.altKey) priceZoom(f, e.clientY - r0.top); else timeZoom(f, e.clientX - r0.left); }, {passive: false});
     } else {
       const mv = e => {
         if (!G) return; const c = G.charts[i]; if (!c) return;
@@ -5722,6 +5949,14 @@ function bindTouch(){
       el.addEventListener('pointermove', e => { if (e.buttons || e.pointerType !== 'mouse') mv(e); });
     }
   });
+  const ps = document.querySelector('#cwrap .cwp .pscroll');
+  if (ps) { let pd = null;
+    ps.addEventListener('wheel', e => { if (!G) return; e.preventDefault(); const r0 = $('ch0').getBoundingClientRect(); priceZoom(e.deltaY > 0 ? 0.87 : 1.15, e.clientY - r0.top); }, {passive: false});
+    ps.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse' || !G) return; e.preventDefault(); cap(ps, e); pd = {y: e.clientY, R: curRange()}; });
+    ps.addEventListener('pointermove', e => { if (!pd || !pd.R || !e.buttons) return; const [lo, hi, h] = pd.R, f = Math.exp((e.clientY - pd.y) / h * 2),
+      L0 = Math.log(lo), L1 = Math.log(hi), ym = (L0 + L1) / 2; setPr(Math.exp(ym - (ym - L0) * f), Math.exp(ym + (L1 - ym) * f)); });
+    ps.addEventListener('pointerup', () => pd = null);
+    ps.addEventListener('dblclick', () => { prOv = null; picSync(); try { G.pc.priceScale('right').applyOptions({autoScale: true}); } catch (e) {} applyView(); }); }
   const ax = $('axt'), axP = new Map(); let axStart = null;
   const begin = () => {
     const pts = [...axP.values()], r = $('cwrap').getBoundingClientRect();
