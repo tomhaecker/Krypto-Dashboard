@@ -2950,6 +2950,7 @@ b.lv{color:#22d3ee}b.lz{color:#94a3b8}b.lh{color:#fb923c}
 .diag{margin-top:12px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card2);font-size:13px}.diag ul{margin:6px 0 0;padding-left:18px}.diag li{margin:3px 0}
 .rapply{padding:2px 7px;font-size:11px}
 .fcinfo{flex-basis:100%;margin:6px 0;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card2);font-size:12.5px;line-height:1.45}.fcinfo p{margin:6px 0 0}
+.manw{width:52px;font-size:12px;padding:2px 4px;background:var(--card2);color:var(--txt);border:1px solid #facc15;border-radius:6px;text-align:right}
 </style>
 </head>
 <body>
@@ -3078,9 +3079,14 @@ b.lv{color:#22d3ee}b.lz{color:#94a3b8}b.lh{color:#fb923c}
     <div id="rank1"></div>
     <div id="rankAll" style="margin-top:12px"></div>
   </details></div>
+  <div class="sec" id="patevbox"><details data-k="patev"><summary>Chartmuster-Auswertung</summary>
+    <div class="chips" id="patevSel" style="margin:6px 0"><button class="chip sm" data-pe="BTC">Bitcoin</button><button class="chip sm" data-pe="cur">geöffneter Coin</button><button class="chip sm" data-pe="all">alle Coins</button></div>
+    <div id="patev"><span class="mut">Auswahl antippen.</span></div>
+  </details></div>
   <div class="sec" id="statbox"><details data-k="stat" open><summary>Bilanz der Signale (gesamte Historie, Standard-Tranchen)</summary><div class="grid2" id="stat"></div><div class="grid4" id="stat2"></div></details></div>
   <div class="sec" id="fbox"><details data-k="filt" open><summary>Filter &amp; Zyklen</summary><div class="grid2" id="filt"></div></details></div>
   <div class="sec" id="allbox"><details data-k="all" open><summary id="allsum">Alle Indikatoren</summary>
+    <div class="chips" id="wmodes" style="margin:8px 0 4px"></div>
     <div class="chips" id="isort" style="margin:8px 0 4px"><span class="lbl">Sortieren:</span>
       <button class="chip sm" data-s="group">Gruppe</button><button class="chip sm" data-s="weight">Gewichtung</button><button class="chip sm" data-s="score">Score</button><button class="chip sm" data-s="lead">Vorlauf</button><button class="chip sm" data-s="hit">Treffer</button></div>
     <div class="exbar" id="exbar"></div>
@@ -4116,6 +4122,48 @@ function rankTable(rows, many){
       <td>${r.inv == null ? '–' : Math.round(r.inv) + ' %'}</td><td>${Math.round(r.trades)}</td><td>${f1(r.cost)} %</td>
       <td>${r.win}/${r.nf}${many ? '' : ' Fenster'}</td></tr>`).join('') + '</table></div>';
 }
+// ---- Chartmuster-Auswertung: je Muster und Zeitrahmen, wie oft es vorkam und wie oft die Erwartung erfüllt wurde
+// (a) Richtung: Kurs 20 Kerzen nach dem Ausbruch in Musterrichtung; (b) Kursziel (Measured Move) innerhalb von 3 × Musterlänge erreicht
+const PE_TFS = () => (D.tfs || []).map(x => Array.isArray(x) ? x[0] : x);
+async function patEval(which){
+  const box = $('patev'); document.querySelectorAll('#patevSel .chip').forEach(b => b.classList.toggle('on', b.dataset.pe === which));
+  const tfs = PE_TFS(), names = D.patnames || {}, res = {};      // res[code][tf] = {n, ok, tn, tok}
+  if (which === 'all') {
+    Object.entries(D.patstats || {}).forEach(([code, m]) => { if (code.startsWith('RSI-')) return;
+      Object.entries(m).forEach(([tf, v]) => { (res[code] = res[code] || {})[tf] = {n: v[0], ok: Math.round(v[0] * v[1] / 100), tq: v[3]}; }); });
+  } else {
+    const meta = which === 'BTC' ? D.coins.find(c => c.s === 'BTC') : cur && cur.meta; if (!meta) { box.innerHTML = '<span class="mut">Coin nicht gefunden.</span>'; return; }
+    box.innerHTML = `<span class="mut">Lade ${esc(meta.s)} …</span>`;
+    try { if (!cache[meta.f]) { const r = await fetch('data/' + meta.f + '.json?v=' + encodeURIComponent(D.updated)); cache[meta.f] = await r.json(); } } catch (e) { box.innerHTML = '<span class="mut">Laden fehlgeschlagen.</span>'; return; }
+    for (const tf of tfs) { const T = cache[meta.f].tf && cache[meta.f].tf[tf]; if (!T || !T.ind) continue;
+      const ik = meta.f + '_' + tf; box.innerHTML = `<span class="mut">Werte ${esc(meta.s)} ${TFL[tf] || tf} aus …</span>`;
+      if (!indCache[ik]) { try { const r = await fetch('data/ind/' + ik + '.json?v=' + encodeURIComponent(D.updated)); indCache[ik] = r.ok ? await r.json() : {v: {}}; } catch (e) { indCache[ik] = {v: {}}; } }
+      const ind = indCache[ik], c = T.c, n = c.length, pre = T.pre || 0;
+      (ind.pat || []).forEach(e => { const [i, code, d, lvl, tgt, pts] = e; if (!d) return; const j = i + pre; if (j < 0 || j + 20 >= n) return;
+        const R = ((res[code] = res[code] || {})[tf] = res[code][tf] || {n: 0, ok: 0, tn: 0, tok: 0});
+        R.n++; if ((c[j + 20][4] - c[j][4]) * d > 0) R.ok++;
+        if (tgt != null && pts) { const k0 = Math.min(...pts.map(p => p[0])) + pre, w = Math.min(200, Math.max(20, 3 * (j - k0)));
+          if (j + 1 < n) { let hit = false; for (let q = j + 1; q <= Math.min(n - 1, j + w); q++) if (d > 0 ? c[q][2] >= tgt : c[q][3] <= tgt) { hit = true; break; }
+            R.tn++; if (hit) R.tok++; } } });
+    }
+    Object.values(res).forEach(m => Object.values(m).forEach(R => R.tq = R.tn ? Math.round(100 * R.tok / R.tn) : null));
+  }
+  const codes = Object.keys(res).sort((a, b) => Object.values(res[b]).reduce((x, r) => x + r.n, 0) - Object.values(res[a]).reduce((x, r) => x + r.n, 0));
+  if (!codes.length) { box.innerHTML = '<span class="mut">Keine Chartmuster gefunden.</span>'; return; }
+  const usedTf = tfs.filter(tf => codes.some(c2 => res[c2][tf]));
+  const cell = R => { if (!R || !R.n) return '<td class="v"><span class="mut">–</span></td>'; const q = Math.round(100 * R.ok / R.n);
+    return `<td class="v"><b>${R.n}×</b><br><span class="up">✓${R.ok}</span> <span class="dn">✗${R.n - R.ok}</span><br><b class="${q >= 55 ? 'up' : q <= 45 ? 'dn' : ''}">${q} %</b>${R.tq != null ? `<br><small class="mut">Ziel ${R.tq} %</small>` : ''}</td>`; };
+  const tot = code => { const a = Object.values(res[code]); const n = a.reduce((x, r) => x + r.n, 0), ok = a.reduce((x, r) => x + r.ok, 0);
+    const tn = a.reduce((x, r) => x + (r.tn ?? (r.tq != null ? r.n : 0)), 0), tok = a.reduce((x, r) => x + (r.tok ?? (r.tq != null ? r.n * r.tq / 100 : 0)), 0);
+    return {n, ok, tq: tn ? Math.round(100 * tok / tn) : null}; };
+  box.innerHTML = `<div class="tradew"><table class="rank pe"><tr><th>Muster</th><th>gesamt</th>${usedTf.map(tf => `<th>${TFL[tf] || tf}</th>`).join('')}</tr>
+    ${codes.map(code => { const dir = (PAT_DIR[code] ?? 0); return `<tr><td>${esc(names[code] || code)}<br><small class="mut">${code} · ${dir > 0 ? 'erwartet steigend' : dir < 0 ? 'erwartet fallend' : 'Richtung = Ausbruch'}</small></td>${cell(tot(code))}${usedTf.map(tf => cell(res[code][tf])).join('')}</tr>`; }).join('')}</table></div>
+    <span class="mut">Je Zelle: wie oft das Muster vorkam (mit Ausbruch), ✓ = Erwartung erfüllt (Kurs 20 Kerzen später in Ausbruchsrichtung), ✗ = nicht erfüllt, dazu die Quote (50 % = Zufall)
+    und darunter, wie oft das klassische Kursziel innerhalb von 3 × Musterlänge erreicht wurde. ${which === 'all' ? 'Alle Coins zusammen, aus der stündlichen Server-Auswertung.' : 'Nur dieser Coin – bei wenigen Fällen (unter ~20) ist die Quote stark vom Zufall geprägt.'}
+    Die Muster werden automatisch erkannt; ein geübtes Auge zeichnet manche anders ein.</span>`;
+}
+const PAT_DIR = {DB: 1, DT: -1, SKS: -1, iSKS: 1, AD: 1, ABD: -1, SD: 0, BF: 1, BeF: -1, CH: 1, SK: -1, FK: 1, BW: 1, BeW: -1};
+$('patevSel').addEventListener('click', e => { const b = e.target.closest('[data-pe]'); if (b) patEval(b.dataset.pe); });
 // ---- Ursachen-Analyse: Warum schneiden die Tranchen ab, wie sie abschneiden? (mit deinen aktuellen Einstellungen, ganze Historie)
 function diagnose(c, Z){
   const i0 = Z.findIndex(v => v != null), n1 = c.length - 1; if (i0 < 0 || n1 - i0 < 100) return null;
@@ -4130,6 +4178,15 @@ function diagnose(c, Z){
   const ret = R => (R.after / P.budget - 1) * 100;
   return {r0: ret(R0), r1: ret(R1), r2: ret(R2), hold: ret(H), inv: R0.inv, base: mean(all), afterB: mean(bS), afterS: mean(sS), nB: bS.filter(x => x != null).length, nS: sS.filter(x => x != null).length, h,
     pay: R0.payoff, hit: R0.nW + R0.nL ? R0.nW / (R0.nW + R0.nL) * 100 : null, from: c[i0][0]};
+}
+function modesHtml(M){
+  if (!M || !M.length) return '';
+  const rows = M.slice().sort((a, b) => b.oos - a.oos);
+  return `<div class="diag"><b>Gewichtungs-Modi im Vergleich</b> <span class="mut">(Strategie Tranchen, Zeitrahmen-Score, gleiche 4 Prüffenster)</span>
+    <div class="tradew"><table class="rank"><tr><th>Gewichtung</th><th>Prüfung gesamt</th><th>max. Rückgang</th><th>Gewinn : Verlust</th><th>Treffer</th><th>Trades</th><th>schlägt Halten</th></tr>
+    ${rows.map((r, k) => `<tr class="${r.m === wmode ? 'best' : ''}"><td>${k + 1}. ${WMODES[r.m]}${r.m === wmode ? ' (aktiv)' : ''}</td><td>${pc1(r.oos)}</td><td>−${Math.round(r.dd)} %</td>
+      <td>${r.pay == null ? '–' : f1(r.pay) + ' : 1'}</td><td>${r.hit == null ? '–' : Math.round(r.hit) + ' %'}</td><td>${Math.round(r.trades)}</td><td>${r.win}/${r.nf}</td></tr>`).join('')}</table></div>
+    <span class="mut">Die Trefferquoten-Gewichtung nutzt zu jedem Zeitpunkt nur Fälle, deren Ergebnis da schon feststand. Umschalten über „Gewichtung“ über der Indikator-Tabelle.</span></div>`;
 }
 function diagHtml(d){
   if (!d) return '';
@@ -4160,7 +4217,7 @@ document.addEventListener('click', e => {
 const RANK_DAYS = 7;
 const simSig = () => JSON.stringify([SIM.budget, SIM.prod, SIM.lev, SIM.fee, SIM.slip, SIM.fund, SIM.dPct, SIM.pStake, SIM.pMax, SIM.lsL, SIM.lsS, SIM.rule, SIM.taxP, SIM.taxC, SIM.freeP, SIM.freeC, TR.mand || {}, TR.bN, TR.sN, TR.bStep, TR.sStep, TR.bRe, TR.sRe, TR.sSize]);
 const linesSig = () => { if (!cur) return ''; const a = JSON.stringify(linesGet(cur.meta.s, ctf)); let h = 0; for (let i = 0; i < a.length; i++) h = (h * 31 + a.charCodeAt(i)) | 0; return h.toString(36); };
-const rank1Key = () => cur ? `rank2|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
+const rank1Key = () => cur ? `rank3|${wmode}|${wmode === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
 let rankBusy = null, rankChart = null, rankHide = new Set();
 try { rankHide = new Set(JSON.parse(store('rankHide') || '[]')); } catch (e) {}
 function renderRank(){
@@ -4175,13 +4232,25 @@ function renderRank(){
     const res = await rankCoin(T.c, Z, st => { if (rank1Key() === key) $('rank1').innerHTML = `<span class="mut">Vergleiche Strategien … ${esc(sName(st))}</span>`; });
     rankBusy = null; if (rank1Key() !== key) return;
     if (!res) { $('rank1').innerHTML = '<span class="mut">Zu wenig Daten für einen fairen Vergleich (mindestens 300 Kerzen mit Score).</span>'; return; }
+    // Gewichtungs-Modi im Vergleich (Tranchen, Zeitrahmen-Score, gleiche faire Rechnung)
+    let modes = null;
+    try { const raw = cur.data.tf[ctf], ind = indCache[cur.meta.f + '_' + ctf], keepW = wmode;
+      if (raw && ind && ind.s && ind.x && raw['z' + sfx()]) { modes = [];
+        for (const m of Object.keys(WMODES)) {
+          $('rank1').innerHTML = `<span class="mut">Vergleiche Gewichtungen … ${WMODES[m]}</span>`; await new Promise(r => setTimeout(r, 0));
+          wmode = m; if (m === 'hit') hitStats(raw, ind); recompute(raw, ind);
+          const Zm = raw['z' + sfx()].slice(), i0 = Zm.findIndex(v => v != null);
+          const R = i0 >= 0 ? rankStrat(T.c, Zm, 'tranche', i0, null) : null;
+          if (R) modes.push({m, oos: R.oos, dd: R.dd, trades: R.trades, win: R.win, nf: R.nf, pay: R.pay, hit: R.hit}); }
+        wmode = keepW; recompute(raw, ind); }
+    } catch (e) { console.log('modes', e); }
     // Kurven kompakt speichern (jede k-te Kerze, höchstens ~600 Punkte)
     const n = T.c.length, step = Math.max(1, Math.ceil(n / 600)), ts = [];
     for (let j = 0; j < n; j += step) ts.push(T.c[j][0]); if ((n - 1) % step) ts.push(T.c[n - 1][0]);
     const pick = arr => { const o2 = []; for (let j = 0; j < n; j += step) o2.push(arr[j] == null ? null : +arr[j].toFixed(2)); if ((n - 1) % step) o2.push(arr[n - 1] == null ? null : +arr[n - 1].toFixed(2)); return o2; };
     const o2 = {at: Date.now(), sym: cur.meta.s, ts, split: res[0].split, from: T.c[Z.findIndex(v => v != null)][0], to: T.c[n - 1][0],
       rows: res.map(r => ({st: r.st, oos: r.oos, avg: r.avg, dd: r.dd, trades: r.trades, cost: r.cost, win: r.win, nf: r.nf, pay: r.pay, hit: r.hit, inv: r.inv, cfg: r.cfg, curve: pick(r.curve)})),
-      diag: diagnose(T.c, Z)};
+      diag: diagnose(T.c, Z), modes};
     try { store(key, JSON.stringify(o2)); } catch (e) {}
     rankShow1(o2); rankAllShow();
   }, 400);
@@ -4194,7 +4263,7 @@ function rankShow1(o){
     (kleine Suche), dann im Fenster geprüft. „Prüfung gesamt“ hängt die Fenster aneinander. Im Chart: links der senkrechten Marke der erste Lernzeitraum (mit Rückblick, wirkt zu gut),
     rechts nur Prüffenster. Grau = Messlatten (Trendfolge, Zufall, Sparplan, Kaufen &amp; Halten). Ertrag je Risiko = Prüfungs-Ertrag geteilt durch den größten Rückgang.
     Kosten = Gebühren, Schlupf und Finanzierung je Fenster in % des Budgets. Gerechnet am ${new Date(o.at).toLocaleDateString('de-DE')}, 7 Tage gemerkt.</span>
-    <button class="chip sm" id="rank1Go">Neu rechnen</button>${diagHtml(o.diag)}`;
+    <button class="chip sm" id="rank1Go">Neu rechnen</button>${modesHtml(o.modes)}${diagHtml(o.diag)}`;
   rankDraw(o);
 }
 function rankDraw(o){
@@ -4682,18 +4751,100 @@ function waitLib(cb, n){ if (window.LightweightCharts) cb(); else if ((n || 0) <
 // ---------------- Indikatoren abwählen: Score im Browser neu berechnen (gleiche Formel wie auf dem Server)
 let excl = new Set(); try { excl = new Set(JSON.parse(store('excl') || '[]') || []); } catch (e) {}
 const saveExcl = () => store('excl', JSON.stringify([...excl]));
+// ---------------- Trefferquoten der Indikatoren (im Browser, aus den Teil-Scores)
+// Ereignis: Teil-Score tritt in die Kaufzone (≥ Schwelle) bzw. Verkaufszone (≤ 100 − Schwelle) ein – oder, mit „Wende“,
+// er dreht dort um 3 Punkte von seinem Extrem zurück. Treffer: Kurs H Kerzen später in der richtigen Richtung.
+// Je Indikator und Seite werden Prüfabstand H, Schwelle und Wende gesucht; Marktphase: Trend (ADX ≥ 25) oder seitwärts.
+const HIT_H = [5, 10, 20, 50], HIT_THR = [60, 65, 70], HIT_TURN = [0, 1], HIT_CP = 20;
+const HIT_CFGS = []; HIT_H.forEach(h => HIT_THR.forEach(th => HIT_TURN.forEach(tu => HIT_CFGS.push({h, th, tu}))));
+const cfgTxt = g => `${g.h} K · ${g.tu ? 'Wende ' : ''}${g.th}`;
+function hitEvents(s, c, pre, adx, side, g){
+  const out = [], n = s.length, up = side === 'b', thr = up ? g.th : 100 - g.th;
+  let armed = true, ext = null;
+  for (let i = 1; i < n; i++) {
+    const v = s[i], v0 = s[i - 1]; if (v == null || v0 == null) continue;
+    const inZ = up ? v >= thr : v <= thr;
+    let ev = false;
+    if (!g.tu) ev = inZ && (up ? v0 < thr : v0 > thr);
+    else { if (inZ && armed) { ext = ext == null ? v : up ? Math.max(ext, v) : Math.min(ext, v);
+        if (up ? v <= ext - 3 : v >= ext + 3) { ev = true; armed = false; } }
+      if (!inZ && (up ? v < 50 : v > 50)) { armed = true; ext = null; } }
+    if (!ev) continue;
+    const j = i + pre; if (j + g.h >= c.length || j < 0) continue;
+    const ok = up ? c[j + g.h][4] > c[j][4] : c[j + g.h][4] < c[j][4];
+    out.push([j, j + g.h, ok ? 1 : 0, adx && adx[i] != null && adx[i] >= 25 ? 1 : 0]);     // [Kerze, bekannt ab, Treffer, Trend?]
+  }
+  return out;
+}
+const smooth = (h, n) => (h + 1) / (n + 2);
+// Alles für einen Zeitrahmen: Ereignisse je Indikator/Seite/Einstellung, Tabellenwerte (Lern/Prüf 70/30) und
+// zeitabhängige Gewichte (nur aus Fällen, deren Ergebnis zu dem Zeitpunkt schon feststand)
+function hitStats(T, ind){
+  if (!ind || !ind.s) return null;
+  if (ind._hit && ind._hit.n === T.c.length) return ind._hit;
+  const c = T.c, n = c.length, pre = T.pre || 0, adx = ind.x && ind.x.adx, split = Math.floor(n * 0.7);
+  const tab = {}, wt = {}, ncp = Math.ceil(n / HIT_CP) + 1;
+  Object.keys(ind.s).forEach(k => {
+    if (!D.go || !D.go[k]) return;
+    tab[k] = {}; wt[k] = {};
+    ['b', 's'].forEach(side => {
+      const evs = HIT_CFGS.map(g => hitEvents(ind.s[k], c, pre, adx, side, g));
+      // Tabelle: Einstellung im Lernzeitraum wählen, im Prüfzeitraum messen
+      let best = -1, bq = -1;
+      evs.forEach((E, q) => { const L = E.filter(e => e[1] < split), h = L.reduce((a, e) => a + e[2], 0);
+        if (L.length >= 8) { const sc = smooth(h, L.length); if (sc > bq) { bq = sc; best = q; } } });
+      if (best < 0) best = HIT_CFGS.findIndex(g => g.h === 20 && g.th === 60 && !g.tu);
+      const E = evs[best], P = E.filter(e => e[0] >= split), all = E;
+      const rate = A => A.length ? [Math.round(100 * A.reduce((a, e) => a + e[2], 0) / A.length), A.length] : null;
+      tab[k][side] = {g: HIT_CFGS[best], test: rate(P), all: rate(all), tr: rate(all.filter(e => e[3])), rg: rate(all.filter(e => !e[3]))};
+      // Gewichte zeitabhängig: an jedem Prüfpunkt beste Einstellung (bisher) und Quote je Marktphase
+      const W = [new Float32Array(ncp), new Float32Array(ncp)];     // [seitwärts, Trend]
+      const cnt = evs.map(() => [0, 0, 0, 0, 0, 0]), ptr = evs.map(() => 0), sorted = evs.map(E2 => E2.slice().sort((a, b) => a[1] - b[1]));
+      for (let p = 0; p < ncp; p++) { const t = p * HIT_CP;
+        let bi = -1, bs = -1;
+        sorted.forEach((E2, q) => { while (ptr[q] < E2.length && E2[ptr[q]][1] <= t) { const e = E2[ptr[q]++], C = cnt[q];
+            C[0]++; C[1] += e[2]; C[2 + 2 * e[3]]++; C[3 + 2 * e[3]] += e[2]; }
+          if (cnt[q][0] >= 8) { const sc = smooth(cnt[q][1], cnt[q][0]); if (sc > bs) { bs = sc; bi = q; } } });
+        if (bi < 0) { W[0][p] = W[1][p] = 0.3; continue; }
+        const C = cnt[bi], wOf = (h, m) => 0.02 + Math.max(0, smooth(h, m) - 0.5) * 10 * Math.sqrt(m / (m + 20));
+        const all2 = wOf(C[1], C[0]);
+        W[0][p] = C[2] >= 8 ? wOf(C[3], C[2]) : all2; W[1][p] = C[4] >= 8 ? wOf(C[5], C[4]) : all2;
+      }
+      wt[k][side] = W;
+    });
+  });
+  ind._hit = {n, tab, wt, split, adx, pre};
+  return ind._hit;
+}
+// ---------------- Gewichtungs-Modi
+const WMODES = {std: 'Standard', hit: 'Trefferquote', lead: 'Vorlauf', eq: 'Gleich', man: 'Manuell'};
+let wmode = store('wmode') || 'std';
+let manW = {}; try { manW = JSON.parse(store('manW') || '{}') || {}; } catch (e) {}
+const stdW = (k, side) => { const M = D.modes[mode]; const W = side === 's' ? (M.ws || M.w) : (M.wb || M.w); return W[k] ?? 1; };
+// Gewichtsfunktion (Indikator, Index im Teil-Score-Array, Seite) für die Neuberechnung im Browser
+function weightFn(m, ind, side){
+  if (m === 'eq') return () => 1;
+  if (m === 'lead') return k => { const d = D.lead && D.lead[k]; return stdW(k, side) * (d == null ? 1 : d > 0 ? 1.6 : d < 0 ? 0.4 : 1); };
+  if (m === 'man') return k => manW[k] != null ? manW[k] : stdW(k, side);
+  if (m === 'hit') { const H = ind && ind._hit; if (!H) return k => stdW(k, side);
+    return (k, i) => { const W = H.wt[k] && H.wt[k][side]; if (!W) return 0.02;
+      const p = Math.min(W[0].length - 1, Math.floor((i + H.pre) / HIT_CP)), tr = H.adx && H.adx[i] != null && H.adx[i] >= 25 ? 1 : 0;
+      return W[tr][p]; }; }
+  return k => stdW(k, side);
+}
 function restoreZ(T){ if (T._z0) { Object.assign(T, T._z0); delete T._z0; } }
 function recompute(T, ind){
   restoreZ(T);
-  if (!excl.size || !ind || !ind.s || !ind.x) return;
+  if ((!excl.size && wmode === 'std') || !ind || !ind.s || !ind.x) return;
+  if (wmode === 'hit') hitStats(T, ind);
   const pre = T.pre || 0, n = T.c.length, z0 = {};
   const names = Object.keys(ind.s).filter(k => D.go[k] && !excl.has(k));
   const L = Math.max(0, ...Object.values(ind.s).map(a => a.length));
   const nan = x => x == null || !isFinite(x);
-  const means = W => { const g = {};
+  const means = Wf => { const g = {};
     ['Lage', 'Wende', 'Markt', 'Zyklus'].forEach(G4 => { const cols = names.filter(k => D.go[k] === G4), out = new Float64Array(L).fill(NaN);
       for (let i = 0; i < L; i++) { let num = 0, den = 0;
-        cols.forEach(k => { const v = ind.s[k][i]; if (!nan(v)) { const w = W[k] ?? 1; num += v * w; den += w; } });
+        cols.forEach(k => { const v = ind.s[k][i]; if (!nan(v)) { const w = Wf(k, i); num += v * w; den += w; } });
         if (den > 0) out[i] = num / den; }
       g[G4] = out; });
     return g; };
@@ -4705,7 +4856,9 @@ function recompute(T, ind){
   ['short', 'long'].forEach(md => {
     const sx = md === 'long' ? 'l' : '', key = 'z' + sx; if (!T[key]) return;
     const cal = D.cal.modes[md], cfg = cal.cfg, S = cal.S, a0 = cfg.a0 ?? 0.6, ts = cfg.ts ?? 1;
-    const gb = means(D.modes[md].wb || D.modes[md].w), gs = means(D.modes[md].ws || D.modes[md].w);
+    const keepMode = mode; mode = md;          // Gewichte des jeweiligen Modus (kurz/lang)
+    const wfb = weightFn(wmode, ind, 'b'), wfs = weightFn(wmode, ind, 's'); mode = keepMode;
+    const gb = means(wfb), gs = means(wfs);
     const hb = ind.x['hb' + sx], mb = ind.x['mb' + sx], tr = ind.x.tr || [];
     const sc = new Array(n).fill(null);
     for (let i = 30; i < L; i++) {
@@ -4818,7 +4971,7 @@ const LINKS = {
 const linkOf = k => LINKS[k] || (k.startsWith('BTC ') || k === 'Zyklus 4 Jahre' ? tvUrl('BTC') : tvUrl());
 const activePanes = () => focus ? [focus.kind === 'ind' ? focus.name : 'Score-Teil ' + focus.name] : panes;
 async function loadInd(T){
-  if ((!activePanes().length && !excl.size && !ovActive(T) && !hasMand() && SIM.strat !== 'pyra') || !T.ind) return null;
+  if ((!activePanes().length && !excl.size && !ovActive(T) && !hasMand() && SIM.strat !== 'pyra' && wmode === 'std') || !T.ind) return null;
   const key = cur.meta.f + '_' + ctf;
   if (!indCache[key]) {
     try { const r = await fetch('data/ind/' + key + '.json?v=' + encodeURIComponent(D.updated)); indCache[key] = r.ok ? await r.json() : {v: {}}; }
@@ -4880,7 +5033,10 @@ function details(T){
 // kalibrierten Markt-Anteil), die Wende die Bestätigung (≈ 20 %), der Bitcoin-Zyklus den Bonus (≈ 10 %).
 function weightShares(list){
   list = list.filter(x => !excl.has(x[0]));
-  const w = D.modes[mode].w, wm = D.cal.modes[mode].cfg.wm;
+  const wm = D.cal.modes[mode].cfg.wm, ind = G && G.ind, H = ind && ind._hit;
+  const w = {}; list.forEach(x => { const k = x[0];
+    if (wmode === 'hit' && H && H.wt[k]) { const a = H.wt[k].b, b = H.wt[k].s, p = a[0].length - 1; w[k] = (a[0][p] + a[1][p] + b[0][p] + b[1][p]) / 4; }
+    else { const fb = weightFn(wmode, ind, 'b'), fs = weightFn(wmode, ind, 's'); w[k] = (fb(k, 0) + fs(k, 0)) / 2; } });
   const gf = {Lage: 0.7 / (1 + wm), Markt: 0.7 * wm / (1 + wm), Wende: 0.2, Zyklus: 0.1}, gs = {}, out = {};
   list.forEach(x => gs[x[1]] = (gs[x[1]] || 0) + (w[x[0]] ?? 1));
   let tot = 0;
@@ -4907,31 +5063,74 @@ function srcOf(k){ const s = D.srcs && D.srcs[k]; if (s) return s;
   const src = cur && cur.data ? String(cur.data.src || cur.meta.src).split(' ')[0] : 'Börse';
   return k.startsWith('Zyklus') || k === 'Abstand zum Allzeithoch' || k === 'Log-Trendkanal' || k === 'Wochen-RSI' ? `Tageskurs (${src})` : `Kurs & Volumen (${src})`; }
 $('isort').addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b) return; isort = b.dataset.s; store('isort', isort); if (cur && cur.data) indTable(cur.data.tf[ctf]); });
+// Trefferquote-Zellen: Prüfzeitraum-Quote der im Lernzeitraum gewählten Einstellung; darunter Einstellung und Marktphasen
+function hitTab(){ const ind = G && G.ind; return ind && ind._hit ? ind._hit.tab : null; }
+function hitCell(x, side){
+  const t = hitTab(), h = t && t[x[0]] && t[x[0]][side];
+  if (!h) { const r = x[5]; return side === 'b' && r ? `<td class="v"><b class="${r[0] >= 55 ? 'up' : r[0] <= 45 ? 'dn' : ''}">${r[0]} %</b><br><small class="mut">${r[1]}× · beide Seiten</small></td>` : '<td class="v"><span class="mut">–</span></td>'; }
+  const q = h.test || h.all; if (!q) return '<td class="v"><span class="mut">–</span></td>';
+  const ph = (a, nm) => a && a[1] >= 5 ? `${nm} ${a[0]}` : '';
+  return `<td class="v"><b class="${q[0] >= 55 ? 'up' : q[0] <= 45 ? 'dn' : ''}">${q[0]} %</b> <small class="mut">${q[1]}×</small><br><small class="mut">${cfgTxt(h.g)}${side === 's' ? '↓' : '↑'}<br>${[ph(h.tr, 'Trend'), ph(h.rg, 'Seitw.')].filter(Boolean).join(' · ')}</small></td>`;
+}
+function hitKey(x){ const t = hitTab(), h = t && t[x[0]];
+  if (!h) return x[5] && x[5][1] >= 20 ? x[5][0] : 0;
+  const v = ['b', 's'].map(s2 => h[s2] && h[s2].test && h[s2].test[1] >= 10 ? h[s2].test[0] : 0); return Math.max(...v); }
+function wmodeBar(){
+  $('wmodes').innerHTML = `<span class="lbl">Gewichtung:</span>${Object.entries(WMODES).map(([k, n]) => `<button class="chip sm${wmode === k ? ' on' : ''}" data-w="${k}">${n}</button>`).join('')}
+    ${wmode === 'man' ? '<button class="chip sm" data-w="reset">Zurücksetzen</button>' : ''}
+    <span class="mut" style="flex-basis:100%">${{std: 'Standard: Gewichte aus der wöchentlichen Kalibrierung.',
+      hit: 'Trefferquote: wer öfter richtig lag, zählt mehr – getrennt nach Kauf/Verkauf und Trend/Seitwärts, mit eigenem Prüfabstand, eigener Schwelle und ggf. Signal an der Wende. Zu jedem Zeitpunkt nur aus Fällen, deren Ergebnis da schon feststand (ehrlicher Backtest).',
+      lead: 'Vorlauf: vorlaufende Indikatoren zählen 1,6-fach, nachlaufende 0,4-fach (Basis: Standard).', eq: 'Gleich: jeder Indikator zählt in seiner Gruppe gleich viel.',
+      man: 'Manuell: Anteil in der Spalte „Gewicht“ eintippen, die übrigen passen sich an. „Zurücksetzen“ = wieder Standard.'}[wmode]}
+      ${wmode !== 'std' ? ' Gilt für den Zeitrahmen-Score (Quelle „Zeitrahmen“); Liste und Gesamt-Score bleiben beim Standard.' : ''}</span>`;
+}
+$('wmodes').addEventListener('click', e => { const b = e.target.closest('[data-w]'); if (!b) return;
+  if (b.dataset.w === 'reset') { manW = {}; store('manW', '{}'); hint('Gewichte auf Standard zurückgesetzt'); }
+  else { wmode = b.dataset.w; store('wmode', wmode); if (wmode !== 'std' && ssrc !== 'T') hint('Hinweis: Die Gewichtung wirkt auf den Zeitrahmen-Score – Quelle „Zeitrahmen“ wählen, um sie in Signalen und Simulation zu sehen.'); }
+  show(true); });
+$('all').addEventListener('change', e => { const el = e.target; if (!el.classList.contains('manw')) return;
+  const T = cur.data.tf[ctf], list = T.b.filter(x => !excl.has(x[0])), k = el.dataset.n, x = list.find(y => y[0] === k); if (!x) return;
+  // aktuelle Gewichte als Ausgangspunkt übernehmen
+  list.forEach(y => { if (manW[y[0]] == null) manW[y[0]] = (stdW(y[0], 'b') + stdW(y[0], 's')) / 2; });
+  const wm = D.cal.modes[mode].cfg.wm, gf = {Lage: 0.7 / (1 + wm), Markt: 0.7 * wm / (1 + wm), Wende: 0.2, Zyklus: 0.1};
+  const groups = [...new Set(list.map(y => y[1]))], tot = groups.reduce((a, g) => a + (gf[g] || 0), 0);
+  const A = Math.min(0.95, Math.max(0, (+el.value || 0) / 100 * tot / (gf[x[1]] || 1)));
+  const So = list.filter(y => y[1] === x[1] && y[0] !== k).reduce((a, y) => a + manW[y[0]], 0);
+  if (So <= 0) { hint('Einziger Indikator seiner Gruppe – sein Anteil ergibt sich aus der Gruppe.'); return; }
+  manW[k] = A * So / (1 - A); store('manW', JSON.stringify(manW));
+  const maxP = (gf[x[1]] || 0) / tot * 100;
+  if ((+el.value || 0) > maxP * 0.95) hint(`Höchstens etwa ${Math.round(maxP)} % möglich – so viel trägt die Gruppe ${GNAMES[x[1]]} insgesamt.`);
+  show(true); });
 function indTable(T){
   if (!T || !T.b) return;
+  wmodeBar();
+  // Trefferquoten brauchen die Teil-Scores: einmal nachladen und die Tabelle neu zeichnen
+  if (T.ind && cur) { const key = cur.meta.f + '_' + ctf, I = indCache[key];
+    if (!I) ensureInd(T).then(() => { if (cur && cur.data.tf[ctf] === T) { const J = indCache[key]; if (J) { hitStats(T, J); if (G) G.ind = G.ind || J; indTable(T); } } });
+    else if (!I._hit) { hitStats(T, I); if (G && !G.ind) G.ind = I; } }
   document.querySelectorAll('#isort .chip').forEach(b => b.classList.toggle('on', b.dataset.s === isort));
   const G4 = ['Lage', 'Markt', 'Wende', 'Zyklus'], K = T['k' + sfx()] || {};
   const ws = weightShares(T.b), cnt = g => T.b.filter(x => x[1] === g).length;
   $('allsum').textContent = `Alle Indikatoren (${T.b.length})`;
-  const head = `<tr class="ih"><th title="zählt im Score">Aktiv</th><th title="im Chart anzeigen">Chart</th><th>Indikator</th><th class="v">Score</th><th class="v">Gewicht</th><th class="v">Vorlauf</th><th class="v" title="Trefferquote: Eintritt in Kauf- bzw. Verkaufszone → Kurs 20 Kerzen später in der richtigen Richtung">Treffer</th><th class="v">Wert</th><th>Quelle</th></tr>`;
+  const head = `<tr class="ih"><th title="zählt im Score">Aktiv</th><th title="im Chart anzeigen">Chart</th><th>Indikator</th><th class="v">Score</th><th class="v">Gewicht</th><th class="v">Vorlauf</th><th class="v" title="Trefferquote im Prüfzeitraum (letzte 30 %), Einstellung im Lernzeitraum gewählt">Treffer Kauf</th><th class="v">Treffer Verkauf</th><th class="v">Wert</th><th>Quelle</th></tr>`;
   const row = x => { const off = excl.has(x[0]);
     return `<tr class="irow${off ? ' off' : ''}" data-n="${esc(x[0])}"><td class="cb"><input type="checkbox" class="exc" data-n="${esc(x[0])}" ${off ? '' : 'checked'}></td>
      <td class="cb"><label class="sw" title="${isOv(x[0]) ? 'im Kurs-Chart' : 'als Fenster unter dem Chart'}"><input type="checkbox" class="vis" data-n="${esc(x[0])}" ${isVis(x[0]) ? 'checked' : ''}><span></span></label>${isOv(x[0]) ? '<small class="ovt">Kurs</small>' : ''}</td>
      <td>${ldot(x[0])}<span class="lnk">${esc(x[0])} ›</span>${isort !== 'group' ? ` <small class="gtag">${GNAMES[x[1]]}</small>` : ''}<br><span style="color:var(--mut);font-size:11px">${esc(x[4])}</span></td>
      <td class="v"><span class="mini"><i style="width:${100 - x[2]}%;background:${color(x[2])}"></i></span> <b style="color:${color(x[2])}">${sn(x[2])}</b></td>
-     <td class="v">${(D.filters || []).includes(x[0]) ? '<span class="mut">Filter</span>' : off ? 'aus' : D.young && D.young[x[0]] != null ? `<span class="mut" title="zählt erst ab ${D.minHist} Tagen Historie">0 %<br>${D.young[x[0]]}/${D.minHist} T</span>` : (ws[x[0]] || 0).toFixed(1).replace('.', ',') + ' %'}</td>
-     <td class="v ld">${leadTxt(x[0])}</td><td class="v">${x[5] ? `<b class="${x[5][0] >= 55 ? 'up' : x[5][0] <= 45 ? 'dn' : ''}">${x[5][0]} %</b><br><small class="mut">${x[5][1]}×</small>` : '<span class="mut">–</span>'}</td><td class="v">${esc(x[3])}</td><td class="srcc">${esc(srcOf(x[0]))}</td></tr>`; };
+     <td class="v">${(D.filters || []).includes(x[0]) ? '<span class="mut">Filter</span>' : off ? 'aus' : wmode === 'man' ? `<input type="number" class="manw" data-n="${esc(x[0])}" min="0" max="60" step="0.5" value="${(ws[x[0]] || 0).toFixed(1)}"> %` : D.young && D.young[x[0]] != null ? `<span class="mut" title="zählt erst ab ${D.minHist} Tagen Historie">0 %<br>${D.young[x[0]]}/${D.minHist} T</span>` : (ws[x[0]] || 0).toFixed(1).replace('.', ',') + ' %'}</td>
+     <td class="v ld">${leadTxt(x[0])}</td>${hitCell(x, 'b')}${hitCell(x, 's')}<td class="v">${esc(x[3])}</td><td class="srcc">${esc(srcOf(x[0]))}</td></tr>`; };
   let html = head;
-  if (isort === 'group') html += G4.filter(cnt).map(g => `<tr class="grow" data-g="${g}"><td colspan="9" class="gh"><span class="lnk">${GNAMES[g]} (${cnt(g)}) ›</span>
+  if (isort === 'group') html += G4.filter(cnt).map(g => `<tr class="grow" data-g="${g}"><td colspan="10" class="gh"><span class="lnk">${GNAMES[g]} (${cnt(g)}) ›</span>
       <span class="gs">&nbsp; ${(T.b.filter(x => x[1] === g).reduce((a, x) => a + (ws[x[0]] || 0), 0)).toFixed(0)} % · Score <b style="color:${color(K[g])}">${sn(K[g])}</b></span></td></tr>` + T.b.filter(x => x[1] === g).map(row).join('')).join('');
   else html += [...T.b].sort((a, b) => isort === 'weight' ? (ws[b[0]] || 0) - (ws[a[0]] || 0)
-    : isort === 'lead' ? (D.lead[b[0]] ?? 0) - (D.lead[a[0]] ?? 0) : isort === 'hit' ? ((b[5] && b[5][1] >= 20 ? b[5][0] : 0) - (a[5] && a[5][1] >= 20 ? a[5][0] : 0)) : b[2] - a[2]).map(row).join('');
+    : isort === 'lead' ? (D.lead[b[0]] ?? 0) - (D.lead[a[0]] ?? 0) : isort === 'hit' ? hitKey(b) - hitKey(a) : b[2] - a[2]).map(row).join('');
   $('all').innerHTML = html;
   const anyVis = panes.length > 0 || [...ovs].length > 0;
   $('exbar').innerHTML = LEG + `<label class="chk bigsw"><span class="sw big"><input type="checkbox" id="visAll" ${anyVis ? 'checked' : ''}><span></span></span> Indikatoren im Chart ${anyVis ? '(alle ausblenden)' : store('visSaved') ? '(letzte Auswahl zurückholen)' : ''}</label>`
     + `<span class="mut" style="flex-basis:100%">Häkchen „Aktiv“ = zählt im Score · Schalter „Chart“ = im Chart zeigen (mit „Kurs“ markierte direkt im Kurs-Chart, alle anderen als Fenster darunter)</span><label class="chk"><input type="checkbox" id="exAll" ${excl.size ? '' : 'checked'}> Alle Indikatoren einschalten</label>
     <span class="mut">${excl.size ? `${excl.size} abgewählt – Score-Kurve, Signale und Simulation dieses Coins werden im Browser neu berechnet (Zeitrahmen-Score; Liste und Gesamt-Score bleiben unverändert).` : ''}</span>`;
- $('allnote').textContent = 'Treffer = wie oft der Kurs 20 Kerzen nach dem Eintritt des Teil-Scores in die Kaufzone höher (bzw. nach Eintritt in die Verkaufszone tiefer) stand, darunter die Anzahl der Fälle; 50 % = Zufall. Gewicht = ungefährer Anteil am Score: Lage und Markt bilden die Richtung (zusammen etwa 70 %), die Wende den Zeitpunkt (etwa 20 %), die Langfrist-Gruppe die Stärke des Ausschlags (etwa 10 %); innerhalb jeder Gruppe nach den kalibrierten Gewichten verteilt. Score: 100 = spricht für Kaufen, 0 = für Verkaufen. Tippe auf eine Zeile für Chart und Erklärung.';
+  $('allnote').textContent = 'Treffer Kauf/Verkauf = wie oft der Kurs nach einem Signal des Indikators in die richtige Richtung lief (50 % = Zufall). Je Indikator und Seite werden im Lernzeitraum (erste 70 %) Prüfabstand (5–50 Kerzen), Schwelle (60/65/70 bzw. 40/35/30) und „Wende“ (Signal erst beim Umdrehen in der Zone) gewählt; die große Zahl ist die Quote damit im Prüfzeitraum (letzte 30 %), darunter die Einstellung und die Quoten im Trend bzw. seitwärts (ADX ≥ 25 = Trend). Gewicht = ungefährer Anteil am Score: Lage und Markt bilden die Richtung (zusammen etwa 70 %), die Wende den Zeitpunkt (etwa 20 %), die Langfrist-Gruppe die Stärke des Ausschlags (etwa 10 %); innerhalb jeder Gruppe nach den kalibrierten Gewichten verteilt. Score: 100 = spricht für Kaufen, 0 = für Verkaufen. Tippe auf eine Zeile für Chart und Erklärung.';
 }
 
 // ---------------- Charts: Kurs, Score und gewählte Indikatoren untereinander
@@ -5154,7 +5353,7 @@ function labels(i){
   G.charts.forEach(c => { if (c.kind === 'price') return; const el = $('plab' + c.i); if (!el) return;
     const v = c.vals ? (c.vals[Math.max(0, Math.min((G.nf || G.n) - 1, i))] ?? (i >= G.n ? null : c.vals[Math.max(0, Math.min(G.n - 1, i))])) : null;
     const sv = c.svals ? c.svals[Math.max(0, Math.min(G.n - 1, i))] : null;
-    el.innerHTML = (c.kind === 'score' ? `${esc(SRCNAME())}${G.T._z0 && ssrc === 'T' ? ' · eigene Auswahl (' + excl.size + ' aus)' : ''}` : esc(c.name)) + ` <b>${c.kind === 'score' ? sn(v) : num(v)}</b>`
+    el.innerHTML = (c.kind === 'score' ? `${esc(SRCNAME())}${G.T._z0 && ssrc === 'T' ? ' · ' + [wmode !== 'std' ? 'Gewichtung ' + WMODES[wmode] : '', excl.size ? excl.size + ' aus' : ''].filter(Boolean).join(', ') : ''}` : esc(c.name)) + ` <b>${c.kind === 'score' ? sn(v) : num(v)}</b>`
       + (c.svals ? ` · Score <b style="color:${color(sv)}">${sn(sv)}</b>` : '')
       + (c.kind === 'ind' ? ` <span class="psrc">· ${esc(c.name === 'Zyklen' ? 'Tageskurs' : srcOf(c.name))}</span>` : ''); });
 }
