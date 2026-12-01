@@ -3629,7 +3629,7 @@ function drawForecast(chart, T, Z, prec, timesX){
   // Fläche zwischen den Linien (hinter den Kerzen): kräftig für heute, blass für das Band der früheren Prognosen
   const fut2 = [{time: t0, value: p0}].concat(band.map((b, h) => ({time: timesX[n + h] || t0 + (h + 1) * SEC[ctf], value: p0 * Math.exp(b[2])})));
   const futL = [{time: t0, value: p0}].concat(band.map((b, h) => ({time: timesX[n + h] || t0 + (h + 1) * SEC[ctf], value: p0 * Math.exp(b[0])})));
-  UNDER.push({up: fut2, lo: futL, fill: 'url(#gFc)'});
+  UNDER.f.push({up: fut2, lo: futL, fill: 'url(#gFc)'});
   // Rückblick: für frühere Zeitpunkte i dieselbe Rechnung (nur mit damals bekannten Fällen) und die Spanne dort
   // einzeichnen, wo sie hingehört – H Kerzen später. So sieht man direkt, ob der Kurs im vorhergesagten Band lag.
   let hit = 0, tot = 0; const from = Math.max(150, Math.min(n - H - 20, 2 * H + 100)), stepN = Math.max(1, Math.floor((n - H - from) / 220));
@@ -3643,15 +3643,21 @@ function drawForecast(chart, T, Z, prec, timesX){
     if (j < n) { const r = Math.log(c[j][4] / c[i][4]); tot++; if (r >= e[0] && r <= e[2]) hit++; }
     for (let k = 0; k < 3; k++) pl[k].push({time: t, value: c[i][4] * Math.exp(e[k])}); }
   const fmtP = {type: 'price', precision: prec, minMove: Math.pow(10, -prec)};
-  if (pl[0].length > 1) UNDER.unshift({up: pl[2], lo: pl[0], fill: 'rgba(167,139,250,.16)'});
+  if (pl[0].length > 1) UNDER.f.unshift({up: pl[2], lo: pl[0], fill: 'rgba(167,139,250,.16)'});
   [[0, 'rgba(167,139,250,.38)', 0], [1, 'rgba(196,181,253,.28)', 2], [2, 'rgba(167,139,250,.38)', 0]].forEach(([k, col, st]) => { if (pl[k].length < 2) return;
     chart.addLineSeries({color: col, lineWidth: 1, lineStyle: st, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false, priceFormat: fmtP}).setData(pl[k]); });
   const e = band[H - 1], capped = fcHraw() > FC_CAP ? ` (auf ${FC_CAP} Kerzen begrenzt)` : '';
   return `<span class="ovc"><span class="ovn"><i style="background:#a78bfa"></i>Prognose ${fcLabel()}${capped}, ${fcP} %: ${price(p0 * Math.exp(e[0]))} – ${price(p0 * Math.exp(e[2]))}${tot ? ` · blasses Band = frühere Vorhersagen, traf ${Math.round(100 * hit / tot)} % (${tot} Tests)` : ''}</span><button class="pbt x" id="fcx" aria-label="ausblenden">✕</button></span>`;
 }
 let showBZ = store('bz') === '1', showSZ = store('sz') === '1';
-$('tgBZ').addEventListener('click', () => { showBZ = !showBZ; store('bz', showBZ ? '1' : '0'); syncOpts(); show(true); });
-$('tgSZ').addEventListener('click', () => { showSZ = !showSZ; store('sz', showSZ ? '1' : '0'); syncOpts(); show(true); });
+$('tgBZ').addEventListener('click', () => { showBZ = !showBZ; store('bz', showBZ ? '1' : '0'); syncOpts(); zoneToggle('b'); });
+$('tgSZ').addEventListener('click', () => { showSZ = !showSZ; store('sz', showSZ ? '1' : '0'); syncOpts(); zoneToggle('s'); });
+// nur die Zone neu berechnen und die Flächen neu zeichnen – Chart, Simulation und Rangliste bleiben, wie sie sind
+function zoneToggle(side){
+  if (!G || !G.T || !G.leg) { show(true); return; }
+  const Z = zArr(G.T); UNDER[side] = []; G.leg[side] = drawZones(null, G.T, Z, 0, side); legRender(); usvRender(); }
+function legRender(){ if (!G || !G.leg || !$('ph0')) return; const L = G.leg.ov + G.leg.b + G.leg.s + G.leg.f;
+  $('ph0').innerHTML = L ? `<span class="pnote0">Im Kurs-Chart:</span>${L}` : (G.ph0base || ''); }
 // Kaufzone: Sobald sich der Score der Kaufstufe nähert (10 Punkte davor), wird geschätzt, in welchem Preisbereich das
 // Tief wahrscheinlich liegt – aus früheren Fällen dieses Coins: wie weit (in ATR) lag das Tief danach unter dem Kurs?
 // Für jeden Fall werden nur frühere, schon abgeschlossene Fälle benutzt (keine Kenntnis der Zukunft).
@@ -3691,7 +3697,7 @@ function buyZones(T, Z, side){
 // Zonen als Flächen mit Farbverlauf (hinter den Kerzen): Kaufzone hellgrün (oben, nahe am Kurs) → dunkelgrün,
 // Verkaufszone hellrot (unten) → dunkelrot. Ränder gestrichelt.
 function drawZones(chart, T, Z, prec, side){
-  const on = side === 's' ? showSZ : showBZ; if (!on || !Z) return '';
+  UNDER[side] = []; const on = side === 's' ? showSZ : showBZ; if (!on || !Z) return '';
   const {hit, tot, curve} = buyZones(T, Z, side), col = side === 's' ? '#f87171' : '#4ade80';
   // 5 Farbstufen: vom Zonenrand am Kurs (blass) bis zum entferntesten Rand (kräftig)
   const STEPS = side === 's' ? ['rgba(252,165,165,.16)', 'rgba(248,113,113,.26)', 'rgba(239,68,68,.36)', 'rgba(220,38,38,.48)', 'rgba(153,27,27,.62)']
@@ -3699,13 +3705,13 @@ function drawZones(chart, T, Z, prec, side){
   let run = [];
   const flush = () => { if (run.length < 2) { run = []; return; }
     for (let k = 0; k < 5; k++) { const a = k / 5, b = (k + 1) / 5;
-      UNDER.push({up: run.map(p => ({time: p.t, value: p.top + (p.bot - p.top) * a})), lo: run.map(p => ({time: p.t, value: p.top + (p.bot - p.top) * b})), fill: STEPS[k], edge: k === 0 ? col : null, edgeLo: k === 4 ? col : null}); }
+      UNDER[side].push({up: run.map(p => ({time: p.t, value: p.top + (p.bot - p.top) * a})), lo: run.map(p => ({time: p.t, value: p.top + (p.bot - p.top) * b})), fill: STEPS[k], edge: k === 0 ? col : null, edgeLo: k === 4 ? col : null}); }
     run = []; };
   curve.forEach((v, j) => { if (!v) { flush(); return; } run.push({t: T.c[j][0], top: v[0], bot: v[1]}); }); flush();
   const nm = side === 's' ? 'Verkaufszone' : 'Kaufzone', what = side === 's' ? 'Hoch' : 'Tief';
   return `<span class="ovc"><span class="ovn"><i style="background:${col}"></i>${nm}${tot ? ` – ${what} lag in ${Math.round(100 * hit / tot)} % von ${tot} Fällen darin` : ''}</span><button class="pbt x" id="${side === 's' ? 'szx' : 'bzx'}" aria-label="ausblenden">✕</button></span>`;
 }
-let UNDER = [];
+let UNDER = {f: [], b: [], s: []}, legTmp = null, ph0Tmp = '';
 // Flächen hinter dem Kurs-Chart zeichnen (wird bei jedem Schieben/Zoomen neu berechnet)
 function usvRender(){
   const sv = $('usv'); if (!sv || !G) return;
@@ -3714,7 +3720,12 @@ function usvRender(){
     <linearGradient id="gSZ" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#fca5a5" stop-opacity=".55"/><stop offset="1" stop-color="#7f1d1d" stop-opacity=".8"/></linearGradient>
     <linearGradient id="gFc" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#a78bfa" stop-opacity=".45"/><stop offset="1" stop-color="#7c3aed" stop-opacity=".25"/></linearGradient></defs>`;
   const out = [];
-  UNDER.forEach(u => { const up = u.up.map(p => [X(p.time), Y(p.value)]).filter(p => p[0] != null && p[1] != null), lo = u.lo.map(p => [X(p.time), Y(p.value)]).filter(p => p[0] != null && p[1] != null);
+  let vr = null; try { vr = ts.getVisibleRange(); } catch (e) {}
+  const span = vr ? (vr.to - vr.from) * 0.05 + SEC[ctf] * 2 : 0, inV = p => !vr || (p.time >= vr.from - span && p.time <= vr.to + span);
+  const cut = arr => { if (!vr) return arr; const a = arr.findIndex(inV); if (a < 0) return []; let b = arr.length - 1; while (b > a && !inV(arr[b])) b--;
+    return arr.slice(Math.max(0, a - 1), Math.min(arr.length, b + 2)); };
+  UNDER.f.concat(UNDER.b, UNDER.s).forEach(u0 => { const u = {up: cut(u0.up), lo: cut(u0.lo), fill: u0.fill, edge: u0.edge, edgeLo: u0.edgeLo};
+    const up = u.up.map(p => [X(p.time), Y(p.value)]).filter(p => p[0] != null && p[1] != null), lo = u.lo.map(p => [X(p.time), Y(p.value)]).filter(p => p[0] != null && p[1] != null);
     if (up.length < 2 || lo.length < 2) return; if (Math.max(...up.map(p => p[0])) < -5 || Math.min(...up.map(p => p[0])) > W + 5) return;
     out.push(`<polygon points="${up.concat(lo.slice().reverse()).map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ')}" fill="${u.fill}"/>`);
     const edge = (L, col) => out.push(`<polyline points="${L.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ')}" fill="none" stroke="${col}" stroke-width="1.2" stroke-dasharray="4 3"/>`);
@@ -4171,24 +4182,27 @@ function runCfg(c, Z, a, b, st, cfg, seed){
 }
 const retOf = r => (r.after / SIM.budget - 1) * 100;
 // Eine Runde Koordinaten-Suche im Lernzeitraum [a, b]
-function fitCfg(c, Z, a, b, st, base){
+// kurze Pause, damit das Handy zwischendurch Eingaben verarbeiten kann (höchstens alle ~25 ms)
+let yT = 0; const yieldUI = () => { const t = performance.now(); if (t - yT < 25) return null; return new Promise(r => setTimeout(() => { yT = performance.now(); r(); }, 0)); };
+async function fitCfg(c, Z, a, b, st, base){
+  if (st === 'rand' && base) return base;          // Zufall bekommt die Einstellungen der Tranchen (gleich viele Signale)
   let cfg = {tr: {}, sp: {}, lev: null}, bestV = retOf(runCfg(c, Z, a, b, st, cfg));
   const grid = (RANK_GRID[sBase(st)] || []).concat(sFlt(st) ? [['sp', 'trN', [100, 200]]] : []);
-  grid.forEach(([kind, k, vals]) => vals.forEach(x => {
+  for (const [kind, k, vals] of grid) for (const x of vals) {
+    const y = yieldUI(); if (y) await y;
     const t = {tr: Object.assign({}, cfg.tr), sp: Object.assign({}, cfg.sp), lev: cfg.lev};
     if (kind === 'lev') t.lev = x; else t[kind][k] = x;
-    const v = retOf(runCfg(c, Z, a, b, st, t)); if (v > bestV + 0.01) { bestV = v; cfg = t; } }));
-  if (st === 'rand' && base) cfg = base;          // Zufall bekommt die Einstellungen der Tranchen (gleich viele Signale)
+    const v = retOf(runCfg(c, Z, a, b, st, t)); if (v > bestV + 0.01) { bestV = v; cfg = t; } }
   return cfg;
 }
 // Eine Strategie komplett: Walk-forward über alle Fenster; liefert Kennzahlen und eine Wertkurve (100 = Start)
-function rankStrat(c, Z, st, i0, tranCfgs){
+async function rankStrat(c, Z, st, i0, tranCfgs){
   const n1 = c.length - 1, idx = FOLDS.map(f => i0 + Math.floor((n1 - i0) * f));
   const seeds = st === 'rand' ? NSEED : 1, curve = new Array(c.length).fill(null), cfgs = [];
   let fac = 1, sumR = 0, maxDD = 0, trades = 0, cost = 0, win = 0, nf = 0, isEnd = 1, sW = 0, nW = 0, sL = 0, nL = 0, inv = 0;
   for (let k = 0; k + 1 < idx.length; k++) {
     const a = idx[k], b = idx[k + 1]; if (b - a < 20 || a - i0 < 60) continue;
-    const cfg = fitCfg(c, Z, i0, a, st, tranCfgs && tranCfgs[k]); cfgs[k] = cfg;
+    const cfg = await fitCfg(c, Z, i0, a, st, tranCfgs && tranCfgs[k]); cfgs[k] = cfg;
     if (k === 0 || !nf) {      // Lernzeitraum des ersten Fensters als Kurve (mit dessen Einstellungen, also mit Rückblick)
       const avgEq = new Array(c.length).fill(0); let last = 1;
       for (let s = 1; s <= seeds; s++) { const r = runCfg(c, Z, i0, a, st, cfg, s); for (let j = i0; j <= a; j++) avgEq[j] += (r.eq[j] ?? SIM.budget) / SIM.budget / seeds; }
@@ -4214,7 +4228,7 @@ async function rankCoin(c, Z, onStep){
   const out = []; let tranCfgs = null;
   for (const st of RANK_S) {
     if (onStep) onStep(st); await new Promise(r => setTimeout(r, 0));
-    const R = rankStrat(c, Z, st, i0, tranCfgs); if (!R) continue;
+    const R = await rankStrat(c, Z, st, i0, tranCfgs); if (!R) continue;
     if (st === 'tranche') tranCfgs = R.cfgs;
     out.push(R);
   }
@@ -4421,11 +4435,18 @@ const rank1Key = () => rank1KeyFor(wmode);
 const rank1KeyFor = wm => cur ? `rank4|${wm}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
 let rankBusy = null, rankChart = null, rankHide = new Set();
 try { rankHide = new Set(JSON.parse(store('rankHide') || '[]')); } catch (e) {}
+let rankPending = false, rankSeen = false;
+function rankVisible(){ const d = $('rankbox') && $('rankbox').querySelector('details'); return !!(d && d.open && rankSeen); }
+try { new IntersectionObserver(es => { rankSeen = es.some(e => e.isIntersecting); if (rankSeen && rankPending) renderRank(); }, {rootMargin: '200px'}).observe($('rankbox')); } catch (e) { rankSeen = true; }
+document.addEventListener('toggle', e => { if (e.target.closest && e.target.closest('#rankbox') && e.target.open && rankPending) setTimeout(renderRank, 50); }, true);
 function renderRank(){
   if (!G || !cur) return;
   const key = rank1Key(); let o = null; try { o = JSON.parse(store(key) || 'null'); } catch (e) {}
   if (o && Date.now() - o.at < RANK_DAYS * 864e5) { rankShow1(o); rankAllShow(); return; }
   if (rankBusy === key) return;
+  // erst rechnen, wenn der Bereich offen und auf dem Bildschirm ist – sonst bremst es beim Umschalten im Chart
+  if (!rankVisible()) { $('rank1').innerHTML = '<span class="mut">Die Rangliste wird berechnet, sobald du hierher scrollst.</span>'; rankPending = true; return; }
+  rankPending = false;
   clearTimeout(renderRank.t); renderRank.t = setTimeout(async () => {
     if (!G || !cur || rank1Key() !== key) return;
     const T = G.T, Z = zArr(T); if (!Z) { $('rank1').innerHTML = '<span class="mut">Kein Score für diesen Zeitrahmen.</span>'; return; }
@@ -4441,7 +4462,7 @@ function renderRank(){
           $('rank1').innerHTML = `<span class="mut">Vergleiche Gewichtungen … ${WMODES[m]}</span>`; await new Promise(r => setTimeout(r, 0));
           wmode = m; if (m === 'hit') hitStats(raw, ind); recompute(raw, ind);
           const Zm = raw['z' + sfx()].slice(), i0 = Zm.findIndex(v => v != null);
-          const R = i0 >= 0 ? rankStrat(T.c, Zm, 'tranche', i0, null) : null;
+          const R = i0 >= 0 ? await rankStrat(T.c, Zm, 'tranche', i0, null) : null;
           if (R) modes.push({m, oos: R.oos, dd: R.dd, trades: R.trades, win: R.win, nf: R.nf, pay: R.pay, hit: R.hit}); }
         wmode = keepW; recompute(raw, ind); }
     } catch (e) { console.log('modes', e); }
@@ -5156,8 +5177,8 @@ function drawOverlays(chart, T, ind, prec){
   return leg.join('');
 }
 $('cwrap').addEventListener('click', e => {
-  if (e.target.id === 'bzx') { showBZ = false; store('bz', '0'); syncOpts(); show(true); return; }
-  if (e.target.id === 'szx') { showSZ = false; store('sz', '0'); syncOpts(); show(true); return; }
+  if (e.target.id === 'bzx') { showBZ = false; store('bz', '0'); syncOpts(); zoneToggle('b'); return; }
+  if (e.target.id === 'szx') { showSZ = false; store('sz', '0'); syncOpts(); zoneToggle('s'); return; }
   if (e.target.id === 'fcx') { showFC = false; store('fc', '0'); syncOpts(); view = null; show(true); return; }
   const b = e.target.closest('.pbt'); if (!b || b.disabled) return; e.stopPropagation();
   const n = b.dataset.n, a = b.dataset.a;
@@ -5547,8 +5568,10 @@ function draw(T, ind){
         const ls = chart.addLineSeries({color: col, lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false,
           crosshairMarkerVisible: false, priceFormat: {type: 'price', precision: prec, minMove: Math.pow(10, -prec)}});
         ls.setData(T.c.map((c, j) => v[j] == null ? {time: c[0]} : {time: c[0], value: v[j]})); });
-      UNDER = [];
-      const leg = drawOverlays(chart, T, ind, prec) + drawZones(chart, T, Z, prec, 'b') + drawZones(chart, T, Z, prec, 's') + drawForecast(chart, T, Z, prec, timesX);
+      UNDER = {f: [], b: [], s: []};
+      const lg = {ov: drawOverlays(chart, T, ind, prec), b: drawZones(chart, T, Z, prec, 'b'), s: drawZones(chart, T, Z, prec, 's'), f: drawForecast(chart, T, Z, prec, timesX)};
+      legTmp = lg; ph0Tmp = $('ph0') ? $('ph0').innerHTML : '';
+      const leg = lg.ov + lg.b + lg.s + lg.f;
       if (leg && $('ph0')) $('ph0').innerHTML = `<span class="pnote0">Im Kurs-Chart:</span>${leg}`;
     } else if (p.kind === 'score') {
       vals = Z;
@@ -5596,7 +5619,7 @@ function draw(T, ind){
     }
     charts.push({kind: p.kind, name: p.name, chart, series, vals, svals, i});
   });
-  G = {T, n, nf: n + futN, tx: timesX, charts, pc: charts[0].chart, cs: charts[0].series, ind};
+  G = {T, n, nf: n + futN, tx: timesX, charts, pc: charts[0].chart, cs: charts[0].series, ind, leg: legTmp, ph0base: ph0Tmp};
   DRW.lines = linesGet(cur.meta.s, ctf); if (!DRW.lines.some(x => x.id === DRW.sel)) DRW.sel = null; drwBar();
   if (pendFocus && cur && pendFocus.sym === cur.meta.s && pendFocus.tf === ctf) { const c0 = T.c, idx = t => { let a = 0, b = c0.length - 1; while (a < b) { const m = (a + b) >> 1; if (c0[m][0] < t) a = m + 1; else b = m; } return a; };
     const l0 = idx(pendFocus.t0), l1 = idx(pendFocus.t1), sp = Math.max(8, l1 - l0); view = {bars: Math.max(MINB, sp * 2.4 + 10), to: l1 + sp * 0.9 + 4}; pendFocus = null; }
