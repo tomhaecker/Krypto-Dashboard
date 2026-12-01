@@ -81,7 +81,9 @@ GROUP_OF = {
     "Stablecoin-Menge": "Zyklus", "Hash Ribbons": "Zyklus", "MVRV Z-Score": "Zyklus",
     "BTC 200-Wochen-Ø": "Zyklus", "BTC Mayer-Multiple": "Zyklus", "BTC Pi-Cycle": "Zyklus", "Halving-Phase": "Zyklus",
     "MFI (Geld-Fluss)": "Lage", "OBV-Divergenz": "Wende", "SuperTrend": "Markt", "Bull Market Support Band": "Lage",
-    "Coinbase-Prämie": "Markt",
+    "Coinbase-Prämie": "Markt", "Netto-Liquidität": "Zyklus", "Hochzins-Spreads": "Markt", "Stablecoin-Kaufkraft (SSR)": "Zyklus",
+    "ETH/BTC": "Markt", "TD Sequential": "Wende", "Choppiness (Seitwärts)": "Wende", "Volumen-Profil": "Lage",
+    "STH-MVRV": "Zyklus", "LTH-MVRV": "Zyklus",
 }
 BASE_WEIGHTS = {"Lage in 100-Kerzen-Spanne": 2.5, "Lage in 300-Kerzen-Spanne": 0.5, "Abstand EMA 50": 1.0,
                 "Abstand SMA 200": 1.0, "Anchored VWAP": 0.5, "ADX (Trendstärke)": 0.0, "Volatilität (Squeeze)": 0.0,
@@ -98,7 +100,9 @@ BASE_WEIGHTS = {"Lage in 100-Kerzen-Spanne": 2.5, "Lage in 300-Kerzen-Spanne": 0
                 "Zyklus 1 Jahr": 1.0, "Zyklus 4 Jahre": 1.0, "Fed-Bilanz": 0.75, "Puell-Multiple": 1.0, "SOPR": 1.0,
                 "Börsen-Nettozufluss": 1.0, "BTC Pi-Cycle-Boden": 1.0, "Wochen-RSI": 1.0,
                 "MFI (Geld-Fluss)": 0.5, "OBV-Divergenz": 0.75, "SuperTrend": 0.75, "Bull Market Support Band": 1.0,
-                "Coinbase-Prämie": 0.75}
+                "Coinbase-Prämie": 0.75, "Netto-Liquidität": 1.0, "Hochzins-Spreads": 0.75, "Stablecoin-Kaufkraft (SSR)": 0.75,
+                "ETH/BTC": 0.5, "TD Sequential": 0.75, "Choppiness (Seitwärts)": 0.0, "Volumen-Profil": 1.0,
+                "STH-MVRV": 1.0, "LTH-MVRV": 0.75}
 MODES = {
     "short": {"label": "Kurzfristig", "pivN": 10,
               "weights": BASE_WEIGHTS,
@@ -118,6 +122,15 @@ MODES = {
                       "wz": [0.0, 0.8]}},
 }
 IND_INFO = {
+    "Netto-Liquidität": "Fed-Bilanz minus Konto der US-Regierung (TGA) minus Reverse Repo (FRED), Veränderung über 13 Wochen. Wächst sie, ist mehr Geld im System – Rückenwind für Bitcoin. Ersetzt die reine Fed-Bilanz.",
+    "Hochzins-Spreads": "Risikoaufschlag auf schwache Unternehmensanleihen (ICE BofA, FRED), Veränderung über ca. 3 Monate. Steigt er schnell, flüchtet Geld aus Risiko – Frühwarnung vor Krisen.",
+    "Stablecoin-Kaufkraft (SSR)": "Bitcoin-Marktwert geteilt durch die Stablecoin-Menge, verglichen mit den letzten 200 Tagen. Niedrig = viel ‚trockenes Pulver‘ wartet (Kauf), hoch = wenig Kaufkraft übrig.",
+    "ETH/BTC": "Ethereum gegen Bitcoin, Veränderung über 30 Tage im Vergleich zum letzten Jahr. Steigt ETH/BTC, wächst der Risikoappetit im Kryptomarkt.",
+    "TD Sequential": "Zählt aufeinanderfolgende Kerzen, die tiefer (bzw. höher) schließen als 4 Kerzen zuvor. Eine volle ‚9‘ zeigt einen erschöpften Trend – oft kurz vor einer Gegenbewegung.",
+    "Choppiness (Seitwärts)": "Choppiness-Index über 14 Kerzen: über 61,8 = Seitwärtsmarkt, unter 38,2 = klarer Trend. Kein eigenes Signal – hilft den Strategien ‚Phasen‘ und ‚Kombi‘, Seitwärtsphasen zu erkennen.",
+    "Volumen-Profil": "Wo wurde in den letzten 200 Kerzen am meisten gehandelt? Point of Control (POC) und Value Area (70 % des Volumens). Kurs unter der Value Area = günstig, darüber = teuer.",
+    "STH-MVRV": "Kurs geteilt durch den Einstandspreis der Kurzzeithalter (< 155 Tage, BGeometrics). Unter 1 sind sie im Verlust – im Bullenmarkt oft Kaufgelegenheiten; über 1,3 überhitzt. Kostenlose Daten nur für ca. 4 Jahre.",
+    "LTH-MVRV": "Kurs geteilt durch den Einstandspreis der Langzeithalter (BGeometrics). Niedrig = historisch günstig, sehr hoch = Zyklus-Spitze. Kostenlose Daten nur für ca. 4 Jahre.",
     "MFI (Geld-Fluss)": "Money Flow Index: wie der RSI, aber mit Volumen gewichtet. Unter 20 = viel Geld ist abgeflossen (Kauf), über 80 = überhitzt (Verkauf).",
     "OBV-Divergenz": "On-Balance-Volumen gegen den Kurs: steigt das Volumen auf Aufwärts-Kerzen stärker als der Kurs, sammeln Käufer (bullisch) – und umgekehrt. Funktioniert für alle Coins, auch ohne Taker-Daten.",
     "SuperTrend": "Trendfolge über die Schwankungsbreite (10 Kerzen, 3 × ATR): Linie unter dem Kurs = Aufwärtstrend, darüber = Abwärtstrend. Frische Trendwechsel zählen stärker.",
@@ -218,6 +231,8 @@ IND_LEAD = {
     "Abstand EMA 50": -10, "Abstand SMA 200": -40, "BTC 200-Wochen-Ø": -60, "MACD dreht": -2, "Stoch-RSI Kreuzung": -1,
     "RSI-Schwung (3)": -1, "Erholung vom Tief": -2, "Wochen-RSI": -7,
     "MFI (Geld-Fluss)": 0, "OBV-Divergenz": 2, "SuperTrend": -3, "Bull Market Support Band": -20, "Coinbase-Prämie": 2,
+    "Netto-Liquidität": 45, "Hochzins-Spreads": 10, "Stablecoin-Kaufkraft (SSR)": 7, "ETH/BTC": 3, "TD Sequential": 1,
+    "Choppiness (Seitwärts)": 0, "Volumen-Profil": 0, "STH-MVRV": 0, "LTH-MVRV": 0,
 }
 IND_SRC = {
     "Fear & Greed": "alternative.me", "Dollar-Index (DXY)": "Yahoo / FRED", "Bitcoin/Gold": "Kurs + Yahoo-Gold",
@@ -232,6 +247,10 @@ IND_SRC = {
     "OI-Veränderung": "Binance Futures (Archiv)", "Token-Angebot": "CoinGecko (Umlaufmenge)",
     "Coinbase-Prämie": "Coinbase Exchange + Binance", "Bull Market Support Band": "Kurs", "SuperTrend": "Kurs",
     "MFI (Geld-Fluss)": "Kurs + Volumen", "OBV-Divergenz": "Kurs + Volumen",
+    "Netto-Liquidität": "FRED (WALCL, WTREGEN, RRPONTSYD)", "Hochzins-Spreads": "FRED (BAMLH0A0HYM2)",
+    "Stablecoin-Kaufkraft (SSR)": "Coin Metrics + DefiLlama", "ETH/BTC": "Binance", "TD Sequential": "Kurs",
+    "Choppiness (Seitwärts)": "Kurs", "Volumen-Profil": "Kurs + Volumen", "STH-MVRV": "BGeometrics (bitcoin-data.com)",
+    "LTH-MVRV": "BGeometrics (bitcoin-data.com)",
 }
 
 STABLE_SYMBOLS = {
@@ -722,6 +741,22 @@ def coinbase_daily(prod="BTC-USD"):
     return pd.Series(out).sort_index()
 
 
+def bgeo_daily(endpoint):
+    """Kostenlose On-Chain-Werte von BGeometrics (ohne Anmeldung, etwa die letzten 4 Jahre)."""
+    d = http_get(f"https://bitcoin-data.com/v1/{endpoint}", tries=2, timeout=40)
+    rows = {}
+    for x in d if isinstance(d, list) else []:
+        ts = x.get("unixTs")
+        val = next((v for k, v in x.items() if k not in ("d", "unixTs") and v not in (None, "")), None)
+        if ts is None or val is None:
+            continue
+        try:
+            rows[int(float(ts)) // 86400 * 86400] = float(val)
+        except (TypeError, ValueError):
+            continue
+    return pd.Series(rows, dtype=float).sort_index()
+
+
 def load_macro():
     m = {}
     try:
@@ -759,7 +794,13 @@ def load_macro():
             ("dgs10", lambda: fred_daily("DGS10"), 86400),
             ("cot", cot_weekly, 4 * 86400),
             ("funding", funding_daily, 86400),
-            ("cbusd", coinbase_daily, 86400)):
+            ("cbusd", coinbase_daily, 86400),
+            ("tga", lambda: fred_daily("WTREGEN"), 2 * 86400),
+            ("rrp", lambda: fred_daily("RRPONTSYD"), 86400),
+            ("hy", lambda: fred_daily("BAMLH0A0HYM2"), 86400),
+            ("eth", lambda: binance("https://data-api.binance.vision")("ETH", "1d").set_index("t")["c"], 86400),
+            ("sthmvrv", lambda: bgeo_daily("sth-mvrv"), 86400),
+            ("lthmvrv", lambda: bgeo_daily("lth-mvrv"), 86400)):
         try:
             s = fn().sort_index()
             s = s[~s.index.duplicated(keep="last")].dropna()
@@ -909,7 +950,61 @@ def macro_scores(m, btc_daily):
         out["COT: Vermögensverwalter"] = (s.index.values + lag, (50 + 50 * np.tanh(z / 1.5)).values, z.values,
                                           lambda v: "Profis bauen Longs auf" if v > 0.75 else "Profis reduzieren" if v < -0.75
                                           else "normal", lambda v: f"{v:+.1f} σ", s.values * 100)
-    if "walcl" in m:
+    if "walcl" in m and "tga" in m and "rrp" in m:
+        w, lag = m["walcl"]
+        day = np.arange(int(min(w.index.min(), m["rrp"][0].index.min())) // 86400 * 86400, int(time.time()), 86400)
+        W_ = w.reindex(np.union1d(w.index, day)).ffill().reindex(day)
+        T_ = m["tga"][0].reindex(np.union1d(m["tga"][0].index, day)).ffill().reindex(day)
+        R_ = m["rrp"][0].reindex(np.union1d(m["rrp"][0].index, day)).ffill().reindex(day).fillna(0)
+        net = (W_ - T_ - R_ * 1000).where(W_.notna() & T_.notna())          # alles in Mio. USD (RRP in Mrd.)
+        g = net / net.shift(91) - 1
+        out["Netto-Liquidität"] = (day + 2 * 86400, lin(g, 0.05, -0.04).values, g.values,
+                                   lambda v: "wächst (mehr Geld im System)" if v > 0.01 else "schrumpft (weniger Geld im System)"
+                                   if v < -0.01 else "stabil", lambda v: f"{v * 100:+.1f} % / 13 W", (net / 1e6).values)
+    if "hy" in m:
+        s, lag = m["hy"]
+        dlt = s - s.shift(60)
+        out["Hochzins-Spreads"] = (s.index.values + lag, (50 - 50 * np.tanh(dlt / 0.8)).values, dlt.values,
+                                   lambda v: "Risikoaufschläge steigen (Gegenwind)" if v > 0.4 else "Aufschläge sinken (Rückenwind)"
+                                   if v < -0.4 else "stabil", lambda v: f"{v:+.2f} %-Pkt / 3 M", s.values)
+    if "mcap" in m and "stable" in m:
+        mc, lag = m["mcap"]
+        st_ = m["stable"][0].reindex(np.union1d(m["stable"][0].index, mc.index)).ffill().reindex(mc.index)
+        lr = np.log(mc / st_)
+        z = (lr - lr.rolling(200, min_periods=90).mean()) / lr.rolling(200, min_periods=90).std()
+        out["Stablecoin-Kaufkraft (SSR)"] = (mc.index.values + lag, (50 - 50 * np.tanh(z / 1.5)).values, z.values,
+                                             lambda v: "viel Kaufkraft in Stablecoins" if v < -0.75 else "wenig Kaufkraft übrig"
+                                             if v > 0.75 else "normal", lambda v: f"{v:+.1f} σ", (mc / st_).values)
+    if "eth" in m and btc_daily is not None and len(btc_daily) > 400:
+        e, lag = m["eth"]
+        bt = pd.Series(btc_daily["c"].values, index=(btc_daily["t"].values // 86400) * 86400)
+        bt = bt[~bt.index.duplicated(keep="last")]
+        er = e.copy(); er.index = (er.index.values // 86400) * 86400
+        ratio = er[~er.index.duplicated(keep="last")].reindex(bt.index) / bt
+        lr = np.log(ratio)
+        ch = lr - lr.shift(30)
+        z = (ch - ch.rolling(365, min_periods=120).mean()) / ch.rolling(365, min_periods=120).std()
+        out["ETH/BTC"] = (bt.index.values + 86400, (50 + 50 * np.tanh(z / 1.5)).values, z.values,
+                          lambda v: "Risikoappetit steigt" if v > 0.75 else "Flucht in Bitcoin" if v < -0.75 else "normal",
+                          lambda v: f"{v:+.1f} σ", ratio.values)
+    ovb2 = {}
+    if "sthmvrv" in m:
+        s, lag = m["sthmvrv"]
+        out["STH-MVRV"] = (s.index.values + lag, lin(s, 0.85, 1.35).values, s.values,
+                           lambda v: "Kurzzeithalter im Verlust (günstig)" if v < 1 else "überhitzt" if v > 1.3 else "leicht im Gewinn",
+                           lambda v: f"{v:.2f}", s.values)
+        if btc_daily is not None:
+            bt = pd.Series(btc_daily["c"].values, index=(btc_daily["t"].values // 86400) * 86400)
+            bt = bt[~bt.index.duplicated(keep="last")].reindex(s.index)
+            ovb2["STH-MVRV"] = (s.index.values + lag, {"Einstand Kurzzeithalter": (bt / s).values})
+    if "lthmvrv" in m:
+        s, lag = m["lthmvrv"]
+        out["LTH-MVRV"] = (s.index.values + lag, lin(np.log(s.clip(lower=0.1)), np.log(1.3), np.log(6)).values, s.values,
+                           lambda v: "Langzeithalter kaum im Gewinn (günstig)" if v < 1.6 else "Zyklus-Spitze nahe" if v > 5
+                           else "normal", lambda v: f"{v:.2f}", s.values)
+    if ovb2:
+        out["_ovbtc"] = ovb2
+    if "walcl" in m and "Netto-Liquidität" not in out:
         s, lag = m["walcl"]
         g = s / s.shift(13) - 1
         out["Fed-Bilanz"] = (s.index.values + lag, lin(g, 0.04, -0.03).values, g.values,
@@ -2063,6 +2158,66 @@ def components(df, macro, dom=None, oi=None, liq=False):
         ind["Bull Market Support Band"] = (lin(dist, -0.15, 0.5), dist, lambda x: f"{x * 100:+.0f} %",
                                            lambda x: "unter dem Band (günstig)" if x < -0.03 else "weit darüber (überhitzt)"
                                            if x > 0.35 else "am Band" if x < 0.08 else "über dem Band (Bullenmarkt)")
+    # TD Sequential: Kerzen in Folge, die tiefer (Kauf-Zählung) bzw. höher (Verkaufs-Zählung) schließen als 4 Kerzen zuvor
+    nC = len(cv)
+    bsq, ssq = np.zeros(nC), np.zeros(nC)
+    for i in range(4, nC):
+        bsq[i] = bsq[i - 1] + 1 if cv[i] < cv[i - 4] else 0
+        ssq[i] = ssq[i - 1] + 1 if cv[i] > cv[i - 4] else 0
+    tdv = np.zeros(nC)
+    lb_, ls_ = -99, -99
+    for i in range(nC):
+        if bsq[i] >= 9:
+            lb_ = i
+        if ssq[i] >= 9:
+            ls_ = i
+        vb = (min(bsq[i], 9) / 9) ** 2
+        vs = (min(ssq[i], 9) / 9) ** 2
+        if i - lb_ <= 6:
+            vb = max(vb, np.exp(-(i - lb_) / 3))
+        if i - ls_ <= 6:
+            vs = max(vs, np.exp(-(i - ls_) / 3))
+        tdv[i] = vb - vs
+    tdc = np.where(bsq > 0, bsq, -ssq)
+    ind["TD Sequential"] = (pd.Series(50 + 45 * tdv), pd.Series(tdc), lambda x: f"{'Kauf' if x > 0 else 'Verk.'} {abs(int(x))}",
+                            lambda x: "Kauf-9: Abwärtstrend erschöpft" if x >= 9 else "Verkaufs-9: Aufwärtstrend erschöpft" if x <= -9
+                            else f"Kauf-Zählung {int(x)}" if x > 0 else f"Verkaufs-Zählung {int(-x)}" if x < 0 else "keine Zählung")
+    # Choppiness-Index (14): Seitwärts- oder Trendmarkt – Filter für die Phasen-Erkennung
+    chop = 100 * np.log10(tr.rolling(14).sum() / (h.rolling(14).max() - l.rolling(14).min()).replace(0, np.nan)) / np.log10(14)
+    ind["Choppiness (Seitwärts)"] = (pd.Series(np.full(len(c), 50.0)), chop, lambda x: f"{x:.0f}",
+                                     lambda x: "Seitwärtsmarkt" if x > 61.8 else "klarer Trend" if x < 38.2 else "gemischt")
+    # Volumen-Profil der letzten 200 Kerzen: Point of Control und Value Area (70 % des Volumens)
+    vp_poc = vp_vah = vp_val = None
+    if has_vol and len(c) > 250:
+        Wv, tpv, vvv = 200, tp.values.astype(float), v.values.astype(float)
+        hv, lv = h.values.astype(float), l.values.astype(float)
+        vp_poc, vp_vah, vp_val = (np.full(len(c), np.nan) for _ in range(3))
+        stp = max(3, len(c) // 800)
+        for i in list(range(Wv, len(c), stp)) + [len(c) - 1]:
+            lo_, hi_ = np.nanmin(lv[i - Wv + 1:i + 1]), np.nanmax(hv[i - Wv + 1:i + 1])
+            if not (hi_ > lo_):
+                continue
+            hist_, edges = np.histogram(tpv[i - Wv + 1:i + 1], bins=40, range=(lo_, hi_), weights=np.nan_to_num(vvv[i - Wv + 1:i + 1]))
+            tot = hist_.sum()
+            if tot <= 0:
+                continue
+            k_ = int(np.argmax(hist_))
+            a_, b_, acc = k_, k_, hist_[k_]
+            while acc < 0.7 * tot and (a_ > 0 or b_ < 39):
+                left = hist_[a_ - 1] if a_ > 0 else -1
+                right = hist_[b_ + 1] if b_ < 39 else -1
+                if right >= left:
+                    b_ += 1; acc += hist_[b_]
+                else:
+                    a_ -= 1; acc += hist_[a_]
+            vp_poc[i] = (edges[k_] + edges[k_ + 1]) / 2
+            vp_val[i], vp_vah[i] = edges[a_], edges[b_ + 1]
+        vp_poc, vp_vah, vp_val = (pd.Series(x).ffill().values for x in (vp_poc, vp_vah, vp_val))
+        with np.errstate(invalid="ignore", divide="ignore"):
+            vpos2 = (cv - vp_val) / np.where(vp_vah - vp_val > 0, vp_vah - vp_val, np.nan)
+        ind["Volumen-Profil"] = (lin(pd.Series(vpos2), -0.25, 1.25), pd.Series(vpos2), lambda x: f"{x * 100:.0f} %",
+                                 lambda x: "unter der Value Area (günstig)" if x < 0 else "über der Value Area (teuer)" if x > 1
+                                 else "in der Value Area")
     if "tb" in df.columns and df["tb"].notna().sum() > 100:
         # CVD: aggressive Käufe minus Verkäufe je Kerze, über 20 Kerzen; Divergenz = CVD-Stärke minus Kursbewegung
         dlt = (2 * df["tb"] - v) / v.replace(0, np.nan)
@@ -2081,6 +2236,8 @@ def components(df, macro, dom=None, oi=None, liq=False):
           "Unterstützung/Widerstand": {"Widerstand": sr_res, "Unterstützung": sr_sup},
           "Abstand EMA 50": {"EMA 50": ema(c, 50).values}, "Abstand SMA 200": {"SMA 200": sma(c, 200).values},
           "SuperTrend": {"SuperTrend": st_line}}
+    if vp_poc is not None:
+        ov["Volumen-Profil"] = {"POC": vp_poc, "Value Area oben": vp_vah, "Value Area unten": vp_val}
     if bm_s is not None:
         ov["Bull Market Support Band"] = {"20-Wochen-SMA": bm_s.values, "21-Wochen-EMA": bm_e.values}
     if liq:
@@ -2142,7 +2299,7 @@ def components(df, macro, dom=None, oi=None, liq=False):
     trend = ((c - ema(c, 20)) / atr).values        # über/unter dem 20er-EMA (für die Verkaufs-Bestätigung)
     return {"subs": subs, "ind": ind, "ct": ct, "t": df["t"].values, "c": df["c"].values,
             "h": df["h"].values, "l": df["l"].values, "trend": trend, "ov": ov, "pat": p_ev, "rpat": rp_ev,
-            "adx": adx.values, "didir": didir, "bwp": bwp.values}
+            "adx": adx.values, "didir": didir, "bwp": bwp.values, "chop": chop.values}
 
 
 # ----------------------------------------------------------------- Gesamtmarkt-Index
@@ -2432,6 +2589,7 @@ def run(coins_loader=load_coins, macro_loader=load_macro, html=None):
     bl = btc_long_scores(btc.get("1d") if btc else None, macro["mvrv"][0] if "mvrv" in macro else None)
     btc_fits = bl.pop("_fits", [])
     btc_ov = bl.pop("_ov", {})
+    btc_ov.update(mscores.pop("_ovbtc", {}))
     mscores.update(bl)
     top = loaded[:INDEX_COINS]
     idx_df, alt_df = {}, {}
@@ -2658,7 +2816,8 @@ def run(coins_loader=load_coins, macro_loader=load_macro, html=None):
                     pane[g] = [r3(x) for x in gm["short"][tf][k]]
                 # Für die Neuberechnung im Browser (abgewählte Indikatoren): übergeordneter Zeitrahmen, Gesamtmarkt, Trend
                 xx = {"tr": [r3(x) for x in C["trend"]], "adx": [r3(x) for x in C["adx"]],
-                      "dd": [int(x) for x in C["didir"]], "bwp": [r3(x) for x in C["bwp"]]}
+                      "dd": [int(x) for x in C["didir"]], "bwp": [r3(x) for x in C["bwp"]],
+                      "chop": [r3(x) for x in C["chop"]]}
                 for mode, sx in (("short", ""), ("long", "l")):
                     pm = per_tf.get(tf, {}).get(mode)
                     if pm is not None:
@@ -3782,7 +3941,7 @@ async function loadOlder(){
 const REF = {'RSI (14)': [30, 70], 
   'MVRV Z-Score': [0, 7], 'Abstand zum Allzeithoch': [-85, -5], 'Log-Trendkanal': [-1.5, 1.5], 'Bollinger %B': [0, 1], 'Fear & Greed': [25, 75], 'Zyklen': [-0.7, 0.7],
   'Zyklus 4 Jahre': [-0.7, 0.7], 'Zyklus 1 Jahr': [-0.7, 0.7], 'Zyklus 60 Tage': [-0.7, 0.7], 'Zyklus 20 Tage': [-0.7, 0.7],
-  'Wochen-RSI': [30, 80], 'MFI (Geld-Fluss)': [20, 80], 'SuperTrend': [0], 'Bull Market Support Band': [0], 'Puell-Multiple': [0.5, 3.5], 'SOPR': [1], 'Unterstützung/Widerstand': [0.1, 0.9], 'BTC Pi-Cycle-Boden': [1, 1.2],
+  'Wochen-RSI': [30, 80], 'MFI (Geld-Fluss)': [20, 80], 'Choppiness (Seitwärts)': [38.2, 61.8], 'STH-MVRV': [1], 'LTH-MVRV': [1], 'Volumen-Profil': [0, 1], 'SuperTrend': [0], 'Bull Market Support Band': [0], 'Puell-Multiple': [0.5, 3.5], 'SOPR': [1], 'Unterstützung/Widerstand': [0.1, 0.9], 'BTC Pi-Cycle-Boden': [1, 1.2],
   'Börsen-Nettozufluss': [], 'CVD-Divergenz': [-1, 1], 'Funding-Rate': [0.01], 'Liquidations-Zonen': [-0.25, 0.25], 'Top-Trader (Hyperliquid)': [-0.3, 0.3],
   'Score-Teil Lage': [40, 60], 'Score-Teil Wende': [40, 60], 'Score-Teil Markt': [40, 60], 'Score-Teil Zyklus': [40, 60],
   'BTC Mayer-Multiple': [0.8, 2.4], 'BTC Pi-Cycle': [0.45, 1], 'BTC 200-Wochen-Ø': [1, 4], 'Kreuz naht': [-0.3, 0.3],
@@ -4156,10 +4315,12 @@ $('tgSim').addEventListener('click', () => { simOn = !simOn; store('simOn', simO
 function eqClear(){ if (G && G.eqS) { try { G.pc.removeSeries(G.eqS); } catch (e) {} G.eqS = null; }
   if (G && G.vsS) { try { G.pc.removeSeries(G.vsS); } catch (e) {} G.vsS = null; }
   if (G && G.phS) { try { G.pc.removeSeries(G.phS); } catch (e) {} G.phS = null; } }
+// Choppiness-Index (vom Server) an Kerze i: über 61,8 = Seitwärtsmarkt – die Phasen-Erkennung zählt das als „seitwärts“
+const chopAt = i => { const x = MCTX && MCTX.ind && MCTX.ind.x && MCTX.ind.x.chop; if (!x) return -1; const v = x[i - (MCTX.pre || 0)]; return v == null ? -1 : v; };
 // Marktphase je Kerze (wie in der Phasen-Strategie): u = aufwärts, d = abwärts, s = seitwärts
 function phasesOf(c, N){ N = Math.max(5, N || 200); const out = new Array(c.length).fill('s'), sm = new Array(c.length).fill(null); let sum = 0;
   for (let i = 0; i < c.length; i++) { sum += c[i][4]; if (i >= N) sum -= c[i - N][4]; if (i >= N - 1) sm[i] = sum / N;
-    const a = sm[i], b = i >= 20 ? sm[i - 20] : null; if (a != null && b != null) out[i] = c[i][4] > a && a > b ? 'u' : c[i][4] < a && a < b ? 'd' : 's'; }
+    const a = sm[i], b = i >= 20 ? sm[i - 20] : null; if (a != null && b != null) out[i] = chopAt(i) > 61.8 ? 's' : c[i][4] > a && a > b ? 'u' : c[i][4] < a && a < b ? 'd' : 's'; }
   return out; }
 // Gleichmäßigkeit des Vorsprungs: Monat für Monat Rendite der Strategie minus Rendite des Kurses
 function steadiness(ts, val, px, from){
@@ -4415,7 +4576,7 @@ function simCore(c, Z, i0, i1, P){
       // seitwärts mit Score-Signalen (Score nur aus Top-Indikatoren, Schwellen aus Wendepunkten), abwärts Bargeld,
       // Absicherung (Short gegen die gehaltenen BTC) oder Short. Crash-Netz läuft immer mit.
       smaHist.push(sma); const s20 = smaHist.length > 20 ? smaHist[smaHist.length - 21] : null;
-      const ph = sma == null || s20 == null ? 's' : px > sma && sma > s20 ? 'u' : px < sma && sma < s20 ? 'd' : 's';
+      const ph = sma == null || s20 == null || chopAt(i) > 61.8 ? 's' : px > sma && sma > s20 ? 'u' : px < sma && sma < s20 ? 'd' : 's';
       if (ph !== phPrev) {
         if (phPrev === 'd') { if (unitsOf(-1) > 0) closeUnits(t, px, unitsOf(-1), -1, 'Eindecken (Phase)'); hedgeClose(t, px, false); }
         if (phPrev === 'u' && stop > 0) stop = 0;
@@ -4450,7 +4611,7 @@ function simCore(c, Z, i0, i1, P){
       // Marktphase aus dem Durchschnitt (trN) und seiner Steigung über 20 Kerzen: aufwärts / seitwärts / abwärts.
       // Je Phase ein Verhalten (von der Suche gewählt): halten, Score-Signale, Bargeld oder Short.
       smaHist.push(sma); const s20 = smaHist.length > 20 ? smaHist[smaHist.length - 21] : null;
-      const ph = sma == null || s20 == null ? 's' : px > sma && sma > s20 ? 'u' : px < sma && sma < s20 ? 'd' : 's';
+      const ph = sma == null || s20 == null || chopAt(i) > 61.8 ? 's' : px > sma && sma > s20 ? 'u' : px < sma && sma < s20 ? 'd' : 's';
       const beh = ph === 'u' ? (P.phU || 'hold') : ph === 'd' ? (P.phD || 'cash') : (P.phS || 'sig');
       if (ph !== phPrev) { if (beh !== 'short' && unitsOf(-1) > 0) closeUnits(t, px, unitsOf(-1), -1, 'Eindecken (Phase)');
         if ((beh === 'cash' || beh === 'short') && unitsOf(1) > 0) closeUnits(t, px, unitsOf(1), 1, `Verk. (Phase ${ph === 'd' ? 'abwärts' : ph === 'u' ? 'aufwärts' : 'seitwärts'})`); phPrev = ph; }
@@ -5636,6 +5797,33 @@ const DOC = {
  'Coinbase-Prämie': ['Preisunterschied zwischen Coinbase (US-Börse, in Dollar) und Binance (in USDT), als 7-Tage-Schnitt und verglichen mit den letzten 90 Tagen.',
    'Eine hohe Prämie heißt: US-Anleger und Institutionen kaufen kräftig – oft Rückenwind. Ein Abschlag zeigt Verkaufsdruck aus den USA. Schwankungen des USDT-Kurses können das leicht verzerren.',
    '+1,5 σ → Teil-Score ≈ 88, −1,5 σ → ≈ 12. Gilt wie die anderen Markt-Daten für alle Coins.'],
+ 'Netto-Liquidität': ['Fed-Bilanz minus das Konto der US-Regierung bei der Fed (TGA) minus die Reverse-Repo-Fazilität – das Geld, das tatsächlich im Finanzsystem arbeitet (FRED).',
+   'Viele Analysten halten diese Netto-Liquidität für einen der stärksten Treiber von Bitcoin: wächst sie, steigt oft auch der Kurs, mit einigen Wochen Verzögerung. Sie ersetzt die reine Fed-Bilanz, damit nichts doppelt zählt.',
+   'Wachstum +5 % in 13 Wochen → Teil-Score 100, −4 % → 0.'],
+ 'Hochzins-Spreads': ['Zinsaufschlag schwacher Unternehmensanleihen gegenüber Staatsanleihen (ICE BofA US High Yield, FRED).',
+   'Steigt der Aufschlag schnell, ziehen Anleger Geld aus riskanten Anlagen ab – ein Frühwarnzeichen für Krisen, die auch Bitcoin treffen. Fallende Aufschläge zeigen Risikobereitschaft.',
+   'Veränderung über ca. 3 Monate: −0,8 %-Pkt → Teil-Score ≈ 88, +0,8 → ≈ 12.'],
+ 'Stablecoin-Kaufkraft (SSR)': ['Stablecoin Supply Ratio: Bitcoin-Marktwert geteilt durch alle Stablecoins, als Oszillator gegen die letzten 200 Tage.',
+   'Ist das Verhältnis niedrig, liegt im Vergleich viel Geld in Stablecoins bereit, das in Bitcoin fließen könnte. Hoch heißt: Die Kaufkraft ist schon großteils investiert.',
+   '−1,5 σ → Teil-Score ≈ 88, +1,5 σ → ≈ 12.'],
+ 'ETH/BTC': ['Kurs von Ethereum in Bitcoin, Veränderung über 30 Tage im Vergleich zum letzten Jahr (Binance).',
+   'Steigt ETH/BTC, sind Anleger risikofreudiger – meist gut für Altcoins und den Gesamtmarkt. Fällt er stark, flüchtet Geld in Bitcoin.',
+   '+1,5 σ → Teil-Score ≈ 88, −1,5 σ → ≈ 12. Für Altcoins meist aussagekräftiger als für Bitcoin.'],
+ 'TD Sequential': ['Nach Tom DeMark: Gezählt werden Kerzen in Folge, die tiefer schließen als vier Kerzen davor (Kauf-Zählung) bzw. höher (Verkaufs-Zählung).',
+   'Eine volle 9 zeigt einen erschöpften Trend; oft folgt eine Gegenbewegung von einigen Kerzen. In sehr starken Trends kann die Zählung aber auch mehrmals hintereinander auslaufen.',
+   'Kauf-9 → Teil-Score 95 (klingt über 6 Kerzen ab), Verkaufs-9 → 5; davor steigt der Ausschlag mit der Zählung.'],
+ 'Choppiness (Seitwärts)': ['Choppiness-Index über 14 Kerzen: Wie viel der Kurs hin und her läuft im Verhältnis zur Netto-Strecke.',
+   'Über 61,8 ist der Markt seitwärts, unter 38,2 in einem klaren Trend. Er gibt keine Richtung an.',
+   'Zählt nicht im Score. Die Strategien „Phasen“ und „Kombi“ werten Kerzen mit Wert über 61,8 als Seitwärtsphase.'],
+ 'Volumen-Profil': ['Verteilung des Handelsvolumens auf Preisstufen in den letzten 200 Kerzen: Point of Control (meistgehandelter Preis) und Value Area (Bereich mit 70 % des Volumens).',
+   'Preise, an denen viel gehandelt wurde, wirken oft als Unterstützung oder Widerstand. Unter der Value Area ist der Kurs im Vergleich günstig, darüber teuer.',
+   '25 % unter der Value Area → Teil-Score 100, 25 % darüber → 0. POC und Grenzen im Kurs-Chart einblendbar.'],
+ 'STH-MVRV': ['Kurs geteilt durch den durchschnittlichen Einstandspreis der Kurzzeithalter (Coins jünger als 155 Tage, BGeometrics).',
+   'Im Bullenmarkt ist der Einstand der Kurzzeithalter oft eine Unterstützung: Fällt der Kurs darunter (Wert unter 1), verkaufen viele mit Verlust – häufig gute Einstiege. Über 1,3 sind sie stark im Gewinn.',
+   '0,85 → Teil-Score 100, 1,35 → 0. Kostenlos nur für etwa 4 Jahre, der Backtest ist daher kurz. Einstandslinie im BTC-Chart einblendbar.'],
+ 'LTH-MVRV': ['Kurs geteilt durch den durchschnittlichen Einstandspreis der Langzeithalter (BGeometrics).',
+   'Langzeithalter verkaufen vor allem an Zyklus-Spitzen. Ein niedriger Wert zeigt historisch günstige Phasen, ein sehr hoher eine überhitzte Spitze.',
+   '1,3 → Teil-Score 100, 6 → 0 (logarithmisch). Kostenlos nur für etwa 4 Jahre.'],
  'Funding-Rate': ['Die Finanzierungsgebühr, die Inhaber von Bitcoin-Futures (Binance) alle 8 Stunden zahlen. Ist sie positiv, zahlen die Käufer (Long) an die Verkäufer.',
    'Sehr hohe Funding-Rates zeigen, dass viele mit Hebel auf steigende Kurse setzen – das endet oft in einer Liquidationswelle nach unten. Negative Rates zeigen das Gegenteil.',
    '7-Tage-Mittel −0,01 % → 100, +0,05 % → 0. Fehlt, wenn Binance-Futures vom Server aus gesperrt sind.'],
