@@ -2074,6 +2074,62 @@ def build_index(dfs, weights):
                          "c": c.values, "v": g.qv.values})
 
 
+def mcap_index(entries):
+    """Marktkapitalisierung mehrerer Coins als Summen-Index (wie TOTAL/TOTAL2/TOTAL3/OTHERS).
+    Marktkap. je Kerze ≈ heutige Marktkap. × Kurs / heutiger Kurs (also mit heutiger Umlaufmenge).
+    Verkettet wie ein echter Index: Rendite je Kerze = Summe Marktkap. jetzt / Summe vorher, jeweils nur über Coins, die in
+    beiden Kerzen Daten haben – so springt der Index nicht, wenn ein Coin neu dazukommt. Am Ende auf die heutige Summe skaliert."""
+    parts = []
+    for df, mcap in entries:
+        if df is None or len(df) < 2 or not mcap:
+            continue
+        k = mcap / float(df["c"].iloc[-1])
+        mc = df["c"] * k
+        parts.append(pd.DataFrame({"t": df["t"].values, "mc": mc.values, "mp": mc.shift().values,
+                                   "mh": (df["h"] * k).values, "ml": (df["l"] * k).values, "qv": (df["v"] * df["c"]).values}))
+    if not parts:
+        return None
+    a = pd.concat(parts)
+    b = a.dropna(subset=["mp"])
+    g = b.groupby("t").agg(mc=("mc", "sum"), mp=("mp", "sum"), mh=("mh", "sum"), ml=("ml", "sum"))
+    qv = a.groupby("t")["qv"].sum()
+    if g.empty:
+        return None
+    rc, rh, rl = g.mc / g.mp, g.mh / g.mp, g.ml / g.mp
+    c = np.exp(np.log(rc).cumsum())
+    o = c.shift().fillna(1.0)
+    h = np.maximum(o * rh, np.maximum(o, c))
+    l = np.minimum(o * rl, np.minimum(o, c))
+    last_t = int(a["t"].max())
+    scale = float(a.loc[a["t"] == last_t, "mc"].sum()) / float(c.iloc[-1])
+    return pd.DataFrame({"t": g.index.values.astype("int64"), "o": o.values * scale, "h": h.values * scale, "l": l.values * scale,
+                         "c": c.values * scale, "v": qv.reindex(g.index).fillna(0).values})
+
+
+# Markt-Indizes, die wie ein Coin analysiert werden (aus den geladenen Coins, ohne Stablecoins)
+MCAP_INDICES = [("TOTAL2", "Krypto-Marktkap. ohne BTC", lambda k, m: m["sym"] != "BTC"),
+                ("TOTAL3", "Krypto-Marktkap. ohne BTC und ETH", lambda k, m: m["sym"] not in ("BTC", "ETH")),
+                ("OTHERS", "Krypto-Marktkap. ohne Top 10", lambda k, m: k >= 10)]
+
+
+def hit_rate(sub, close, h=20, up=60, dn=40):
+    """Trefferquote eines Teil-Scores: Tritt er in die Kaufzone (≥ up) ein, sollte der Kurs h Kerzen später höher stehen;
+    tritt er in die Verkaufszone (≤ dn) ein, tiefer. Ergebnis [Treffer in %, Anzahl] oder None."""
+    s = np.asarray(sub, dtype=float)
+    c = np.asarray(close, dtype=float)
+    n = len(s)
+    if n <= h + 2:
+        return None
+    a, b = s[:-1], s[1:]                    # b = Wert bei Kerze i (1 … n−1), a = Vorkerze
+    with np.errstate(invalid="ignore"):
+        ib = np.where((a < up) & (b >= up))[0] + 1
+        isl = np.where((a > dn) & (b <= dn))[0] + 1
+    ib, isl = ib[ib < n - h], isl[isl < n - h]
+    cnt = len(ib) + len(isl)
+    hit = int((c[ib + h] > c[ib]).sum() + (c[isl + h] < c[isl]).sum())
+    return [round(100 * hit / cnt), cnt] if cnt >= 5 else None
+
+
 def dominance_z(btc_df, alt_idx, t):
     """BTC gegenüber Altcoin-Index: Abweichung vom 50er-Schnitt in Standardabweichungen."""
     if btc_df is None or alt_idx is None:
@@ -2290,6 +2346,28 @@ def run(coins_loader=load_coins, macro_loader=load_macro, html=None):
         alts = [(f[tf], m["mcap"] or 1) for m, s, f in top if tf in f and m["sym"] != "BTC"]
         alt_df[tf] = build_index([d for d, _ in alts], [w for _, w in alts])
     idx_C = {tf: components(d, mscores) for tf, d in idx_df.items() if d is not None and len(d) >= SCORE_MIN}
+    # Markt-Indizes (TOTAL2, TOTAL3, OTHERS) als eigene „Coins“ anhängen – mit derselben Analyse
+    for q, (isym, iname, keep) in enumerate(MCAP_INDICES):
+        try:
+            fr = {}
+            for tf, _ in TIMEFRAMES:
+                ent = [(f[tf], m["mcap"]) for k, (m, s_, f) in enumerate([x for x in loaded if not x[0].get("idx")]) if tf in f and keep(k, m)]
+                d = mcap_index(ent)
+                if d is not None and len(d) >= 2:
+                    fr[tf] = d
+            if not fr:
+                continue
+            base = fr.get("1h") if "1h" in fr else fr.get("4h")
+            last = float(base["c"].iloc[-1])
+            prev = base[base["t"] <= int(base["t"].iloc[-1]) - 86400]["c"]
+            chg = (last / float(prev.iloc[-1]) - 1) * 100 if len(prev) else None
+            n_used = sum(1 for k, (m, s_, f) in enumerate([x for x in loaded if not x[0].get("idx")]) if keep(k, m))
+            loaded.append(({"sym": isym, "name": iname, "rank": 1001 + q, "price": last, "mcap": last, "chg": chg,
+                            "stable": False, "circ": None, "tot": None, "idx": True},
+                           f"Index aus {n_used} Coins (ohne Stablecoins)", fr))
+            log(f"  Index {isym}: " + ", ".join(f"{k}:{len(v)}" for k, v in fr.items()))
+        except Exception as e:
+            log(f"  Index {isym}: {e}")
 
     # 3) Indikatoren aller Coins
     comps, coin_fits = [], []
@@ -2473,7 +2551,8 @@ def run(coins_loader=load_coins, macro_loader=load_macro, html=None):
                     if np.isnan(sv):
                         continue
                     details.append([name, GROUP_OF.get(name, "Markt"), round(sv),
-                                    "–" if np.isnan(rv) else v[2](rv), "–" if np.isnan(rv) else v[3](rv)])
+                                    "–" if np.isnan(rv) else v[2](rv), "–" if np.isnan(rv) else v[3](rv),
+                                    hit_rate(v[0], df["c"].values)])
                 pane, psub = {}, {}
                 for name, v in C["ind"].items():
                     series = v[4] if len(v) > 4 else v[1]
@@ -2515,7 +2594,7 @@ def run(coins_loader=load_coins, macro_loader=load_macro, html=None):
             json.dump({"s": meta["sym"], "src": src, "tf": tfs, "cyc": fits_of.get(id(cc), [])}, f, separators=(",", ":"))
         far = np.array([2 ** 40])
         g_now = {mode: overall_at(far, mode, scores[mode])[0] for mode in MODES}
-        listing.append({"s": meta["sym"], "n": meta["name"], "r": meta["rank"], "f": fname, "src": src,
+        listing.append({"s": meta["sym"], "n": meta["name"], "r": meta["rank"], "f": fname, "src": src, "idx": 1 if meta.get("idx") else 0,
                         "p": sig(meta["price"] or frames["4h"]["c"].iloc[-1]),
                         "ch": None if meta["chg"] is None else round(float(meta["chg"]), 2),
                         "g": None if np.isnan(g_now["short"]) else round(float(g_now["short"]), 1),
@@ -2870,6 +2949,7 @@ b.lv{color:#22d3ee}b.lz{color:#94a3b8}b.lh{color:#fb923c}
 .drwbar .lwl input{width:46px;font-size:12px;padding:2px 4px;background:var(--card2);color:var(--txt);border:1px solid var(--line);border-radius:6px}
 .diag{margin-top:12px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card2);font-size:13px}.diag ul{margin:6px 0 0;padding-left:18px}.diag li{margin:3px 0}
 .rapply{padding:2px 7px;font-size:11px}
+.fcinfo{flex-basis:100%;margin:6px 0;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card2);font-size:12.5px;line-height:1.45}.fcinfo p{margin:6px 0 0}
 </style>
 </head>
 <body>
@@ -2916,7 +2996,7 @@ b.lv{color:#22d3ee}b.lz{color:#94a3b8}b.lh{color:#fb923c}
       <span class="lbl">Pfeile &amp; Simulation:</span><div class="seg sseg" id="sseg"><button data-s="K">Kurz</button><button data-s="L">Lang</button><button data-s="T">Zeitrahmen</button></div>
       <button class="chip sm" id="tgBZ" style="--c:#4ade80">Kaufzone</button>
       <button class="chip sm" id="tgFC" style="--c:#a78bfa">Prognose</button>
-      <span class="fcset" id="fcset"><input type="range" id="fcR" min="0" max="1000" step="1" aria-label="Prognose-Weite"><input type="number" id="fcD" min="0" max="365" inputmode="numeric" aria-label="Tage"><small>T</small><input type="number" id="fcHh" min="0" max="23" inputmode="numeric" aria-label="Stunden"><small>Std</small><select id="fcP"><option value="50">50 %</option><option value="80">80 %</option><option value="90">90 %</option></select></span>
+      <span class="fcset" id="fcset"><input type="range" id="fcR" min="0" max="1000" step="1" aria-label="Prognose-Weite"><input type="number" id="fcD" min="0" max="365" inputmode="numeric" aria-label="Tage"><small>T</small><input type="number" id="fcHh" min="0" max="23" inputmode="numeric" aria-label="Stunden"><small>Std</small><button class="pbt" id="fcInfo" aria-label="Erklärung zur Prognose">ⓘ</button><select id="fcP"><option value="50">50 %</option><option value="80">80 %</option><option value="90">90 %</option></select></span>
       <button class="chip sm" id="tgSim" style="--c:#e879f9">Simulation</button>
       <button class="chip sm" id="tgPiv">Hochs/Tiefs</button>
       <span class="thr" id="thrw"><input type="range" id="thr" min="3" max="80" step="1"><b id="thrv"></b></span>
@@ -3002,7 +3082,7 @@ b.lv{color:#22d3ee}b.lz{color:#94a3b8}b.lh{color:#fb923c}
   <div class="sec" id="fbox"><details data-k="filt" open><summary>Filter &amp; Zyklen</summary><div class="grid2" id="filt"></div></details></div>
   <div class="sec" id="allbox"><details data-k="all" open><summary id="allsum">Alle Indikatoren</summary>
     <div class="chips" id="isort" style="margin:8px 0 4px"><span class="lbl">Sortieren:</span>
-      <button class="chip sm" data-s="group">Gruppe</button><button class="chip sm" data-s="weight">Gewichtung</button><button class="chip sm" data-s="score">Score</button><button class="chip sm" data-s="lead">Vorlauf</button></div>
+      <button class="chip sm" data-s="group">Gruppe</button><button class="chip sm" data-s="weight">Gewichtung</button><button class="chip sm" data-s="score">Score</button><button class="chip sm" data-s="lead">Vorlauf</button><button class="chip sm" data-s="hit">Treffer</button></div>
     <div class="exbar" id="exbar"></div>
     <div class="tw"><table id="all"></table></div><p class="note" style="margin:6px 0 0" id="allnote"></p></details></div>
   <div class="sec exp" id="expbox"><details data-k="exp"><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
@@ -3063,6 +3143,8 @@ const color = s => s == null ? '#4b5563' : s >= BUY ? '#22c55e' : s >= 60 ? '#84
 const label = s => s == null ? 'kein Score' : s >= BUY ? 'Kaufzone' : s >= 60 ? 'Kauf' : s > 40 ? 'Neutral' : s > SELL ? 'Verkauf' : 'Verkaufszone';
 function price(p){
   if (p == null || !isFinite(p)) return '–';
+  if (Math.abs(p) >= 1e9) { const big = Math.abs(p) >= 1e12, s = (p / (big ? 1e12 : 1e9)).toLocaleString('de-DE', {minimumFractionDigits: 3, maximumFractionDigits: 3}) + (big ? ' Bio.' : ' Mrd.');
+    return ccy === 'EUR' ? s + ' €' : s + ' $'; }
   const a = Math.abs(p), d = a >= 1000 ? 0 : a >= 1 ? 2 : a >= 0.01 ? 4 : 8;
   const s = p.toLocaleString('de-DE', {minimumFractionDigits: d, maximumFractionDigits: d});
   return ccy === 'EUR' ? s + ' €' : '$' + s;
@@ -3226,7 +3308,7 @@ function render(){
   $('favTop').classList.toggle('on', favTop);
   $('list').innerHTML = rows.length ? rows.map(c => {
     const s = scoreOf(c), col = color(s);
-    return `<li class="row" data-s="${esc(c.s)}"><div class="rk"><button class="fav${favs.has(c.s) ? ' on' : ''}" data-f="${esc(c.s)}" aria-label="Favorit">★</button>#${c.r}</div>
+    return `<li class="row" data-s="${esc(c.s)}"><div class="rk"><button class="fav${favs.has(c.s) ? ' on' : ''}" data-f="${esc(c.s)}" aria-label="Favorit">★</button>${c.idx ? '<small>Index</small>' : '#' + c.r}</div>
       <div class="nm"><b>${esc(c.s)}</b><small>${esc(c.n)}</small>
         <div class="px">${price(toC(c.p))} <span class="${c.ch >= 0 ? 'up' : 'dn'}">${pct(c.ch)}</span> · ${label(s)}</div>
         <div class="bar"><i style="width:${s == null ? 0 : 100 - s}%;background:${col}"></i></div></div>
@@ -3460,6 +3542,18 @@ let fcH = 20;   // wird vor dem Zeichnen aus fcHours berechnet
 const fcSlider = h => Math.round(1000 * Math.log(h) / Math.log(FC_MAXH)), fcFromSlider = v => Math.max(1, Math.round(Math.exp(v / 1000 * Math.log(FC_MAXH))));
 function fcSync(){ $('fcR').value = fcSlider(fcHours); $('fcD').value = Math.floor(fcHours / 24); $('fcHh').value = fcHours % 24; }
 fcSync(); $('fcP').value = fcP;
+$('fcInfo').addEventListener('click', () => { let b = $('fcInfoBox');
+  if (b) { b.remove(); return; }
+  $('fcset').insertAdjacentHTML('afterend', `<div class="fcinfo" id="fcInfoBox"><b>So funktioniert die Prognose</b>
+    <p><b>Regler und Felder „T“ / „Std“ = Weite:</b> Wie weit in die Zukunft geschaut wird – von 1 Stunde bis 1 Jahr. Der Regler ist logarithmisch
+    (links fein für Stunden, rechts grob für Monate); in den Feldern kannst du Tage und Stunden genau eintippen. Die Weite wird in Kerzen des
+    gewählten Zeitrahmens umgerechnet (z. B. 3 Tage = 18 Kerzen bei 4 Std); mehr als 400 Kerzen gehen nicht – dann einen größeren Zeitrahmen wählen.</p>
+    <p><b>Auswahl 50 / 80 / 90 % = Sicherheit:</b> Mit dieser Wahrscheinlichkeit soll der Kurs am Ende der Weite innerhalb des Bandes liegen.
+    90 % ergibt ein breites Band (selten daneben), 50 % ein schmales (oft daneben). Die Mittellinie ist der mittlere Verlauf.</p>
+    <p><b>Wie gerechnet wird:</b> Es werden bis zu 150 frühere Zeitpunkte gesucht, an denen Score und Kursschwung ähnlich waren wie heute.
+    Wie sich der Kurs danach entwickelt hat, ergibt die Spanne – das ist eine Statistik aus der Vergangenheit, keine Vorhersage mit Gewissheit.</p>
+    <p><b>Kräftiger Trichter</b> = Prognose von heute. <b>Blasses Band</b> = was jeweils eine Weite vorher vorhergesagt wurde; es läuft ohne Bruch in die
+    Zukunft weiter (diese Prognosen gibt es schon). Liegt der Kurs meist im blassen Band, war die Prognose verlässlich – die Trefferquote steht in der Beschriftung.</p></div>`); });
 let fcT = null;
 const fcSet = (h, redraw) => { fcHours = Math.min(FC_MAXH, Math.max(1, Math.round(h) || 1)); store('fcHours', fcHours); fcSync();
   clearTimeout(fcT); if (redraw) fcT = setTimeout(() => { view = null; show(true); }, 250); };
@@ -3506,9 +3600,14 @@ function drawForecast(chart, T, Z, prec, timesX){
   // einzeichnen, wo sie hingehört – H Kerzen später. So sieht man direkt, ob der Kurs im vorhergesagten Band lag.
   let hit = 0, tot = 0; const from = Math.max(150, Math.min(n - H - 20, 2 * H + 100)), stepN = Math.max(1, Math.floor((n - H - from) / 220));
   const pl = [[], [], []];
-  for (let i = from; i < n - H; i += stepN) { const b = fcBand(c, Z, mom, i, i - H, H, fcP, true); if (!b) continue;
-    const e = b[b.length - 1], r = Math.log(c[i + H][4] / c[i][4]); tot++; if (r >= e[0] && r <= e[2]) hit++;
-    for (let k = 0; k < 3; k++) pl[k].push({time: c[i + H][0], value: c[i][4] * Math.exp(e[k])}); }
+  // Das Band läuft ohne Bruch in die Zukunft weiter: Für die nächsten H Kerzen gibt es die Prognosen schon (gemacht in den
+  // letzten H Kerzen). Der Trichter von heute endet genau dort, wo das Band mit der heutigen Prognose endet.
+  const origins = []; for (let i = from; i < n; i += stepN) origins.push(i);
+  if (origins[origins.length - 1] !== n - 1) origins.push(n - 1);
+  for (const i of origins) { const b = fcBand(c, Z, mom, i, i - H, H, fcP, true); if (!b) continue;
+    const e = b[b.length - 1], j = i + H, t = j < n ? c[j][0] : c[n - 1][0] + (j - (n - 1)) * SEC[ctf];
+    if (j < n) { const r = Math.log(c[j][4] / c[i][4]); tot++; if (r >= e[0] && r <= e[2]) hit++; }
+    for (let k = 0; k < 3; k++) pl[k].push({time: t, value: c[i][4] * Math.exp(e[k])}); }
   const fmtP = {type: 'price', precision: prec, minMove: Math.pow(10, -prec)};
   [[0, 'rgba(167,139,250,.38)', 0], [1, 'rgba(196,181,253,.28)', 2], [2, 'rgba(167,139,250,.38)', 0]].forEach(([k, col, st]) => { if (pl[k].length < 2) return;
     chart.addLineSeries({color: col, lineWidth: 1, lineStyle: st, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false, priceFormat: fmtP}).setData(pl[k]); });
@@ -4549,7 +4648,7 @@ $('tfc').addEventListener('click', e => { const b = e.target.closest('.chip'); i
 function header(){
   const meta = cur.meta;
   $('dt').textContent = focus ? meta.s + ' · ' + (focus.kind === 'grp' ? GNAMES[focus.name] : focus.name) : landscape() ? meta.s : meta.s + ' · ' + meta.n;
-  $('ds').innerHTML = price(toC(meta.p)) + ' <span class="' + (meta.ch >= 0 ? 'up' : 'dn') + '">' + pct(meta.ch) + '</span> · #' + meta.r;
+  $('ds').innerHTML = price(toC(meta.p)) + ' <span class="' + (meta.ch >= 0 ? 'up' : 'dn') + '">' + pct(meta.ch) + '</span> · ' + (meta.idx ? 'Index (Marktkap.)' : '#' + meta.r);
 }
 async function openCoin(sym, f){
   focus = f || null;
@@ -4692,9 +4791,10 @@ $('cwrap').addEventListener('click', e => {
 });
 function srcLine(T){
   const src = cur.data.src || cur.meta.src || '';
-  $('srcline').innerHTML = `Kurs: ${esc(src)}${/Bitstamp|Blockchain|Bitfinex/.test(src) && ['1h', '4h'].includes(ctf) ? ' (ältere Daten nur ab Tageskerzen)' : ''} · <a href="${tvUrl()}" target="_blank" rel="noopener">Original-Chart ↗</a>`;
+  $('srcline').innerHTML = (cur.meta.idx ? `<b>Markt-Index:</b> Summe der Marktkapitalisierung der geladenen Coins ohne Stablecoins, verkettet wie ein echter Index (neue Coins erzeugen keinen Sprung). Ältere Werte mit heutiger Umlaufmenge gerechnet – eine Näherung an TradingViews ${esc(TV_IDX[cur.meta.s] || '')}, das alle Coins und Stablecoins enthält. ` : '') + `Kurs: ${esc(src)}${/Bitstamp|Blockchain|Bitfinex/.test(src) && ['1h', '4h'].includes(ctf) ? ' (ältere Daten nur ab Tageskerzen)' : ''} · <a href="${tvUrl()}" target="_blank" rel="noopener">Original-Chart ↗</a>`;
 }
-const tvUrl = sym => { sym = sym || cur.meta.s; const src = String(cur && cur.data ? cur.data.src : '').split(' ')[0].toUpperCase();
+const TV_IDX = {TOTAL2: 'CRYPTOCAP:TOTAL2', TOTAL3: 'CRYPTOCAP:TOTAL3', OTHERS: 'CRYPTOCAP:OTHERS'};
+const tvUrl = sym => { sym = sym || cur.meta.s; if (TV_IDX[sym]) return 'https://www.tradingview.com/chart/?symbol=' + encodeURIComponent(TV_IDX[sym]); const src = String(cur && cur.data ? cur.data.src : '').split(' ')[0].toUpperCase();
   const ex = sym === 'BTC' ? 'BITSTAMP:BTCUSD' : (['BINANCE', 'OKX', 'KUCOIN'].includes(src) ? src : 'BINANCE') + ':' + sym + 'USDT';
   return 'https://www.tradingview.com/chart/?symbol=' + encodeURIComponent(ex); };
 const LINKS = {
@@ -4813,25 +4913,25 @@ function indTable(T){
   const G4 = ['Lage', 'Markt', 'Wende', 'Zyklus'], K = T['k' + sfx()] || {};
   const ws = weightShares(T.b), cnt = g => T.b.filter(x => x[1] === g).length;
   $('allsum').textContent = `Alle Indikatoren (${T.b.length})`;
-  const head = `<tr class="ih"><th title="zählt im Score">Aktiv</th><th title="im Chart anzeigen">Chart</th><th>Indikator</th><th class="v">Score</th><th class="v">Gewicht</th><th class="v">Vorlauf</th><th class="v">Wert</th><th>Quelle</th></tr>`;
+  const head = `<tr class="ih"><th title="zählt im Score">Aktiv</th><th title="im Chart anzeigen">Chart</th><th>Indikator</th><th class="v">Score</th><th class="v">Gewicht</th><th class="v">Vorlauf</th><th class="v" title="Trefferquote: Eintritt in Kauf- bzw. Verkaufszone → Kurs 20 Kerzen später in der richtigen Richtung">Treffer</th><th class="v">Wert</th><th>Quelle</th></tr>`;
   const row = x => { const off = excl.has(x[0]);
     return `<tr class="irow${off ? ' off' : ''}" data-n="${esc(x[0])}"><td class="cb"><input type="checkbox" class="exc" data-n="${esc(x[0])}" ${off ? '' : 'checked'}></td>
      <td class="cb"><label class="sw" title="${isOv(x[0]) ? 'im Kurs-Chart' : 'als Fenster unter dem Chart'}"><input type="checkbox" class="vis" data-n="${esc(x[0])}" ${isVis(x[0]) ? 'checked' : ''}><span></span></label>${isOv(x[0]) ? '<small class="ovt">Kurs</small>' : ''}</td>
      <td>${ldot(x[0])}<span class="lnk">${esc(x[0])} ›</span>${isort !== 'group' ? ` <small class="gtag">${GNAMES[x[1]]}</small>` : ''}<br><span style="color:var(--mut);font-size:11px">${esc(x[4])}</span></td>
      <td class="v"><span class="mini"><i style="width:${100 - x[2]}%;background:${color(x[2])}"></i></span> <b style="color:${color(x[2])}">${sn(x[2])}</b></td>
      <td class="v">${(D.filters || []).includes(x[0]) ? '<span class="mut">Filter</span>' : off ? 'aus' : D.young && D.young[x[0]] != null ? `<span class="mut" title="zählt erst ab ${D.minHist} Tagen Historie">0 %<br>${D.young[x[0]]}/${D.minHist} T</span>` : (ws[x[0]] || 0).toFixed(1).replace('.', ',') + ' %'}</td>
-     <td class="v ld">${leadTxt(x[0])}</td><td class="v">${esc(x[3])}</td><td class="srcc">${esc(srcOf(x[0]))}</td></tr>`; };
+     <td class="v ld">${leadTxt(x[0])}</td><td class="v">${x[5] ? `<b class="${x[5][0] >= 55 ? 'up' : x[5][0] <= 45 ? 'dn' : ''}">${x[5][0]} %</b><br><small class="mut">${x[5][1]}×</small>` : '<span class="mut">–</span>'}</td><td class="v">${esc(x[3])}</td><td class="srcc">${esc(srcOf(x[0]))}</td></tr>`; };
   let html = head;
-  if (isort === 'group') html += G4.filter(cnt).map(g => `<tr class="grow" data-g="${g}"><td colspan="8" class="gh"><span class="lnk">${GNAMES[g]} (${cnt(g)}) ›</span>
+  if (isort === 'group') html += G4.filter(cnt).map(g => `<tr class="grow" data-g="${g}"><td colspan="9" class="gh"><span class="lnk">${GNAMES[g]} (${cnt(g)}) ›</span>
       <span class="gs">&nbsp; ${(T.b.filter(x => x[1] === g).reduce((a, x) => a + (ws[x[0]] || 0), 0)).toFixed(0)} % · Score <b style="color:${color(K[g])}">${sn(K[g])}</b></span></td></tr>` + T.b.filter(x => x[1] === g).map(row).join('')).join('');
   else html += [...T.b].sort((a, b) => isort === 'weight' ? (ws[b[0]] || 0) - (ws[a[0]] || 0)
-    : isort === 'lead' ? (D.lead[b[0]] ?? 0) - (D.lead[a[0]] ?? 0) : b[2] - a[2]).map(row).join('');
+    : isort === 'lead' ? (D.lead[b[0]] ?? 0) - (D.lead[a[0]] ?? 0) : isort === 'hit' ? ((b[5] && b[5][1] >= 20 ? b[5][0] : 0) - (a[5] && a[5][1] >= 20 ? a[5][0] : 0)) : b[2] - a[2]).map(row).join('');
   $('all').innerHTML = html;
   const anyVis = panes.length > 0 || [...ovs].length > 0;
   $('exbar').innerHTML = LEG + `<label class="chk bigsw"><span class="sw big"><input type="checkbox" id="visAll" ${anyVis ? 'checked' : ''}><span></span></span> Indikatoren im Chart ${anyVis ? '(alle ausblenden)' : store('visSaved') ? '(letzte Auswahl zurückholen)' : ''}</label>`
     + `<span class="mut" style="flex-basis:100%">Häkchen „Aktiv“ = zählt im Score · Schalter „Chart“ = im Chart zeigen (mit „Kurs“ markierte direkt im Kurs-Chart, alle anderen als Fenster darunter)</span><label class="chk"><input type="checkbox" id="exAll" ${excl.size ? '' : 'checked'}> Alle Indikatoren einschalten</label>
     <span class="mut">${excl.size ? `${excl.size} abgewählt – Score-Kurve, Signale und Simulation dieses Coins werden im Browser neu berechnet (Zeitrahmen-Score; Liste und Gesamt-Score bleiben unverändert).` : ''}</span>`;
-  $('allnote').textContent = 'Gewicht = ungefährer Anteil am Score: Lage und Markt bilden die Richtung (zusammen etwa 70 %), die Wende den Zeitpunkt (etwa 20 %), die Langfrist-Gruppe die Stärke des Ausschlags (etwa 10 %); innerhalb jeder Gruppe nach den kalibrierten Gewichten verteilt. Score: 100 = spricht für Kaufen, 0 = für Verkaufen. Tippe auf eine Zeile für Chart und Erklärung.';
+ $('allnote').textContent = 'Treffer = wie oft der Kurs 20 Kerzen nach dem Eintritt des Teil-Scores in die Kaufzone höher (bzw. nach Eintritt in die Verkaufszone tiefer) stand, darunter die Anzahl der Fälle; 50 % = Zufall. Gewicht = ungefährer Anteil am Score: Lage und Markt bilden die Richtung (zusammen etwa 70 %), die Wende den Zeitpunkt (etwa 20 %), die Langfrist-Gruppe die Stärke des Ausschlags (etwa 10 %); innerhalb jeder Gruppe nach den kalibrierten Gewichten verteilt. Score: 100 = spricht für Kaufen, 0 = für Verkaufen. Tippe auf eine Zeile für Chart und Erklärung.';
 }
 
 // ---------------- Charts: Kurs, Score und gewählte Indikatoren untereinander
@@ -5313,12 +5413,17 @@ function vline(idx){
   if (x == null) { el.style.display = 'none'; return; }
   el.style.display = ''; el.style.left = ($('ch0').getBoundingClientRect().left - $('cwrap').getBoundingClientRect().left + x) + 'px';
 }
+function xplHide(){ try { if (G && G.xpl) G.xpl.applyOptions({lineVisible: false, axisLabelVisible: false}); } catch (e) {} }
 function cross(idx, priceVal){
   vline(idx);
   G.charts.forEach(c => {
-    if (idx < 0 || idx >= (G.nf || G.n)) { c.chart.clearCrosshairPosition(); return; }
+    if (idx < 0 || idx >= (G.nf || G.n)) { c.chart.clearCrosshairPosition(); if (c.kind === 'price') xplHide(); return; }
     const t = G.tx[idx], fut = idx >= G.n;      // auch in der Zukunft (rechts der letzten Kerze)
-    if (c.kind === 'price') c.chart.setCrosshairPosition(priceVal ?? (fut ? G.T.c[G.n - 1][4] : G.T.c[idx][4]), t, c.series);
+    if (c.kind === 'price') { c.chart.setCrosshairPosition(priceVal ?? (fut ? G.T.c[G.n - 1][4] : G.T.c[idx][4]), t, c.series);
+      // Schlusskurs der Kerze unter dem Finger als Linie mit Preis an der Skala
+      const pv = G.T.c[Math.min(idx, G.n - 1)][4];
+      try { if (!G.xpl) G.xpl = c.series.createPriceLine({price: pv, color: '#facc15', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: fut ? 'zuletzt' : ''});
+        else G.xpl.applyOptions({price: pv, lineVisible: true, axisLabelVisible: true, title: fut ? 'zuletzt' : ''}); } catch (e) {} }
     else if (c.vals && c.vals[idx] != null) c.chart.setCrosshairPosition(c.vals[idx], t, c.series);
     else c.chart.clearCrosshairPosition();
   });
@@ -5333,10 +5438,10 @@ function bubPos(P, W, half){
 }
 function drawM(){
   const layer = $('ml'); if (!layer) return; layer.innerHTML = '';
-  if (!G || !M) { if (G) vline(null); return; }
+  if (!G || !M) { if (G) { vline(null); xplHide(); } return; }
   const ts = G.pc.timeScale(), pos = q => ({x: ts.logicalToCoordinate(q.l), y: G.cs.priceToCoordinate(q.p)});
   const B = M.b, inData = B.l >= 0 && B.l < (G.nf || G.n);
-  if (inData) cross(B.l, B.p); else { G.charts.forEach(c => c.chart.clearCrosshairPosition()); vline(null); }
+  if (inData) cross(B.l, B.p); else { G.charts.forEach(c => c.chart.clearCrosshairPosition()); vline(null); xplHide(); }
   const pb = pos(B), W = $('cwrap').clientWidth; let html = '', res = '';
   if (M.moved) {
     const pa = pos(M.a), lo = M.a.l <= B.l ? M.a : B, hi = M.a.l <= B.l ? B : M.a;
