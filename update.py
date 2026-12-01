@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Krypto-Dashboard – Version 36 – 01.12.2026, 22:50 Uhr
-APP_VERSION = "36 (01.12.2026, 22:50 Uhr)"
+# Krypto-Dashboard – Version 37 – 01.12.2026, 23:35 Uhr
+APP_VERSION = "37 (01.12.2026, 23:35 Uhr)"
 """
 Krypto-Dashboard v4 – läuft automatisch über GitHub Actions (stündlich).
 
@@ -3370,9 +3370,31 @@ html[data-theme=light] .bub{box-shadow:0 2px 8px rgba(15,23,42,.18)}
 .pcrules i{width:10px;height:10px;border-radius:50%;display:inline-block}
 .pcrules b{font-size:12.5px}
 @media (min-width:1000px){ #dmain .sec,#dmain .sumcard,#dmain .phasecard{grid-column:1/-1} .tradew{max-height:none} }
+/* ---- v37: Tabellen als Karten auf dem Handy, Bericht */
+#reportbox{border:1px solid var(--acc)}
+@media (max-width:699px){
+  .tradew,.tw{overflow:visible;max-height:none}
+  table.cards,table.cards tbody{display:block;width:100%}
+  table.cards tr:has(th){display:none}
+  table.cards tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 10px;padding:12px;margin:10px 0;border:1px solid var(--line);border-radius:16px;background:var(--card2)}
+  table.cards td{display:block;text-align:left!important;border:0!important;padding:0!important;white-space:normal!important;position:static!important;min-width:0!important;max-width:none!important;background:none!important;font-size:12.5px}
+  table.cards td[data-l]::before{content:attr(data-l);display:block;font-size:10.5px;color:var(--mut);font-weight:600;margin-bottom:1px}
+  table.cards td.full,table.cards td.rnm{grid-column:1/-1}
+  #all.cards td:nth-child(3){grid-column:1/-1;order:-1}
+  #all.cards td.cb{display:flex;gap:6px;align-items:center}
+  #all.cards td.srcc{grid-column:span 2}
+  #all.cards tr.grow{display:block;background:none;border:0;padding:4px 0;margin:14px 0 0}
+  table.rk1.cards td.rnm{font-size:14px}
+  #all.cards{min-width:0!important;width:100%!important}
+  table.cards tr{box-sizing:border-box;width:100%}
+  #all.cards .wcell{align-items:flex-start}
+  #all.cards td.cb small.ovt{margin-left:4px}
+  #all.cards td{font-size:12px}
+}
 </style>
 </head>
 <body>
+
 <div id="splash"><div class="lg"><svg viewBox="0 0 100 100" width="46" height="46"><path d="M14 72 L38 46 L54 60 L86 26" stroke="#fff" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div><b>Krypto Score</b><small>Daten werden geladen …</small><div class="ld"></div></div>
 <header>
   <div class="hrow"><h1><span class="brand">Krypto Score</span><span class="pro-badge">PRO</span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
@@ -3398,7 +3420,7 @@ html[data-theme=light] .bub{box-shadow:0 2px 8px rgba(15,23,42,.18)}
 <div class="stats" id="stats"></div>
 <ul id="list"></ul>
 <div class="sec exp" style="margin:0 10px 14px"><details><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-<footer>Keine Anlageberatung.<div class="verline">Version 36 · 01.12.2026, 22:50 Uhr</div></footer>
+<footer>Keine Anlageberatung.<div class="verline">Version 37 · 01.12.2026, 23:35 Uhr</div></footer>
 
 <div id="detail">
   <div class="dh">
@@ -3411,7 +3433,7 @@ html[data-theme=light] .bub{box-shadow:0 2px 8px rgba(15,23,42,.18)}
     <div class="chips" id="tfc"></div>
   </div>
   <div id="dmain">
-  <div class="modebar" id="modebar"><span class="tabtitle" id="tabtitle">Übersicht</span><span style="display:flex;gap:8px;align-items:center"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><div class="seg" id="proseg"><button data-pro="0">Einfach</button><button data-pro="1">Profi</button></div></span></div>
+  <div class="modebar" id="modebar"><span class="tabtitle" id="tabtitle">Übersicht</span><span style="display:flex;gap:8px;align-items:center"><button class="thbtn" data-rep="short" aria-label="Bericht für Claude kopieren" title="Bericht für Claude kopieren">📋</button><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><div class="seg" id="proseg"><button data-pro="0">Einfach</button><button data-pro="1">Profi</button></div></span></div>
   <div class="sumcard" id="sumcard"></div>
   <div class="box"><h3><div class="seg mseg"><button data-m="short">Kurz</button><button data-m="long">Lang</button></div>
     <span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="pic" id="tgPat" aria-label="Chartmuster und Trendlinien" title="Chartmuster und Trendlinien"><svg viewBox="0 0 24 24" width="18" height="18"><polyline points="2,17 7,9 11,14 16,5 22,11" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><line x1="2" y1="21" x2="22" y2="13" stroke="#c084fc" stroke-width="1.8" stroke-dasharray="3 2"/></svg></button><button class="pic" id="tgLine" aria-label="Kerzen oder Linie" title="Kerzen oder Linie"><svg viewBox="0 0 24 24" width="18" height="18" id="icLine"></svg></button><button class="pic" id="tgZov" aria-label="Score über den Kurs legen" title="Score über den Kurs legen"><svg viewBox="0 0 24 24" width="18" height="18"><polyline points="2,16 7,10 12,13 17,6 22,9" fill="none" stroke="#e2e8f0" stroke-width="1.6"/><polyline points="2,8 7,14 12,11 17,18 22,15" fill="none" stroke="#ef4444" stroke-width="1.6" stroke-dasharray="2 2"/></svg></button><button class="pic" id="tgMeas" aria-label="Messen" title="Messen"><svg viewBox="0 0 24 24" width="18" height="18"><rect x="2" y="8" width="20" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6 8v4M10 8v3M14 8v4M18 8v3" stroke="currentColor" stroke-width="1.4"/></svg></button><button class="pic" id="tgAuto" aria-label="Preisskala automatisch" title="Preisskala automatisch" style="display:none;width:auto;padding:0 6px;font-size:11px">↕ Auto</button><button class="pic" id="tgDraw" aria-label="Linien zeichnen" title="Linien zeichnen"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M4 20l4-1 11-11-3-3L5 16z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></button><button class="addb" id="addp">+ Indikator</button><button class="chip sm" id="now">Jetzt ⇥</button></span></h3>
@@ -3543,6 +3565,10 @@ html[data-theme=light] .bub{box-shadow:0 2px 8px rgba(15,23,42,.18)}
     <div id="rollbox" class="diag" style="margin-top:12px"></div>
     <div id="rankAll" style="margin-top:12px"></div>
   </details></div>
+  <div class="sec" id="reportbox"><b>📋 Bericht für Claude</b>
+    <div class="mut" style="margin:4px 0 8px;font-size:12.5px">Legt alle Einstellungen, Ergebnisse, Rangliste und Indikatoren dieses Coins als Text in die Zwischenablage – einfach im Chat einfügen. Für das Aussehen der Seite zusätzlich lange Screenshots schicken.</div>
+    <div class="chips"><button class="chip sm" data-rep="short">📋 Kurz kopieren</button><button class="chip sm" data-rep="full">📋 Vollständig kopieren</button><button class="chip sm" data-rep="file">💾 Als Datei speichern</button></div>
+    <div class="mut" id="repinfo" style="font-size:12px;margin-top:6px"></div></div>
   <div class="sec" id="patevbox"><details data-k="patev"><summary>Chartmuster-Auswertung</summary>
     <div id="patfb"></div>
     <div class="chips" id="patevSel" style="margin:6px 0"><button class="chip sm" data-pe="BTC">Bitcoin</button><button class="chip sm" data-pe="cur">geöffneter Coin</button><button class="chip sm" data-pe="all">alle Coins</button></div>
@@ -3559,7 +3585,7 @@ html[data-theme=light] .bub{box-shadow:0 2px 8px rgba(15,23,42,.18)}
     <div class="exbar" id="exbar"></div>
     <div class="tw"><table id="all"></table></div><p class="note" style="margin:6px 0 0" id="allnote"></p></details></div>
   <div class="sec exp" id="expbox"><details data-k="exp"><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-  <p class="verline" id="verline2">Krypto-Dashboard Version 36 · erstellt 01.12.2026, 22:50 Uhr · Daten: <span id="verdata"></span></p>
+  <p class="verline" id="verline2">Krypto-Dashboard Version 37 · erstellt 01.12.2026, 23:35 Uhr · Daten: <span id="verdata"></span></p>
   <p class="note" id="dnote">▲ K = Kauf, ▼ V = Verkauf (mit Nummer der Tranche) laut „Signale &amp; Tranchen“. Lila Linie im Kurs-Chart = Wert der Simulation, umgerechnet auf den Kurs am Startdatum. Grüne gestrichelte Linien = Kaufzone: geschätzter Preisbereich des Tiefs, sobald sich der Score der Kaufstufe nähert (nur aus früheren Fällen berechnet). Tippe in der Indikator-Liste auf einen Indikator oder eine Gruppe für Chart und Erklärung.
   Der Score nutzt nur Daten bis zur jeweiligen Kerze. Senkrechte gestrichelte Linien = echte Hochs (rot) und Tiefs (grün),
   die erst im Nachhinein feststehen. Datenquelle: <span id="src"></span>. Keine Anlageberatung.</p>
@@ -4803,9 +4829,9 @@ function simulate(){
     G.pc.priceScale('vs').applyOptions({scaleMargins: {top: 0.8, bottom: 0.02}, visible: false});
     G.vsS.setData(c.map((k, j) => eq[j] == null ? {time: k[0]} : {time: k[0], value: ((eq[j] / P.budget) / (k[4] / p0c) - 1) * 100}));
     if (st === 'phase' || st === 'combo') {      // Marktphasen als Hintergrund: grün = aufwärts, grau = seitwärts, rot = abwärts
-      const ph = phasesOf(c, SIM.trN), col = {u: 'rgba(34,197,94,.10)', s: 'rgba(148,163,184,.06)', d: 'rgba(239,68,68,.10)'};
+      const ph = phasesOf(c, SIM.trN), col = {u: 'rgba(34,197,94,.75)', s: 'rgba(148,163,184,.45)', d: 'rgba(239,68,68,.75)'};
       G.phS = G.pc.addHistogramSeries({priceScaleId: 'ph', priceLineVisible: false, lastValueVisible: false, base: 0});
-      G.pc.priceScale('ph').applyOptions({scaleMargins: {top: 0, bottom: 0}, visible: false});
+      G.pc.priceScale('ph').applyOptions({scaleMargins: {top: 0.965, bottom: 0}, visible: false});
       G.phS.setData(c.map((k, j) => ({time: k[0], value: 1, color: col[ph[j]]})));
     }
   } catch (e) {}
@@ -4832,7 +4858,7 @@ function simulate(){
       let since = n - 1; while (since > 0 && ph[since - 1] === phNow) since--;
       $('phasecard').style.display = ''; $('phasecard').innerHTML = `<div class="pcnow" style="--pc:${COL[phNow]}"><small>Marktphase jetzt</small><b>${NM[phNow]}</b><span>seit ${fmtDate(c[since][0])}</span><em>→ ${esc(beh[phNow])}</em></div>
         <div class="pcrules">${['u', 's', 'd'].map(k => `<div class="${k === phNow ? 'on' : ''}"><i style="background:${COL[k]}"></i><b>${NM[k]}</b><span>${esc(beh[k])}</span></div>`).join('')}</div>
-        <div class="mut" style="font-size:11.5px;margin-top:6px">Phase aus dem ${SIM.trN}er-Durchschnitt, seiner Steigung und dem Choppiness-Index. Im Chart als Hintergrundfarbe.${st === 'combo' ? ' ' + esc(comboTxt(SIM)) : ''}</div>`; } catch (e) {} }
+        <div class="mut" style="font-size:11.5px;margin-top:6px">Phase aus dem ${SIM.trN}er-Durchschnitt, seiner Steigung und dem Choppiness-Index. Im Kurs-Chart als farbiger Streifen am unteren Rand.${st === 'combo' ? ' ' + esc(comboTxt(SIM)) : ''}</div>`; } catch (e) {} }
   else $('phasecard').style.display = 'none';
   try { const b1 = after / c[n - 1][4], bh = (hold - holdTax) / c[n - 1][4];
     sumCard({st, gp, hp, btc: (b1 / bh - 1) * 100, b1, last: rows.filter(r => r[2] != null && /^(Kauf|Verk|Short|Nachkauf|Tief|Eindecken|Stop)/.test(r[1])).pop(), Z, ph: phNow}); } catch (e) {}
@@ -4985,6 +5011,78 @@ const pc1 = v => { if (v == null || !isFinite(v)) return '–'; const r = Math.r
 const ratio = r => r.dd > 0.5 ? (r.oos / r.dd).toFixed(1).replace('.', ',') : '–';
 const f1 = v => v == null || !isFinite(v) ? '–' : v.toFixed(1).replace('.', ',');
 let rankSort = store('rankSort') || 'oos';
+// Tabellen fürs Handy: jede Zelle bekommt die Spaltenüberschrift als Beschriftung, CSS macht daraus Karten
+new MutationObserver(() => document.querySelectorAll('#rank1 table.rk1:not(.cards)').forEach(cardify)).observe(document.getElementById('rank1'), {childList: true, subtree: true});
+function cardify(tb){ if (!tb) return; tb.classList.add('cards'); const hr = [...tb.querySelectorAll('tr')].find(r => r.querySelector('th')); if (!hr) return;
+  const H = [...hr.children].map(th => (th.textContent || '').replace(/[▲▼]/g, '').trim());
+  tb.querySelectorAll('tr').forEach(r => { if (r === hr) return; let k = 0; [...r.children].forEach(td => { const cs = +td.getAttribute('colspan') || 1;
+    if (cs > 1) td.classList.add('full'); else if (H[k]) td.dataset.l = H[k]; k += cs; }); }); }
+document.addEventListener('rankdrawn', () => document.querySelectorAll('table.rk1').forEach(cardify));
+// ---------------- Bericht für Claude: alles Wichtige als Text
+let PAIRS_TXT = '';
+function reportText(full){
+  const L = [], p1 = v => v == null || !isFinite(v) ? '–' : (Math.round(v * 10) / 10).toString().replace('.', ',');
+  const now = new Date();
+  L.push(`# Krypto-Dashboard Bericht (${full ? 'vollständig' : 'kurz'})`);
+  L.push(`Seite: Version 37 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
+  L.push(`Gerät: ${innerWidth}×${innerHeight} px · ${/Mobi|Android/.test(navigator.userAgent) ? 'Handy' : 'PC'} · Design ${document.documentElement.dataset.theme} · ${pro ? 'Profi' : 'Einfach'}-Modus · Reiter ${curTab}`);
+  if (!cur || !cur.data) { L.push('Kein Coin geöffnet.'); return L.join('\n'); }
+  const T = cur.data.tf[ctf], m = cur.meta;
+  L.push(`\n## Coin ${m.s} (${m.n}) · Zeitrahmen ${TFL[ctf] || ctf} · Modus ${mode === 'long' ? 'langfristig' : 'kurzfristig'} · Quelle ${ssrc} · Währung ${ccy}`);
+  L.push(`Kurs ${price(toC(m.p))} (${pct(m.ch)} / 24 h) · Score kurz ${sn(m.g)} · lang ${sn(m.gl)} (0 = starkes Kaufen, 100 = starkes Verkaufen)`);
+  L.push(`Gewichtung: ${WMODES[wmode]} · abgewählt: ${excl.size ? [...excl].join(', ') : 'keine'}`);
+  // Simulation
+  L.push(`\n## Simulation: ${STRATS[SIM.strat] || SIM.strat}${simOn ? '' : ' (ausgeschaltet)'}`);
+  const words = el => { const w = [], tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); while (tw.nextNode()) { const v = tw.currentNode.nodeValue.trim(); if (v) w.push(v); } return w.join(' '); };
+  if (simOn) { const sr = $('simres'); if (sr) [...sr.children].forEach(cd => L.push('- ' + words(cd)));
+    const pc = $('phasecard'); if (pc && pc.style.display !== 'none') L.push('Phase: ' + words(pc)); }
+  L.push('Einstellungen Simulation: ' + JSON.stringify(Object.fromEntries(Object.entries(SIM).filter(([k]) => !k.startsWith('_')))));
+  L.push('Einstellungen Signale/Tranchen: ' + JSON.stringify(TR));
+  if (full) { const tr = [...document.querySelectorAll('#trades tr')].slice(1, 26).map(r => r.innerText.replace(/\s+/g, ' ').trim()); if (tr.length) L.push('Letzte Trades:\n' + tr.join('\n')); }
+  // Rangliste
+  let o = null; try { o = JSON.parse(store(rank1Key()) || 'null'); } catch (e) {}
+  if (o && o.rows) {
+    L.push(`\n## Rangliste (Prüffenster ab ${fmtDate(o.split)}, Gewichtung ${WMODES[wmode]}${goalBTC() ? ', Ziel BTC' : ''})`);
+    L.push('Platz | Strategie | Prüfung gesamt % | Monate vorn % | Gleichm. | max. Rückgang % | Gewinn:Verlust | Treffer % | investiert % | Trades | Kosten % | schlägt Halten | Einstellungen');
+    o.rows.slice().sort((a, b) => b.oos - a.oos).forEach((r, k) => L.push([k + 1, sName(r.st), p1(r.oos), p1(r.st1), p1(r.st2), p1(-r.dd), r.pay == null ? '–' : p1(r.pay), p1(r.hit), p1(r.inv), Math.round(r.trades), p1(r.cost), `${r.win}/${r.nf}`,
+      full ? JSON.stringify(r.cfg || {}) : (sBase(r.st) === 'combo' && r.cfg ? comboTxt(Object.assign({}, SIM, r.cfg.sp || {})) : '')].join(' | ')));
+    if (o.modes) L.push('Gewichtungen (Tranchen): ' + o.modes.map(x => `${WMODES[x.m]} ${p1(x.oos)} %`).join(' · '));
+  } else L.push('\n## Rangliste: noch nicht berechnet (Reiter „Vergleich“ öffnen und warten).');
+  // Indikatoren
+  if (T && T.b) {
+    const H = hitTab() || {}, inT = new Set(T.b.map(x => x[0]));
+    L.push(`\n## Indikatoren (${T.b.length} im Zeitrahmen)`);
+    L.push(full ? 'Name | Gruppe | Score | Wert | Bedeutung | Gewicht % | Treffer Kauf % (Prüfung/alle, Anzahl) | Treffer Verkauf % | Quelle' : 'Name | Score | Wert | Treffer Kauf % | Treffer Verkauf %');
+    const ws = weightShares(T.b), hq = (n, sd) => { const h = H[n] && H[n][sd]; if (!h || !h.all) return '–'; return `${h.test ? h.test[0] : '–'}/${h.all[0]} (${h.all[1]}×)`; };
+    T.b.forEach(x => L.push(full ? [x[0], x[1], sn(x[2]), x[3], x[4], p1(ws[x[0]]), hq(x[0], 'b'), hq(x[0], 's'), srcOf(x[0])].join(' | ') : [x[0], sn(x[2]), x[3], hq(x[0], 'b'), hq(x[0], 's')].join(' | ')));
+    const miss = Object.keys(D.go || {}).filter(k => !inT.has(k));
+    L.push('Fehlen in diesem Zeitrahmen (Quelle ausgefallen oder zu wenig Daten): ' + (miss.length ? miss.join(', ') : 'keine'));
+  }
+  if (full) {
+    // Chart-Daten in Zahlen
+    try { const c = G.T.c, n = c.length, Z = zArr(G.T);
+      L.push('\n## Letzte 40 Kerzen (Datum | Schluss | Score)'); for (let i = Math.max(0, n - 40); i < n; i++) L.push(`${fmtDate(c[i][0])} | ${price(c[i][4])} | ${Z && Z[i] != null ? Math.round(100 - Z[i]) : '–'}`);
+      const sg = sigTrail(signalsJS(Z, Math.max(0, n - 1500)), c).slice(-20); L.push('Letzte Signale: ' + sg.map(x => `${fmtDate(c[x[0]][0])} ${x[1]} @ ${price(c[x[0]][4])}`).join(' · '));
+    } catch (e) {}
+    let rr = null; try { rr = JSON.parse(store(rollKey()) || 'null'); } catch (e) {}
+    if (rr && rr.rows) { L.push('\n## Rollierende Analyse (Ø Ergebnis je Laufzeit, %)'); L.push('Strategie | ' + rr.wins.join(' | '));
+      rr.rows.forEach(r => L.push(r.nm + ' | ' + r.w.map(w => w ? p1(w.mean) : '–').join(' | '))); }
+    if (PAIRS_TXT) L.push('\n## Indikator-Kombinationen\n' + PAIRS_TXT);
+    const tp = $('tpa'); if (tp && /Große/.test(tp.innerText)) L.push('\n## Wendepunkt-Analyse\n' + tp.innerText.replace(/\n{2,}/g, '\n').trim().slice(0, 4000));
+  }
+  return L.join('\n');
+}
+async function copyText(t){ try { await navigator.clipboard.writeText(t); return true; } catch (e) {}
+  try { const ta = document.createElement('textarea'); ta.value = t; ta.style.cssText = 'position:fixed;top:0;opacity:0'; document.body.appendChild(ta); ta.focus(); ta.select(); const ok = document.execCommand('copy'); ta.remove(); if (ok) return true; } catch (e) {}
+  return false; }
+function saveText(t){ const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t], {type: 'text/plain;charset=utf-8'}));
+  a.download = `krypto-bericht-${cur ? cur.meta.s : 'liste'}-${ctf}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.txt`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); }
+document.addEventListener('click', async e => { const b = e.target.closest('[data-rep]'); if (!b) return;
+  const full = b.dataset.rep !== 'short', t = reportText(full), info = $('repinfo');
+  if (b.dataset.rep === 'file') { saveText(t); hint('Bericht als Datei gespeichert', 2000); if (info) info.textContent = `Gespeichert: ${t.length.toLocaleString('de-DE')} Zeichen.`; return; }
+  const ok = await copyText(t);
+  if (ok) { hint(`✓ Bericht kopiert (${t.length.toLocaleString('de-DE')} Zeichen) – im Chat einfügen`, 3000); if (info) info.textContent = `Kopiert: ${t.length.toLocaleString('de-DE')} Zeichen${t.length > 40000 ? ' – sehr lang, eventuell lieber „Kurz“ oder als Datei' : ''}.`; }
+  else { saveText(t); hint('Kopieren nicht erlaubt – Bericht stattdessen als Datei gespeichert', 3500); } });
 // Kombi in Worten: Verhalten je Phase und eingeschaltete Bausteine
 const comboTxt = p => `aufwärts ${p.kU === 'pyr' ? 'halten + Nachkauf' : 'halten'} · seitwärts Score-Signale · abwärts ${{hedge: 'absichern', cash: 'Bargeld', short: 'Short'}[p.kD] || p.kD} · Score ${+p.kTop !== 0 ? 'Top-Ind.' : 'normal'} · Schwellen ${+p.kTp ? 'Wendepunkte' : 'Tranchen'} · Crash-Netz ${+p.kCn !== 0 ? 'an' : 'aus'}`;
 // kurze Zahlen für Achsen: 1.200 → 1,2 Tsd., 3.400.000 → 3,4 Mio.
@@ -5349,7 +5447,7 @@ document.querySelectorAll('[data-theme-tg]').forEach(b => b.textContent = docume
 { const m = document.getElementById('mtheme'); if (m) m.content = document.documentElement.dataset.theme === 'light' ? '#f3f5fb' : '#07080d'; }
 setTimeout(() => { const sp = $('splash'); if (sp) { sp.classList.add('gone'); setTimeout(() => sp.remove(), 600); } }, 650);
 // ---------------- Aufbau: Reiter unten, Einfach-/Profi-Modus, Übersichtskarte
-const TABS = {chart: ['sumcard', 'tfsbox', 'ibox'], strat: ['trbox', 'simbox'], cmp: ['rankbox'], ind: ['allbox', 'pairbox', 'tpbox', 'statbox', 'fbox'], more: ['patevbox', 'expbox', 'dnote', 'verline2']};
+const TABS = {chart: ['sumcard', 'tfsbox', 'ibox'], strat: ['trbox', 'simbox'], cmp: ['rankbox'], ind: ['allbox', 'pairbox', 'tpbox', 'statbox', 'fbox'], more: ['reportbox', 'patevbox', 'expbox', 'dnote', 'verline2']};
 const TABNM = {chart: 'Übersicht', strat: 'Strategie', cmp: 'Vergleich', ind: 'Indikatoren', more: 'Mehr'};
 var curTab = 'chart', chartStale = false;
 function goTab(t){
@@ -5432,7 +5530,8 @@ async function pairCalc(){
         <span class="lbl" style="margin-left:6px">Zone ab</span>${[60, 65, 70].map(t => `<button class="chip sm${t === th ? ' on' : ''}" data-pt="${t}">${100 - t}/${t}</button>`).join('')}</div>
       <div class="diag">Geprüft: ${names.length} Indikatoren, ${cnt} Paare je Seite (${res.length} Paar-Seiten mit mind. 10 Fällen im Lernzeitraum). Zum Vergleich: Der Kurs stieg in ${H} Kerzen bei ${Math.round(baseUp * 100)} % aller Kerzen.
         <b>${nb}</b> Paare trafen im Lernzeitraum mindestens 3 Punkte besser als ihr bester Einzel-Indikator; davon hielten <b>${held} von ${tested.length}</b> das auch im Prüfzeitraum.</div>
-      <b style="display:block;margin-top:10px">▲ Kauf: beide in der Kaufzone</b>${show('b')}
+      <b style="display:block;margin-top:10px">▲ Kauf: beide in der Kaufzone</b>${show('b')}${(() => { PAIRS_TXT = ['b', 's'].map(sd => (sd === 'b' ? 'Kauf: ' : 'Verkauf: ') + res.filter(q => q.sd === sd && q.gain > 0.03).sort((a, b) => (b.r.lr - 0.5) * Math.sqrt(b.r.lm) - (a.r.lr - 0.5) * Math.sqrt(a.r.lm)).slice(0, 12)
+          .map(q => `${q.A} + ${q.B}: Lernen ${Math.round(q.r.lr * 100)} % (${q.r.lm}×), Prüfung ${q.r.tr == null ? '–' : Math.round(q.r.tr * 100) + ' %'} (${q.r.tm}×), einzeln ${Math.round((q.sa.lr || 0) * 100)}/${Math.round((q.sb.lr || 0) * 100)} %`).join('; ')).join('\n') + `\n(Prüfabstand ${H} Kerzen, Zone ${100 - th}/${th}; ${held} von ${tested.length} hielten in der Prüfung)`; return ''; })()}
       <b style="display:block;margin-top:10px">▼ Verkauf: beide in der Verkaufszone</b>${show('s')}
       <div class="mut" style="margin-top:6px">Grün in „Prüfung“ = die Kombination trifft auch auf neuen Daten mindestens so gut wie beide Einzel-Indikatoren. Ehrlich gesagt: Bei über tausend getesteten Paaren sehen einige allein durch Zufall gut aus – zählen sollten nur die, die in der Prüfung grün bleiben und viele Fälle haben.</div>`;
   } catch (e) { box.innerHTML = '<span class="mut">Berechnung fehlgeschlagen.</span>'; console.log(e); } finally { pairBusy = false; }
@@ -6547,7 +6646,7 @@ function indTable(T){
       : isort === 'hb' ? hitVal(x, 'b') : isort === 'hs' ? hitVal(x, 's') : isort === 'nb' ? hitN(x, 'b') : isort === 'ns' ? hitN(x, 's') : isort === 'name' ? x[0].toLowerCase() : 100 - x[2];
     const sg = idir === 'asc' ? 1 : -1;
     html += [...T.b].sort((a, b) => { const p = key(a), q = key(b); return (p < q ? -1 : p > q ? 1 : 0) * sg; }).map(row).join(''); }
-  $('all').innerHTML = html;
+  $('all').innerHTML = html; cardify($('all'));
   const anyVis = panes.length > 0 || [...ovs].length > 0;
   $('exbar').innerHTML = LEG + `<label class="chk bigsw"><span class="sw big"><input type="checkbox" id="visAll" ${anyVis ? 'checked' : ''}><span></span></span> Indikatoren im Chart ${anyVis ? '(alle ausblenden)' : store('visSaved') ? '(letzte Auswahl zurückholen)' : ''}</label>`
     + `<span class="mut" style="flex-basis:100%">Häkchen „Aktiv“ = zählt im Score · Schalter „Chart“ = im Chart zeigen (mit „Kurs“ markierte direkt im Kurs-Chart, alle anderen als Fenster darunter)</span><label class="chk"><input type="checkbox" id="exAll" ${excl.size ? '' : 'checked'}> Alle Indikatoren einschalten</label>
