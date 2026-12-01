@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Krypto-Dashboard – Version 37 – 01.12.2026, 23:35 Uhr
-APP_VERSION = "37 (01.12.2026, 23:35 Uhr)"
+# Krypto-Dashboard – Version 38 – 02.12.2026, 00:13 Uhr
+APP_VERSION = "38 (02.12.2026, 00:13 Uhr)"
 """
 Krypto-Dashboard v4 – läuft automatisch über GitHub Actions (stündlich).
 
@@ -759,6 +759,34 @@ def bgeo_daily(endpoint):
     return pd.Series(rows, dtype=float).sort_index()
 
 
+SRC_STATUS = {}      # Abruf-Ergebnis je Datenquelle (für den Bericht auf der Seite)
+
+
+def funding_hl_daily():
+    """Ersatz: Funding-Rate von Hyperliquid (stündlich, seit 2023), auf 8 Stunden hochgerechnet, als Tagesmittel."""
+    rows, start = [], 1672531200000
+    for _ in range(80):
+        r = SESSION.post("https://api.hyperliquid.xyz/info", json={"type": "fundingHistory", "coin": "BTC", "startTime": start}, timeout=30)
+        r.raise_for_status()
+        d = r.json()
+        if not d:
+            break
+        rows += [(int(x["time"]) // 1000, float(x["fundingRate"]) * 8) for x in d]
+        if len(d) < 400:
+            break
+        start = int(d[-1]["time"]) + 1
+        time.sleep(0.25)
+    s = pd.Series([r[1] for r in rows], index=np.array([r[0] for r in rows], dtype="int64"))
+    return s.groupby((s.index // 86400) * 86400).mean()
+
+
+def hy_proxy_daily():
+    """Ersatz für Hochzins-Spreads: Hochzins-Anleihen (HYG) gegen Staatsanleihen (IEF), auf Prozentpunkte umgerechnet."""
+    hyg, ief = yahoo_daily("HYG"), yahoo_daily("IEF")
+    r = (hyg / ief.reindex(hyg.index).ffill()).dropna()
+    return -100 * np.log(r) / 4
+
+
 def load_macro():
     m = {}
     try:
@@ -767,8 +795,10 @@ def load_macro():
         m["fng"] = (s, 3600)  # Wert gilt ab ~1 Std nach Tagesbeginn
         m["fng_label"] = d[0].get("value_classification", "")
         log(f"Fear & Greed: {len(s)} Tage")
+        SRC_STATUS["fng"] = f"ok ({len(s)})"
     except Exception as e:
         log("Fear & Greed nicht abrufbar:", e)
+        SRC_STATUS["fng"] = f"Fehler: {str(e)[:120]}"
     for key, sources in (("eurusd", [lambda: fred_daily("DEXUSEU"), lambda: yahoo_daily("EURUSD=X")]),
                          ("dxy", [lambda: yahoo_daily("DX-Y.NYB"), lambda: fred_daily("DTWEXBGS")]),
                          ("gold", [lambda: yahoo_daily("GC=F"),
@@ -779,9 +809,12 @@ def load_macro():
                 if len(s) > 100:
                     m[key] = (s, 22 * 3600)  # Tagesschluss USA
                     log(f"{key}: {len(s)} Tage")
+                    SRC_STATUS[key] = f"ok ({len(s)})"
                     break
             except Exception as e:
                 log(f"{key}-Quelle fehlgeschlagen: {e}")
+                SRC_STATUS[key] = f"Fehler: {str(e)[:120]}"
+    ALT = {"dgs10": lambda: yahoo_daily("^TNX"), "hy": hy_proxy_daily, "funding": funding_hl_daily}
     for key, fn, lag in (
             ("m2", lambda: fred_daily("M2SL"), 55 * 86400),        # Monatswert, erscheint ca. 4 Wochen nach Monatsende
             ("stable", stable_daily, 86400),
@@ -803,14 +836,26 @@ def load_macro():
             ("eth", lambda: binance("https://data-api.binance.vision")("ETH", "1d").set_index("t")["c"], 86400),
             ("sthmvrv", lambda: bgeo_daily("sth-mvrv"), 86400),
             ("lthmvrv", lambda: bgeo_daily("lth-mvrv"), 86400)):
-        try:
-            s = fn().sort_index()
-            s = s[~s.index.duplicated(keep="last")].dropna()
-            if len(s) > 30:
-                m[key] = (s, lag)
-                log(f"{key}: {len(s)} Werte")
-        except Exception as e:
-            log(f"{key} nicht abrufbar: {e}")
+        err = None
+        for k_, f_ in ((0, fn), (1, ALT.get(key))):
+            if f_ is None:
+                continue
+            try:
+                s = f_().sort_index()
+                s = s[~s.index.duplicated(keep="last")].dropna()
+                if len(s) > 30:
+                    m[key] = (s, lag)
+                    log(f"{key}: {len(s)} Werte" + (" (Ersatzquelle)" if k_ else ""))
+                    SRC_STATUS[key] = f"ok ({len(s)})" + (" – Ersatzquelle" if k_ else "") + (f" · Hauptquelle: {err}" if err else "")
+                    if k_ and key == "hy":
+                        m["hy_proxy"] = True
+                    break
+                err = f"nur {len(s)} Werte"
+            except Exception as e:
+                err = str(e)[:120]
+                log(f"{key} nicht abrufbar{' (Ersatz)' if k_ else ''}: {e}")
+        if key not in m:
+            SRC_STATUS[key] = f"Fehler: {err}"
     try:
         g = http_get("https://api.coingecko.com/api/v3/global")["data"]
         m["global"] = {"mcap": g["total_market_cap"].get("usd"),
@@ -2882,7 +2927,8 @@ def run(coins_loader=load_coins, macro_loader=load_macro, html=None):
                                                     for tf, v in d.items() if v[0]} for k, d in PAT_STATS.items()},
                "basew": {m: M["weights"] for m, M in MODES.items()},
                "cal": calib, "mkt": mk, "overall": OVERALL, "overall_k": OVERALL_K,
-               "btcc": btc_cycle_points(btc.get("1d") if btc else None), "fx": fx, "coins": listing}
+               "btcc": btc_cycle_points(btc.get("1d") if btc else None), "fx": fx, "coins": listing,
+               "srcstat": SRC_STATUS, "appver": APP_VERSION}
     data = json.dumps(payload, ensure_ascii=False, separators=(",", ":"), default=float).replace("</", "<\\/")
     with open(os.path.join(OUT_DIR, "index.html"), "w", encoding="utf-8") as f:
         f.write(html.replace("__DATA__", data))
@@ -3420,7 +3466,7 @@ html[data-theme=light] .bub{box-shadow:0 2px 8px rgba(15,23,42,.18)}
 <div class="stats" id="stats"></div>
 <ul id="list"></ul>
 <div class="sec exp" style="margin:0 10px 14px"><details><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-<footer>Keine Anlageberatung.<div class="verline">Version 37 · 01.12.2026, 23:35 Uhr</div></footer>
+<footer>Keine Anlageberatung.<div class="verline">Version 38 · 02.12.2026, 00:13 Uhr</div></footer>
 
 <div id="detail">
   <div class="dh">
@@ -3568,6 +3614,8 @@ html[data-theme=light] .bub{box-shadow:0 2px 8px rgba(15,23,42,.18)}
   <div class="sec" id="reportbox"><b>📋 Bericht für Claude</b>
     <div class="mut" style="margin:4px 0 8px;font-size:12.5px">Legt alle Einstellungen, Ergebnisse, Rangliste und Indikatoren dieses Coins als Text in die Zwischenablage – einfach im Chat einfügen. Für das Aussehen der Seite zusätzlich lange Screenshots schicken.</div>
     <div class="chips"><button class="chip sm" data-rep="short">📋 Kurz kopieren</button><button class="chip sm" data-rep="full">📋 Vollständig kopieren</button><button class="chip sm" data-rep="file">💾 Als Datei speichern</button></div>
+    <button class="bestall" data-rep="all" style="margin-top:10px">⬇ Alle Daten abrufen (alle Zeitrahmen, als Datei)</button>
+    <div class="mut" style="font-size:12px">Liest jeden Zeitrahmen dieses Coins komplett aus – Indikatoren mit Trefferquoten, Simulation, Rangliste (fehlende werden gerechnet, das kann einige Minuten dauern), dazu alle Coins und den Status der Datenquellen. Die Datei dann hier im Chat anhängen.</div>
     <div class="mut" id="repinfo" style="font-size:12px;margin-top:6px"></div></div>
   <div class="sec" id="patevbox"><details data-k="patev"><summary>Chartmuster-Auswertung</summary>
     <div id="patfb"></div>
@@ -3585,7 +3633,7 @@ html[data-theme=light] .bub{box-shadow:0 2px 8px rgba(15,23,42,.18)}
     <div class="exbar" id="exbar"></div>
     <div class="tw"><table id="all"></table></div><p class="note" style="margin:6px 0 0" id="allnote"></p></details></div>
   <div class="sec exp" id="expbox"><details data-k="exp"><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-  <p class="verline" id="verline2">Krypto-Dashboard Version 37 · erstellt 01.12.2026, 23:35 Uhr · Daten: <span id="verdata"></span></p>
+  <p class="verline" id="verline2">Krypto-Dashboard Version 38 · erstellt 02.12.2026, 00:13 Uhr · Daten: <span id="verdata"></span></p>
   <p class="note" id="dnote">▲ K = Kauf, ▼ V = Verkauf (mit Nummer der Tranche) laut „Signale &amp; Tranchen“. Lila Linie im Kurs-Chart = Wert der Simulation, umgerechnet auf den Kurs am Startdatum. Grüne gestrichelte Linien = Kaufzone: geschätzter Preisbereich des Tiefs, sobald sich der Score der Kaufstufe nähert (nur aus früheren Fällen berechnet). Tippe in der Indikator-Liste auf einen Indikator oder eine Gruppe für Chart und Erklärung.
   Der Score nutzt nur Daten bis zur jeweiligen Kerze. Senkrechte gestrichelte Linien = echte Hochs (rot) und Tiefs (grün),
   die erst im Nachhinein feststehen. Datenquelle: <span id="src"></span>. Keine Anlageberatung.</p>
@@ -5020,12 +5068,17 @@ function cardify(tb){ if (!tb) return; tb.classList.add('cards'); const hr = [..
 document.addEventListener('rankdrawn', () => document.querySelectorAll('table.rk1').forEach(cardify));
 // ---------------- Bericht für Claude: alles Wichtige als Text
 let PAIRS_TXT = '';
-function reportText(full){
+function srcStatusTxt(){ const st = D.srcstat || {}; const k = Object.keys(st); if (!k.length) return 'Quellen-Status: (erst ab Version 38 nach dem nächsten GitHub-Lauf)';
+  return 'Datenquellen beim letzten GitHub-Lauf:\n' + k.map(x => `- ${x}: ${st[x]}`).join('\n'); }
+function reportText(full, part){
   const L = [], p1 = v => v == null || !isFinite(v) ? '–' : (Math.round(v * 10) / 10).toString().replace('.', ',');
   const now = new Date();
+  if (!part) {
   L.push(`# Krypto-Dashboard Bericht (${full ? 'vollständig' : 'kurz'})`);
-  L.push(`Seite: Version 37 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
+  L.push(`Seite: Version 38 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
   L.push(`Gerät: ${innerWidth}×${innerHeight} px · ${/Mobi|Android/.test(navigator.userAgent) ? 'Handy' : 'PC'} · Design ${document.documentElement.dataset.theme} · ${pro ? 'Profi' : 'Einfach'}-Modus · Reiter ${curTab}`);
+  if (full) L.push(srcStatusTxt());
+  }
   if (!cur || !cur.data) { L.push('Kein Coin geöffnet.'); return L.join('\n'); }
   const T = cur.data.tf[ctf], m = cur.meta;
   L.push(`\n## Coin ${m.s} (${m.n}) · Zeitrahmen ${TFL[ctf] || ctf} · Modus ${mode === 'long' ? 'langfristig' : 'kurzfristig'} · Quelle ${ssrc} · Währung ${ccy}`);
@@ -5042,6 +5095,7 @@ function reportText(full){
   // Rangliste
   let o = null; try { o = JSON.parse(store(rank1Key()) || 'null'); } catch (e) {}
   if (o && o.rows) {
+    if (o.px) o.rows.forEach(r => { try { const S = steadiness(o.ts, r.curve, o.px, o.split); r.st1 = S ? S.share : null; r.st2 = S ? S.ir : null; } catch (e) {} });
     L.push(`\n## Rangliste (Prüffenster ab ${fmtDate(o.split)}, Gewichtung ${WMODES[wmode]}${goalBTC() ? ', Ziel BTC' : ''})`);
     L.push('Platz | Strategie | Prüfung gesamt % | Monate vorn % | Gleichm. | max. Rückgang % | Gewinn:Verlust | Treffer % | investiert % | Trades | Kosten % | schlägt Halten | Einstellungen');
     o.rows.slice().sort((a, b) => b.oos - a.oos).forEach((r, k) => L.push([k + 1, sName(r.st), p1(r.oos), p1(r.st1), p1(r.st2), p1(-r.dd), r.pay == null ? '–' : p1(r.pay), p1(r.hit), p1(r.inv), Math.round(r.trades), p1(r.cost), `${r.win}/${r.nf}`,
@@ -5072,12 +5126,41 @@ function reportText(full){
   }
   return L.join('\n');
 }
+let allBusy = false;
+async function reportAll(){
+  if (allBusy || !cur || !cur.data) { if (!cur) hint('Erst einen Coin öffnen.'); return null; }
+  allBusy = true; const info = $('repinfo'), keepTf = ctf, keepTab = curTab, out = [];
+  const say = t => { if (info) info.textContent = t; };
+  try {
+    out.push(reportText(true).split('\n## Coin')[0]);
+    out.push('\n## Alle Coins (Kurs, 24 h, Score kurz/lang)');
+    D.coins.slice().sort((a, b) => (a.r || 999) - (b.r || 999)).forEach(m => out.push(`${m.r || '–'} | ${m.s} | ${price(toC(m.p))} | ${pct(m.ch)} | ${sn(m.g)} | ${sn(m.gl)}${m.idx ? ' | Index' : ''}`));
+    const tfs = (D.tfs || []).map(x => x[0]).filter(t => cur.data.tf[t]);
+    for (let q = 0; q < tfs.length; q++) {
+      const tf = tfs[q]; say(`Zeitrahmen ${TFL[tf] || tf} (${q + 1}/${tfs.length}) wird ausgelesen …`);
+      ctf = tf; chartStale = true; await show(true); await new Promise(r => setTimeout(r, 50));
+      if (G && G.T) { const ind = await ensureInd(G.T); if (ind) { try { hitStats(G.T, ind); } catch (e) {} if (G) G.ind = ind; } }
+      const key = rank1Key(); let o = null; try { o = JSON.parse(store(key) || 'null'); } catch (e) {}
+      if (!o || Date.now() - o.at > RANK_DAYS * 864e5) { try { await rankCompute(key, t => say(`Zeitrahmen ${TFL[tf] || tf} (${q + 1}/${tfs.length}): ${t}`)); } catch (e) {} }
+      try { simulate(); } catch (e) {}
+      out.push(`\n\n==================== Zeitrahmen ${TFL[tf] || tf} ====================`);
+      out.push(reportText(true, true));
+      // Speicher schonen: Teil-Scores dieses Zeitrahmens wieder freigeben (außer dem ursprünglichen)
+      if (tf !== keepTf) { const ik = cur.meta.f + '_' + tf; if (G && G.ind === indCache[ik]) G.ind = null; delete indCache[ik]; }
+      await new Promise(r => setTimeout(r, 30));
+    }
+  } finally { ctf = keepTf; chartStale = true; allBusy = false; try { await show(true); goTab(keepTab); } catch (e) {} }
+  return out.join('\n');
+}
 async function copyText(t){ try { await navigator.clipboard.writeText(t); return true; } catch (e) {}
   try { const ta = document.createElement('textarea'); ta.value = t; ta.style.cssText = 'position:fixed;top:0;opacity:0'; document.body.appendChild(ta); ta.focus(); ta.select(); const ok = document.execCommand('copy'); ta.remove(); if (ok) return true; } catch (e) {}
   return false; }
 function saveText(t){ const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t], {type: 'text/plain;charset=utf-8'}));
   a.download = `krypto-bericht-${cur ? cur.meta.s : 'liste'}-${ctf}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.txt`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); }
 document.addEventListener('click', async e => { const b = e.target.closest('[data-rep]'); if (!b) return;
+  if (b.dataset.rep === 'all') { const t = await reportAll(); if (!t) return; saveText(t); const ok = await copyText(t);
+    hint(`✓ Alle Daten gesammelt (${t.length.toLocaleString('de-DE')} Zeichen) – als Datei gespeichert${ok ? ' und kopiert' : ''}`, 4000);
+    const info = $('repinfo'); if (info) info.textContent = `Fertig: ${t.length.toLocaleString('de-DE')} Zeichen, als Datei gespeichert${ok ? ' und in der Zwischenablage' : ''}. Die Datei im Chat anhängen.`; return; }
   const full = b.dataset.rep !== 'short', t = reportText(full), info = $('repinfo');
   if (b.dataset.rep === 'file') { saveText(t); hint('Bericht als Datei gespeichert', 2000); if (info) info.textContent = `Gespeichert: ${t.length.toLocaleString('de-DE')} Zeichen.`; return; }
   const ok = await copyText(t);
@@ -5094,7 +5177,7 @@ function rankTable(rows, many){
   return `<div class="tradew"><table class="rank rk1"><tr><th>Strategie</th><th>${goalBTC() ? 'mehr BTC als Halten (Prüfung)' : 'Prüfung gesamt'}</th><th title="Monate vor dem Kurs im Prüfzeitraum · Gleichmäßigkeit = mittlerer Vorsprung / Schwankung des Vorsprungs">Monate vorn</th><th>max. Rückgang</th><th>Ertrag je Risiko</th><th>Gewinn : Verlust</th><th>Treffer</th><th>investiert</th><th>Trades</th><th>Kosten</th><th>schlägt Halten</th></tr>` +
     rows.map((r, k) => `<tr class="${BASES.has(sBase(r.st)) ? 'base' : ''}${r === best ? ' best' : ''}">
       <td class="rnm"><i class="rdot" style="background:${sCol(r.st)}${sFlt(r.st) ? ';outline:2px dotted ' + sCol(r.st) + ';outline-offset:1px' : ''}"></i>${k + 1}. ${esc(sName(r.st))}${sBase(r.st) === 'combo' && r.cfg ? `<br><small class="mut">${esc(comboTxt(Object.assign({}, SIM, r.cfg.sp || {})))}</small>` : ''}${many ? '' : (r.cfg || /^(hold|dca|rand)$/.test(sBase(r.st)) ? `<br><button class="chip sm rapply" data-st="${r.st}">Anwenden</button>` : '')}${r.cfg && r.cfg.sp && r.cfg.sp.re > 0 ? `<br><small class="mut">mit Wiedereinstieg ab +${r.cfg.sp.re} %</small>` : ''}${r.cfg && r.cfg.sp && (r.cfg.sp.bBase && r.cfg.sp.bBase !== 'start' || r.cfg.sp.bGrow > 1) ? `<br><small class="mut">Tranchen ${{equity: 'vom Vermögen', cash: 'vom Bargeld', start: 'vom Start'}[r.cfg.sp.bBase || 'start']}${r.cfg.sp.bGrow > 1 ? ', ×' + String(r.cfg.sp.bGrow).replace('.', ',') + ' tiefer' : ''}</small>` : ''}${r.cfg && r.cfg.sp && r.cfg.sp.cn ? `<br><small class="mut">mit Crash-Netz (${r.cfg.sp.cnX === 'h' ? 'Halten' : 'Rückprall'}${r.cn != null ? ', griff ' + Math.round(r.cn) + '×' : ''})</small>` : ''}</td>
-      <td>${pc1(r.oos)}</td><td>${r.st1 == null ? '–' : `<b class="${r.st1 >= 50 ? 'up' : 'dn'}">${Math.round(r.st1)} %</b><br><small class="mut">${f1(r.st2)}</small>`}</td><td>−${Math.round(r.dd)} %</td><td>${ratio(r)}</td><td>${r.pay == null ? '–' : f1(r.pay) + ' : 1'}</td><td>${r.hit == null ? '–' : Math.round(r.hit) + ' %'}</td>
+      <td>${r.trades === 0 && !BASES.has(sBase(r.st)) ? '<span class="mut">keine Signale</span>' : pc1(r.oos)}</td><td>${r.st1 == null ? '–' : `<b class="${r.st1 >= 50 ? 'up' : 'dn'}">${Math.round(r.st1)} %</b><br><small class="mut">${f1(r.st2)}</small>`}</td><td>−${Math.round(r.dd)} %</td><td>${ratio(r)}</td><td>${r.pay == null ? '–' : f1(r.pay) + ' : 1'}</td><td>${r.hit == null ? '–' : Math.round(r.hit) + ' %'}</td>
       <td>${r.inv == null ? '–' : Math.round(r.inv) + ' %'}</td><td>${Math.round(r.trades)}</td><td>${f1(r.cost)} %</td>
       <td>${r.win}/${r.nf}${many ? '' : ' Fenster'}</td></tr>`).join('') + '</table></div>';
 }
@@ -5561,17 +5644,25 @@ function renderRank(){
   rankPending = false;
   clearTimeout(renderRank.t); renderRank.t = setTimeout(async () => {
     if (!G || !cur || rank1Key() !== key) return;
-    const T = G.T, Z = zArr(T); if (!Z) { $('rank1').innerHTML = '<span class="mut">Kein Score für diesen Zeitrahmen.</span>'; return; }
+    const o2 = await rankCompute(key, t => { if (rank1Key() === key) $('rank1').innerHTML = `<span class="mut">${esc(t)}</span>`; });
+    if (!o2 || rank1Key() !== key) return;
+    rankShow1(o2); rankAllShow();
+  }, 400);
+}
+// Rangliste für den aktuellen Coin und Zeitrahmen rechnen und speichern (liefert das Ergebnis)
+async function rankCompute(key, msg){
+  msg = msg || (() => {});
+    const T = G.T, Z = zArr(T); if (!Z) { msg('Kein Score für diesen Zeitrahmen.'); return null; }
     rankBusy = key; await ensureInd(T);
-    const res = await rankCoin(T.c, Z, st => { if (rank1Key() === key) $('rank1').innerHTML = `<span class="mut">Vergleiche Strategien … ${esc(sName(st))}</span>`; });
-    rankBusy = null; if (rank1Key() !== key) return;
-    if (!res) { $('rank1').innerHTML = '<span class="mut">Zu wenig Daten für einen fairen Vergleich (mindestens 300 Kerzen mit Score).</span>'; return; }
+    const res = await rankCoin(T.c, Z, st => msg(`Vergleiche Strategien … ${sName(st)}`));
+    rankBusy = null;
+    if (!res) { msg('Zu wenig Daten für einen fairen Vergleich (mindestens 300 Kerzen mit Score).'); return null; }
     // Gewichtungs-Modi im Vergleich (Tranchen, Zeitrahmen-Score, gleiche faire Rechnung)
     let modes = null;
     try { const raw = cur.data.tf[ctf], ind = indCache[cur.meta.f + '_' + ctf], keepW = wmode;
       if (raw && ind && ind.s && ind.x && raw['z' + sfx()]) { modes = [];
         for (const m of Object.keys(WMODES)) {
-          $('rank1').innerHTML = `<span class="mut">Vergleiche Gewichtungen … ${WMODES[m]}</span>`; await new Promise(r => setTimeout(r, 0));
+          msg(`Vergleiche Gewichtungen … ${WMODES[m]}`); await new Promise(r => setTimeout(r, 0));
           wmode = m; if (m === 'hit') hitStats(raw, ind); recompute(raw, ind);
           const Zm = raw['z' + sfx()].slice(), i0 = Zm.findIndex(v => v != null);
           const R = i0 >= 0 ? await rankStrat(T.c, Zm, 'tranche', i0, null) : null;
@@ -5586,8 +5677,7 @@ function renderRank(){
       rows: res.map(r => ({st: r.st, oos: r.oos, avg: r.avg, dd: r.dd, trades: r.trades, cost: r.cost, win: r.win, nf: r.nf, pay: r.pay, hit: r.hit, inv: r.inv, cfg: r.cfg, cn: r.cn, curve: pick(r.curve)})),
       diag: diagnose(T.c, Z), modes, px: pick(T.c.map(k => k[4]))};
     try { store(key, JSON.stringify(o2)); } catch (e) {}
-    rankShow1(o2); rankAllShow();
-  }, 400);
+    return o2;
 }
 function rankShow1(o){
   setTimeout(() => { let r = null; try { r = JSON.parse(store(rollKey()) || 'null'); } catch (e) {} if (!rollBusy) rollShow(r); }, 0);
