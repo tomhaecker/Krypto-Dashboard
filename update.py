@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Krypto-Dashboard – Version 45 – 02.12.2026, 15:04 Uhr
-APP_VERSION = "45 (02.12.2026, 15:04 Uhr)"
+# Krypto-Dashboard – Version 46 – 02.12.2026, 15:50 Uhr
+APP_VERSION = "46 (02.12.2026, 15:50 Uhr)"
 """
 Krypto-Dashboard v4 – läuft automatisch über GitHub Actions (stündlich).
 
@@ -3722,6 +3722,9 @@ html,body{overflow-x:hidden;max-width:100%}
 </head>
 <body>
 
+
+.rprog{height:8px;border-radius:6px;background:var(--line,rgba(127,127,127,.25));overflow:hidden;margin:6px 0 4px}.rprog i{display:block;height:100%;background:linear-gradient(90deg,#22c55e,#38bdf8);transition:width .4s}
+#repopt .chk{font-size:13px}
 <div id="splash"><div class="lg"><svg viewBox="0 0 100 100" width="46" height="46"><path d="M14 72 L38 46 L54 60 L86 26" stroke="#fff" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div><b>Krypto Score</b><small>Daten werden geladen …</small><div class="ld"></div></div>
 <header>
   <div class="hrow"><h1><span class="brand">Krypto Score</span><span class="pro-badge">PRO</span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
@@ -3747,7 +3750,7 @@ html,body{overflow-x:hidden;max-width:100%}
 <div class="stats" id="stats"></div>
 <ul id="list"></ul>
 <div class="sec exp" style="margin:0 10px 14px"><details><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-<footer>Keine Anlageberatung.<div class="verline">Version 45 · 02.12.2026, 15:04 Uhr</div></footer>
+<footer>Keine Anlageberatung.<div class="verline">Version 46 · 02.12.2026, 15:50 Uhr</div></footer>
 
 <div id="detail">
   <div class="dh">
@@ -3913,8 +3916,9 @@ html,body{overflow-x:hidden;max-width:100%}
   <div class="sec" id="reportbox"><b>📋 Bericht für Claude</b>
     <div class="mut" style="margin:4px 0 8px;font-size:12.5px">Legt alle Einstellungen, Ergebnisse, Rangliste und Indikatoren dieses Coins als Text in die Zwischenablage – einfach im Chat einfügen. Für das Aussehen der Seite zusätzlich lange Screenshots schicken.</div>
     <div class="chips"><button class="chip sm" data-rep="short">📋 Kurz kopieren</button><button class="chip sm" data-rep="full">📋 Vollständig kopieren</button><button class="chip sm" data-rep="file">💾 Als Datei speichern</button></div>
-    <button class="bestall" data-rep="all" style="margin-top:10px">⬇ Alle Daten abrufen (alle Zeitrahmen, als Datei)</button>
-    <div class="mut" style="font-size:12px">Liest jeden Zeitrahmen dieses Coins komplett aus – Indikatoren mit Trefferquoten, Simulation, Rangliste (fehlende werden gerechnet, das kann einige Minuten dauern), dazu alle Coins und den Status der Datenquellen. Die Datei dann hier im Chat anhängen.</div>
+    <div id="repoptbox"></div>
+    <button class="bestall" data-rep="all" style="margin-top:6px">⬇ Alle Daten abrufen (alle Zeitrahmen, als Datei)</button>
+    <div class="mut" style="font-size:12px">Rechnet alles selbst und liest jeden Zeitrahmen dieses Coins aus: Indikatoren mit Trefferquoten, Simulation, Wendepunkte, Rangliste und rollierende Analyse (je nach Häkchen), Chartmuster-Auswertung, Vorlauf zwischen Coins, alle Coins und den Status der Datenquellen. Das kann 10–20 Minuten dauern – Seite dabei offen lassen. Die Datei dann hier im Chat anhängen.</div>
     <div class="mut" id="repinfo" style="font-size:12px;margin-top:6px"></div></div>
   <div class="sec" id="patevbox"><details data-k="patev"><summary>Chartmuster-Auswertung</summary>
     <div id="patfb"></div>
@@ -3933,7 +3937,7 @@ html,body{overflow-x:hidden;max-width:100%}
     <div class="exbar" id="exbar"></div>
     <div class="tw"><table id="all"></table></div><p class="note" style="margin:6px 0 0" id="allnote"></p></details></div>
   <div class="sec exp" id="expbox"><details data-k="exp"><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-  <p class="verline" id="verline2">Krypto-Dashboard Version 45 · erstellt 02.12.2026, 15:04 Uhr · Daten: <span id="verdata"></span></p>
+  <p class="verline" id="verline2">Krypto-Dashboard Version 46 · erstellt 02.12.2026, 15:50 Uhr · Daten: <span id="verdata"></span></p>
   <p class="note" id="dnote">▲ K = Kauf, ▼ V = Verkauf (mit Nummer der Tranche) laut „Signale &amp; Tranchen“. Lila Linie im Kurs-Chart = Wert der Simulation, umgerechnet auf den Kurs am Startdatum. Grüne gestrichelte Linien = Kaufzone: geschätzter Preisbereich des Tiefs, sobald sich der Score der Kaufstufe nähert (nur aus früheren Fällen berechnet). Tippe in der Indikator-Liste auf einen Indikator oder eine Gruppe für Chart und Erklärung.
   Der Score nutzt nur Daten bis zur jeweiligen Kerze. Senkrechte gestrichelte Linien = echte Hochs (rot) und Tiefs (grün),
   die erst im Nachhinein feststehen. Datenquelle: <span id="src"></span>. Keine Anlageberatung.</p>
@@ -3975,7 +3979,8 @@ const TRBASE = Object.assign({}, TRDEF); try { Object.assign(TRBASE, JSON.parse(
 let TRALL = {}; try { TRALL = JSON.parse(store('tr3') || '{}') || {}; } catch (e) {}
 const trKey = () => ssrc === 'T' ? `T|${mode}|${ctf}` : `${ssrc}|${ctf}`;
 let TR = Object.assign({}, TRBASE), trCur = null;
-var minTP = +(store('minTP') || 2), minLT = +(store('minLT') || 2);   // Mindest-Berührungen: Musterlinien / eigene Linien
+var minTP = +(store('minTP') || 2), minLT = +(store('minLT') || 2);
+var patAuto = store('patAuto') !== '0';   // schwache Mustertypen erst ab mehr Berührungen   // Mindest-Berührungen: Musterlinien / eigene Linien
 const SRCNAME = () => ssrc === 'K' ? 'Kurzfrist-Gesamt-Score' : ssrc === 'L' ? (cur && cur.data && lAuto(cur.data.tf[ctf]) ? 'Kurzfrist-Gesamt-Score (im 1-Std/4-Std-Chart statt Langfrist, der sich nur täglich ändert)' : 'Langfrist-Gesamt-Score') : `Score ${TFL[ctf] || ctf} · ${D.modes[mode].label}`;
 const buyLv = () => { const out = []; for (let k = 0; k < TR.bN; k++) { const v = TR.bStart + k * TR.bStep; if (v <= 100 && !out.includes(v)) out.push(v); } return out; };
 const sellLv = () => { const out = []; for (let k = 0; k < TR.sN; k++) { const v = TR.sStart - k * TR.sStep; if (v >= 0 && !out.includes(v)) out.push(v); } return out; };
@@ -5531,7 +5536,7 @@ function reportText(full, part){
   const now = new Date();
   if (!part) {
   L.push(`# Krypto-Dashboard Bericht (${full ? 'vollständig' : 'kurz'})`);
-  L.push(`Seite: Version 45 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
+  L.push(`Seite: Version 46 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
   L.push(`Gerät: ${innerWidth}×${innerHeight} px · ${/Mobi|Android/.test(navigator.userAgent) ? 'Handy' : 'PC'} · Design ${document.documentElement.dataset.theme} · ${pro ? 'Profi' : 'Einfach'}-Modus · Reiter ${curTab}`);
   if (full) L.push(srcStatusTxt());
   if (full) { const ll = llReport(); if (ll) L.push('\n## Vorlauf zwischen Coins\n' + ll); }
@@ -5550,7 +5555,7 @@ function reportText(full, part){
   L.push('Einstellungen Signale/Tranchen: ' + JSON.stringify(TR));
   if (full && simOn) { const tr = [...document.querySelectorAll('#trades tr')].slice(1, 26).map(r => r.innerText.replace(/\s+/g, ' ').trim()); if (tr.length) L.push('Letzte Trades:\n' + tr.join('\n')); }
   // Rangliste
-  let o = null; try { o = JSON.parse(store(rank1Key()) || 'null'); } catch (e) {}
+  let o = null; try { o = getJ(rank1Key()); } catch (e) {}
   if (o && o.rows) {
     if (o.px) o.rows.forEach(r => { try { const S = steadiness(o.ts, r.curve, o.px, o.split); r.st1 = S ? S.share : null; r.st2 = S ? S.ir : null; } catch (e) {} });
     L.push(`\n## Rangliste (Prüffenster ab ${fmtDate(o.split)}, Gewichtung ${WMODES[wmode]}${goalBTC() ? ', Ziel BTC' : ''})`);
@@ -5575,7 +5580,7 @@ function reportText(full, part){
       L.push('\n## Letzte 40 Kerzen (Datum | Schluss | Score)'); for (let i = Math.max(0, n - 40); i < n; i++) L.push(`${fmtDate(c[i][0])} | ${price(c[i][4])} | ${Z && Z[i] != null ? Math.round(100 - Z[i]) : '–'}`);
       const sg = sigTrail(signalsJS(Z, Math.max(0, n - 1500)), c).slice(-20); L.push('Letzte Signale (Datum = Kerzenende): ' + sg.map(x => `${fmtTrade(c[x[0]][0])} ${x[1]} @ ${price(c[x[0]][4])}`).join(' · '));
     } catch (e) {}
-    let rr = null; try { rr = JSON.parse(store(rollKey()) || 'null'); } catch (e) {}
+    let rr = null; try { rr = getJ(rollKey()); } catch (e) {}
     if (rr && rr.rows) { L.push('\n## Rollierende Analyse (Ø Ergebnis je Laufzeit, %)'); L.push('Strategie | ' + rr.wins.join(' | '));
       rr.rows.forEach(r => L.push(r.nm + ' | ' + r.w.map(w => w ? p1(w.mean) : '–').join(' | '))); }
     if (PAIRS_TXT) L.push('\n## Indikator-Kombinationen\n' + PAIRS_TXT);
@@ -5590,31 +5595,53 @@ function reportText(full, part){
   return L.join('\n');
 }
 let allBusy = false;
+// „Alle Daten abrufen“: rechnet alles selbst (Rangliste, rollierende Analyse, Muster-Auswertung, Wendepunkte) und speichert eine Datei.
+// Drei Häkchen: Rangliste rechnen · rollierende Analyse · nur Tages- und Wochenchart (für die beiden aufwendigen Teile).
+var REPOPT = {rk: true, rl: true, dw: true}; try { Object.assign(REPOPT, JSON.parse(store('repOpt') || '{}')); } catch (e) {}
+function repOptHtml(){ return `<div class="chips" id="repopt" style="margin:8px 0 2px">${[['rk', 'Rangliste rechnen'], ['rl', 'Rollierende Analyse'], ['dw', 'Nur Tages- und Wochenchart']]
+  .map(([k, t]) => `<label class="chk"><input type="checkbox" data-ro="${k}"${REPOPT[k] ? ' checked' : ''}> ${t}</label>`).join('')}</div>`; }
+document.addEventListener('change', e => { const k = e.target.dataset && e.target.dataset.ro; if (!k) return; REPOPT[k] = e.target.checked; store('repOpt', JSON.stringify(REPOPT)); });
+function repProgress(p, t){ const info = $('repinfo'); if (!info) return;
+  info.innerHTML = `<div class="rprog"><i style="width:${Math.round(Math.max(0, Math.min(1, p)) * 100)}%"></i></div><span>${esc(t)}</span>`; }
 async function reportAll(){
   if (allBusy || !cur || !cur.data) { if (!cur) hint('Erst einen Coin öffnen.'); return null; }
-  allBusy = true; const info = $('repinfo'), keepTf = ctf, keepTab = curTab, out = [];
-  const say = t => { if (info) info.textContent = t; };
+  allBusy = true; const keepTf = ctf, keepTab = curTab, out = [], t0 = Date.now();
   try {
     out.push(reportText(true).split('\n## Coin')[0]);
     out.push('\n## Alle Coins (Kurs, 24 h, Score kurz/lang)');
     D.coins.slice().sort((a, b) => (a.r || 999) - (b.r || 999)).forEach(m => out.push(`${m.r || '–'} | ${m.s} | ${price(toC(m.p))} | ${pct(m.ch)} | ${sn(m.g)} | ${sn(m.gl)}${m.idx ? ' | Index' : ''}`));
     const tfs = (D.tfs || []).map(x => x[0]).filter(t => cur.data.tf[t]);
+    const heavy = tf => !REPOPT.dw || tf === '1d' || tf === '1w';
+    // Fortschritt: je Zeitrahmen 1 Schritt, aufwendige Zeitrahmen mehr (Rangliste ≈ 4, rollierende Analyse ≈ 3), dazu Muster-Auswertung
+    const wOf = tf => 1 + (heavy(tf) ? (REPOPT.rk ? 4 : 0) + (REPOPT.rl ? 3 : 0) : 0), tot = tfs.reduce((a, tf) => a + wOf(tf), 0) + 2; let doneW = 0;
+    const say = (t, part) => repProgress((doneW + (part || 0)) / tot, `${t} · ${Math.round((Date.now() - t0) / 1000)} s – Seite bitte offen lassen`);
     for (let q = 0; q < tfs.length; q++) {
-      const tf = tfs[q]; say(`Zeitrahmen ${TFL[tf] || tf} (${q + 1}/${tfs.length}) wird ausgelesen …`);
+      const tf = tfs[q], nm = `${TFL[tf] || tf} (${q + 1}/${tfs.length})`; say(`Zeitrahmen ${nm} wird ausgelesen …`);
       ctf = tf; chartStale = true; await show(true); await new Promise(r => setTimeout(r, 50));
       if (G && G.T) { const ind = await ensureInd(G.T); if (ind) { try { hitStats(G.T, ind); } catch (e) {} if (G) G.ind = ind; } }
-      const key = rank1Key(); let o = null; try { o = JSON.parse(store(key) || 'null'); } catch (e) {}
-      if (!o || Date.now() - o.at > RANK_DAYS * 864e5) { try { await rankCompute(key, t => say(`Zeitrahmen ${TFL[tf] || tf} (${q + 1}/${tfs.length}): ${t}`)); } catch (e) {} }
+      if (heavy(tf) && REPOPT.rk) { const key = rank1Key(); const o = getJ(key);
+        if (!o || Date.now() - o.at > RANK_DAYS * 864e5) { try { await rankCompute(key, t => say(`${nm}: ${t}`, 1)); } catch (e) {} } }
+      if (heavy(tf) && REPOPT.rl && getJ(rank1Key()) && !getJ(rollKey())) { say(`${nm}: rollierende Analyse …`, REPOPT.rk ? 5 : 1);
+        try { await rollCalc(); } catch (e) {} }
       try { simulate(); } catch (e) {}
       out.push(`\n\n==================== Zeitrahmen ${TFL[tf] || tf} ====================`);
       out.push(reportText(true, true));
       // Speicher schonen: Teil-Scores dieses Zeitrahmens wieder freigeben (außer dem ursprünglichen)
       if (tf !== keepTf) { const ik = cur.meta.f + '_' + tf; if (G && G.ind === indCache[ik]) G.ind = null; delete indCache[ik]; }
-      await new Promise(r => setTimeout(r, 30));
+      doneW += wOf(tf); await new Promise(r => setTimeout(r, 30));
     }
+    // Chartmuster-Auswertung dieses Coins über alle Zeitrahmen (Trefferquote, Ausgänge, Fehlfälle)
+    say('Chartmuster-Auswertung …');
+    try { await patEval('cur'); const pe = $('patev');
+      if (pe) { out.push('\n\n## Chartmuster-Auswertung (' + cur.meta.s + ', alle Zeitrahmen)');
+        const cellTxt = td => { const d = document.createElement('div'); d.innerHTML = td.innerHTML.replace(/<br\s*\/?>/gi, ' · '); return d.textContent.replace(/\s+/g, ' ').trim(); };
+        pe.querySelectorAll('table').forEach((tb, q) => { out.push(q === 0 ? 'Trefferquote je Muster und Zeitrahmen (Anzahl · ✓/✗ · Quote · Ø-Bewegung · Kursziel erreicht):' : 'Was danach passiert (20 Kerzen nach dem Ausbruch, alle Zeitrahmen):');
+          tb.querySelectorAll('tr').forEach(r => out.push([...r.children].map(cellTxt).join(' | '))); out.push(''); }); } } catch (e) {}
+    doneW = tot; say('Fertig');
   } finally { ctf = keepTf; chartStale = true; allBusy = false; try { await show(true); goTab(keepTab); } catch (e) {} }
   return out.join('\n');
 }
+try { const rb = document.getElementById('repoptbox'); if (rb) rb.innerHTML = repOptHtml(); } catch (e) {}
 async function copyText(t){ try { await navigator.clipboard.writeText(t); return true; } catch (e) {}
   try { const ta = document.createElement('textarea'); ta.value = t; ta.style.cssText = 'position:fixed;top:0;opacity:0'; document.body.appendChild(ta); ta.focus(); ta.select(); const ok = document.execCommand('copy'); ta.remove(); if (ok) return true; } catch (e) {}
   return false; }
@@ -5662,7 +5689,7 @@ async function bestAll(){
   if (!(+SIM.taxP > 0)) { Object.assign(SIM, taxDefaults(SIM)); done.push('Steuersatz 35 %'); }
   // Strategie: beste laut Rangliste (ohne Messlatten), mit deren Einstellungen
   ['strat', 'tf', 'crv', 're', 'reAmt', 'bBase', 'bGrow', 'cn', 'cnBud', 'cnK', 'cnF', 'cnR', 'cnX', 'trB', 'trF', 'tsInit', 'tsAdd', 'tsPart', 'dPct', 'pStake', 'pStop', 'pAdd', 'pMax', 'pRet', 'slip', 'lsL', 'lsS', 'lsT', 'lsC', 'trN', 'lev', 'prod'].forEach(k => SIM[k] = SIMDEF[k]);
-  let r1 = null; try { r1 = [wmode, wPrev, 'std'].map(m => JSON.parse(store(rank1KeyFor(m)) || 'null')).find(Boolean) || null; } catch (e) {}
+  let r1 = null; try { r1 = [wmode, wPrev, 'std'].map(m => getJ(rank1KeyFor(m))).find(Boolean) || null; } catch (e) {}
   const best = r1 && r1.rows ? r1.rows.filter(r => !BASES.has(sBase(r.st))).sort((a, b) => b.oos - a.oos)[0] : null;
   if (best) { const cfg = best.cfg || {}; SIM.strat = sBase(best.st); SIM.tf = sFlt(best.st); Object.assign(SIM, cfg.sp || {}); if (cfg.lev) SIM.lev = cfg.lev;
     if (cfg.tr && Object.keys(cfg.tr).length) { Object.assign(TR, cfg.tr); TRALL[trCur || trKey()] = Object.assign({}, TR); store('tr3', JSON.stringify(TRALL)); try { trForm(); trSync(); } catch (e) {} }
@@ -5791,7 +5818,9 @@ document.addEventListener('click', async e => { const b = e.target.closest('.occ
   $('dmain').scrollTop = 0; $('detail').scrollTop = 0; try { $('cwrap').scrollIntoView({block: 'start'}); } catch (x) {} });
 // Muster-Filter: Mindest-Berührungen je Musterlinie
 function patFilterBar(){ return `<div class="chips" style="margin:4px 0"><span class="lbl">Muster nur mit mind.</span><input type="number" id="minTP" min="2" max="8" step="1" value="${minTP}" class="mtp"> <span class="lbl">Berührungen je Linie</span>
-  <button class="chip sm" id="minTPdef">⟲ Grundeinstellung</button><span class="mut" style="flex-basis:100%">Jede Musterlinie läuft durch 2 Wendepunkte; weitere Berührungen (Docht innerhalb 0,3 ATR) machen sie aussagekräftiger. Gilt für Anzeige, Auswertung und Pyramide.</span></div>`; }
+  <button class="chip sm" id="minTPdef">⟲ Grundeinstellung</button>
+  <label class="chk" style="flex-basis:100%"><input type="checkbox" id="patAuto"${patAuto ? ' checked' : ''}> Schwache Mustertypen erst ab mehr Berührungen (bisher unter 55 % getroffen → 3, unter 45 % → 4; nur aus Mustern, deren Ergebnis damals schon feststand)</label><span class="mut" style="flex-basis:100%">Jede Musterlinie läuft durch 2 Wendepunkte; weitere Berührungen (Docht innerhalb 0,3 ATR) machen sie aussagekräftiger. Gilt für Anzeige, Auswertung und Pyramide.</span></div>`; }
+document.addEventListener('change', e => { if (e.target.id !== 'patAuto') return; patAuto = e.target.checked; store('patAuto', patAuto ? '1' : '0'); if (patEval.last) patEval(patEval.last); show(true); });
 document.addEventListener('change', e => { if (e.target.id !== 'minTP') return; minTP = Math.max(2, Math.min(8, +e.target.value || 2)); store('minTP', minTP); if (patEval.last) patEval(patEval.last); show(true); });
 document.addEventListener('click', e => { if (e.target.id !== 'minTPdef') return; minTP = 2; store('minTP', 2); $('minTP').value = 2; if (patEval.last) patEval(patEval.last); show(true); });
 const PAT_DIR = {DB: 1, DT: -1, SKS: -1, iSKS: 1, AD: 1, ABD: -1, SD: 0, BF: 1, BeF: -1, CH: 1, SK: -1, FK: 1, BW: 1, BeW: -1};
@@ -5886,7 +5915,7 @@ function diagHtml(d){
 // „Anwenden“: Strategie mit den Einstellungen übernehmen, die vor dem letzten Prüffenster am besten waren
 document.addEventListener('click', e => {
   const b = e.target.closest('.rapply'); if (!b || !cur) return;
-  let o = null; try { o = JSON.parse(store(rank1Key()) || 'null'); } catch (x) {} if (!o) return;
+  let o = null; try { o = getJ(rank1Key()); } catch (x) {} if (!o) return;
   const r = o.rows.find(x => x.st === b.dataset.st); if (!r) return;
   const cfg = r.cfg || {tr: {}, sp: {}, lev: null};
   SIM.strat = sBase(r.st); SIM.tf = sFlt(r.st); SIM.crv = 0; Object.assign(SIM, cfg.sp || {}); if (cfg.lev) SIM.lev = cfg.lev;
@@ -5916,7 +5945,7 @@ let rollCustom = +(store('rollC') || 0), rollSel = null, rollBusy = false, rollH
 try { rollHide = new Set(JSON.parse(store('rollHide') || '[]')); } catch (e) {}
 const rollKey = () => rank1Key() + '|roll|' + rollCustom;
 async function rollCalc(){
-  if (rollBusy || !G || !cur) return; let o = null; try { o = JSON.parse(store(rank1Key()) || 'null'); } catch (e) {}
+  if (rollBusy || !G || !cur) return; let o = null; try { o = getJ(rank1Key()); } catch (e) {}
   if (!o) { hint('Erst die Rangliste rechnen lassen (oben in diesem Bereich).'); return; }
   rollBusy = true; const box = $('rollbox');
   try {
@@ -5955,7 +5984,7 @@ async function rollCalc(){
       }
       res.rows.push(row);
     }
-    try { store(rollKey(), JSON.stringify(Object.assign(res, {at: Date.now()}))); } catch (e) {}
+    putJ(rollKey(), Object.assign(res, {at: Date.now()}));
     rollShow(res);
   } finally { rollBusy = false; }
 }
@@ -5986,8 +6015,8 @@ function rollShow(res){
     <div style="margin-top:6px"><button class="chip sm" id="rollGo">Neu rechnen</button> <label class="mut">eigene Länge <input type="number" id="rollC" class="mtp" min="0" step="1" value="${rollCustom || ''}" placeholder="Kerzen"></label></div>`;
 }
 document.addEventListener('click', e => { const h = e.target.closest('[data-rh]'); if (h) { const k = h.dataset.rh; rollHide.has(k) ? rollHide.delete(k) : rollHide.add(k);
-    store('rollHide', JSON.stringify([...rollHide])); let r = null; try { r = JSON.parse(store(rollKey()) || 'null'); } catch (x) {} rollShow(r); return; }
-  const b = e.target.closest('[data-rw]'); if (b) { rollSel = +b.dataset.rw; let r = null; try { r = JSON.parse(store(rollKey()) || 'null'); } catch (x) {} rollShow(r); return; }
+    store('rollHide', JSON.stringify([...rollHide])); let r = null; try { r = getJ(rollKey()); } catch (x) {} rollShow(r); return; }
+  const b = e.target.closest('[data-rw]'); if (b) { rollSel = +b.dataset.rw; let r = null; try { r = getJ(rollKey()); } catch (x) {} rollShow(r); return; }
   if (e.target.id === 'rollGo') rollCalc(); });
 document.addEventListener('change', e => { if (e.target.id !== 'rollC') return; rollCustom = Math.max(0, Math.round(+e.target.value || 0)); store('rollC', rollCustom); });
 // ---- Wendepunkt-Analyse: Wo stand der Score an großen Hochs und Tiefs (Kurswende ≥ tpPct %) und an Allzeithochs?
@@ -6146,7 +6175,16 @@ const RANK_DAYS = 7;
 const simSig = () => JSON.stringify([SIM.goal, SIM.budget, SIM.prod, SIM.lev, SIM.fee, SIM.slip, SIM.fund, SIM.dPct, SIM.pStake, SIM.pMax, SIM.lsL, SIM.lsS, SIM.rule, SIM.taxP, SIM.taxC, SIM.freeP, SIM.freeC, TR.mand || {}, TR.bN, TR.sN, TR.bStep, TR.sStep, TR.bRe, TR.sRe, TR.sSize]);
 const linesSig = () => { if (!cur) return ''; const a = JSON.stringify(linesGet(cur.meta.s, ctf)); let h = 0; for (let i = 0; i < a.length; i++) h = (h * 31 + a.charCodeAt(i)) | 0; return h.toString(36); };
 const rank1Key = () => rank1KeyFor(wmode);
-const rank1KeyFor = wm => cur ? `rank4|v45|${wm}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
+// Ranglisten und rollierende Analysen: zusätzlich im Speicher halten – der Browser-Speicher ist klein (ca. 5 MB) und lief voll,
+// dann fehlte die Rangliste im „Alle Daten“-Bericht. Alte Einträge früherer Versionen werden beim Start gelöscht.
+var MEMJ = {};
+var getJ = k => { if (k in MEMJ) return MEMJ[k]; try { return JSON.parse(store(k) || 'null'); } catch (e) { return null; } };
+var putJ = (k, o) => { MEMJ[k] = o; try { localStorage.setItem(k, JSON.stringify(o)); } catch (e) { cleanOld(true); try { localStorage.setItem(k, JSON.stringify(o)); } catch (e2) {} } };
+function cleanOld(hard){ try { const ks = []; for (let q = 0; q < localStorage.length; q++) ks.push(localStorage.key(q));
+  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v46|')) localStorage.removeItem(k); });
+  if (hard) ks.filter(k => k && k.startsWith('rank4|v46|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
+cleanOld(false);
+const rank1KeyFor = wm => cur ? `rank4|v46|${wm}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
 let rankBusy = null, rankChart = null, rankHide = new Set();
 try { rankHide = new Set(JSON.parse(store('rankHide') || '[]')); } catch (e) {}
 let rankPending = false, rankSeen = false;
@@ -6155,7 +6193,7 @@ try { new IntersectionObserver(es => { rankSeen = es.some(e => e.isIntersecting)
 document.addEventListener('toggle', e => { if (e.target.closest && e.target.closest('#rankbox') && e.target.open && rankPending) setTimeout(renderRank, 50); }, true);
 function renderRank(){
   if (!G || !cur) return;
-  const key = rank1Key(); let o = null; try { o = JSON.parse(store(key) || 'null'); } catch (e) {}
+  const key = rank1Key(); let o = getJ(key);
   if (o && Date.now() - o.at < RANK_DAYS * 864e5) { rankShow1(o); rankAllShow(); return; }
   if (rankBusy === key) return;
   // erst rechnen, wenn der Bereich offen und auf dem Bildschirm ist – sonst bremst es beim Umschalten im Chart
@@ -6195,11 +6233,11 @@ async function rankCompute(key, msg){
     const o2 = {at: Date.now(), sym: cur.meta.s, ts, split: res[0].split, from: T.c[Z.findIndex(v => v != null)][0], to: T.c[n - 1][0],
       rows: res.map(r => ({st: r.st, oos: r.oos, avg: r.avg, dd: r.dd, trades: r.trades, cost: r.cost, win: r.win, nf: r.nf, pay: r.pay, hit: r.hit, inv: r.inv, cfg: r.cfg, cn: r.cn, curve: pick(r.curve)})),
       diag: diagnose(T.c, Z), modes, px: pick(T.c.map(k => k[4]))};
-    try { store(key, JSON.stringify(o2)); } catch (e) {}
+    putJ(key, o2);
     return o2;
 }
 function rankShow1(o){
-  setTimeout(() => { let r = null; try { r = JSON.parse(store(rollKey()) || 'null'); } catch (e) {} if (!rollBusy) rollShow(r); }, 0);
+  setTimeout(() => { let r = null; try { r = getJ(rollKey()); } catch (e) {} if (!rollBusy) rollShow(r); }, 0);
   // Gleichmäßigkeit je Strategie im Prüfzeitraum aus den gespeicherten Kurven
   if (o.px) o.rows.forEach(r => { const S = steadiness(o.ts, r.curve, o.px, o.split); r.st1 = S ? S.share : null; r.st2 = S ? S.ir : null; });
   $('rank1').innerHTML = `<b>${esc(o.sym)}</b> · ${esc(SRCNAME())}${ssrc !== 'T' ? ' · ' + TFL[ctf] : ''} – sortiert nach dem Ergebnis in den Prüffenstern
@@ -6282,7 +6320,7 @@ async function rankAll(){
 document.addEventListener('click', e => {
   const rs = e.target.closest('[data-rs]'); if (rs) { rankSort = rs.dataset.rs; store('rankSort', rankSort); renderRank(); rankAllShow(); return; }
   if (e.target.id === 'rankGo') rankAll();
-  if (e.target.id === 'rank1Go') { store(rank1Key(), ''); renderRank(); }
+  if (e.target.id === 'rank1Go') { delete MEMJ[rank1Key()]; store(rank1Key(), ''); renderRank(); }
 });
 
 // ---------------- Beste Einstellungen suchen (im Browser, je Coin, Signalquelle und Zeitrahmen; Ergebnis 7 Tage gemerkt)
@@ -7216,7 +7254,7 @@ const wmClick = e => { const b = e.target.closest('[data-w]'); if (!b) return;
 $('wmodes').addEventListener('click', wmClick); $('wmextra').addEventListener('click', wmClick);
 $('wmextra').addEventListener('change', e => { if (e.target.id !== 'wpSel' || !e.target.value) return; const nm = e.target.value;
   manW = Object.assign({}, wprof[nm]); store('manW', JSON.stringify(manW)); wmode = 'man'; store('wmode', 'man'); hint(`Profil „${nm}“ geladen`); show(true); });
-function bestWMode(){ let o = null; try { o = JSON.parse(store(rank1KeyFor('std')) || 'null') || JSON.parse(store(rank1Key()) || 'null'); } catch (e) {}
+function bestWMode(){ let o = null; try { o = getJ(rank1KeyFor('std')) || getJ(rank1Key()); } catch (e) {}
   if (!o || !o.modes || !o.modes.length) return null; return o.modes.slice().sort((a, b) => b.oos - a.oos)[0].m; }
 $('all').addEventListener('change', e => { const el = e.target; if (!el.classList.contains('manw')) return;
   const T = cur.data.tf[ctf], list = T.b.filter(x => !excl.has(x[0])), k = el.dataset.n, x = list.find(y => y[0] === k); if (!x) return;
@@ -7636,9 +7674,16 @@ function patTP(ind, T){
     ln.forEach(([a, ya, b, yb]) => { const f = k => ya + (yb - ya) * (b === a ? 0 : (k - pre - a) / (b - a));
       const t = touches(T, f, a + pre, e[0] + pre - 1); mn = Math.min(mn, t.length); t.forEach(q => { accS += q[1]; accN++; }); });
     e.tp = mn === Infinity ? 0 : mn; e.acc = accN ? accS / accN : 0; });
+  // Schwache Mustertypen brauchen mehr Berührungen: Trefferquote je Typ nur aus Mustern, deren Ergebnis (20 Kerzen nach dem Ausbruch)
+  // beim Ausbruch dieses Musters schon feststand. Unter 45 % → 4 Berührungen, unter 55 % → 3, sonst 2 (ab 5 bekannten Fällen).
+  const c = T.c, ev = ind.pat.filter(e => e[2]).slice().sort((a, b) => a[0] - b[0]), done = [];
+  ev.forEach(e => { const j = e[0] + pre, tally = {};
+    done.forEach(o => { if (o.j + 20 < j && o.j + 20 < c.length) { const S = (tally[o.code] = tally[o.code] || [0, 0]); S[0]++; if ((c[o.j + 20][4] / c[o.j][4] - 1) * o.d > 0) S[1]++; } });
+    const S = tally[e[1]]; e.q = S && S[0] >= 5 ? S[1] / S[0] : null; e.need = e.q == null ? 2 : e.q < 0.45 ? 4 : e.q < 0.55 ? 3 : 2;
+    if (j >= 0 && j < c.length) done.push({j, code: e[1], d: e[2]}); });
   ind._tpN = T.c.length;
 }
-const patOK = e => minTP <= 2 || (e.tp ?? 99) >= minTP;
+const patOK = e => { const need = Math.max(minTP, patAuto ? (e.need || 2) : 2); return need <= 2 || (e.tp ?? 99) >= need; };
 // Einzelne Musterarten aus- und einblenden (nur Anzeige – die Strategien rechnen weiter mit allen Mustern)
 let patHide = new Set(); try { patHide = new Set(JSON.parse(store('patHide') || '[]')); } catch (e) {}
 const patVis = e => patOK(e) && !patHide.has(e[1]);
