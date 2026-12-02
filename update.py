@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Krypto-Dashboard – Version 52 – 02.12.2026, 23:31 Uhr
-APP_VERSION = "52 (02.12.2026, 23:31 Uhr)"
+# Krypto-Dashboard – Version 54 – 03.12.2026, 00:22 Uhr
+APP_VERSION = "54 (03.12.2026, 00:22 Uhr)"
 """
 Krypto-Dashboard v4 – läuft automatisch über GitHub Actions (stündlich).
 
@@ -693,6 +693,78 @@ def fred_daily(series_id):
     return pd.Series(df["v"].values, index=idx, dtype=float)
 
 
+def walcl_h41():
+    """Fed-Bilanzsumme (Mio. USD, Mittwochsstand) direkt aus der H.4.1 der US-Notenbank (Data Download Program, SDMX-ZIP).
+    Serie RESPPANWW = „Total assets (less eliminations from consolidation), Wednesday level“ – dieselbe Reihe wie FRED WALCL."""
+    import re as _re
+    r = SESSION.get("https://www.federalreserve.gov/datadownload/Output.aspx", params={"rel": "H41", "filetype": "zip"},
+                    headers={"User-Agent": BROWSER_UA}, timeout=120)
+    r.raise_for_status()
+    z = zipfile.ZipFile(io.BytesIO(r.content))
+    for nm in z.namelist():
+        if not nm.lower().endswith(".xml") or "struct" in nm.lower():
+            continue
+        xml = z.read(nm).decode("utf-8", "ignore")
+        for m_ in _re.finditer(r"<(?:\w+:)?Series\b([^>]*)>(.*?)</(?:\w+:)?Series>", xml, _re.S):
+            sn = _re.search(r'SERIES_NAME="([^"]+)"', m_.group(1))
+            if not sn or not sn.group(1).startswith("RESPPANWW"):
+                continue
+            obs = _re.findall(r'TIME_PERIOD="(\d{4}-\d{2}-\d{2})"[^>]*?OBS_VALUE="([-\d.]+)"', m_.group(2))
+            if not obs:
+                obs = [(b, a) for a, b in _re.findall(r'OBS_VALUE="([-\d.]+)"[^>]*?TIME_PERIOD="(\d{4}-\d{2}-\d{2})"', m_.group(2))]
+            if len(obs) > 30:
+                idx = to_epoch(pd.Series([d for d, _ in obs])).values
+                return pd.Series([float(v) for _, v in obs], index=idx, dtype=float)
+    raise RuntimeError("H.4.1: Serie RESPPANWW nicht gefunden")
+
+
+def tga_treasury():
+    """Konto der US-Regierung bei der Fed (TGA, Mio. USD, täglich) vom US-Finanzministerium (Daily Treasury Statement).
+    Ab April 2022 Zeile „Treasury General Account (TGA) Closing Balance“ (Wert in open_today_bal), davor „Federal Reserve Account“."""
+    out, page = {}, 1
+    while page <= 20:
+        d = http_get("https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v1/accounting/dts/operating_cash_balance",
+                     {"fields": "record_date,account_type,open_today_bal,close_today_bal", "filter": "record_date:gte:2015-01-01",
+                      "page[size]": 10000, "page[number]": page}, tries=2, timeout=60)
+        for r in d.get("data", []):
+            at = r.get("account_type") or ""
+            v = None
+            if at.startswith("Treasury General Account (TGA) Closing Balance"):
+                v = r.get("open_today_bal")
+            elif at == "Federal Reserve Account":
+                v = r.get("close_today_bal")
+            try:
+                v = float(v)
+            except (TypeError, ValueError):
+                continue
+            out[r["record_date"]] = v
+        if page >= int((d.get("meta") or {}).get("total-pages") or 1):
+            break
+        page += 1
+    if not out:
+        raise RuntimeError("Treasury: keine TGA-Werte")
+    ks = sorted(out)
+    return pd.Series([out[k] for k in ks], index=to_epoch(pd.Series(ks)).values, dtype=float)
+
+
+def rrp_nyfed():
+    """Reverse Repo der New York Fed (angenommenes Volumen je Tag, in Mrd. USD – wie FRED RRPONTSYD)."""
+    tot = {}
+    y0 = 2014
+    for y in range(y0, datetime.now(timezone.utc).year + 1):
+        d = http_get("https://markets.newyorkfed.org/api/rp/reverserepo/propositions/search.json",
+                     {"startDate": f"{y}-01-01", "endDate": f"{y}-12-31"}, tries=2, timeout=60)
+        for op in (d.get("repo") or {}).get("operations", []):
+            try:
+                tot[op["operationDate"]] = tot.get(op["operationDate"], 0.0) + float(op.get("totalAmtAccepted") or 0) / 1e9
+            except (KeyError, TypeError, ValueError):
+                continue
+    if not tot:
+        raise RuntimeError("NY Fed: keine Reverse-Repo-Werte")
+    ks = sorted(tot)
+    return pd.Series([tot[k] for k in ks], index=to_epoch(pd.Series(ks)).values, dtype=float)
+
+
 def m2_fed_h6():
     """US-M2 (saisonbereinigt, Monat) direkt von der US-Notenbank (H.6, Data Download Program, SDMX-ZIP).
     Zwischengespeichert in site/data/m2_cache.csv (Monatswert – Neuladen höchstens alle 3 Tage)."""
@@ -921,7 +993,7 @@ def load_macro():
     def tnx():
         s_ = yahoo_daily("^TNX")
         return s_ / 10 if s_.tail(60).median() > 20 else s_      # Yahoo liefert die Rendite teils ×10
-    ALT = {"m2": m2_fallback, "dgs10": tnx, "hy": hy_proxy_daily, "funding": funding_hl_daily, "sopr": lambda: bgeo_daily("sopr")}
+    ALT = {"walcl": walcl_h41, "tga": tga_treasury, "rrp": rrp_nyfed, "m2": m2_fallback, "dgs10": tnx, "hy": hy_proxy_daily, "funding": funding_hl_daily, "sopr": lambda: bgeo_daily("sopr")}
     for key, fn, lag in (
             ("m2", lambda: fred_daily("M2SL"), 55 * 86400),        # Monatswert, erscheint ca. 4 Wochen nach Monatsende
             ("stable", stable_daily, 86400),
@@ -1402,7 +1474,231 @@ CDL_NAMES = {
 }
 
 
-def candle_patterns(o, h, l, c, atr, H=5):
+# ---------------- v54: Langzeit-Auswertung der Muster über alle Coins und Zeitrahmen (ohne 1 Std), längste verfügbare Historie.
+# Läuft stückweise in jedem stündlichen Lauf (höchstens LONG_BUDGET Sekunden), jeder Coin wird etwa wöchentlich neu gerechnet.
+# Ergebnis: Fälle/Treffer je Muster, Zeitrahmen, Jahr, Ausprägung (und bei Chartmustern Berührungen) – das Jahr erlaubt eine
+# Gewichtung ohne Blick in die Zukunft: an einer Kerze im Jahr Y zählen nur Fälle aus den Jahren davor.
+POOL_V = 1
+LONG_TFS = ("4h", "1d", "5d", "1w", "2w", "1M")
+LONG_BUDGET = 420          # Sekunden je Lauf
+LONG_REFRESH = 7 * 86400   # jeder Coin etwa einmal pro Woche
+POOL_MIN_COINS = 10        # ab so vielen ausgewerteten Coins gilt die gemeinsame Auswertung
+GATE_N, GATE_EDGE = 20, 0.10
+POOL = {"keys": {}, "coins": 0, "cache": {}, "years": [None, None]}
+CH_H, CDL_H = 20, 5
+
+
+def pool_ready():
+    return POOL["coins"] >= POOL_MIN_COINS
+
+
+def year_of(t):
+    return pd.to_datetime(np.asarray(t, dtype="int64"), unit="s").year.values
+
+
+def gate_w(n, edge):
+    """Grundgewicht: mindestens GATE_N Fälle und ≥ GATE_EDGE über Zufall, sonst 0; bei 20 Punkten über Zufall volles Gewicht."""
+    return 0.0 if n < GATE_N or edge < GATE_EDGE else min(1.0, edge / 0.2)
+
+
+def qbucket_c(x):            # Kerzen: Spanne in ATR
+    return "-" if not np.isfinite(x) else "0" if x < 1 else "1" if x < 2 else "2"
+
+
+def qbucket_p(x):            # Chartmuster: Höhe in ATR
+    return "-" if not np.isfinite(x) else "0" if x < 3 else "1" if x < 6 else "2"
+
+
+def tbucket(k):
+    return "-" if k is None else "2" if k <= 2 else "3" if k == 3 else "4" if k == 4 else "5"
+
+
+def touch_count(h, l, atr, lines, k0, i):
+    """Wie oft berührte der Kurs die Musterlinien (je Berührungs-Phase einmal, Toleranz 0,3 ATR)?"""
+    if not lines:
+        return None
+    up = max(lines, key=lambda L: L[1] + L[3])
+    lo = min(lines, key=lambda L: L[1] + L[3])
+    def at(L, k):
+        a, y1, b, y2 = L
+        return y1 + (y2 - y1) * (k - a) / (b - a) if b != a else y1
+    cnt, prev = 0, False
+    for k in range(max(0, int(k0)), int(i)):
+        a_ = atr[k]
+        if not np.isfinite(a_):
+            continue
+        tol = 0.3 * a_
+        hit = abs(h[k] - at(up, k)) <= tol or abs(l[k] - at(lo, k)) <= tol
+        if hit and not prev:
+            cnt += 1
+        prev = hit
+    return cnt
+
+
+def _base_rate(tf, H, Y):
+    ck = ("b", tf, H, Y)
+    if ck in POOL["cache"]:
+        return POOL["cache"][ck]
+    n = u = 0
+    for y, (a, b) in POOL["base"].get((tf, H), {}).items():
+        if y < Y:
+            n += a; u += b
+    POOL["cache"][ck] = r_ = u / n if n else 0.5
+    return r_
+
+
+def pool_stats(kind, code, Y, tf=None, qb=None, tb=None):
+    """Fälle, Treffer, Vorsprung gegenüber Zufall (Anteil) – nur Jahre vor Y, optional nur ein Zeitrahmen/Bucket."""
+    ck = ("s", kind, code, Y, tf, qb, tb)
+    if ck in POOL["cache"]:
+        return POOL["cache"][ck]
+    rows = POOL["keys"].get((kind, code), [])
+    H = CH_H if kind == "P" else CDL_H
+    d = -1 if code.endswith("-") and kind == "P" else (CDL_NAMES.get(code, ("", 1))[1] if kind == "C" else 1)
+    n = hit = 0; exp = 0.0
+    for (tf_, y, qb_, tb_, a, b) in rows:
+        if y >= Y or (tf and tf_ != tf) or (qb and qb_ != qb) or (tb and tb_ != tb):
+            continue
+        br = _base_rate(tf_, H, Y)
+        n += a; hit += b; exp += a * (br if d > 0 else 1 - br)
+    POOL["cache"][ck] = r_ = (n, hit, ((hit - exp) / n if n else 0.0))
+    return r_
+
+
+def pool_weight(kind, code, tf, Y, qb=None, tb=None):
+    key = (kind, code, tf, Y, qb, tb)
+    c_ = POOL["cache"]
+    if key in c_:
+        return c_[key]
+    n, hit, e_all = pool_stats(kind, code, Y)
+    w = gate_w(n, e_all)
+    if w > 0:
+        for kw in ({"tf": tf}, {"qb": qb}, {"tb": tb}):
+            if not list(kw.values())[0] or list(kw.values())[0] == "-":
+                continue
+            n2, _, e2 = pool_stats(kind, code, Y, **kw)
+            if n2 >= GATE_N:
+                w *= float(np.clip(1 + (e2 - e_all) / 0.2, 0.5, 1.5))
+        w = float(min(1.5, w))
+    c_[key] = w
+    return w
+
+
+def pool_load(doc):
+    """Gespeicherte Einzel-Ergebnisse je Coin zusammenzählen."""
+    keys, base, yrs = {}, {}, set()
+    coins = (doc or {}).get("coins", {})
+    agg = {}
+    for sym, e in coins.items():
+        for k, (a, b) in e.get("k", {}).items():
+            x = agg.setdefault(k, [0, 0]); x[0] += a; x[1] += b
+    for k, (a, b) in agg.items():
+        p = k.split("|")
+        if p[0] == "B":                       # B|tf|Jahr|H
+            base.setdefault((p[1], int(p[3])), {})[int(p[2])] = (a, b)
+        elif p[0] == "C":                     # C|code|tf|Jahr|qb
+            keys.setdefault(("C", p[1]), []).append((p[2], int(p[3]), p[4], "-", a, b)); yrs.add(int(p[3]))
+        elif p[0] == "P":                     # P|code±|tf|Jahr|qb|tb
+            keys.setdefault(("P", p[1]), []).append((p[2], int(p[3]), p[4], p[5], a, b)); yrs.add(int(p[3]))
+    POOL.update({"keys": keys, "base": base, "coins": len(coins), "cache": {},
+                 "years": [min(yrs) if yrs else None, max(yrs) if yrs else None]})
+
+
+def fetch_4h_full(sym):
+    """4-Stunden-Kerzen seit Handelsbeginn (Binance, öffentliches Daten-Archiv), seitenweise."""
+    rows, start = [], 0
+    for _ in range(40):
+        data = http_get("https://data-api.binance.vision/api/v3/klines", {"symbol": f"{sym}USDT", "interval": "4h",
+                                                                          "limit": 1000, "startTime": start}, tries=2)
+        rows += data
+        if len(data) < 1000:
+            break
+        start = int(data[-1][0]) + 1
+        time.sleep(0.05)
+    return to_df([(int(k[0]) // 1000, k[1], k[2], k[3], k[4], k[5]) for k in rows])
+
+
+def long_eval_coin(sym, src, frames):
+    """Alle Kerzen- und Chartmuster eines Coins über die ganze Historie auszählen (Zeitrahmen ab 4 Std)."""
+    out = {}
+    tfs = {tf: frames[tf] for tf in LONG_TFS if tf in frames and tf != "4h"}
+    try:
+        if str(src).startswith("Binance"):
+            d4 = fetch_4h_full(sym)
+            if len(d4) > len(frames.get("4h", [])):
+                tfs["4h"] = d4
+    except Exception as e:
+        log(f"  Langzeit {sym}: 4-Std-Historie nicht ladbar ({e})")
+    if "4h" not in tfs and "4h" in frames:
+        tfs["4h"] = frames["4h"]
+    def add(k, ok):
+        x = out.setdefault(k, [0, 0]); x[0] += 1; x[1] += int(ok)
+    for tf, df in tfs.items():
+        if df is None or len(df) < 120:
+            continue
+        o, h, l, c = (df[x].values.astype(float) for x in ("o", "h", "l", "c"))
+        N = len(c)
+        tr = np.maximum.reduce([h - l, np.abs(h - np.r_[c[0], c[:-1]]), np.abs(l - np.r_[c[0], c[:-1]])])
+        atr = rma(pd.Series(tr), 14).replace(0, np.nan).values
+        yrs = year_of(df["t"].values)
+        top, bot = np.maximum(o, c), np.minimum(o, c)
+        synth = (h - top <= 0) & (bot - l <= 0)          # Kerzen ohne Dochte (nur Schlusskurse, aufgefüllt) – nicht auswerten
+        bad = pd.Series(synth.astype(float)).rolling(5, min_periods=1).max().values > 0
+        for H in (CDL_H, CH_H):
+            for j in range(N - H):
+                if not bad[j]:
+                    add(f"B|{tf}|{yrs[j]}|{H}", c[j + H] > c[j])
+        _, ev, _ = candle_patterns(o, h, l, c, atr, events_only=True)
+        rngA = (h - l) / atr
+        for (i, code, d) in ev:
+            if not d or i + CDL_H >= N or bad[i]:
+                continue
+            add(f"C|{code}|{tf}|{yrs[i]}|{qbucket_c(rngA[i - 1] if i else np.nan)}", (c[i + CDL_H] - c[i]) * d > 0)
+        _, _, _, pev, _ = chart_patterns(top, bot, c, atr)
+        for (i, code, d, lvl, shp) in pev:
+            if not d or i + CH_H >= N or bad[i]:
+                continue
+            a_ = atr[i] if np.isfinite(atr[i]) and atr[i] > 0 else np.nan
+            add(f"P|{code}{'+' if d > 0 else '-'}|{tf}|{yrs[i]}|{qbucket_p(shp['meas'] / a_ if 'meas' in shp else abs((shp.get('tgt') or lvl) - lvl) / a_)}|"
+                f"{tbucket(touch_count(top, bot, atr, shp['ln'], shp['k0'], i))}", (c[i + CH_H] - c[i]) * d > 0)
+    return out
+
+
+def pool_summary():
+    """Kurzfassung für die Seite: je Muster Fälle, Treffer, Vorsprung, aktuelles Gewicht und Verstärker-Prüfung."""
+    Y = 9999
+    res = {"coins": POOL["coins"], "years": POOL["years"], "C": {}, "P": {}, "amp": {}}
+    for (kind, code), rows in POOL["keys"].items():
+        n, hit, e = pool_stats(kind, code, Y)
+        if not n:
+            continue
+        by_tf = {}
+        for tf in LONG_TFS:
+            n2, h2, e2 = pool_stats(kind, code, Y, tf=tf)
+            if n2:
+                by_tf[tf] = [n2, round(100 * e2, 1)]
+        res[kind][code] = [n, round(100 * hit / n, 1), round(100 * e, 1), round(gate_w(n, e), 2), by_tf]
+    # Verstärker über alle zählenden Muster: Vorsprung je Zeitrahmen / Ausprägung / Berührungen minus Vorsprung des Musters insgesamt
+    for kind in ("C", "P"):
+        amp = {"tf": {}, "qb": {}, "tb": {}}
+        for (k_, code), rows in POOL["keys"].items():
+            if k_ != kind:
+                continue
+            n, _, e_all = pool_stats(kind, code, Y)
+            if gate_w(n, e_all) <= 0:
+                continue
+            for dim, vals in (("tf", LONG_TFS), ("qb", ("0", "1", "2")), ("tb", ("2", "3", "4", "5"))):
+                if dim == "tb" and kind == "C":
+                    continue
+                for v in vals:
+                    n2, _, e2 = pool_stats(kind, code, Y, **{dim: v})
+                    if n2:
+                        x = amp[dim].setdefault(v, [0, 0.0]); x[0] += n2; x[1] += n2 * (e2 - e_all)
+        res["amp"][kind] = {dim: {v: [x[0], round(100 * x[1] / x[0], 1)] for v, x in d.items() if x[0]} for dim, d in amp.items()}
+    return res
+
+
+def candle_patterns(o, h, l, c, atr, H=5, t=None, tf=None, events_only=False):
     """Erkennt die Muster Kerze für Kerze (nur abgeschlossene Kerzen). Ergebnis: Ereignisse (Kerze, Code, Richtung) und
     ein Wert −1…+1 je Kerze: Muster der letzten 3 Kerzen, gewichtet mit ihrer bisherigen Treffsicherheit (nur bekannte Fälle,
     Kurs H Kerzen später in der erwarteten Richtung, verglichen mit Zufall; unter 10 Fällen halbes Gewicht)."""
@@ -1530,7 +1826,14 @@ def candle_patterns(o, h, l, c, atr, H=5):
             q = (i - 3, i - 2, i - 1)
             if all(red[x] for x in q) and c[q[0]] > c[q[1]] > c[q[2]] and grn[i] and c[i] > o[q[0]] and o[i] <= c[q[2]] + 0.05 * A: add(i, "3LS+")
             if all(grn[x] for x in q) and c[q[0]] < c[q[1]] < c[q[2]] and red[i] and c[i] < o[q[0]] and o[i] >= c[q[2]] - 0.05 * A: add(i, "3LS-")
-    # Wert je Kerze: aktive Muster (bis 2 Kerzen alt), gewichtet mit bisheriger Treffsicherheit (point-in-time)
+    if events_only:
+        return None, ev, None
+    # Wert je Kerze: aktive Muster (bis 2 Kerzen alt). v54: Es zählen NUR Muster, die bisher klar besser als Zufall waren
+    # (mindestens 20 Fälle und ≥ 10 Prozentpunkte über Zufall) – bevorzugt aus der Langzeit-Auswertung über alle Coins
+    # (nur Jahre vor der jeweiligen Kerze), sonst aus diesem Coin (nur bis dahin bekannte Fälle). Alle anderen zählen null.
+    use_pool = pool_ready() and t is not None and tf is not None
+    yrs = year_of(t) if use_pool else None
+    a_rng = (h - l) / np.where(np.isfinite(a) & (a > 0), a, np.nan)
     val = np.zeros(N); desc = [""] * N
     stats = {}                       # Code -> [Fälle, Treffer] (nur abgeschlossen)
     base = [0, 0]                    # Zufall: Anteil „Kurs H Kerzen später höher“
@@ -1552,8 +1855,14 @@ def candle_patterns(o, h, l, c, atr, H=5):
         for back in range(3):
             for code, d in by_i.get(i - back, []):
                 if d == 0: continue
-                S = stats.get(code, [0, 0]); bu = base[1] / base[0] if base[0] else 0.5; bz = bu if d > 0 else 1 - bu
-                w = 0.5 if S[0] < 10 else max(-1.0, min(1.0, (S[1] / S[0] - bz) / 0.1))
+                j0 = i - back
+                if use_pool:
+                    w = pool_weight("C", code, tf, int(yrs[j0]), qbucket_c(a_rng[j0]))
+                else:
+                    S = stats.get(code, [0, 0]); bu = base[1] / base[0] if base[0] else 0.5; bz = bu if d > 0 else 1 - bu
+                    w = gate_w(S[0], (S[1] / S[0] - bz) if S[0] else 0.0)
+                if w <= 0:
+                    continue
                 v += d * w * (1 - back / 3)
                 if back == 0 or not names: names.append(CDL_NAMES[code][0])
         val[i] = max(-1.0, min(1.0, v))
@@ -1561,7 +1870,7 @@ def candle_patterns(o, h, l, c, atr, H=5):
     return val, ev, desc
 
 
-def chart_patterns(h, l, c, atr, n=5, decay=15, horizon=20):
+def chart_patterns(h, l, c, atr, n=5, decay=15, horizon=20, t=None, tf=None):
     """Klassische Chartmuster aus bestätigten Wendepunkten (je n Kerzen links/rechts, also erst n Kerzen später bekannt):
     Doppelboden/-top, (umgekehrte) Schulter-Kopf-Schulter, Dreiecke (auf-, absteigend, symmetrisch) und Flaggen.
     Ein Muster gilt erst beim Ausbruch über/unter seine Linie als Signal (vorher nur schwacher Hinweis).
@@ -1571,6 +1880,16 @@ def chart_patterns(h, l, c, atr, n=5, decay=15, horizon=20):
     desc = [""] * N
     if N < 6 * n:
         return np.full(N, np.nan), up_line, lo_line, [], desc
+    # v54: Gewicht je Ausbruch aus der Langzeit-Auswertung über alle Coins (nur Jahre davor): schwache Muster zählen null,
+    # Verstärker für Zeitrahmen, Ausprägung (Höhe in ATR) und Berührungen – je nachdem, was sie bisher wirklich gebracht haben
+    use_pool = pool_ready() and t is not None and tf is not None
+    yrs = year_of(t) if use_pool else None
+    def ev_w(code, d_, i, meas, k0, lines):
+        if not use_pool or not d_:
+            return 1.0
+        a_ = atr[i] if np.isfinite(atr[i]) and atr[i] > 0 else np.nan
+        return pool_weight("P", code + ("+" if d_ > 0 else "-"), tf, int(yrs[i]), qbucket_p(meas / a_ if a_ == a_ else np.nan),
+                           tbucket(touch_count(h, l, atr, lines, k0, i)))
     w = 2 * n + 1
     hs, ls = pd.Series(h), pd.Series(l)
     ph = (hs == hs.rolling(w, center=True).max()).values
@@ -1734,7 +2053,8 @@ def chart_patterns(h, l, c, atr, n=5, decay=15, horizon=20):
                 lvl = float(u if hit > 0 else d)          # Ausbruchs-Niveau (für Retest-Strategien)
                 k0 = m["k0"]
                 lines = [[k0, float(f(k0)), i, float(f(i))] for f in (m["up"], m["lo"]) if f]
-                shape = {"k0": k0, "pts": m["pts"], "ln": lines, "tgt": lvl + d_ * m["meas"] if d_ else None}
+                shape = {"k0": k0, "pts": m["pts"], "ln": lines, "tgt": lvl + d_ * m["meas"] if d_ else None,
+                         "w": ev_w(m["code"], d_, i, m["meas"], k0, lines)}
                 events.append((i, m["code"], int(d_), lvl, shape))
                 last = (i, m["code"], int(d_))
                 continue
@@ -1742,15 +2062,18 @@ def chart_patterns(h, l, c, atr, n=5, decay=15, horizon=20):
         pend = keep
         # Wert: Ausbrüche der letzten `decay` Kerzen (abklingend) + offene Muster als schwacher Hinweis
         v = 0.0
-        for (j, code, d_, *_) in events[-6:]:
+        for (j, code, d_, _lv, shp) in events[-6:]:
             if i - j < decay:
-                v += d_ * (1 - (i - j) / decay)
-        v += 0.3 * sum(m["dir"] for m in pend)
+                v += d_ * shp.get("w", 1.0) * (1 - (i - j) / decay)
+        v += 0.3 * sum(m["dir"] * (pool_weight("P", m["code"] + ("+" if m["dir"] > 0 else "-"), tf, int(yrs[i])) if use_pool else 1.0)
+                       for m in pend if m["dir"])
         val[i] = max(-1.0, min(1.0, v))
         rec = [e for e in events[-6:] if i - e[0] < decay and (val[i] == 0 or e[2] * val[i] > 0)]
         if rec:
             e = rec[-1]
-            desc[i] = f"{PAT_NAMES[e[1]]}: Ausbruch {'nach oben' if e[2] > 0 else 'nach unten'} vor {i - e[0]} Kerzen"
+            w_ = e[4].get("w", 1.0)
+            desc[i] = f"{PAT_NAMES[e[1]]}: Ausbruch {'nach oben' if e[2] > 0 else 'nach unten'} vor {i - e[0]} Kerzen" + \
+                ("" if w_ == 1.0 else " · zählt nicht (bisher zu schwach)" if w_ <= 0 else f" · Gewicht {w_:.1f}".replace(".", ","))
         elif pend:
             # Beschreibung passend zur Richtung des Werts: bei mehreren offenen Mustern das, das die Richtung bestimmt
             same = [m for m in pend if val[i] == 0 or m["dir"] * val[i] > 0]
@@ -2654,6 +2977,32 @@ def lead_lag_table(loaded, n_lead=6, n_follow=25):
         out[tf] = rows[:60]
     return out
 
+LIVE_RANK, LIVE_TFS, LIVE_ROWS = 20, ("4h", "1d", "1w"), []
+
+
+def live_log(doc, rows):
+    """Live-Protokoll: Score jeder abgeschlossenen Kerze so speichern, wie er zum Zeitpunkt des Laufs berechnet wurde.
+    Später lässt sich damit ehrlich prüfen, was nach Kauf-/Verkaufszonen tatsächlich passierte (kein Rückblick möglich)."""
+    doc = doc if isinstance(doc, dict) and doc.get("v") == 1 else {"v": 1, "start": int(time.time()), "e": {}}
+    for sym, tf, t, z, zl, px in rows:
+        if z is None:
+            continue
+        L = doc["e"].setdefault(sym, {}).setdefault(tf, [])
+        if L and L[-1][0] >= t:
+            continue
+        L.append([t, z, zl, px, int(time.time())])
+    return doc
+
+
+def tf_of(df):
+    """Zeitrahmen aus dem Kerzenabstand (für die Muster-Gewichte der Langzeit-Auswertung)."""
+    try:
+        dt = float(np.median(np.diff(df["t"].values[-200:])))
+        return min(TF_SEC, key=lambda k: abs(math.log(max(dt, 1) / TF_SEC[k])))
+    except Exception:
+        return None
+
+
 def components(df, macro, dom=None, oi=None, liq=False, lead=None):
     """Alle Teil-Scores einer Kerzenreihe + Gruppen (Lage, Wende, Markt)."""
     o, h, l, c, v = df["o"], df["h"], df["l"], df["c"], df["v"]
@@ -2694,14 +3043,15 @@ def components(df, macro, dom=None, oi=None, liq=False, lead=None):
         fb_v, fb_r, fb_lv = np.full(NNn, np.nan), np.full(NNn, np.nan), [None] * NNn
         rn_v, rn_d, rn_l = np.zeros(NNn), np.full(NNn, np.nan), np.full(NNn, np.nan)
     _fl = fb_lv[-1]
-    fib_txt = (lambda x, L=_fl: (f"{x * 100:.0f} % zurück" + (f" (Schub {L[0]:,.6g} → {L[1]:,.6g})".replace(",", ".") if L else "")) if np.isfinite(x) else "kein großer Schub")
+    _de = lambda p: (f"{p:,.0f}".replace(",", ".") if abs(p) >= 1000 else f"{p:.4g}".replace(".", ","))
+    fib_txt = (lambda x, L=_fl: (f"{x * 100:.0f} % zurück" + (f" (Schub {_de(L[0])} → {_de(L[1])})" if L else "")) if np.isfinite(x) else "kein großer Schub")
     _rl = rn_l[-1]
     rsv = rsi.values.astype(float)
     rpv, _, _, rp_ev, rp_desc = chart_patterns(rsv, rsv, rsv, pd.Series(rsv).diff().abs().rolling(14).mean().values * 2.5)
     # Linien an den Kerzenkörpern statt an den Dochten: oberes Ende = max(Eröffnung, Schluss), unteres = min(…)
     body_hi = np.maximum(o.values.astype(float), c.values.astype(float)) if o is not None else h.values.astype(float)
     body_lo = np.minimum(o.values.astype(float), c.values.astype(float)) if o is not None else l.values.astype(float)
-    pv, p_up, p_lo, p_ev, p_desc = chart_patterns(body_hi, body_lo, c.values.astype(float), atr.values)
+    pv, p_up, p_lo, p_ev, p_desc = chart_patterns(body_hi, body_lo, c.values.astype(float), atr.values, t=df["t"].values, tf=tf_of(df))
     p_alt, p_open = list(getattr(chart_patterns, "last_alt", [])), list(getattr(chart_patterns, "last_open", []))
     macd = ema(c, 12) - ema(c, 26)
     hist = macd - ema(macd, 9)
@@ -2720,7 +3070,7 @@ def components(df, macro, dom=None, oi=None, liq=False, lead=None):
     climax = 50 - 50 * np.tanh(1.5 * (vr - 1.3).clip(lower=0)) * body
     wick = (((np.minimum(o, c) - l) - (h - np.maximum(o, c))) / rng).fillna(0).rolling(2).mean()
     try:
-        cdl_v, cdl_ev, cdl_desc = candle_patterns(o.values, h.values, l.values, c.values, atr.values)
+        cdl_v, cdl_ev, cdl_desc = candle_patterns(o.values, h.values, l.values, c.values, atr.values, t=df["t"].values, tf=tf_of(df))
     except Exception as e:
         log(f"Kerzenmuster: {e}"); cdl_v, cdl_ev, cdl_desc = np.zeros(len(c)), [], [""] * len(c)
     bounce = ((c - l.rolling(6).min()) - (h.rolling(6).max() - c)) / atr
@@ -2777,7 +3127,7 @@ def components(df, macro, dom=None, oi=None, liq=False, lead=None):
                           lambda x: "Aufwärtsstruktur/Bruch nach oben" if x > 0.2 else "Abwärtsstruktur/Bruch nach unten" if x < -0.2 else "neutral"),
         "Fibonacci": (pd.Series(50 + 45 * fb_v), pd.Series(fb_r), fib_txt,
                       lambda x: "in der Rücksetzer-Zone 50–78,6 %" if np.isfinite(x) and 0.5 <= x <= 0.786 else "außerhalb der Zone"),
-        "Runde Zahlen": (pd.Series(50 + 45 * rn_v), pd.Series(rn_d), lambda x, q=_rl: f"{x:+.1f} ATR von {q:,.6g}".replace(",", ".") if np.isfinite(x) else "–",
+        "Runde Zahlen": (pd.Series(50 + 45 * rn_v), pd.Series(rn_d), lambda x, q=_rl: f"{x:+.1f} ATR von {_de(q)}".replace(".", ",", 1) if np.isfinite(x) and np.isfinite(q) else "–",
                          lambda x: "knapp über runder Marke" if np.isfinite(x) and 0 <= x <= 1.5 else "knapp unter runder Marke" if np.isfinite(x) and -1.5 <= x < 0 else "weit weg"),
         "Kerzenmuster": ((50 + 50 * np.tanh(1.2 * pd.Series(cdl_v))).clip(0, 100), pd.Series(cdl_v), lambda x, d=cdl_desc[-1]: d or "kein Muster",
                          lambda x: "Kaufmuster" if x > 0.2 else "Verkaufsmuster" if x < -0.2 else "kein klares Muster"),
@@ -3328,6 +3678,30 @@ def run(coins_loader=load_coins, macro_loader=load_macro, html=None):
         raise SystemExit("Keine Daten – Abbruch.")
     log(f"Kerzen geladen nach {time.time() - started:.0f}s")
 
+    # 1a) v54: Langzeit-Auswertung der Muster (stückweise, je Lauf höchstens LONG_BUDGET Sekunden)
+    try:
+        pdoc = prev_json("data/patlong.json") or {}
+        if pdoc.get("v") != POOL_V:
+            pdoc = {"v": POOL_V, "coins": {}}
+        t_l, now_ = time.time(), int(time.time())
+        todo = [(m, s_, f_) for m, s_, f_ in loaded if not m.get("idx") and now_ - pdoc["coins"].get(m["sym"], {}).get("t", 0) > LONG_REFRESH]
+        todo.sort(key=lambda x: pdoc["coins"].get(x[0]["sym"], {}).get("t", 0))
+        done_ = 0
+        for m, s_, f_ in todo:
+            if time.time() - t_l > LONG_BUDGET:
+                break
+            try:
+                pdoc["coins"][m["sym"]] = {"t": now_, "k": long_eval_coin(m["sym"], s_, f_)}
+                done_ += 1
+            except Exception as e:
+                log(f"  Langzeit {m['sym']}: {e}")
+        save_json("data/patlong.json", pdoc)
+        pool_load(pdoc)
+        log(f"Langzeit-Auswertung: {done_} Coins neu, {POOL['coins']} gesamt, {len(todo) - done_} offen ({time.time() - t_l:.0f}s)"
+            + ("" if pool_ready() else f" – gilt ab {POOL_MIN_COINS} Coins, bis dahin eigene Auswertung je Coin"))
+    except Exception as e:
+        log(f"Langzeit-Auswertung fehlgeschlagen: {e}")
+
     # 1b) Mitgespeicherte Historien: Binance-Futures-Kennzahlen (OI, Top-Trader), Hyperliquid-Top-Trader
     metrics, hl = {}, None
     for meta, src, frames in loaded[:METRIC_COINS]:
@@ -3658,6 +4032,13 @@ def run(coins_loader=load_coins, macro_loader=load_macro, html=None):
             overall = {mode: overall_at(ct, mode, scores[mode]) for mode in MODES}
             tfs[tf] = tf_output(df, per_tf.get(tf, {}), details, extra, overall)
         fname = safe_name(meta["sym"])
+        if not meta.get("idx") and (meta.get("rank") or 9999) <= LIVE_RANK:
+            for tf_ in LIVE_TFS:
+                T_ = tfs.get(tf_) or {}
+                cz, zs, zl = T_.get("c") or [], T_.get("z") or [], T_.get("zl") or []
+                if len(cz) >= 3 and len(zs) == len(cz):
+                    k_ = len(cz) - 2                     # letzte abgeschlossene Kerze
+                    LIVE_ROWS.append((meta["sym"], tf_, int(cz[k_][0]), zs[k_], zl[k_] if len(zl) == len(cz) else None, cz[k_][4]))
         with open(os.path.join(OUT_DIR, "data", fname + ".json"), "w", encoding="utf-8") as f:
             json.dump({"s": meta["sym"], "src": src, "tf": tfs, "cyc": fits_of.get(id(cc), [])}, f, separators=(",", ":"))
         far = np.array([2 ** 40])
@@ -3670,6 +4051,10 @@ def run(coins_loader=load_coins, macro_loader=load_macro, html=None):
                         "sc": {tf: last_valid(tfs.get(tf, {}).get("z")) for tf in LIST_TFS},
                         "scl": {tf: last_valid(tfs.get(tf, {}).get("zl")) for tf in LIST_TFS}})
     listing.sort(key=lambda c: c["r"])
+    try:
+        save_json("data/livelog.json", live_log(prev_json("data/livelog.json"), LIVE_ROWS))
+    except Exception as e:
+        log(f"Live-Protokoll: {e}")
 
     mk = {}
     if "fng" in macro:
@@ -3691,6 +4076,7 @@ def run(coins_loader=load_coins, macro_loader=load_macro, html=None):
                                    for k in set(WM[m]["b"]) | set(WM[m]["s"])}} for m, M in MODES.items()},
                "lead": IND_LEAD, "srcs": IND_SRC, "young": YOUNG_DAYS, "minHist": MIN_HIST_DAYS, "filters": sorted(FILTERS),
                "cdlnames": {k: [v[0], v[1]] for k, v in CDL_NAMES.items()},
+               "patpool": pool_summary() if POOL["coins"] else None,
                "patnames": dict(PAT_NAMES, **{"RSI-" + k: v for k, v in PAT_NAMES.items()}), "patstats": {k: {tf: [v[0], round(100 * v[1] / v[0]), round(100 * v[2] / v[0], 1), round(100 * v[4] / v[3]) if v[3] else None]
                                                     for tf, v in d.items() if v[0]} for k, d in PAT_STATS.items()},
                "basew": {m: M["weights"] for m, M in MODES.items()},
@@ -4239,7 +4625,7 @@ tr.weeded td{opacity:.5}
 <body>
 <div id="splash"><div class="lg"><svg viewBox="0 0 100 100" width="46" height="46"><path d="M14 72 L38 46 L54 60 L86 26" stroke="#fff" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div><b>Krypto Score</b><small>Daten werden geladen …</small><div class="ld"></div></div>
 <header>
-  <div class="hrow"><h1><span class="brand">Krypto Score</span><span class="pro-badge">PRO</span><span class="hver">V52<span class="hvd"></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
+  <div class="hrow"><h1><span class="brand">Krypto Score</span><span class="pro-badge">PRO</span><span class="hver">V54<span class="hvd"></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
   <div class="mbar" id="mbar"></div>
   <input class="search" id="q" type="search" placeholder="Coin suchen (z. B. BTC, Solana)…" autocomplete="off">
   <div class="chips"><span class="lbl">Modus:</span><div class="seg mseg"><button data-m="short">Kurzfristig</button><button data-m="long">Langfristig</button></div>
@@ -4262,13 +4648,13 @@ tr.weeded td{opacity:.5}
 <div class="stats" id="stats"></div>
 <ul id="list"></ul>
 <div class="sec exp" style="margin:0 10px 14px"><details><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-<footer>Keine Anlageberatung.<div class="verline">Version 52 · 02.12.2026, 23:31 Uhr</div></footer>
+<footer>Keine Anlageberatung.<div class="verline">Version 54 · 03.12.2026, 00:22 Uhr</div></footer>
 
 <div id="detail">
   <div class="dh">
     <div class="top">
       <button class="back" id="back" aria-label="Zurück">‹</button>
-      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 52<span class="hvd"></span></div></div>
+      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 54<span class="hvd"></span></div></div>
       <button class="fresh" id="ref2"></button>
       <div class="sc" id="dsc"></div>
     </div>
@@ -4439,6 +4825,8 @@ tr.weeded td{opacity:.5}
     <div id="patev"><span class="mut">Auswahl antippen.</span></div>
   </details></div>
   <div class="sec" id="llbox"><details data-k="ll"><summary>Vorlauf zwischen Coins (läuft ein Coin einem anderen voraus?)</summary><div id="llsel" class="chips" style="margin:6px 0"></div><div id="ll"><span class="mut">Öffnen zum Anzeigen.</span></div></details></div>
+  <div class="sec" id="poolbox"><details data-k="pool"><summary>Muster über alle Coins (Langzeit-Auswertung: was zählt, was fliegt raus)</summary><div id="pool"><span class="mut">Öffnen zum Anzeigen.</span></div></details></div>
+  <div class="sec" id="livebox"><details data-k="live"><summary>Live-Protokoll (Score so gespeichert, wie er damals berechnet wurde – ohne Rückblick)</summary><div id="live"><span class="mut">Öffnen zum Berechnen.</span></div></details></div>
   <div class="sec" id="pairbox"><details data-k="pair"><summary>Indikator-Kombinationen (treffen zwei zusammen besser?)</summary><div id="pairs"><span class="mut">Öffnen zum Berechnen.</span></div></details></div>
   <div class="sec" id="tpbox"><details data-k="tp"><summary>Wendepunkt-Analyse (Score an großen Hochs und Tiefs)</summary><div id="tpa"><span class="mut">Öffnen zum Berechnen.</span></div></details></div>
   <div class="sec" id="statbox"><details data-k="stat" open><summary>Bilanz der Signale (gesamte Historie, Standard-Tranchen)</summary><div class="grid2" id="stat"></div><div class="grid4" id="stat2"></div></details></div>
@@ -4450,7 +4838,7 @@ tr.weeded td{opacity:.5}
     <div class="exbar" id="exbar"></div>
     <div class="tw"><table id="all"></table></div><p class="note" style="margin:6px 0 0" id="allnote"></p></details></div>
   <div class="sec exp" id="expbox"><details data-k="exp"><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-  <p class="verline" id="verline2">Krypto-Dashboard Version 52 · erstellt 02.12.2026, 23:31 Uhr · Daten: <span id="verdata"></span></p>
+  <p class="verline" id="verline2">Krypto-Dashboard Version 54 · erstellt 03.12.2026, 00:22 Uhr · Daten: <span id="verdata"></span></p>
   <p class="note" id="dnote">▲ K = Kauf, ▼ V = Verkauf (mit Nummer der Tranche) laut „Signale &amp; Tranchen“. Lila Linie im Kurs-Chart = Wert der Simulation, umgerechnet auf den Kurs am Startdatum. Grüne gestrichelte Linien = Kaufzone: geschätzter Preisbereich des Tiefs, sobald sich der Score der Kaufstufe nähert (nur aus früheren Fällen berechnet). Tippe in der Indikator-Liste auf einen Indikator oder eine Gruppe für Chart und Erklärung.
   Der Score nutzt nur Daten bis zur jeweiligen Kerze. Senkrechte gestrichelte Linien = echte Hochs (rot) und Tiefs (grün),
   die erst im Nachhinein feststehen. Datenquelle: <span id="src"></span>. Keine Anlageberatung.</p>
@@ -5432,6 +5820,7 @@ function simCore(c, Z, i0, i1, P){
   const closeAll = (t, xp, label) => { closeUnits(t, xp, unitsOf(1), 1, label); closeUnits(t, xp, unitsOf(-1), -1, label); };
   // Long + Short: getrennte Budgets, der Rest ist Sicherheitsreserve
   const capL = P.budget * (strat === 'ls' ? P.lsL : 100) / 100, capS = P.budget * (strat === 'ls' ? P.lsS : P.lsL + P.lsS) / 100, tr0 = P.budget * P.lsT / 100;
+  let bust = null;
   for (let i = i0; i <= i1; i++) {
     const [t, op, hi, lo, px] = c[i], y = new Date(t * 1000).getUTCFullYear();
     curI = i; t0g = t; if (i > 0) ath = Math.max(ath, c[i - 1][2]);
@@ -5755,8 +6144,13 @@ function simCore(c, Z, i0, i1, P){
         closeUnits(t, px, Math.min(need, total), 1, `Verk. ${nS > 1 ? k + '/' + nS : ''}`);
       }
     }
+    // v52: Absicherung nie größer als der Bestand (sonst wäre es ein ungedeckter Short) – Überhang wird glattgestellt
+    if (hedge && strat === 'hedge') { const u = unitsOf(1); if (hedge.units > u * 1.0001) { const x = hedge.units - u, pnl = (hedge.entry - px) * x, f = x * px * fee;
+        fees += f; cash += pnl - f; addGain(t, 'cap', pnl - f); hedge.units = u; rows.push([t, 'Short verkleinert (Bestand gesunken)', px, pnl - f, null, '']); if (u <= 0) hedge = null; } }
     const pos = lots.reduce((a, lt) => a + lotValue(lt, px, t), 0) + netVal(px) + (hedge ? (hedge.entry - px) * hedge.units - hedge.f : 0); eq[i] = cash + pos;
     if (eq[i] > 0) { invSum += Math.min(1, pos / eq[i]); invN++; }
+    // v52: Konto bei null → alles weg, Rechnung endet (kein Weiterrechnen mit negativem Vermögen)
+    if (eq[i] <= 0) { bust = t; rows.push([t, 'Konto bei null – alles verloren', px, 0, -100, '']); lots = []; netLots = []; hedge = null; cash = 0; for (let j = i; j <= i1; j++) eq[j] = 0; break; }
   }
   const tN = c[i1][0], pN = c[i1][4]; let taxOpen0 = 0;
   const due = taxYear(curYear); cash -= due; taxes += due;            // Steuer des laufenden Jahres (bereits realisiert)
@@ -5775,7 +6169,7 @@ function simCore(c, Z, i0, i1, P){
   let pk = -Infinity, mdd = 0; for (let i = i0; i <= i1; i++) { const v = eq[i]; if (v == null) continue; pk = Math.max(pk, v); if (pk > 0) mdd = Math.max(mdd, 1 - v / pk); }
   const nTr = rows.filter(r => r[2] != null).length, nOwn = rows.filter(r => r[2] != null && !/^Crash-Netz/.test(r[1])).length;
   const avgW = wins.length ? wins.reduce((a, b) => a + b, 0) / wins.length : 0, avgL = losses.length ? losses.reduce((a, b) => a + b, 0) / losses.length : 0;
-  return {eq, rows, fees, fund: fundTot, taxes, taxOpen, open, lots, after, hold: hold - holdTax, holdRaw: hold, fee, L, tN, i0, mdd: mdd * 100, nTr, nOwn,
+  return {bust, eq, rows, fees, fund: fundTot, taxes, taxOpen, open, lots, after, hold: hold - holdTax, holdRaw: hold, fee, L, tN, i0, mdd: mdd * 100, nTr, nOwn,
     inv: invN ? invSum / invN * 100 : 0, cnN, nW: wins.length, nL: losses.length, avgW, avgL, payoff: avgL > 0 ? avgW / avgL : null, crvSkip};
 }
 function simulate(){
@@ -5936,7 +6330,7 @@ function simulate(){
 // „+“ = dieselbe Strategie mit Trendfilter
 // Kandidaten für den Bestätigungs-Filter: beständig gute Indikatoren mit vielen Fällen (Tages-, 4-Std- und Wochenchart)
 const FILTER_CANDS = ['Bodenbildung', 'Coinbase-Prämie', 'Stablecoin-Menge', 'Börsen-Nettozufluss', 'COT: Vermögensverwalter', 'Kerzenmuster', 'Marktstruktur', 'OBV-Divergenz', 'TD Sequential', 'Unterstützung/Widerstand'];
-const RANK_S = ['trendf', 'combo', 'tranche', 'tranche+', 'pyra', 'pyra+', 'tpyra', 'dpyra', 'hedge', 'hedge+', 'phase', 'short', 'short+', 'sbtx', 'dcaw', 'dual', 'cyc', 'grid', 'grid+', 'rebal', 'volt', 'volt+', 'trends', 'cross', 'trend', 'rand', 'dca', 'hold'];
+const RANK_S = ['trendf', 'combo', 'tranche', 'tranche+', 'pyra', 'pyra+', 'tpyra', 'dpyra', 'hedge', 'hedge+', 'phase', 'short', 'sbtx', 'dcaw', 'cyc', 'grid', 'grid+', 'rebal', 'volt', 'volt+', 'trends', 'cross', 'trend', 'rand', 'dca', 'hold'];
 const RANK_COL = {rot: '#06b6d4', carry: '#d946ef', phw: '#f43f5e', tranche: '#22c55e', dauer: '#38bdf8', pyra: '#c084fc', tpyra: '#e879f9', dpyra: '#f472b6', combo: '#fb923c', trendf: '#2dd4bf', rebal: '#93c5fd', grid: '#a78bfa', cyc: '#f97316', dual: '#14b8a6', sbtx: '#84cc16', dcaw: '#e5e7eb', volt: '#fde047', hedge: '#facc15', phase: '#818cf8', trendb: '#2dd4bf', trends: '#a3e635', cross: '#fb7185', short: '#ef4444', ls: '#f59e0b', trend: '#94a3b8', rand: '#64748b', dca: '#cbd5e1', hold: '#e2e8f0'};
 const sBase = st => st.replace('+', ''), sFlt = st => st.endsWith('+');
 const sName = st => STRATS[sBase(st)] + (sFlt(st) ? ' + Trendfilter' : '');
@@ -6006,7 +6400,7 @@ function dupGroups(rows){ const m = new Map();
 async function rankStrat(c, Z, st, i0, tranCfgs){
   const n1 = c.length - 1, idx = FOLDS.map(f => i0 + Math.floor((n1 - i0) * f));
   const seeds = st === 'rand' ? NSEED : 1, curve = new Array(c.length).fill(null), cfgs = [];
-  let own = 0, fac = 1, sumR = 0, maxDD = 0, trades = 0, cost = 0, win = 0, nf = 0, isEnd = 1, sW = 0, nW = 0, sL = 0, nL = 0, inv = 0, cnS = 0;
+  let bustAt = null, fac70 = 1, own = 0, fac = 1, sumR = 0, maxDD = 0, trades = 0, cost = 0, win = 0, nf = 0, isEnd = 1, sW = 0, nW = 0, sL = 0, nL = 0, inv = 0, cnS = 0;
   for (let k = 0; k + 1 < idx.length; k++) {
     const a = idx[k], b = idx[k + 1]; if (b - a < 20 || a - i0 < 60) continue;
     const cfg = await fitCfg(c, Z, i0, a, st, tranCfgs && tranCfgs[k]); cfgs[k] = cfg;
@@ -6017,17 +6411,18 @@ async function rankStrat(c, Z, st, i0, tranCfgs){
     }
     let r = 0, dd = 0, ntr = 0, cs = 0; const avgEq = new Array(c.length).fill(0);
     for (let s = 1; s <= seeds; s++) { const R = runCfg(c, Z, a, b, st, cfg, s);
-      r += retOf(R) / seeds; dd += R.mdd / seeds; ntr += R.nTr / seeds; own += (R.nOwn ?? R.nTr) / seeds; cs += (R.fees + (R.fund || 0)) / SIM.budget * 100 / seeds;
+      if (R.bust && !bustAt) bustAt = R.bust;
+      r += Math.max(-100, retOf(R)) / seeds; dd += Math.min(100, R.mdd) / seeds; ntr += R.nTr / seeds; own += (R.nOwn ?? R.nTr) / seeds; cs += (R.fees + (R.fund || 0)) / SIM.budget * 100 / seeds;
       sW += R.avgW * R.nW; nW += R.nW; sL += R.avgL * R.nL; nL += R.nL; inv += R.inv / seeds; cnS += (R.cnN || 0) / seeds;
       for (let j = a; j <= b; j++) avgEq[j] += (R.eq[j] ?? SIM.budget) / SIM.budget / seeds / (goalBTC() ? c[j][4] / c[a][4] : 1); }
     const hold = goalBTC() ? 0 : (c[b][4] / c[a][4] - 1) * 100;
     for (let j = a + 1; j <= b; j++) curve[j] = isEnd * fac * avgEq[j] * 100;
-    fac *= 1 + r / 100; sumR += r; maxDD = Math.max(maxDD, dd); trades += ntr; cost += cs; nf++; if (r > hold) win++;
+    fac *= 1 + r / 100; if (FOLDS[k] >= 0.7 - 1e-9) fac70 *= 1 + r / 100; sumR += r; maxDD = Math.max(maxDD, dd); trades += ntr; cost += cs; nf++; if (r > hold) win++;
   }
   if (!nf) return null;
   const lastCfg = cfgs.filter(Boolean).pop() || null;
   return {st, oos: (fac - 1) * 100, avg: sumR / nf, dd: maxDD, trades, cost: cost / nf, win, nf, curve, cfgs, split: c[idx[0]][0],
-    pay: nL && nW ? (sW / nW) / (sL / nL) : null, hit: nW + nL ? nW / (nW + nL) * 100 : null, inv: inv / nf, cfg: lastCfg, cn: cnS, own};
+    pay: nL && nW ? (sW / nW) / (sL / nL) : null, hit: nW + nL ? nW / (nW + nL) * 100 : null, inv: inv / nf, cfg: lastCfg, cn: cnS, own, bust: bustAt, oos70: (fac70 - 1) * 100};
 }
 // Alle Strategien für einen Coin, in kleinen Schritten (damit die Seite bedienbar bleibt)
 async function rankCoin(c, Z, onStep){
@@ -6062,7 +6457,7 @@ function reportText(full, part){
   const now = new Date();
   if (!part) {
   L.push(`# Krypto-Dashboard Bericht (${full ? 'vollständig' : 'kurz'})`);
-  L.push(`Seite: Version 52 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
+  L.push(`Seite: Version 54 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
   L.push(`Gerät: ${innerWidth}×${innerHeight} px · ${/Mobi|Android/.test(navigator.userAgent) ? 'Handy' : 'PC'} · Design ${document.documentElement.dataset.theme} · ${pro ? 'Profi' : 'Einfach'}-Modus · Reiter ${curTab}`);
   if (full) L.push(srcStatusTxt());
   if (full) { const ll = llReport(); if (ll) L.push('\n## Vorlauf zwischen Coins\n' + ll); }
@@ -6092,11 +6487,18 @@ function reportText(full, part){
     { const H = o.rows.find(r => r.st === 'hold'); if (H) { const btc = r => ((1 + r.oos / 100) / (1 + H.oos / 100) - 1) * 100;
         const top = o.rows.filter(r => r.st !== 'hold' && r.trades >= 0.5).sort((a, b) => b.oos - a.oos).slice(0, 5);
         L.push('In Bitcoin gerechnet (mehr/weniger BTC als Halten, ohne Steuer-Unterschiede): ' + top.map(r => `${sName(r.st)} ${btc(r) >= 0 ? '+' : ''}${p1(btc(r))} %`).join(' · '));
+        // v54: Gegenprobe ohne Lernzeit der Score-Kalibrierung – die Score-Gewichte werden auf den ersten 70 % der Historie eingestellt,
+        // die ersten beiden Prüffenster (40–70 %) liegen darin. Sauber sind nur die letzten beiden (70–100 %).
+        if (H.oos70 != null) { const b70 = r => ((1 + r.oos70 / 100) / (1 + H.oos70 / 100) - 1) * 100;
+          const t70 = o.rows.filter(r => r.oos70 != null && r.st !== 'hold' && r.trades >= 0.5).sort((a, b) => b.oos70 - a.oos70).slice(0, 6);
+          L.push(`Gegenprobe nur letzte 2 Prüffenster (ab 70 % der Historie, außerhalb der Lernzeit der Score-Kalibrierung): Halten ${p1(H.oos70)} % · ` + t70.map(r => `${sName(r.st)} ${p1(r.oos70)} % (${b70(r) >= 0 ? '+' : ''}${p1(b70(r))} % BTC)`).join(' · '));
+          const K = o.rows.find(r => r.st === 'combo'); if (K && K.oos70 != null) L.push(`Kombi-Prüfung: alle 4 Fenster ${btc(K) >= 0 ? '+' : ''}${p1(btc(K))} % BTC, nur saubere Fenster ${b70(K) >= 0 ? '+' : ''}${p1(b70(K))} % BTC – ${b70(K) > 5 ? 'hält auch ohne Lernzeit' : b70(K) > -5 ? 'ohne Lernzeit kaum besser als Halten' : 'ohne Lernzeit schlechter als Halten – Vorsprung stammt aus der Lernzeit'}.`); }
         const hg = o.rows.filter(r => /^hedge/.test(r.st)).sort((a, b) => b.oos - a.oos)[0];
         if (hg) L.push(`Absicherung (beste Variante ${sName(hg.st)}${hg.cfg && hg.cfg.sp && hg.cfg.sp.hTrig === 'trend' ? ', Auslöser Trend' : ''}): ${btc(hg) >= 0 ? '+' : ''}${p1(btc(hg))} % mehr Bitcoin als Halten · schlägt Halten in ${hg.win}/${hg.nf} Prüffenstern${(hg.own ?? hg.trades) <= hg.nf ? ' · hat im Prüfzeitraum NIE abgesichert (kein passendes Verkaufssignal) – deshalb identisch mit Halten' : ''}`); } }
     if (o.phTab) { const PN = {u: 'aufwärts', s: 'seitwärts', d: 'abwärts'};
       L.push('Sieger je Marktphase (Prüfzeitraum, Summe der Ergebnisse in Kerzen dieser Phase): ' + o.phTab.map(t => `${PN[t.p]} (${t.n} Kerzen): ` + t.top.map(([st, v]) => `${sName(st)} ${v >= 0 ? '+' : ''}${p1(v)} %`).join(', ')).join(' · ')); }
     o.rows.filter(r => r.note).forEach(r => L.push(`${sName(r.st)}: ${r.note}`));
+    o.rows.filter(r => r.bust).forEach(r => L.push(`⚠ ${sName(r.st)}: Konto in einem Prüffenster auf null gefallen (${fmtDate(r.bust)}) – Rechnung dort beendet (−100 %).`));
     if (o.rotInfo) L.push(`Rotation Top 10 – NICHT in der Rangliste, nur zur Info: Prüfung ${p1(o.rotInfo.oos)} %, max. Rückgang ${p1(-o.rotInfo.dd)} %. ${o.rotInfo.note}`);
     if (o.weedCmp) L.push(`Schwache Indikatoren aussortieren (Tranchen, gleiche Rechnung): ohne ${p1(o.weedCmp.off)} % · mit ${p1(o.weedCmp.on)} %`);
     if (o.rows.some(r => r.own == null)) L.push('Hinweis: Rangliste stammt aus einer älteren Version (ohne Zählung der eigenen Trades) – neu berechnen lassen.');
@@ -6186,6 +6588,9 @@ async function reportAll(){
       doneW += wOf(tf); await new Promise(r => setTimeout(r, 30));
     }
     // Chartmuster-Auswertung dieses Coins über alle Zeitrahmen (Trefferquote, Ausgänge, Fehlfälle)
+    try { const pt = poolText(); out.push('\n\n## Muster über alle Coins (Langzeit-Auswertung)\n' + (pt || 'noch nicht verfügbar (läuft in den stündlichen Läufen an)')); } catch (e) {}
+    say('Live-Protokoll …');
+    try { const lt = liveTable(await liveCalc(), true); out.push('\n\n## Live-Protokoll (Score wie damals berechnet, ohne Rückblick)\n' + (lt || 'noch keine Einträge (beginnt mit Version 54)')); } catch (e) {}
     say('Chartmuster-Auswertung …');
     try { await patEval('cur'); const pe = $('patev');
       if (pe) { out.push('\n\n## Chartmuster-Auswertung (' + cur.meta.s + ', alle Zeitrahmen)');
@@ -6487,6 +6892,52 @@ function llRender(){
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-ll]'); if (!b) return; llTf = b.dataset.ll; store('llTf', llTf); llRender(); });
 document.addEventListener('toggle', e => { if (e.target && e.target.dataset && e.target.dataset.k === 'll' && e.target.open) llRender(); }, true);
+document.addEventListener('toggle', e => { if (e.target && e.target.dataset && e.target.dataset.k === 'pool' && e.target.open) { const b = $('pool'); if (b) b.innerHTML = poolHtml(); } }, true);
+document.addEventListener('toggle', e => { if (e.target && e.target.dataset && e.target.dataset.k === 'live' && e.target.open) liveRender(); }, true);
+// ---- v54: Langzeit-Auswertung der Muster über alle Coins (Server). Es zählen nur Muster mit ≥ 20 Fällen und ≥ 10 Punkten über Zufall.
+const AMP_L = {tf: k => TFL[k] || k, qb: k => ({0: 'klein', 1: 'mittel', 2: 'groß'})[k] || k, tb: k => k === '5' ? '5+ Berührungen' : k + ' Berührungen'};
+function poolRows(kind){ const P = D.patpool, NM = kind === 'C' ? D.cdlnames || {} : D.patnames || {}; if (!P || !P[kind]) return [];
+  return Object.entries(P[kind]).map(([code, v]) => { const base = kind === 'C' ? code : code.slice(0, -1), d = kind === 'C' ? (NM[code] || [0, 0])[1] : code.endsWith('-') ? -1 : 1;
+    const nm = kind === 'C' ? (NM[code] || [code])[0] : (NM[base] || base) + (code.endsWith('-') ? ' ↓' : ' ↑');
+    return {code, nm, d, n: v[0], q: v[1], edge: v[2], w: v[3], tf: v[4] || {}}; }).sort((a, b) => b.w - a.w || b.edge - a.edge); }
+function poolHtml(){ const P = D.patpool; if (!P) return '<p class="note">Die Langzeit-Auswertung läuft stückweise in den stündlichen Läufen an (etwa 10–20 Coins je Lauf) – nach einigen Stunden steht sie hier.</p>';
+  const tab = kind => { const R = poolRows(kind); if (!R.length) return '<p class="note">noch keine Fälle</p>';
+    return `<div class="tradew"><table class="mem"><tr class="ih"><th>Muster</th><th class="v">Fälle</th><th class="v">Treffer</th><th class="v">vs. Zufall</th><th class="v">Status</th><th class="v">bester Zeitrahmen</th></tr>
+      ${R.map(r => { const bt = Object.entries(r.tf).filter(([, v]) => v[0] >= 20).sort((a, b) => b[1][1] - a[1][1])[0];
+        return `<tr${r.w > 0 ? '' : ' class="mut"'}><td>${r.d > 0 ? '▲' : '▼'} ${esc(r.nm)}</td><td class="v">${r.n.toLocaleString('de-DE')}</td><td class="v">${Math.round(r.q)} %</td><td class="v"><b class="${r.edge >= 10 ? 'up' : r.edge <= -10 ? 'dn' : ''}">${r.edge >= 0 ? '+' : ''}${Math.round(r.edge)}</b></td>
+        <td class="v">${r.w > 0 ? `<b class="up">zählt ×${r.w.toFixed(1).replace('.', ',')}</b>` : r.n < 20 ? 'zu wenige' : 'raus'}</td><td class="v">${bt ? `${TFL[bt[0]] || bt[0]} ${bt[1][1] >= 0 ? '+' : ''}${Math.round(bt[1][1])}` : '–'}</td></tr>`; }).join('')}</table></div>`; };
+  const amp = kind => { const A = (P.amp || {})[kind]; if (!A) return ''; return Object.entries(A).filter(([, d]) => Object.keys(d).length).map(([dim, d]) =>
+      `<p class="note"><b>${{tf: 'Zeitrahmen', qb: 'Ausprägung', tb: 'Berührungen'}[dim]}:</b> ` + Object.entries(d).map(([k, v]) => `${AMP_L[dim](k)} ${v[1] >= 0 ? '+' : ''}${String(v[1]).replace('.', ',')} Pkt. (${v[0].toLocaleString('de-DE')})`).join(' · ') + '</p>').join(''); };
+  return `<p class="note">${P.coins} Coins ausgewertet, Zeitrahmen 4 Std bis 1 Monat, Jahre ${P.years[0] || '–'}–${P.years[1] || '–'}. Treffer: Kerzenmuster = Kurs 5 Kerzen später in erwarteter Richtung, Chartmuster = 20 Kerzen nach dem Ausbruch. Es zählen nur Muster mit mindestens 20 Fällen und mindestens 10 Prozentpunkten über Zufall – im Score immer nur mit Fällen aus den Jahren <i>vor</i> der jeweiligen Kerze.</p>
+    <h5>Kerzenmuster</h5>${tab('C')}<p class="note">Verstärker-Prüfung (zählende Muster: Abweichung vom eigenen Durchschnitt, Fälle):</p>${amp('C')}
+    <h5>Chartmuster</h5>${tab('P')}<p class="note">Verstärker-Prüfung:</p>${amp('P')}
+    <p class="note">Verstärker wirken nur so weit, wie sie bisher wirklich mehr Treffer brachten (0,5- bis 1,5-fach).</p>`; }
+function poolText(){ const P = D.patpool; if (!P) return ''; const L = [`${P.coins} Coins, Jahre ${P.years[0]}–${P.years[1]}, Zeitrahmen 4 Std–1 M. Zählt nur bei ≥ 20 Fällen und ≥ +10 Punkten über Zufall.`];
+  ['C', 'P'].forEach(kind => { L.push(kind === 'C' ? '\nKerzenmuster | Fälle | Treffer % | vs. Zufall | Status | je Zeitrahmen (Fälle, vs. Zufall)' : '\nChartmuster | Fälle | Treffer % | vs. Zufall | Status | je Zeitrahmen (Fälle, vs. Zufall)');
+    poolRows(kind).forEach(r => L.push([r.nm, r.n, Math.round(r.q), (r.edge >= 0 ? '+' : '') + Math.round(r.edge), r.w > 0 ? 'zählt ×' + r.w.toFixed(2).replace('.', ',') : r.n < 20 ? 'zu wenige' : 'raus',
+      Object.entries(r.tf).map(([k, v]) => `${TFL[k] || k} ${v[0]}/${v[1] >= 0 ? '+' : ''}${Math.round(v[1])}`).join(', ')].join(' | ')));
+    const A = (P.amp || {})[kind]; if (A) Object.entries(A).forEach(([dim, d]) => { if (Object.keys(d).length) L.push(`Verstärker ${{tf: 'Zeitrahmen', qb: 'Ausprägung', tb: 'Berührungen'}[dim]}: ` + Object.entries(d).map(([k, v]) => `${AMP_L[dim](k)} ${v[1] >= 0 ? '+' : ''}${v[1]} Pkt. (${v[0]})`).join(' · ')); }); });
+  return L.join('\n'); }
+// ---- v54: Live-Protokoll – was passierte nach den Scores, die der Server damals wirklich ausgegeben hat?
+const LIVE_Z = [['Kaufzone (≥ 80)', z => z >= 80], ['eher Kauf (60–80)', z => z >= 60 && z < 80], ['neutral (40–60)', z => z > 40 && z < 60], ['eher Verkauf (20–40)', z => z > 20 && z <= 40], ['Verkaufszone (≤ 20)', z => z <= 20]];
+async function liveCalc(){
+  let L = null; try { const r = await fetch('data/livelog.json?v=' + encodeURIComponent(D.updated)); if (r.ok) L = await r.json(); } catch (e) {}
+  if (!L || !L.e) return null; const out = {start: L.start, tf: {}};
+  for (const [sym, byTf] of Object.entries(L.e)) { const m = D.coins.find(x => x.s === sym); if (!m) continue;
+    try { if (!cache[m.f]) { const r = await fetch('data/' + m.f + '.json?v=' + encodeURIComponent(D.updated)); if (!r.ok) continue; cache[m.f] = await r.json(); } } catch (e) { continue; }
+    for (const [tf, rows] of Object.entries(byTf)) { const X = cache[m.f].tf && cache[m.f].tf[tf]; if (!X || !X.c) continue; const pos = new Map(X.c.map((k, j) => [k[0], j]));
+      const S = (out.tf[tf] = out.tf[tf] || LIVE_Z.map(() => ({n: 0, r: [[0, 0, 0], [0, 0, 0], [0, 0, 0]]})));
+      rows.forEach(([t, z, zl, px]) => { const j = pos.get(t); if (j == null || z == null) return; const b = LIVE_Z.findIndex(([, f]) => f(z)); if (b < 0) return; S[b].n++;
+        [1, 5, 20].forEach((h, q) => { if (j + h < X.c.length) { const r = (X.c[j + h][4] / px - 1) * 100; S[b].r[q][0]++; S[b].r[q][1] += r; S[b].r[q][2] += r > 0; } }); }); } }
+  return out; }
+function liveTable(o, txt){ if (!o) return txt ? '' : '<p class="note">Noch kein Live-Protokoll – es beginnt mit dem ersten Lauf von Version 54.</p>';
+  const f = (x) => !x[0] ? '–' : `${(x[1] / x[0] >= 0 ? '+' : '') + (x[1] / x[0]).toFixed(1).replace('.', ',')} % (${Math.round(100 * x[2] / x[0])} % höher, ${x[0]})`;
+  const L = [], H = []; Object.entries(o.tf).forEach(([tf, S]) => { L.push(`${TFL[tf] || tf}:`); H.push(`<h5>${TFL[tf] || tf}</h5><div class="tradew"><table class="mem"><tr class="ih"><th>Score damals</th><th class="v">Kerzen</th><th class="v">nach 1</th><th class="v">nach 5</th><th class="v">nach 20</th></tr>`);
+    S.forEach((x, b) => { L.push(`  ${LIVE_Z[b][0]}: ${x.n} Kerzen · nach 1: ${f(x.r[0])} · nach 5: ${f(x.r[1])} · nach 20: ${f(x.r[2])}`); H.push(`<tr><td>${LIVE_Z[b][0]}</td><td class="v">${x.n}</td><td class="v">${f(x.r[0])}</td><td class="v">${f(x.r[1])}</td><td class="v">${f(x.r[2])}</td></tr>`); });
+    H.push('</table></div>'); });
+  const head = `Seit ${fmtDate(o.start)} (Top 20 Coins, 4 Std/1 T/1 W). Werte: Ø Kursänderung danach, Anteil höher, Anzahl.`;
+  return txt ? head + '\n' + L.join('\n') : `<p class="note">${head} Erst nach einigen Wochen aussagekräftig.</p>` + H.join(''); }
+async function liveRender(){ const b = $('live'); if (!b) return; b.innerHTML = '<span class="mut">lädt …</span>'; try { b.innerHTML = liveTable(await liveCalc(), false); } catch (e) { b.innerHTML = '<span class="mut">Fehler: ' + esc(String(e)) + '</span>'; } }
 document.addEventListener('toggle', e => { if (e.target && e.target.dataset && e.target.dataset.k === 'cdl' && e.target.open) setTimeout(candleRender, 30); }, true);
 try { const dl = document.querySelector('details[data-k=ll]'); if (dl && dl.open) setTimeout(llRender, 0); } catch (e) {}
 function llReport(){ const LL = D.leadlag || {}; if (!Object.keys(LL).length) return '';
@@ -6519,7 +6970,7 @@ document.addEventListener('change', e => { if (e.target.id !== 'patW') return; p
 document.addEventListener('change', e => { if (e.target.id !== 'patAuto') return; patAuto = e.target.checked; store('patAuto', patAuto ? '1' : '0'); if (patEval.last) patEval(patEval.last); show(true); });
 document.addEventListener('change', e => { if (e.target.id !== 'minTP') return; minTP = Math.max(2, Math.min(8, +e.target.value || 2)); store('minTP', minTP); if (patEval.last) patEval(patEval.last); show(true); });
 document.addEventListener('click', e => { if (e.target.id !== 'minTPdef') return; minTP = 2; store('minTP', 2); $('minTP').value = 2; if (patEval.last) patEval(patEval.last); show(true); });
-const PAT_DIR = {DB: 1, DT: -1, SKS: -1, iSKS: 1, AD: 1, ABD: -1, SD: 0, BF: 1, BeF: -1, CH: 1, SK: -1, FK: 1, BW: 1, BeW: -1};
+const PAT_DIR = {DB: 1, DT: -1, SKS: -1, iSKS: 1, AD: 1, ABD: -1, SD: 0, BF: 1, BeF: -1, CH: 1, SK: -1, FK: 1, BW: 1, BeW: -1, TB: 1, TT: -1, RE: 0, iCH: -1, RB: 1, RT: -1, KAU: 0, KAD: 0, MEG: 0, VB: 1, VT: -1, DCB: -1};
 $('patfb').innerHTML = patFilterBar();
 $('patevSel').addEventListener('click', e => { const b = e.target.closest('[data-pe]'); if (b) patEval(b.dataset.pe); });
 // ---- Ursachen-Analyse: Warum schneiden die Tranchen ab, wie sie abschneiden? (mit deinen aktuellen Einstellungen, ganze Historie)
@@ -6895,10 +7346,10 @@ var MEMJ = {};
 var getJ = k => { if (k in MEMJ) return MEMJ[k]; try { return JSON.parse(store(k) || 'null'); } catch (e) { return null; } };
 var putJ = (k, o) => { MEMJ[k] = o; try { localStorage.setItem(k, JSON.stringify(o)); } catch (e) { cleanOld(true); try { localStorage.setItem(k, JSON.stringify(o)); } catch (e2) {} } };
 function cleanOld(hard){ try { const ks = []; for (let q = 0; q < localStorage.length; q++) ks.push(localStorage.key(q));
-  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v52|')) localStorage.removeItem(k); });
-  if (hard) ks.filter(k => k && k.startsWith('rank4|v52|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
+  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v54|')) localStorage.removeItem(k); });
+  if (hard) ks.filter(k => k && k.startsWith('rank4|v54|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
 cleanOld(false);
-const rank1KeyFor = wm => cur ? `rank4|v52|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
+const rank1KeyFor = wm => cur ? `rank4|v54|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
 let rankBusy = null, rankChart = null, rankHide = new Set();
 try { rankHide = new Set(JSON.parse(store('rankHide') || '[]')); } catch (e) {}
 let rankPending = false, rankSeen = false;
@@ -7022,7 +7473,7 @@ async function rankCompute(key, msg){
     for (let j = 0; j < n; j += step) ts.push(T.c[j][0]); if ((n - 1) % step) ts.push(T.c[n - 1][0]);
     const pick = arr => { const o2 = []; for (let j = 0; j < n; j += step) o2.push(arr[j] == null ? null : +arr[j].toFixed(2)); if ((n - 1) % step) o2.push(arr[n - 1] == null ? null : +arr[n - 1].toFixed(2)); return o2; };
     const o2 = {at: Date.now(), sym: cur.meta.s, ts, split: res[0].split, from: T.c[Z.findIndex(v => v != null)][0], to: T.c[n - 1][0],
-      rows: res.concat(ex.rows).map(r => ({st: r.st, oos: r.oos, avg: r.avg, dd: r.dd, trades: r.trades, cost: r.cost, win: r.win, nf: r.nf, pay: r.pay, hit: r.hit, inv: r.inv, cfg: r.cfg, cn: r.cn, own: r.own, cfgs: r.cfgs, note: r.note, curve: pick(r.curve)})),
+      rows: res.concat(ex.rows).map(r => ({st: r.st, oos: r.oos, avg: r.avg, dd: r.dd, trades: r.trades, cost: r.cost, win: r.win, nf: r.nf, pay: r.pay, hit: r.hit, inv: r.inv, cfg: r.cfg, cn: r.cn, own: r.own, cfgs: r.cfgs, note: r.note, bust: r.bust || null, oos70: r.oos70 ?? null, curve: pick(r.curve)})),
       diag: diagnose(T.c, Z), modes, weedCmp, phTab: ex.phTab, rotInfo: ex.rotInfo, px: pick(T.c.map(k => k[4]))};
     putJ(key, o2);
     return o2;
@@ -7544,10 +7995,10 @@ function cdlTable(){
   const rows = cdlRows(st), f = v => v == null ? '–' : (v >= 0 ? '+' : '') + v.toFixed(1).replace('.', ',') + ' %', cx = v => v ? `${v[0]} % <small class="mut">(${v[1]})</small>` : '–';
   const now = rows.filter(r => r.now).map(r => esc(r.nm)).join(', ');
   return `<h5>Kerzenmuster im Detail (${TFL[ctf]}, dieser Coin)</h5>${now ? `<p class="note">Gerade aktiv: <b>${now}</b></p>` : ''}
-    <div class="tradew"><table class="mem"><tr class="ih"><th>Muster</th><th class="v">Fälle</th><th class="v">Treffer</th><th class="v">vs. Zufall</th><th class="v">nach 1</th><th class="v">nach 5</th><th class="v">nach 20</th><th class="v">am Tief</th><th class="v">dazwischen</th><th class="v">am Hoch</th></tr>
+    <div class="tradew"><table class="mem"><tr class="ih"><th>Muster</th><th class="v">Fälle</th><th class="v">Treffer</th><th class="v">vs. Zufall</th><th class="v">nach 1</th><th class="v">nach 5</th><th class="v">nach 20</th><th class="v">am Tief</th><th class="v">dazwischen</th><th class="v">am Hoch</th><th class="v">alle Coins</th></tr>
     ${rows.map(r => `<tr${r.n < 10 ? ' class="mut"' : ''}><td>${r.d > 0 ? '▲' : r.d < 0 ? '▼' : '•'} ${esc(r.nm)}${r.now ? ' <b>●</b>' : ''}</td><td class="v">${r.n}${r.n < 10 ? '<br><small>zu wenige</small>' : ''}</td><td class="v">${r.q == null ? '–' : Math.round(r.q) + ' %'}</td>
-      <td class="v">${r.edge == null ? '–' : `<b class="${r.n < 10 ? '' : r.edge >= 5 ? 'up' : r.edge <= -5 ? 'dn' : ''}">${r.edge >= 0 ? '+' : ''}${Math.round(r.edge)}</b>`}</td><td class="v">${f(r.mv[0])}</td><td class="v">${f(r.mv[1])}</td><td class="v">${f(r.mv[2])}</td><td class="v">${cx(r.cx.tief)}</td><td class="v">${cx(r.cx.mitte)}</td><td class="v">${cx(r.cx.hoch)}</td></tr>`).join('')}</table></div>
-    <p class="note">▲ Kaufmuster, ▼ Verkaufsmuster, • neutral. Treffer = Kurs 5 Kerzen später in der erwarteten Richtung (neutral: höher); „vs. Zufall“ in Prozentpunkten. „nach h“ = Ø Kursbewegung in erwarteter Richtung. Lage = wo in der Spanne der 50 Kerzen davor das Muster auftrat. Im Score zählt jedes Muster nur so stark, wie es bis zum jeweiligen Zeitpunkt getroffen hat.</p>`;
+      <td class="v">${r.edge == null ? '–' : `<b class="${r.n < 10 ? '' : r.edge >= 5 ? 'up' : r.edge <= -5 ? 'dn' : ''}">${r.edge >= 0 ? '+' : ''}${Math.round(r.edge)}</b>`}</td><td class="v">${f(r.mv[0])}</td><td class="v">${f(r.mv[1])}</td><td class="v">${f(r.mv[2])}</td><td class="v">${cx(r.cx.tief)}</td><td class="v">${cx(r.cx.mitte)}</td><td class="v">${cx(r.cx.hoch)}</td><td class="v">${(() => { const p = D.patpool && D.patpool.C && D.patpool.C[r.code]; return !p ? '–' : p[3] > 0 ? `<b class="up">zählt</b><br><small>${p[0]}× ${p[2] >= 0 ? '+' : ''}${Math.round(p[2])}</small>` : `raus<br><small>${p[0]}× ${p[2] >= 0 ? '+' : ''}${Math.round(p[2])}</small>`; })()}</td></tr>`).join('')}</table></div>
+    <p class="note">▲ Kaufmuster, ▼ Verkaufsmuster, • neutral. Treffer = Kurs 5 Kerzen später in der erwarteten Richtung (neutral: höher); „vs. Zufall“ in Prozentpunkten. „nach h“ = Ø Kursbewegung in erwarteter Richtung. Lage = wo in der Spanne der 50 Kerzen davor das Muster auftrat. Im Score zählen nur Muster, die über alle Coins (Spalte „alle Coins“: Fälle, Punkte über Zufall) mindestens 20 Fälle und 10 Punkte Vorsprung haben – nur mit Fällen aus den Jahren vor der jeweiligen Kerze.</p>`;
 }
 function cdlText(ind, T){ const st = cdlStats(ind, T); if (!st) return []; const rows = cdlRows(st).filter(r => r.n > 0);
   const f = v => v == null ? '–' : (v >= 0 ? '+' : '') + v.toFixed(1).replace('.', ',') + ' %', cx = v => v ? `${v[0]} % (${v[1]})` : '–';
