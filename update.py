@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Krypto-Dashboard – Version 46 – 02.12.2026, 15:50 Uhr
-APP_VERSION = "46 (02.12.2026, 15:50 Uhr)"
+# Krypto-Dashboard – Version 47 – 02.12.2026, 19:05 Uhr
+APP_VERSION = "47 (02.12.2026, 19:05 Uhr)"
 """
 Krypto-Dashboard v4 – läuft automatisch über GitHub Actions (stündlich).
 
@@ -3725,6 +3725,10 @@ html,body{overflow-x:hidden;max-width:100%}
 
 .rprog{height:8px;border-radius:6px;background:var(--line,rgba(127,127,127,.25));overflow:hidden;margin:6px 0 4px}.rprog i{display:block;height:100%;background:linear-gradient(90deg,#22c55e,#38bdf8);transition:width .4s}
 #repopt .chk{font-size:13px}
+
+tr.weeded td{opacity:.5}
+.wdtag{font-size:10px;padding:1px 5px;border-radius:6px;background:rgba(148,163,184,.18);color:var(--mut);white-space:nowrap}
+.wdtag.up{background:rgba(74,222,128,.15);color:#4ade80}
 <div id="splash"><div class="lg"><svg viewBox="0 0 100 100" width="46" height="46"><path d="M14 72 L38 46 L54 60 L86 26" stroke="#fff" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div><b>Krypto Score</b><small>Daten werden geladen …</small><div class="ld"></div></div>
 <header>
   <div class="hrow"><h1><span class="brand">Krypto Score</span><span class="pro-badge">PRO</span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
@@ -3750,7 +3754,7 @@ html,body{overflow-x:hidden;max-width:100%}
 <div class="stats" id="stats"></div>
 <ul id="list"></ul>
 <div class="sec exp" style="margin:0 10px 14px"><details><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-<footer>Keine Anlageberatung.<div class="verline">Version 46 · 02.12.2026, 15:50 Uhr</div></footer>
+<footer>Keine Anlageberatung.<div class="verline">Version 47 · 02.12.2026, 19:05 Uhr</div></footer>
 
 <div id="detail">
   <div class="dh">
@@ -3937,7 +3941,7 @@ html,body{overflow-x:hidden;max-width:100%}
     <div class="exbar" id="exbar"></div>
     <div class="tw"><table id="all"></table></div><p class="note" style="margin:6px 0 0" id="allnote"></p></details></div>
   <div class="sec exp" id="expbox"><details data-k="exp"><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-  <p class="verline" id="verline2">Krypto-Dashboard Version 46 · erstellt 02.12.2026, 15:50 Uhr · Daten: <span id="verdata"></span></p>
+  <p class="verline" id="verline2">Krypto-Dashboard Version 47 · erstellt 02.12.2026, 19:05 Uhr · Daten: <span id="verdata"></span></p>
   <p class="note" id="dnote">▲ K = Kauf, ▼ V = Verkauf (mit Nummer der Tranche) laut „Signale &amp; Tranchen“. Lila Linie im Kurs-Chart = Wert der Simulation, umgerechnet auf den Kurs am Startdatum. Grüne gestrichelte Linien = Kaufzone: geschätzter Preisbereich des Tiefs, sobald sich der Score der Kaufstufe nähert (nur aus früheren Fällen berechnet). Tippe in der Indikator-Liste auf einen Indikator oder eine Gruppe für Chart und Erklärung.
   Der Score nutzt nur Daten bis zur jeweiligen Kerze. Senkrechte gestrichelte Linien = echte Hochs (rot) und Tiefs (grün),
   die erst im Nachhinein feststehen. Datenquelle: <span id="src"></span>. Keine Anlageberatung.</p>
@@ -5255,9 +5259,9 @@ function simCore(c, Z, i0, i1, P){
   const p0 = c[i0][4], hold = P.budget * (1 - fee) / p0 * pN * (1 - fee), hg = hold - P.budget, heldD = (tN - c[i0][0]) / 86400;
   const holdTax = hg > 0 ? (priv23(P) ? (heldD > 365 ? 0 : (hg > P.freeP * eurTo(tN) ? hg * P.taxP / 100 : 0)) : Math.max(0, hg - P.freeC * eurTo(tN)) * P.taxC / 100) : 0;
   let pk = -Infinity, mdd = 0; for (let i = i0; i <= i1; i++) { const v = eq[i]; if (v == null) continue; pk = Math.max(pk, v); if (pk > 0) mdd = Math.max(mdd, 1 - v / pk); }
-  const nTr = rows.filter(r => r[2] != null).length;
+  const nTr = rows.filter(r => r[2] != null).length, nOwn = rows.filter(r => r[2] != null && !/^Crash-Netz/.test(r[1])).length;
   const avgW = wins.length ? wins.reduce((a, b) => a + b, 0) / wins.length : 0, avgL = losses.length ? losses.reduce((a, b) => a + b, 0) / losses.length : 0;
-  return {eq, rows, fees, fund: fundTot, taxes, taxOpen, open, lots, after, hold: hold - holdTax, holdRaw: hold, fee, L, tN, i0, mdd: mdd * 100, nTr,
+  return {eq, rows, fees, fund: fundTot, taxes, taxOpen, open, lots, after, hold: hold - holdTax, holdRaw: hold, fee, L, tN, i0, mdd: mdd * 100, nTr, nOwn,
     inv: invN ? invSum / invN * 100 : 0, cnN, nW: wins.length, nL: losses.length, avgW, avgL, payoff: avgL > 0 ? avgW / avgL : null, crvSkip};
 }
 function simulate(){
@@ -5473,14 +5477,21 @@ async function fitCfg(c, Z, a, b, st, base){
     const y = yieldUI(); if (y) await y;
     const t = {tr: Object.assign({}, cfg.tr), sp: Object.assign({}, cfg.sp), lev: cfg.lev};
     if (kind === 'lev') t.lev = x; else t[kind][k] = x;
-    const v = retOf(runCfg(c, Z, a, b, st, t)); if (v > bestV + 0.01) { bestV = v; cfg = t; } }
+    // Crash-Netz nur als Zusatz: handelt die Strategie selbst gar nicht, darf das Netz allein sie nicht „gewinnen“ lassen
+    const R = runCfg(c, Z, a, b, st, t), v = +t.sp.cn > 0 && !R.nOwn ? -Infinity : retOf(R); if (v > bestV + 0.01) { bestV = v; cfg = t; } }
   return cfg;
 }
 // Eine Strategie komplett: Walk-forward über alle Fenster; liefert Kennzahlen und eine Wertkurve (100 = Start)
+// Hinweis, wenn eine Strategie selbst nicht gehandelt hat (Zahlen stammen dann nur vom Crash-Netz oder es gab gar keinen Trade)
+const rowFlag = r => r.trades < 0.5 && !BASES.has(sBase(r.st)) ? 'kein Trade' : r.own != null && r.own < 0.5 && r.trades >= 0.5 ? 'nur Crash-Netz – Strategie selbst hat nicht gehandelt' : '';
+// Gleiche Ergebnisse bei verschiedenen Strategien finden (gleicher Ertrag, gleiche Trades, gleiche Trefferquote)
+function dupGroups(rows){ const m = new Map();
+  rows.forEach(r => { if (r.trades < 0.5) return; const k = [r.oos.toFixed(2), r.trades.toFixed(1), r.hit == null ? '-' : r.hit.toFixed(1), r.dd.toFixed(2)].join('|'); if (!m.has(k)) m.set(k, []); m.get(k).push(r); });
+  return [...m.values()].filter(g => g.length > 1); }
 async function rankStrat(c, Z, st, i0, tranCfgs){
   const n1 = c.length - 1, idx = FOLDS.map(f => i0 + Math.floor((n1 - i0) * f));
   const seeds = st === 'rand' ? NSEED : 1, curve = new Array(c.length).fill(null), cfgs = [];
-  let fac = 1, sumR = 0, maxDD = 0, trades = 0, cost = 0, win = 0, nf = 0, isEnd = 1, sW = 0, nW = 0, sL = 0, nL = 0, inv = 0, cnS = 0;
+  let own = 0, fac = 1, sumR = 0, maxDD = 0, trades = 0, cost = 0, win = 0, nf = 0, isEnd = 1, sW = 0, nW = 0, sL = 0, nL = 0, inv = 0, cnS = 0;
   for (let k = 0; k + 1 < idx.length; k++) {
     const a = idx[k], b = idx[k + 1]; if (b - a < 20 || a - i0 < 60) continue;
     const cfg = await fitCfg(c, Z, i0, a, st, tranCfgs && tranCfgs[k]); cfgs[k] = cfg;
@@ -5491,7 +5502,7 @@ async function rankStrat(c, Z, st, i0, tranCfgs){
     }
     let r = 0, dd = 0, ntr = 0, cs = 0; const avgEq = new Array(c.length).fill(0);
     for (let s = 1; s <= seeds; s++) { const R = runCfg(c, Z, a, b, st, cfg, s);
-      r += retOf(R) / seeds; dd += R.mdd / seeds; ntr += R.nTr / seeds; cs += (R.fees + (R.fund || 0)) / SIM.budget * 100 / seeds;
+      r += retOf(R) / seeds; dd += R.mdd / seeds; ntr += R.nTr / seeds; own += (R.nOwn ?? R.nTr) / seeds; cs += (R.fees + (R.fund || 0)) / SIM.budget * 100 / seeds;
       sW += R.avgW * R.nW; nW += R.nW; sL += R.avgL * R.nL; nL += R.nL; inv += R.inv / seeds; cnS += (R.cnN || 0) / seeds;
       for (let j = a; j <= b; j++) avgEq[j] += (R.eq[j] ?? SIM.budget) / SIM.budget / seeds / (goalBTC() ? c[j][4] / c[a][4] : 1); }
     const hold = goalBTC() ? 0 : (c[b][4] / c[a][4] - 1) * 100;
@@ -5501,7 +5512,7 @@ async function rankStrat(c, Z, st, i0, tranCfgs){
   if (!nf) return null;
   const lastCfg = cfgs.filter(Boolean).pop() || null;
   return {st, oos: (fac - 1) * 100, avg: sumR / nf, dd: maxDD, trades, cost: cost / nf, win, nf, curve, cfgs, split: c[idx[0]][0],
-    pay: nL && nW ? (sW / nW) / (sL / nL) : null, hit: nW + nL ? nW / (nW + nL) * 100 : null, inv: inv / nf, cfg: lastCfg, cn: cnS};
+    pay: nL && nW ? (sW / nW) / (sL / nL) : null, hit: nW + nL ? nW / (nW + nL) * 100 : null, inv: inv / nf, cfg: lastCfg, cn: cnS, own};
 }
 // Alle Strategien für einen Coin, in kleinen Schritten (damit die Seite bedienbar bleibt)
 async function rankCoin(c, Z, onStep){
@@ -5536,7 +5547,7 @@ function reportText(full, part){
   const now = new Date();
   if (!part) {
   L.push(`# Krypto-Dashboard Bericht (${full ? 'vollständig' : 'kurz'})`);
-  L.push(`Seite: Version 46 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
+  L.push(`Seite: Version 47 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
   L.push(`Gerät: ${innerWidth}×${innerHeight} px · ${/Mobi|Android/.test(navigator.userAgent) ? 'Handy' : 'PC'} · Design ${document.documentElement.dataset.theme} · ${pro ? 'Profi' : 'Einfach'}-Modus · Reiter ${curTab}`);
   if (full) L.push(srcStatusTxt());
   if (full) { const ll = llReport(); if (ll) L.push('\n## Vorlauf zwischen Coins\n' + ll); }
@@ -5560,9 +5571,15 @@ function reportText(full, part){
     if (o.px) o.rows.forEach(r => { try { const S = steadiness(o.ts, r.curve, o.px, o.split); r.st1 = S ? S.share : null; r.st2 = S ? S.ir : null; } catch (e) {} });
     L.push(`\n## Rangliste (Prüffenster ab ${fmtDate(o.split)}, Gewichtung ${WMODES[wmode]}${goalBTC() ? ', Ziel BTC' : ''})`);
     L.push('Platz | Strategie | Prüfung gesamt % | Monate vorn % | Gleichm. | max. Rückgang % | Gewinn:Verlust | Treffer % | investiert % | Trades | Kosten % | schlägt Halten | Einstellungen');
-    o.rows.slice().sort((a, b) => b.oos - a.oos).forEach((r, k) => L.push([k + 1, sName(r.st), p1(r.oos), p1(r.st1), p1(r.st2), p1(-r.dd), r.pay == null ? '–' : p1(r.pay), p1(r.hit), p1(r.inv), Math.round(r.trades), p1(r.cost), `${r.win}/${r.nf}`,
+    o.rows.slice().sort((a, b) => b.oos - a.oos).forEach((r, k) => L.push([k + 1, sName(r.st) + (rowFlag(r) ? ` (${rowFlag(r)})` : ''), p1(r.oos), p1(r.st1), p1(r.st2), p1(-r.dd), r.pay == null ? '–' : p1(r.pay), p1(r.hit), p1(r.inv), Math.round(r.trades), p1(r.cost), `${r.win}/${r.nf}`,
       full ? JSON.stringify(r.cfg || {}) : (sBase(r.st) === 'combo' && r.cfg ? comboTxt(Object.assign({}, SIM, r.cfg.sp || {})) : '')].join(' | ')));
     if (o.modes) L.push('Gewichtungen (Tranchen): ' + o.modes.map(x => `${WMODES[x.m]} ${p1(x.oos)} %`).join(' · '));
+    if (o.weedCmp) L.push(`Schwache Indikatoren aussortieren (Tranchen, gleiche Rechnung): ohne ${p1(o.weedCmp.off)} % · mit ${p1(o.weedCmp.on)} %`);
+    if (o.rows.some(r => r.own == null)) L.push('Hinweis: Rangliste stammt aus einer älteren Version (ohne Zählung der eigenen Trades) – neu berechnen lassen.');
+    const dg = dupGroups(o.rows);
+    L.push('Prüfung auf gleiche Ergebnisse: ' + (dg.length ? dg.map(g => g.map(r => sName(r.st)).join(' = ') + (g.every(r => r.own != null && r.own < 0.5) ? ' → Ursache: nur das Crash-Netz hat gehandelt, die Strategien selbst nicht'
+      : g.every(r => r.own != null && Math.abs(r.own - g[0].own) < 0.5) ? ' → gleiche Trades; wahrscheinlich gleiches Verhalten in diesem Markt (z. B. alle voll investiert)' : ' → unklar')).join(' · ') : 'keine'));
+    if (full) o.rows.filter(r => r.cfgs && r.cfgs.length).forEach(r => L.push(`Einstellungen je Prüffenster – ${sName(r.st)}: ${r.cfgs.map((x, j) => x ? `${j + 1}: ${JSON.stringify(Object.assign({}, x.tr && Object.keys(x.tr).length ? {tr: x.tr} : {}, x.sp && Object.keys(x.sp).length ? {sp: x.sp} : {}, x.lev ? {lev: x.lev} : {}))}` : null).filter(Boolean).join(' · ')}`));
   } else L.push('\n## Rangliste: noch nicht berechnet (Reiter „Vergleich“ öffnen und warten).');
   // Indikatoren
   if (T && T.b) {
@@ -5573,6 +5590,13 @@ function reportText(full, part){
     T.b.forEach(x => L.push(full ? [x[0], x[1], sn(x[2]), x[3], x[4], p1(ws[x[0]]), hq(x[0], 'b'), hq(x[0], 's'), srcOf(x[0])].join(' | ') : [x[0], sn(x[2]), x[3], hq(x[0], 'b'), hq(x[0], 's')].join(' | ')));
     const miss = Object.keys(D.go || {}).filter(k => !inT.has(k));
     L.push('Fehlen in diesem Zeitrahmen (Quelle ausgefallen oder zu wenig Daten): ' + (miss.length ? miss.join(', ') : 'keine'));
+    { const I = cur && indCache[cur.meta.f + '_' + ctf]; if (I && !I._hit) try { hitStats(T, I); } catch (e) {}
+      if (I && I._hit) { const tg = T.b.map(x => [x[0], weedNow(I, x[0])]).filter(x => x[1]), f0 = v => v == null ? '–' : (v > 0 ? '+' : '') + v.toFixed(0);
+        const ls = pred => tg.filter(([, q]) => pred(q)).map(([k, q]) => `${k} (${f0(q.eb)}/${f0(q.es)})`).join(', ') || 'keine';
+        L.push(`Aussortieren ${weed ? 'AN' : 'AUS'} – Stand heute, Vorsprung vor Zufall Kauf/Verkauf in Punkten, ab ${WEED_N} Fällen:`);
+        L.push('  ganz aussortiert: ' + ls(q => q.b <= WEED_OFF && q.s <= WEED_OFF));
+        L.push('  nur eine Seite aussortiert: ' + ls(q => (q.b <= WEED_OFF) !== (q.s <= WEED_OFF)));
+        L.push('  verstärkt (1,5-fach): ' + ls(q => q.b > 1 || q.s > 1)); } }
   }
   if (full) {
     // Chart-Daten in Zahlen
@@ -5582,7 +5606,9 @@ function reportText(full, part){
     } catch (e) {}
     let rr = null; try { rr = getJ(rollKey()); } catch (e) {}
     if (rr && rr.rows) { L.push('\n## Rollierende Analyse (Ø Ergebnis je Laufzeit, %)'); L.push('Strategie | ' + rr.wins.join(' | '));
-      rr.rows.forEach(r => L.push(r.nm + ' | ' + r.w.map(w => w ? p1(w.mean) : '–').join(' | '))); }
+      rr.rows.forEach(r => L.push(r.nm + (r.nb ? ` (Ø ${p1(r.tr / r.nb)} Trades je Fenster)` : '') + ' | ' + r.w.map(w => w ? p1(w.mean) : '–').join(' | ')));
+      rr.rows.filter(r => r.nb && r.tr === 0 && !/^(hold)/.test(r.st)).forEach(r => L.push(`Kein einziger Trade bei „${r.nm}“: ${r.nSB} Kaufsignale in der ganzen Historie (Kaufschwelle Score ≥ ${r.bS})`
+        + (r.nSB ? ' – die Signale fallen also nicht in die Fenster oder werden von der Strategie verworfen (z. B. Kurs unter dem Durchschnitt).' : ' – die Kaufschwelle wurde nie erreicht.') + (r.tpOk === false ? ' Wendepunkt-Schwelle: zu wenige große Hochs/Tiefs (mind. 3 je Seite).' : ''))); }
     if (PAIRS_TXT) L.push('\n## Indikator-Kombinationen\n' + PAIRS_TXT);
     try { tpRender(true); const tp0 = $('tpa'); if (tp0 && /Große/.test(tp0.textContent)) { const tp = tp0.cloneNode(true), tb = tp.querySelector('table'); if (tb) tb.remove();
       tp.querySelectorAll('.chips, button').forEach(e => e.remove());
@@ -5666,7 +5692,7 @@ function rankTable(rows, many){
   const best = rows.find(r => !BASES.has(sBase(r.st)));
   return `<div class="tradew"><table class="rank rk1"><tr><th>Strategie</th><th>${goalBTC() ? 'mehr BTC als Halten (Prüfung)' : 'Prüfung gesamt'}</th><th title="Monate vor dem Kurs im Prüfzeitraum · Gleichmäßigkeit = mittlerer Vorsprung / Schwankung des Vorsprungs">Monate vorn</th><th>max. Rückgang</th><th>Ertrag je Risiko</th><th>Gewinn : Verlust</th><th>Treffer</th><th>investiert</th><th>Trades</th><th>Kosten</th><th>schlägt Halten</th></tr>` +
     rows.map((r, k) => `<tr class="${BASES.has(sBase(r.st)) ? 'base' : ''}${r === best ? ' best' : ''}">
-      <td class="rnm"><i class="rdot" style="background:${sCol(r.st)}${sFlt(r.st) ? ';outline:2px dotted ' + sCol(r.st) + ';outline-offset:1px' : ''}"></i>${k + 1}. ${esc(sName(r.st))}${sBase(r.st) === 'combo' && r.cfg ? `<br><small class="mut">${esc(comboTxt(Object.assign({}, SIM, r.cfg.sp || {})))}</small>` : ''}${r.cfg && r.cfg.sp && +r.cfg.sp.sTp ? '<br><small class="mut">Verkauf an der Wendepunkt-Schwelle (mit Bestätigung)</small>' : ''}${sBase(r.st) === 'dual' && r.cfg && r.cfg.sp ? `<br><small class="mut">${(r.cfg.sp.dsF || SIM.dsF) === 'good' ? 'nur bewährte Muster' : 'alle Muster'} · Einsatz ${r.cfg.sp.dsS || SIM.dsS} % · ${+(r.cfg.sp.dsRt ?? SIM.dsRt) ? 'mit' : 'ohne'} Retest · Hebel ${r.cfg.sp.dsL || SIM.dsL}</small>` : ''}${sBase(r.st) === 'cyc' && r.cfg && r.cfg.sp ? `<br><small class="mut">${{trend: 'Trend fortgeschrieben', avg: 'Durchschnitt', last: 'letzter Zyklus'}[r.cfg.sp.cyM || SIM.cyM]} · Stufen ×${String(r.cfg.sp.cyG || SIM.cyG).replace('.', ',')} · Start ${r.cfg.sp.cyS != null ? r.cfg.sp.cyS : SIM.cyS} % BTC</small>` : ''}${sBase(r.st) === 'grid' && r.cfg && r.cfg.sp ? `<br><small class="mut">Abstand ${String(r.cfg.sp.gStep || SIM.gStep).replace('.', ',')} % · ${r.cfg.sp.gN || SIM.gN} Stufen · ${(r.cfg.sp.gRe || SIM.gRe) === 'no' ? 'bleibt stehen' : 'wandert mit'}</small>` : ''}${sBase(r.st) === 'trendf' && r.cfg && r.cfg.sp ? `<br><small class="mut">Filter: ${esc(r.cfg.sp.fInd || SIM.fInd)} · ${r.cfg.sp.trN || SIM.trN}er-Ø · ${(r.cfg.sp.fMode || SIM.fMode) === 'both' ? 'Ein- und Ausstieg' : 'nur Einstieg'}</small>` : ''}${many ? '' : (r.cfg || /^(hold|dca|rand)$/.test(sBase(r.st)) ? `<br><button class="chip sm rapply" data-st="${r.st}">Anwenden</button>` : '')}${r.cfg && r.cfg.sp && r.cfg.sp.re > 0 ? `<br><small class="mut">mit Wiedereinstieg ab +${r.cfg.sp.re} %</small>` : ''}${r.cfg && r.cfg.sp && (r.cfg.sp.bBase && r.cfg.sp.bBase !== 'start' || r.cfg.sp.bGrow > 1) ? `<br><small class="mut">Tranchen ${{equity: 'vom Vermögen', cash: 'vom Bargeld', start: 'vom Start'}[r.cfg.sp.bBase || 'start']}${r.cfg.sp.bGrow > 1 ? ', ×' + String(r.cfg.sp.bGrow).replace('.', ',') + ' tiefer' : ''}</small>` : ''}${r.cfg && r.cfg.sp && r.cfg.sp.cn ? `<br><small class="mut">mit Crash-Netz (${r.cfg.sp.cnX === 'h' ? 'Halten' : 'Rückprall'}${r.cn != null ? ', griff ' + Math.round(r.cn) + '×' : ''})</small>` : ''}</td>
+      <td class="rnm"><i class="rdot" style="background:${sCol(r.st)}${sFlt(r.st) ? ';outline:2px dotted ' + sCol(r.st) + ';outline-offset:1px' : ''}"></i>${k + 1}. ${esc(sName(r.st))}${rowFlag(r) ? `<br><small class="mut">⚠ ${esc(rowFlag(r))}</small>` : ''}${sBase(r.st) === 'combo' && r.cfg ? `<br><small class="mut">${esc(comboTxt(Object.assign({}, SIM, r.cfg.sp || {})))}</small>` : ''}${r.cfg && r.cfg.sp && +r.cfg.sp.sTp ? '<br><small class="mut">Verkauf an der Wendepunkt-Schwelle (mit Bestätigung)</small>' : ''}${sBase(r.st) === 'dual' && r.cfg && r.cfg.sp ? `<br><small class="mut">${(r.cfg.sp.dsF || SIM.dsF) === 'good' ? 'nur bewährte Muster' : 'alle Muster'} · Einsatz ${r.cfg.sp.dsS || SIM.dsS} % · ${+(r.cfg.sp.dsRt ?? SIM.dsRt) ? 'mit' : 'ohne'} Retest · Hebel ${r.cfg.sp.dsL || SIM.dsL}</small>` : ''}${sBase(r.st) === 'cyc' && r.cfg && r.cfg.sp ? `<br><small class="mut">${{trend: 'Trend fortgeschrieben', avg: 'Durchschnitt', last: 'letzter Zyklus'}[r.cfg.sp.cyM || SIM.cyM]} · Stufen ×${String(r.cfg.sp.cyG || SIM.cyG).replace('.', ',')} · Start ${r.cfg.sp.cyS != null ? r.cfg.sp.cyS : SIM.cyS} % BTC</small>` : ''}${sBase(r.st) === 'grid' && r.cfg && r.cfg.sp ? `<br><small class="mut">Abstand ${String(r.cfg.sp.gStep || SIM.gStep).replace('.', ',')} % · ${r.cfg.sp.gN || SIM.gN} Stufen · ${(r.cfg.sp.gRe || SIM.gRe) === 'no' ? 'bleibt stehen' : 'wandert mit'}</small>` : ''}${sBase(r.st) === 'trendf' && r.cfg && r.cfg.sp ? `<br><small class="mut">Filter: ${esc(r.cfg.sp.fInd || SIM.fInd)} · ${r.cfg.sp.trN || SIM.trN}er-Ø · ${(r.cfg.sp.fMode || SIM.fMode) === 'both' ? 'Ein- und Ausstieg' : 'nur Einstieg'}</small>` : ''}${many ? '' : (r.cfg || /^(hold|dca|rand)$/.test(sBase(r.st)) ? `<br><button class="chip sm rapply" data-st="${r.st}">Anwenden</button>` : '')}${r.cfg && r.cfg.sp && r.cfg.sp.re > 0 ? `<br><small class="mut">mit Wiedereinstieg ab +${r.cfg.sp.re} %</small>` : ''}${r.cfg && r.cfg.sp && (r.cfg.sp.bBase && r.cfg.sp.bBase !== 'start' || r.cfg.sp.bGrow > 1) ? `<br><small class="mut">Tranchen ${{equity: 'vom Vermögen', cash: 'vom Bargeld', start: 'vom Start'}[r.cfg.sp.bBase || 'start']}${r.cfg.sp.bGrow > 1 ? ', ×' + String(r.cfg.sp.bGrow).replace('.', ',') + ' tiefer' : ''}</small>` : ''}${r.cfg && r.cfg.sp && r.cfg.sp.cn ? `<br><small class="mut">mit Crash-Netz (${r.cfg.sp.cnX === 'h' ? 'Halten' : 'Rückprall'}${r.cn != null ? ', griff ' + Math.round(r.cn) + '×' : ''})</small>` : ''}</td>
       <td>${r.trades === 0 && !BASES.has(sBase(r.st)) ? '<span class="mut">keine Signale</span>' : pc1(r.oos)}</td><td>${r.st1 == null ? '–' : `<b class="${r.st1 >= 50 ? 'up' : 'dn'}">${Math.round(r.st1)} %</b><br><small class="mut">${f1(r.st2)}</small>`}</td><td>−${Math.round(r.dd)} %</td><td>${ratio(r)}</td><td>${r.pay == null ? '–' : f1(r.pay) + ' : 1'}</td><td>${r.hit == null ? '–' : Math.round(r.hit) + ' %'}</td>
       <td>${r.inv == null ? '–' : Math.round(r.inv) + ' %'}</td><td>${Math.round(r.trades)}</td><td>${f1(r.cost)} %</td>
       <td>${r.win}/${r.nf}${many ? '' : ' Fenster'}</td></tr>`).join('') + '</table></div>';
@@ -5968,13 +5994,14 @@ async function rollCalc(){
       const cfg = r.cfg || {tr: {}, sp: {}, lev: null}, trC = Object.assign({}, TR, cfg.tr, {bSize: Math.round(1000 / nBOf(Object.assign({}, TR, cfg.tr))) / 10, bMode: 'pct', sMode: 'pct'});
       const P = Object.assign({}, SIM, {tf: sFlt(r.st), crv: 0, re: 0, cn: 0, bBase: 'start', bGrow: 1}, cfg.sp, {strat: sBase(r.st)}); if (cfg.lev) P.lev = cfg.lev;
       P._sigAll = withTR(trC, () => sigTrail(signalsJS(Z, i0), c));
-      const row = {nm: r._nm || sName(r.st), col: sCol(r.st), st: r.st + (r._nm ? '~tp' : ''), w: []};
+      const row = {nm: r._nm || sName(r.st), col: sCol(r.st), st: r.st + (r._nm ? '~tp' : ''), w: [], nSB: P._sigAll.filter(x => x[1][0] === 'B').length,
+        bS: (cfg.tr && cfg.tr.bStart) ?? TR.bStart, tpOk: +P.sTp > 0 ? !!tpThresholds(c, Z, n - 1, 20) : null};
       for (const [nm, L] of Ws) {
         box.innerHTML = `<span class="mut">Rollierende Analyse … ${esc(row.nm)} · ${nm}</span>`;
         const last = n - 1 - L, N = Math.min(L > 365 * cpd ? 60 : 150, last - i0 + 1), out = [];      // lange Fenster: weniger Starts (Rechenzeit)
         for (let q = 0; q < N; q++) { const s0 = i0 + Math.round(q * (last - i0) / Math.max(1, N - 1)), s1 = s0 + L;
           const y = yieldUI(); if (y) await y;
-          const R = withTR(trC, () => simCore(c, Z, s0, s1, P)), ret = (R.after / P.budget - 1) * 100, hold = (c[s1][4] / c[s0][4] - 1) * 100;
+          const R = withTR(trC, () => simCore(c, Z, s0, s1, P)), ret = (R.after / P.budget - 1) * 100, hold = (c[s1][4] / c[s0][4] - 1) * 100; row.tr = (row.tr || 0) + R.nTr; row.nb = (row.nb || 0) + 1;
           let bt = hold; if (btc) { const a = btc.get(c[s0][0]), b = btc.get(c[s1][0]); bt = a && b ? (b / a - 1) * 100 : null; }
           out.push([ret, hold, bt]); }
         const rets = out.map(x => x[0]).sort((a, b) => a - b), mean = a => a.length ? a.reduce((p, q) => p + q, 0) / a.length : null;
@@ -6181,10 +6208,10 @@ var MEMJ = {};
 var getJ = k => { if (k in MEMJ) return MEMJ[k]; try { return JSON.parse(store(k) || 'null'); } catch (e) { return null; } };
 var putJ = (k, o) => { MEMJ[k] = o; try { localStorage.setItem(k, JSON.stringify(o)); } catch (e) { cleanOld(true); try { localStorage.setItem(k, JSON.stringify(o)); } catch (e2) {} } };
 function cleanOld(hard){ try { const ks = []; for (let q = 0; q < localStorage.length; q++) ks.push(localStorage.key(q));
-  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v46|')) localStorage.removeItem(k); });
-  if (hard) ks.filter(k => k && k.startsWith('rank4|v46|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
+  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v47|')) localStorage.removeItem(k); });
+  if (hard) ks.filter(k => k && k.startsWith('rank4|v47|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
 cleanOld(false);
-const rank1KeyFor = wm => cur ? `rank4|v46|${wm}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
+const rank1KeyFor = wm => cur ? `rank4|v47|${wm}${weed ? '~w' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
 let rankBusy = null, rankChart = null, rankHide = new Set();
 try { rankHide = new Set(JSON.parse(store('rankHide') || '[]')); } catch (e) {}
 let rankPending = false, rankSeen = false;
@@ -6226,13 +6253,22 @@ async function rankCompute(key, msg){
           if (R) modes.push({m, oos: R.oos, dd: R.dd, trades: R.trades, win: R.win, nf: R.nf, pay: R.pay, hit: R.hit}); }
         wmode = keepW; recompute(raw, ind); }
     } catch (e) { console.log('modes', e); }
+    // Aussortieren im Vergleich: gleiche Gewichtung, einmal ohne und einmal mit
+    let weedCmp = null;
+    try { const raw = cur.data.tf[ctf], ind = indCache[cur.meta.f + '_' + ctf], keepWd = weed;
+      if (raw && ind && ind.s && ind.x && raw['z' + sfx()]) { const r2 = {};
+        for (const on of [false, true]) { msg(`Vergleiche … Aussortieren ${on ? 'an' : 'aus'}`); await new Promise(r => setTimeout(r, 0));
+          weed = on; recompute(raw, ind); const Zm = raw['z' + sfx()].slice(), i0 = Zm.findIndex(v => v != null);
+          const R = i0 >= 0 ? await rankStrat(T.c, Zm, 'tranche', i0, null) : null; r2[on ? 'on' : 'off'] = R ? R.oos : null; }
+        weed = keepWd; recompute(raw, ind); weedCmp = r2; }
+    } catch (e) { console.log('weed', e); }
     // Kurven kompakt speichern (jede k-te Kerze, höchstens ~600 Punkte)
     const n = T.c.length, step = Math.max(1, Math.ceil(n / 600)), ts = [];
     for (let j = 0; j < n; j += step) ts.push(T.c[j][0]); if ((n - 1) % step) ts.push(T.c[n - 1][0]);
     const pick = arr => { const o2 = []; for (let j = 0; j < n; j += step) o2.push(arr[j] == null ? null : +arr[j].toFixed(2)); if ((n - 1) % step) o2.push(arr[n - 1] == null ? null : +arr[n - 1].toFixed(2)); return o2; };
     const o2 = {at: Date.now(), sym: cur.meta.s, ts, split: res[0].split, from: T.c[Z.findIndex(v => v != null)][0], to: T.c[n - 1][0],
-      rows: res.map(r => ({st: r.st, oos: r.oos, avg: r.avg, dd: r.dd, trades: r.trades, cost: r.cost, win: r.win, nf: r.nf, pay: r.pay, hit: r.hit, inv: r.inv, cfg: r.cfg, cn: r.cn, curve: pick(r.curve)})),
-      diag: diagnose(T.c, Z), modes, px: pick(T.c.map(k => k[4]))};
+      rows: res.map(r => ({st: r.st, oos: r.oos, avg: r.avg, dd: r.dd, trades: r.trades, cost: r.cost, win: r.win, nf: r.nf, pay: r.pay, hit: r.hit, inv: r.inv, cfg: r.cfg, cn: r.cn, own: r.own, cfgs: r.cfgs, curve: pick(r.curve)})),
+      diag: diagnose(T.c, Z), modes, weedCmp, px: pick(T.c.map(k => k[4]))};
     putJ(key, o2);
     return o2;
 }
@@ -6837,6 +6873,11 @@ function hitStats(T, ind){
   const baseOf = (h, up) => { const key = h + (up ? 'u' : 'd'); if (baseC[key]) return baseC[key]; let a = 0, an = 0, t = 0, tn = 0;
     for (let j = j0; j + h < n; j++) { const ok = up ? c[j + h][4] > c[j][4] : c[j + h][4] < c[j][4]; a += ok; an++; if (j >= split) { t += ok; tn++; } }
     return baseC[key] = [an ? Math.round(100 * a / an) : null, tn ? Math.round(100 * t / tn) : null]; };
+  // Zufalls-Quote zeitabhängig: Anteil der Kerzen bis t, nach denen der Kurs h Kerzen später höher (bzw. tiefer) stand – nur bis t bekannt
+  const cumC = {}, cumOf = (h, up) => { const key = h + (up ? 'u' : 'd'); if (cumC[key]) return cumC[key]; const a = new Uint32Array(n + 1);
+      for (let j = 0; j < n; j++) a[j + 1] = a[j] + (j >= j0 && j + h < n && (up ? c[j + h][4] > c[j][4] : c[j + h][4] < c[j][4]) ? 1 : 0);
+      return cumC[key] = a; },
+    baseAt = (h, up, t) => { const e = Math.min(n - h, t - h + 1); if (e - j0 < 20) return null; return cumOf(h, up)[e] / (e - j0); };
   Object.keys(ind.s).forEach(k => {
     if (!D.go || !D.go[k]) return;
     tab[k] = {}; wt[k] = {};
@@ -6853,6 +6894,7 @@ function hitStats(T, ind){
       // Gewichte zeitabhängig: an jedem Prüfpunkt beste Einstellung (bisher) und Quote je Marktphase
       const W = [new Float32Array(ncp), new Float32Array(ncp)];     // [seitwärts, Trend]
       const RT = new Float32Array(ncp), RN = new Uint16Array(ncp);   // beste Quote bisher und Anzahl Fälle (für „Top-Indikatoren“)
+      const ED = new Float32Array(ncp).fill(1), EG = new Float32Array(ncp).fill(NaN);   // Aussortieren: Faktor und Vorsprung vor Zufall (Prozentpunkte)
       const cnt = evs.map(() => [0, 0, 0, 0, 0, 0]), ptr = evs.map(() => 0), sorted = evs.map(E2 => E2.slice().sort((a, b) => a[1] - b[1]));
       for (let p = 0; p < ncp; p++) { const t = p * HIT_CP;
         let bi = -1, bs = -1;
@@ -6861,12 +6903,16 @@ function hitStats(T, ind){
           if (cnt[q][0] >= 8) { const sc = smooth(cnt[q][1], cnt[q][0]); if (sc > bs) { bs = sc; bi = q; } } });
         if (bi < 0) { W[0][p] = W[1][p] = 0.3; continue; }
         RT[p] = smooth(cnt[bi][1], cnt[bi][0]); RN[p] = Math.min(65535, cnt[bi][0]);
+        // Vorsprung vor Zufall: Mittel über alle Einstellungen (nicht nur die beste – sonst sähe fast jeder Indikator gut aus)
+        { let se = 0, sn = 0, mx = 0; cnt.forEach((C2, q) => { if (C2[0] < 8) return; const bz = baseAt(HIT_CFGS[q].h, side === 'b', t); if (bz == null) return;
+            se += (C2[1] / C2[0] - bz) * C2[0]; sn += C2[0]; mx = Math.max(mx, C2[0]); });
+          if (sn) { const eg = se / sn * 100; EG[p] = eg; if (mx >= WEED_N) ED[p] = eg < -WEED_TOL ? WEED_OFF : eg >= 5 ? 1.5 : 1; } }
         // Gewicht wächst quadratisch mit dem Abstand zu 50 %: 55 % → 0,25 · 60 % → 1 · 70 % → 4; wenige Fälle gedämpft
         const C = cnt[bi], wOf = (h, m) => 0.01 + Math.pow(Math.max(0, smooth(h, m) - 0.5) * 10, 2) * Math.sqrt(m / (m + 20));
         const all2 = wOf(C[1], C[0]);
         W[0][p] = C[2] >= 8 ? wOf(C[3], C[2]) : all2; W[1][p] = C[4] >= 8 ? wOf(C[5], C[4]) : all2;
       }
-      W.rt = RT; W.rn = RN; wt[k][side] = W;
+      W.rt = RT; W.rn = RN; W.ed = ED; W.eg = EG; wt[k][side] = W;
     });
   });
   ind._hit = {n, tab, wt, split, adx, pre};
@@ -6877,7 +6923,8 @@ function curW(list, m){
   m = m || wmode; const ind = curInd(), H = ind && ind._hit, w = {};
   list.forEach(x => { const k = x[0];
     if (m === 'hit' && H && H.wt[k]) { const a = H.wt[k].b, b = H.wt[k].s, p = a[0].length - 1; w[k] = (a[0][p] + a[1][p] + b[0][p] + b[1][p]) / 4; }
-    else { const fb = weightFn(m, ind, 'b'), fs = weightFn(m, ind, 's'); w[k] = (fb(k, 0) + fs(k, 0)) / 2; } });
+    else { const fb = weightFn0(m, ind, 'b'), fs = weightFn0(m, ind, 's'); w[k] = (fb(k, 0) + fs(k, 0)) / 2; }
+    if (weed && m !== 'man') { const q = weedNow(ind, k); if (q) w[k] *= (q.b + q.s) / 2; } });
   return w;
 }
 // ---------------- Gewichtungs-Modi
@@ -6922,10 +6969,25 @@ function pivStats(T, ind){
   ind._piv = {n, wt, tab, pv, pre}; return ind._piv;
 }
 let wmode = store('wmode') || 'std';
+// Schwache Indikatoren aussortieren: wer bis zu diesem Zeitpunkt (mind. WEED_N Fälle) seltener trifft als Zufall, zählt kaum noch mit;
+// wer mindestens 5 Punkte besser ist, zählt 1,5-fach. Getrennt für Kauf- und Verkaufsseite.
+var weed = store('weed') !== '0';
+const WEED_N = 30, WEED_OFF = 0.03, WEED_TOL = 2;     // erst unter −2 Punkten aussortieren (Messrauschen)
+function weedFac(ind, k, side, i){ const H = ind && ind._hit; const W = H && H.wt[k] && H.wt[k][side]; if (!W || !W.ed) return 1;
+  return W.ed[Math.max(0, Math.min(W.ed.length - 1, Math.floor((i + H.pre) / HIT_CP)))]; }
+// heutiger Stand je Indikator: {b: Faktor, s: Faktor, eb, es: Vorsprung in Punkten}
+function weedNow(ind, k){ const H = ind && ind._hit; if (!H || !H.wt[k]) return null; const o = {};
+  ['b', 's'].forEach(sd => { const W = H.wt[k][sd]; if (!W || !W.ed) { o[sd] = 1; o['e' + sd] = null; return; } const p = W.ed.length - 1; o[sd] = W.ed[p]; o['e' + sd] = isNaN(W.eg[p]) ? null : W.eg[p]; });
+  return o; }
 let manW = {}; try { manW = JSON.parse(store('manW') || '{}') || {}; } catch (e) {}
 const stdW = (k, side) => { const M = D.modes[mode]; const W = side === 's' ? (M.ws || M.w) : (M.wb || M.w); return W[k] ?? 1; };
 // Gewichtsfunktion (Indikator, Index im Teil-Score-Array, Seite) für die Neuberechnung im Browser
 function weightFn(m, ind, side){
+  const f = weightFn0(m, ind, side);
+  if (!weed || !ind || !ind._hit || m === 'man') return f;
+  return (k, i) => f(k, i) * weedFac(ind, k, side, i);
+}
+function weightFn0(m, ind, side){
   if (m === 'eq') return () => 1;
   if (m === 'lead') return k => { const d = D.lead && D.lead[k]; return stdW(k, side) * (d == null ? 1 : d > 0 ? 1.6 : d < 0 ? 0.4 : 1); };
   if (m === 'man') return k => manW[k] != null ? manW[k] : stdW(k, side);
@@ -6944,7 +7006,7 @@ function weightFn(m, ind, side){
 function zTopArr(){
   if (wmode === 'top' || ssrc !== 'T' || !cur || !cur.data) return null;
   const raw = cur.data.tf[ctf], ind = indCache[cur.meta.f + '_' + ctf]; if (!raw || !ind || !ind.s || !ind.x || !raw['z' + sfx()]) return null;
-  const key = [raw.c.length, [...excl].join(','), sfx(), mode].join('|'); if (ind._zt && ind._zt.k === key) return ind._zt.z;
+  const key = [raw.c.length, [...excl].join(','), sfx(), mode, weed].join('|'); if (ind._zt && ind._zt.k === key) return ind._zt.z;
   const keep = wmode; let z = null;
   try { wmode = 'top'; hitStats(raw, ind); recompute(raw, ind); z = raw['z' + sfx()].slice(); } catch (e) { z = null; } finally { wmode = keep; recompute(raw, ind); }
   ind._zt = {k: key, z}; return z;
@@ -6952,8 +7014,8 @@ function zTopArr(){
 function restoreZ(T){ if (T._z0) { Object.assign(T, T._z0); delete T._z0; } }
 function recompute(T, ind){
   restoreZ(T);
-  if ((!excl.size && wmode === 'std') || !ind || !ind.s || !ind.x) return;
-  if (wmode === 'hit' || wmode === 'top') hitStats(T, ind);
+  if ((!excl.size && wmode === 'std' && !weed) || !ind || !ind.s || !ind.x) return;
+  if (wmode === 'hit' || wmode === 'top' || weed) hitStats(T, ind);
   if (wmode === 'piv') pivStats(T, ind);
   const pre = T.pre || 0, n = T.c.length, z0 = {};
   const names = Object.keys(ind.s).filter(k => D.go[k] && !excl.has(k));
@@ -7225,7 +7287,8 @@ function hitKey(x){ const t = hitTab(), h = t && t[x[0]];
   const v = ['b', 's'].map(s2 => h[s2] && h[s2].test && h[s2].test[1] >= 10 ? h[s2].test[0] : 0); return Math.max(...v); }
 function wmodeBar(){
   $('wmodes').innerHTML = `<span class="lbl">Gewichtung:</span>${Object.entries(WMODES).map(([k, n]) => `<button class="chip sm${wmode === k ? ' on' : ''}" data-w="${k}">${n}</button>`).join('')}`;
-  $('wmextra').innerHTML = `<div class="wmrow"><button class="chip sm" data-w="reset">⟲ Grundeinstellung</button><button class="chip sm" data-w="best">★ Beste laut Rangliste</button></div>
+  $('wmextra').innerHTML = `<div class="wmrow"><button class="chip sm" data-w="reset">⟲ Grundeinstellung</button><button class="chip sm" data-w="best">★ Beste laut Rangliste</button>
+    <label class="mut" style="margin-left:6px;white-space:nowrap"><input type="checkbox" id="weedCb"${weed ? ' checked' : ''}> Schwache Indikatoren aussortieren</label></div>
     <details class="wpd"><summary>Profile speichern / laden</summary><span class="wprof"><select id="wpSel"><option value="">Profil laden …</option>${Object.keys(wprof).map(n2 => `<option value="${esc(n2)}">${esc(n2)}</option>`).join('')}</select>
       <input id="wpName" placeholder="Name" maxlength="24"><button class="chip sm" data-w="psave">Profil speichern</button>${Object.keys(wprof).length ? '<button class="chip sm" data-w="pdel">Profil löschen</button>' : ''}</span></details>
     <div class="mut">${{std: 'Standard: Gewichte aus der wöchentlichen Kalibrierung.',
@@ -7252,7 +7315,9 @@ const wmClick = e => { const b = e.target.closest('[data-w]'); if (!b) return;
   else { wmode = b.dataset.w; store('wmode', wmode); if (wmode !== 'std' && ssrc !== 'T') hint('Hinweis: Die Gewichtung wirkt auf den Zeitrahmen-Score – Quelle „Zeitrahmen“ wählen, um sie in Signalen und Simulation zu sehen.'); }
   show(true); };
 $('wmodes').addEventListener('click', wmClick); $('wmextra').addEventListener('click', wmClick);
-$('wmextra').addEventListener('change', e => { if (e.target.id !== 'wpSel' || !e.target.value) return; const nm = e.target.value;
+$('wmextra').addEventListener('change', e => { if (e.target.id === 'weedCb') { weed = e.target.checked; store('weed', weed ? '1' : '0');
+    hint(weed ? 'Schwache Indikatoren werden aussortiert (mehr als 2 Punkte unter Zufall → zählen nicht mit, deutlich besser → 1,5-fach).' : 'Alle Indikatoren zählen wieder normal.'); show(true); return; }
+  if (e.target.id !== 'wpSel' || !e.target.value) return; const nm = e.target.value;
   manW = Object.assign({}, wprof[nm]); store('manW', JSON.stringify(manW)); wmode = 'man'; store('wmode', 'man'); hint(`Profil „${nm}“ geladen`); show(true); });
 function bestWMode(){ let o = null; try { o = getJ(rank1KeyFor('std')) || getJ(rank1Key()); } catch (e) {}
   if (!o || !o.modes || !o.modes.length) return null; return o.modes.slice().sort((a, b) => b.oos - a.oos)[0].m; }
@@ -7271,6 +7336,16 @@ $('all').addEventListener('change', e => { const el = e.target; if (!el.classLis
   const maxP = (gf[x[1]] || 0) / tot * 100;
   if ((+el.value || 0) > maxP * 0.95) hint(`Höchstens etwa ${Math.round(maxP)} % möglich – so viel trägt die Gruppe ${GNAMES[x[1]]} insgesamt.`);
   show(true); });
+// Kennzeichnung für „Schwache Indikatoren aussortieren“ (Stand heute)
+function weedTag(ind, k){
+  if (!weed || !ind || !ind._hit) return null; const q = weedNow(ind, k); if (!q) return null;
+  const f = v => v == null ? '–' : (v > 0 ? '+' : '') + v.toFixed(0), tip = `Vorsprung vor Zufall: Kauf ${f(q.eb)} Pkt., Verkauf ${f(q.es)} Pkt.`;
+  const ob = q.b <= WEED_OFF, os = q.s <= WEED_OFF;
+  if (ob && os) return {out: true, txt: 'aussortiert', tip};
+  if (ob || os) return {out: false, txt: ob ? 'Kauf aussortiert' : 'Verkauf aussortiert', tip, half: true};
+  if (q.b > 1 || q.s > 1) return {out: false, txt: 'verstärkt', tip};
+  return null;
+}
 function indTable(T){
   if (!T || !T.b) return;
   wmodeBar();
@@ -7286,10 +7361,11 @@ function indTable(T){
   $('allsum').textContent = `Alle Indikatoren (${T.b.length})`;
   const th = (k, txt, tip) => `<th class="v sortable${isort === k ? ' on' : ''}" data-sk="${k}"${tip ? ` title="${tip}"` : ''}>${txt}<span class="sarr">${isort === k ? (idir === 'asc' ? '▲' : '▼') : '▲▼'}</span></th>`;
   const head = `<tr class="ih"><th title="zählt im Score">Aktiv</th><th title="im Chart anzeigen">Chart</th>${th('name', 'Indikator').replace('class="v ', 'class="')}${th('score', 'Score')}${th('weight', 'Gewicht')}${th('lead', 'Vorlauf')}${th('hb', 'Treffer Kauf', 'Quote im Prüfzeitraum (letzte 30 %)')}${th('nb', 'Anzahl Kauf', 'so oft gab der Indikator ein Kaufsignal (ganze Historie)')}${th('hs', 'Treffer Verk.', 'Quote im Prüfzeitraum (letzte 30 %)')}${th('ns', 'Anzahl Verk.', 'so oft gab der Indikator ein Verkaufssignal')}<th class="v">Wert</th><th>Quelle</th></tr>`;
-  const row = x => { const off = excl.has(x[0]);
-    return `<tr class="irow${off ? ' off' : ''}" data-n="${esc(x[0])}"><td class="cb"><input type="checkbox" class="exc" data-n="${esc(x[0])}" ${off ? '' : 'checked'}></td>
+  const Iw = cur && indCache[cur.meta.f + '_' + ctf];
+  const row = x => { const off = excl.has(x[0]), wd = weedTag(Iw, x[0]);
+    return `<tr class="irow${off ? ' off' : ''}${wd && wd.out ? ' weeded' : ''}" data-n="${esc(x[0])}"><td class="cb"><input type="checkbox" class="exc" data-n="${esc(x[0])}" ${off ? '' : 'checked'}></td>
      <td class="cb"><label class="sw" title="${isOv(x[0]) ? 'im Kurs-Chart' : 'als Fenster unter dem Chart'}"><input type="checkbox" class="vis" data-n="${esc(x[0])}" ${isVis(x[0]) ? 'checked' : ''}><span></span></label>${isOv(x[0]) ? '<small class="ovt">Kurs</small>' : ''}</td>
-     <td>${ldot(x[0])}<span class="lnk">${esc(x[0])} ›</span>${isort !== 'group' ? ` <small class="gtag">${GNAMES[x[1]]}</small>` : ''}<br><span style="color:var(--mut);font-size:11px">${esc(x[4])}</span></td>
+     <td>${ldot(x[0])}<span class="lnk">${esc(x[0])} ›</span>${isort !== 'group' ? ` <small class="gtag">${GNAMES[x[1]]}</small>` : ''}${wd ? ` <small class="wdtag${wd.txt === 'verstärkt' ? ' up' : ''}" title="${esc(wd.tip)}">${wd.txt}</small>` : ''}<br><span style="color:var(--mut);font-size:11px">${esc(x[4])}</span></td>
      <td class="v"><span class="mini"><i style="width:${100 - x[2]}%;background:${color(x[2])}"></i></span> <b style="color:${color(x[2])}">${sn(x[2])}</b></td>
      <td class="v">${(D.filters || []).includes(x[0]) ? '<span class="mut">Filter</span>' : off ? 'aus' : D.go && D.go[x[0]] ? `<div class="wcell"><input type="number" inputmode="decimal" class="manw${wmode === 'man' ? ' on' : ''}" data-n="${esc(x[0])}" min="0" max="60" step="0.5" value="${(ws[x[0]] || 0).toFixed(1)}"> %${wsB ? `<small class="mut">K ${(wsB[x[0]] || 0).toFixed(1).replace('.', ',')} · V ${(wsS[x[0]] || 0).toFixed(1).replace('.', ',')}</small>` : ''}<small class="rec3">empf. ${(recW[x[0]] || 0).toFixed(1).replace('.', ',')} %${recM !== wmode ? ' (' + WMODES[recM] + ')' : ''}</small></div>` : D.young && D.young[x[0]] != null ? `<span class="mut" title="zählt erst ab ${D.minHist} Tagen Historie">0 %<br>${D.young[x[0]]}/${D.minHist} T</span>` : (ws[x[0]] || 0).toFixed(1).replace('.', ',') + ' %'}</td>
      <td class="v ld">${leadTxt(x[0])}</td>${hitCell(x, 'b')}${nCell(x, 'b')}${hitCell(x, 's')}${nCell(x, 's')}<td class="v">${esc(x[3])}</td><td class="srcc">${esc(srcOf(x[0]))}</td></tr>`; };
@@ -7305,7 +7381,7 @@ function indTable(T){
   $('exbar').innerHTML = LEG + `<label class="chk bigsw"><span class="sw big"><input type="checkbox" id="visAll" ${anyVis ? 'checked' : ''}><span></span></span> Indikatoren im Chart ${anyVis ? '(alle ausblenden)' : store('visSaved') ? '(letzte Auswahl zurückholen)' : ''}</label>`
     + `<span class="mut" style="flex-basis:100%">Häkchen „Aktiv“ = zählt im Score · Schalter „Chart“ = im Chart zeigen (mit „Kurs“ markierte direkt im Kurs-Chart, alle anderen als Fenster darunter)</span><label class="chk"><input type="checkbox" id="exAll" ${excl.size ? '' : 'checked'}> Alle Indikatoren einschalten</label>
     <span class="mut">${excl.size ? `${excl.size} abgewählt – Score-Kurve, Signale und Simulation dieses Coins werden im Browser neu berechnet (Zeitrahmen-Score; Liste und Gesamt-Score bleiben unverändert).` : ''}</span>`;
-  $('allnote').textContent = 'Treffer Kauf/Verkauf = wie oft der Kurs nach einem Signal des Indikators in die richtige Richtung lief (50 % = Zufall). Je Indikator und Seite werden im Lernzeitraum (erste 70 %) Prüfabstand (5–50 Kerzen), Schwelle (60/65/70 bzw. 40/35/30) und „Wende“ (Signal erst beim Umdrehen in der Zone) gewählt; die große Zahl ist die Quote damit im Prüfzeitraum (letzte 30 %), darunter die Einstellung und die Quoten im Trend bzw. seitwärts (ADX ≥ 25 = Trend). Gewicht = ungefährer Anteil am Score: Lage und Markt bilden die Richtung (zusammen etwa 70 %), die Wende den Zeitpunkt (etwa 20 %), die Langfrist-Gruppe die Stärke des Ausschlags (etwa 10 %); innerhalb jeder Gruppe nach den kalibrierten Gewichten verteilt. Score: 100 = spricht für Kaufen, 0 = für Verkaufen. Tippe auf eine Zeile für Chart und Erklärung.';
+  $('allnote').textContent = 'Treffer Kauf/Verkauf = wie oft der Kurs nach einem Signal des Indikators in die richtige Richtung lief (50 % = Zufall). Je Indikator und Seite werden im Lernzeitraum (erste 70 %) Prüfabstand (5–50 Kerzen), Schwelle (60/65/70 bzw. 40/35/30) und „Wende“ (Signal erst beim Umdrehen in der Zone) gewählt; die große Zahl ist die Quote damit im Prüfzeitraum (letzte 30 %), darunter die Einstellung und die Quoten im Trend bzw. seitwärts (ADX ≥ 25 = Trend). Gewicht = ungefährer Anteil am Score: Lage und Markt bilden die Richtung (zusammen etwa 70 %), die Wende den Zeitpunkt (etwa 20 %), die Langfrist-Gruppe die Stärke des Ausschlags (etwa 10 %); innerhalb jeder Gruppe nach den kalibrierten Gewichten verteilt. Score: 100 = spricht für Kaufen, 0 = für Verkaufen. Tippe auf eine Zeile für Chart und Erklärung.' + (weed ? ' „Schwache aussortieren“ ist an: Wer bis zum jeweiligen Zeitpunkt (ab 30 Fällen) mehr als 2 Punkte seltener trifft als Zufall, zählt kaum noch mit (grau); wer mindestens 5 Punkte besser ist, zählt 1,5-fach (grün). Gerechnet wird nur mit dem, was damals bekannt war.' : '');
 }
 
 // ---------------- Charts: Kurs, Score und gewählte Indikatoren untereinander
