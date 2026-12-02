@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Krypto-Dashboard – Version 39 – 02.12.2026, 09:23 Uhr
-APP_VERSION = "39 (02.12.2026, 09:23 Uhr)"
+# Krypto-Dashboard – Version 40 – 02.12.2026, 11:48 Uhr
+APP_VERSION = "40 (02.12.2026, 11:48 Uhr)"
 """
 Krypto-Dashboard v4 – läuft automatisch über GitHub Actions (stündlich).
 
@@ -655,9 +655,20 @@ def yahoo_daily(symbol):
     return s[~s.index.duplicated(keep="last")]
 
 
+FRED_DOWN = []   # einmal nicht erreichbar -> restliche FRED-Reihen in diesem Lauf überspringen
+
+
 def fred_daily(series_id):
-    txt = http_get("https://fred.stlouisfed.org/graph/fredgraph.csv", {"id": series_id},
-                   headers={"User-Agent": BROWSER_UA}, as_text=True, tries=3, timeout=75)
+    if FRED_DOWN:
+        raise RuntimeError("FRED übersprungen (nicht erreichbar)")
+    try:
+        txt = http_get("https://fred.stlouisfed.org/graph/fredgraph.csv", {"id": series_id},
+                       headers={"User-Agent": BROWSER_UA}, as_text=True, tries=1, timeout=30)
+    except NotFound:
+        raise
+    except Exception:
+        FRED_DOWN.append(series_id)
+        raise
     df = pd.read_csv(io.StringIO(txt))
     df.columns = ["date", "v"]
     df["v"] = pd.to_numeric(df["v"], errors="coerce")
@@ -3526,7 +3537,7 @@ html,body{overflow-x:hidden;max-width:100%}
 <div class="stats" id="stats"></div>
 <ul id="list"></ul>
 <div class="sec exp" style="margin:0 10px 14px"><details><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-<footer>Keine Anlageberatung.<div class="verline">Version 39 · 02.12.2026, 09:23 Uhr</div></footer>
+<footer>Keine Anlageberatung.<div class="verline">Version 40 · 02.12.2026, 11:48 Uhr</div></footer>
 
 <div id="detail">
   <div class="dh">
@@ -3697,7 +3708,7 @@ html,body{overflow-x:hidden;max-width:100%}
     <div class="exbar" id="exbar"></div>
     <div class="tw"><table id="all"></table></div><p class="note" style="margin:6px 0 0" id="allnote"></p></details></div>
   <div class="sec exp" id="expbox"><details data-k="exp"><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-  <p class="verline" id="verline2">Krypto-Dashboard Version 39 · erstellt 02.12.2026, 09:23 Uhr · Daten: <span id="verdata"></span></p>
+  <p class="verline" id="verline2">Krypto-Dashboard Version 40 · erstellt 02.12.2026, 11:48 Uhr · Daten: <span id="verdata"></span></p>
   <p class="note" id="dnote">▲ K = Kauf, ▼ V = Verkauf (mit Nummer der Tranche) laut „Signale &amp; Tranchen“. Lila Linie im Kurs-Chart = Wert der Simulation, umgerechnet auf den Kurs am Startdatum. Grüne gestrichelte Linien = Kaufzone: geschätzter Preisbereich des Tiefs, sobald sich der Score der Kaufstufe nähert (nur aus früheren Fällen berechnet). Tippe in der Indikator-Liste auf einen Indikator oder eine Gruppe für Chart und Erklärung.
   Der Score nutzt nur Daten bis zur jeweiligen Kerze. Senkrechte gestrichelte Linien = echte Hochs (rot) und Tiefs (grün),
   die erst im Nachhinein feststehen. Datenquelle: <span id="src"></span>. Keine Anlageberatung.</p>
@@ -5156,7 +5167,7 @@ function reportText(full, part){
   const now = new Date();
   if (!part) {
   L.push(`# Krypto-Dashboard Bericht (${full ? 'vollständig' : 'kurz'})`);
-  L.push(`Seite: Version 39 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
+  L.push(`Seite: Version 40 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
   L.push(`Gerät: ${innerWidth}×${innerHeight} px · ${/Mobi|Android/.test(navigator.userAgent) ? 'Handy' : 'PC'} · Design ${document.documentElement.dataset.theme} · ${pro ? 'Profi' : 'Einfach'}-Modus · Reiter ${curTab}`);
   if (full) L.push(srcStatusTxt());
   }
@@ -5709,7 +5720,7 @@ const RANK_DAYS = 7;
 const simSig = () => JSON.stringify([SIM.goal, SIM.budget, SIM.prod, SIM.lev, SIM.fee, SIM.slip, SIM.fund, SIM.dPct, SIM.pStake, SIM.pMax, SIM.lsL, SIM.lsS, SIM.rule, SIM.taxP, SIM.taxC, SIM.freeP, SIM.freeC, TR.mand || {}, TR.bN, TR.sN, TR.bStep, TR.sStep, TR.bRe, TR.sRe, TR.sSize]);
 const linesSig = () => { if (!cur) return ''; const a = JSON.stringify(linesGet(cur.meta.s, ctf)); let h = 0; for (let i = 0; i < a.length; i++) h = (h * 31 + a.charCodeAt(i)) | 0; return h.toString(36); };
 const rank1Key = () => rank1KeyFor(wmode);
-const rank1KeyFor = wm => cur ? `rank4|v39|${wm}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
+const rank1KeyFor = wm => cur ? `rank4|v40|${wm}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
 let rankBusy = null, rankChart = null, rankHide = new Set();
 try { rankHide = new Set(JSON.parse(store('rankHide') || '[]')); } catch (e) {}
 let rankPending = false, rankSeen = false;
