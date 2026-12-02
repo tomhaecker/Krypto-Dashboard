@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Krypto-Dashboard – Version 51 – 02.12.2026, 22:52 Uhr
-APP_VERSION = "51 (02.12.2026, 22:52 Uhr)"
+# Krypto-Dashboard – Version 52 – 02.12.2026, 23:31 Uhr
+APP_VERSION = "52 (02.12.2026, 23:31 Uhr)"
 """
 Krypto-Dashboard v4 – läuft automatisch über GitHub Actions (stündlich).
 
@@ -86,6 +86,7 @@ GROUP_OF = {
     "Coinbase-Prämie": "Markt", "Netto-Liquidität": "Zyklus", "Kanal-Abstand": "Lage", "Kanal-Ausbruch": "Wende", "Elliott-Wellen": "Wende", "Bodenbildung": "Wende", "Vorlauf durch Bitcoin": "Markt", "Hochzins-Spreads": "Markt", "Stablecoin-Kaufkraft (SSR)": "Zyklus",
     "ETH/BTC": "Markt", "TD Sequential": "Wende", "Choppiness (Seitwärts)": "Wende", "Volumen-Profil": "Lage",
     "STH-MVRV": "Zyklus", "LTH-MVRV": "Zyklus",
+    "Marktstruktur": "Wende", "Fibonacci": "Lage", "Runde Zahlen": "Lage",
 }
 BASE_WEIGHTS = {"Lage in 100-Kerzen-Spanne": 2.5, "Lage in 300-Kerzen-Spanne": 0.5, "Abstand EMA 50": 1.0,
                 "Abstand SMA 200": 1.0, "Anchored VWAP": 0.5, "ADX (Trendstärke)": 0.0, "Volatilität (Squeeze)": 0.0,
@@ -104,7 +105,7 @@ BASE_WEIGHTS = {"Lage in 100-Kerzen-Spanne": 2.5, "Lage in 300-Kerzen-Spanne": 0
                 "MFI (Geld-Fluss)": 0.5, "OBV-Divergenz": 0.75, "SuperTrend": 0.75, "Bull Market Support Band": 1.0,
                 "Coinbase-Prämie": 0.75, "Netto-Liquidität": 1.0, "Kanal-Abstand": 0.75, "Kanal-Ausbruch": 0.5, "Elliott-Wellen": 0.5, "Bodenbildung": 0.5, "Vorlauf durch Bitcoin": 0.5, "Hochzins-Spreads": 0.75, "Stablecoin-Kaufkraft (SSR)": 0.75,
                 "ETH/BTC": 0.5, "TD Sequential": 0.75, "Choppiness (Seitwärts)": 0.0, "Volumen-Profil": 1.0,
-                "STH-MVRV": 1.0, "LTH-MVRV": 0.75}
+                "STH-MVRV": 1.0, "LTH-MVRV": 0.75, "Marktstruktur": 1.0, "Fibonacci": 0.5, "Runde Zahlen": 0.25}
 MODES = {
     "short": {"label": "Kurzfristig", "pivN": 10,
               "weights": BASE_WEIGHTS,
@@ -124,6 +125,9 @@ MODES = {
                       "wz": [0.0, 0.8]}},
 }
 IND_INFO = {
+    "Marktstruktur": "Höhere Hochs und höhere Tiefs = Aufwärtsstruktur (leicht Kauf), tiefere = Abwärtsstruktur (leicht Verkauf). Schließt der Kurs in einer Abwärtsstruktur über dem letzten Hoch (Strukturbruch, „Change of Character“), ist das ein starkes Kaufsignal, das über 10 Kerzen abklingt – umgekehrt ein Verkaufssignal. Nur bestätigte Wendepunkte (5 Kerzen links/rechts).",
+    "Fibonacci": "Wie weit ist der Kurs im letzten großen Schub (mindestens 4 ATR, Wendepunkte mit 10 Kerzen links/rechts) zurückgelaufen? Nach einem Aufwärtsschub ist ein Rücksetzer in die Zone 50–78,6 % (am stärksten bei 61,8 %, „goldene Tasche“) ein Kaufsignal, nach einem Abwärtsschub eine Erholung in diese Zone ein Verkaufssignal. Die Trefferquote zeigt, ob die Fibonacci-Zahlen hier wirklich etwas taugen.",
+    "Runde Zahlen": "Psychologische Marken wie 50.000 oder 60.000 (Schritt nach Größenordnung, halbe Schritte schwächer). Knapp darunter wirken sie oft als Widerstand (leicht Verkauf), knapp darüber als Unterstützung (leicht Kauf). Nur innerhalb von 1,5 ATR.",
     "Kanal-Abstand": "Abstand des Kurses von der Mitte eines Trendkanals (Regression über 100 Kerzen, nur mit Daten bis dahin). −2 σ = am unteren Kanalrand (günstig), +2 σ = am oberen (teuer).",
     "Vorlauf durch Bitcoin": "Nur für Altcoins: Ist Bitcoin in den letzten 3 Kerzen stärker gestiegen (oder gefallen), als der Coin gemessen an seinem üblichen Mitlaufen (Beta) mitgezogen hat, wird ein Nachziehen erwartet – Kauf bzw. Verkauf. Das Signal wirkt nur, wenn in den letzten 300 Kerzen wirklich ein Vorlauf messbar war (Bitcoin-Bewegung einer Kerze hing mit der nächsten Kerze des Coins zusammen); sonst bleibt es neutral. Die Tabelle „Vorlauf zwischen Coins“ (Reiter Mehr) zeigt, wo das bisher zutraf.",
     "Bodenbildung": "Erkennt Bodenbildungsphasen: Nach einem deutlichen Rückgang (mindestens 6 ATR unter dem Hoch der letzten 60 Kerzen) liegen die letzten 10 Kerzen in einem engen Band (höchstens 3,5 ATR) mit kleinen Körpern und nahe am Tief – der Verkaufsdruck lässt nach. Kaufsignal, umso stärker, je enger das Band. Als Kauffilter für „Trendfolge + Filter“ wählbar.",
@@ -155,7 +159,7 @@ IND_INFO = {
     "RSI-Schwung (3)": "Steigt oder fällt der RSI in den letzten 3 Kerzen?",
     "Erholung vom Tief": "Hat sich der Kurs schon vom Tief der letzten 6 Kerzen gelöst (Kauf) bzw. vom Hoch (Verkauf)?",
     "Volumen-Klimax": "Rote Kerze mit sehr hohem Volumen = Ausverkauf (Kauf), grüne = Kaufrausch (Verkauf).",
-    "Kerzenmuster": "Rund 60 klassische Kerzenformationen aus 1–5 Kerzen (Hammer, Engulfing, Morning Star, Three White Soldiers, Doji, lange Dochte, Marubozu …). Jedes Muster zählt nur so stark, wie es bisher getroffen hat (Kurs 5 Kerzen später in der erwarteten Richtung, verglichen mit Zufall; nur damals bekannte Fälle). Antippen zeigt die Auswertung je Muster.",
+    "Kerzenmuster": "Rund 75 klassische Kerzenformationen aus 1–5 Kerzen (Hammer, Engulfing, Morning Star, Three White Soldiers, Doji, lange Dochte, Marubozu …). Jedes Muster zählt nur so stark, wie es bisher getroffen hat (Kurs 5 Kerzen später in der erwarteten Richtung, verglichen mit Zufall; nur damals bekannte Fälle). Antippen zeigt die Auswertung je Muster.",
     "Fear & Greed": "Stimmung am Kryptomarkt (alternative.me). Extreme Angst = Kauf, extreme Gier = Verkauf.",
     "Dollar-Index (DXY)": "Stärke des US-Dollars. Steigender Dollar bremst Krypto (Verkauf), fallender hilft (Kauf).",
     "Bitcoin/Gold": "Bitcoin-Preis in Unzen Gold, verglichen mit dem Durchschnitt des letzten Jahres. Billig = Kauf.",
@@ -240,6 +244,7 @@ IND_LEAD = {
     "MFI (Geld-Fluss)": 0, "OBV-Divergenz": 2, "SuperTrend": -3, "Bull Market Support Band": -20, "Coinbase-Prämie": 2,
     "Netto-Liquidität": 45, "Hochzins-Spreads": 10, "Stablecoin-Kaufkraft (SSR)": 7, "ETH/BTC": 3, "TD Sequential": 1,
     "Choppiness (Seitwärts)": 0, "Volumen-Profil": 0, "STH-MVRV": 0, "LTH-MVRV": 0, "Kanal-Abstand": 0, "Kanal-Ausbruch": 0, "Elliott-Wellen": 0, "Bodenbildung": 0, "Vorlauf durch Bitcoin": 1,
+    "Marktstruktur": 0, "Fibonacci": 0, "Runde Zahlen": 0,
 }
 IND_SRC = {
     "Fear & Greed": "alternative.me", "Dollar-Index (DXY)": "Yahoo / FRED", "Bitcoin/Gold": "Kurs + Yahoo-Gold",
@@ -258,6 +263,7 @@ IND_SRC = {
     "Stablecoin-Kaufkraft (SSR)": "Coin Metrics + DefiLlama", "ETH/BTC": "Binance", "TD Sequential": "Kurs",
     "Choppiness (Seitwärts)": "Kurs", "Volumen-Profil": "Kurs + Volumen", "STH-MVRV": "BGeometrics (bitcoin-data.com)",
     "LTH-MVRV": "BGeometrics (bitcoin-data.com)", "Kanal-Abstand": "Kurs", "Kanal-Ausbruch": "Kurs", "Elliott-Wellen": "Kurs", "Bodenbildung": "Kurs", "Vorlauf durch Bitcoin": "Kurs + Bitcoin-Kurs",
+    "Marktstruktur": "Kurs", "Fibonacci": "Kurs", "Runde Zahlen": "Kurs",
 }
 
 STABLE_SYMBOLS = {
@@ -1359,7 +1365,10 @@ def coin_long_scores(daily):
 PAT_NAMES = {"DB": "Doppelboden", "DT": "Doppeltop", "SKS": "Schulter-Kopf-Schulter", "iSKS": "Umgekehrte SKS",
              "AD": "Aufsteigendes Dreieck", "ABD": "Absteigendes Dreieck", "SD": "Symmetrisches Dreieck",
              "BF": "Bullen-Flagge", "BeF": "Bären-Flagge", "CH": "Tasse mit Henkel", "SK": "Steigender Keil (Ending Diagonal)",
-             "FK": "Fallender Keil (Ending Diagonal)", "BW": "Bullen-Wimpel", "BeW": "Bären-Wimpel"}
+             "FK": "Fallender Keil (Ending Diagonal)", "BW": "Bullen-Wimpel", "BeW": "Bären-Wimpel",
+             "TB": "Dreifachboden", "TT": "Dreifachtop", "RE": "Rechteck (Range)", "iCH": "Inverse Tasse mit Henkel",
+             "RB": "Rounding Bottom", "RT": "Rounding Top", "KAU": "Aufwärtskanal", "KAD": "Abwärtskanal", "MEG": "Megaphon (Broadening)",
+             "VB": "V-Bottom", "VT": "V-Top", "DCB": "Dead Cat Bounce"}
 PAT_STATS = {}   # (Kürzel, Zeitrahmen) -> [Anzahl, Treffer, Summe Rendite]
 
 
@@ -1385,6 +1394,11 @@ CDL_NAMES = {
     "TSG+": ("Upside Tasuki Gap", 1), "TSG-": ("Downside Tasuki Gap", -1), "SBS": ("Side-by-Side White Lines", 1),
     "R3M": ("Rising Three Methods", 1), "F3M": ("Falling Three Methods", -1), "MATH": ("Mat Hold", 1),
     "3LS+": ("Three-Line Strike bullisch", 1), "3LS-": ("Three-Line Strike bärisch", -1),
+    # v52
+    "HRC+": ("Harami Cross bullisch", 1), "HRC-": ("Harami Cross bärisch", -1), "BRK+": ("Breakaway bullisch", 1), "BRK-": ("Breakaway bärisch", -1),
+    "CBS": ("Concealing Baby Swallow", 1), "LDB": ("Ladder Bottom", 1), "U3R": ("Unique 3 River Bottom", 1),
+    "UG3M": ("Upside Gap 3 Methods", 1), "DG3M": ("Downside Gap 3 Methods", -1), "3SS": ("Three Stars in the South", 1),
+    "ADVB": ("Advance Block", -1), "I3C": ("Identical Three Crows", -1), "DLB": ("Deliberation", -1), "SBS-": ("Side-by-Side White Lines bärisch", -1),
 }
 
 
@@ -1480,6 +1494,20 @@ def candle_patterns(o, h, l, c, atr, H=5):
         if upt and grn[k] and grn[j] and o[j] > c[k] and red[i] and bot[j] <= o[i] <= top[j] and c[i] > c[k] and c[i] < o[j]: add(i, "TSG+")
         if dn and red[k] and red[j] and o[j] < c[k] and grn[i] and bot[j] <= o[i] <= top[j] and c[i] < c[k] and c[i] > o[j]: add(i, "TSG-")
         if upt and grn[j] and grn[i] and bot[j] > top[k] and eq(o[i], o[j]) and abs(body[i] - body[j]) <= 0.3 * max(body[j], 1e-12): add(i, "SBS")
+        # --- v52: weitere 2–3-Kerzen-Muster
+        if lg(j) and dj(i) and top[i] < top[j] and bot[i] > bot[j]:
+            if red[j] and dn: add(i, "HRC+")
+            if grn[j] and upt: add(i, "HRC-")
+        if dn and red[k] and grn[j] and red[i] and top[j] < bot[k] and eq(o[i], o[j]) and abs(body[i] - body[j]) <= 0.3 * max(body[j], 1e-12): add(i, "SBS-")
+        if upt and grn[k] and grn[j] and bot[j] > top[k] and red[i] and bot[j] <= o[i] <= top[j] and bot[k] <= c[i] <= top[k]: add(i, "UG3M")
+        if dn and red[k] and red[j] and top[j] < bot[k] and grn[i] and bot[j] <= o[i] <= top[j] and bot[k] <= c[i] <= top[k]: add(i, "DG3M")
+        if dn and lg(k) and red[k] and red[j] and lw[j] >= 2 * body[j] and l[j] < l[k] and top[j] <= top[k] and bot[j] >= bot[k] - 0.1 * A \
+                and grn[i] and sm(i) and c[i] < c[j]: add(i, "U3R")
+        if dn and red[k] and lg(k) and lw[k] >= 0.3 * rng[k] and red[j] and body[j] < body[k] and l[j] > l[k] and red[i] \
+                and body[i] >= 0.8 * rng[i] and h[i] <= h[j] and l[i] >= l[j] and body[i] < body[j]: add(i, "3SS")
+        if upt and all(grn[x] for x in (k, j, i)) and c[k] < c[j] < c[i] and body[i] < body[j] < body[k] and uw[i] > uw[j] and uw[i] >= body[i] * 0.5: add(i, "ADVB")
+        if upt and lg(k) and grn[k] and lg(j) and grn[j] and c[j] > c[k] and grn[i] and sm(i) and o[i] >= c[j] - 0.1 * A: add(i, "DLB")
+        if all(red[x] and body[x] >= 0.5 * rng[x] for x in (k, j, i)) and c[k] > c[j] > c[i] and eq(o[j], c[k]) and eq(o[i], c[j]): add(i, "I3C")
         # --- 5 Kerzen (Fortsetzung: lange Kerze, drei kleine dagegen innerhalb ihrer Spanne, lange Kerze weiter)
         if i >= 10:
             f0 = i - 4; mids = (i - 3, i - 2, i - 1)
@@ -1487,6 +1515,17 @@ def candle_patterns(o, h, l, c, atr, H=5):
                 add(i, "MATH" if bot[i - 3] > c[f0] else "R3M")
             if lg(f0) and red[f0] and lg(i) and red[i] and c[i] < c[f0] and all(body[x] < 0.5 * body[f0] and h[x] <= h[f0] and l[x] >= l[f0] - 0.1 * A for x in mids) and sum(grn[x] for x in mids) >= 2:
                 add(i, "F3M")
+            # Breakaway: lange Kerze, Lücke, drei Kerzen weiter in Trendrichtung, dann lange Gegenkerze in die Lücke
+            f1 = i - 3
+            if red[f0] and lg(f0) and c[f0 - 1] > c[f0] and top[f1] < bot[f0] and c[i - 1] < c[f1] and grn[i] and lg(i) and top[f1] < c[i] < bot[f0]: add(i, "BRK+")
+            if grn[f0] and lg(f0) and c[f0 - 1] < c[f0] and bot[f1] > top[f0] and c[i - 1] > c[f1] and red[i] and lg(i) and top[f0] < c[i] < bot[f1]: add(i, "BRK-")
+            # Ladder Bottom: drei fallende rote Kerzen, vierte rot mit oberem Docht, fünfte grün über der vierten
+            if all(red[x] for x in (i - 4, i - 3, i - 2, i - 1)) and c[i - 4] > c[i - 3] > c[i - 2] > c[i - 1] and uw[i - 1] >= body[i - 1] \
+                    and grn[i] and o[i] > top[i - 1] and c[i] > h[i - 1]: add(i, "LDB")
+            # Concealing Baby Swallow: zwei rote Marubozu, dritte rot mit Docht in die Vorkerze, vierte rot verschluckt die dritte
+            q4 = (i - 3, i - 2, i - 1)
+            if all(red[x] for x in q4 + (i,)) and body[q4[0]] >= 0.9 * rng[q4[0]] and body[q4[1]] >= 0.9 * rng[q4[1]] and top[q4[2]] < c[q4[1]] \
+                    and h[q4[2]] > c[q4[1]] and h[i] >= h[q4[2]] and l[i] <= l[q4[2]]: add(i, "CBS")
             # Three-Line Strike: drei Kerzen in eine Richtung, die vierte schluckt alle drei
             q = (i - 3, i - 2, i - 1)
             if all(red[x] for x in q) and c[q[0]] > c[q[1]] > c[q[2]] and grn[i] and c[i] > o[q[0]] and o[i] <= c[q[2]] + 0.05 * A: add(i, "3LS+")
@@ -1607,8 +1646,56 @@ def chart_patterns(h, l, c, atr, n=5, decay=15, horizon=20):
                 if u0 == "H" and u1 == "L" and u2 == "H" and u3 == "L" and abs(g2 - g0) <= 1.5 * tol and min(g0, g2) - g1 >= 3 * a \
                         and f2 - f0 >= 15 and g3 > g1 + 0.5 * (min(g0, g2) - g1) and f3 - f2 <= 0.6 * (f2 - f0):
                     add("CH", 1, flat(max(g0, g2)), None, f0, "up", p[-4:], max(g0, g2) - g1)
+            # --- v52: weitere Chartmuster
+            # Rounding Bottom/Top: Hoch – gleichmäßig runde Mulde – Hoch (Parabel passt gut, tiefster Punkt in der Mitte)
+            if k3 - k1 >= 30 and t1 == t3 and abs(y3 - y1) <= 2 * tol:
+                seg = np.asarray(c[k1:k3 + 1], dtype=float); xx = np.arange(len(seg))
+                try:
+                    cf = np.polyfit(xx, seg, 2); fit = np.polyval(cf, xx); r2 = 1 - ((seg - fit) ** 2).sum() / max(((seg - seg.mean()) ** 2).sum(), 1e-12)
+                    vx = -cf[1] / (2 * cf[0]) if cf[0] != 0 else -1
+                    if r2 >= 0.75 and 0.3 * len(seg) <= vx <= 0.7 * len(seg):
+                        if t3 == "H" and cf[0] > 0 and max(y1, y3) - seg.min() >= 3 * a:
+                            add("RB", 1, flat(max(y1, y3)), flat(float(seg.min())), k1, "up", p[-3:], max(y1, y3) - float(seg.min()))
+                        if t3 == "L" and cf[0] < 0 and seg.max() - min(y1, y3) >= 3 * a:
+                            add("RT", -1, flat(float(seg.max())), flat(min(y1, y3)), k1, "dn", p[-3:], float(seg.max()) - min(y1, y3))
+                except Exception:
+                    pass
+            # V-Bottom/V-Top: schneller, starker Absturz (Anstieg) und sofortige Gegenbewegung über die Hälfte zurück
+            if t3 == "L" and t2 == "H" and y2 - y3 >= 6 * a and k3 - k2 <= 12 and c[i] >= y3 + 0.5 * (y2 - y3):
+                add("VB", 1, flat(y2), flat(y3), k2, "up", p[-2:], y2 - y3)
+            if t3 == "H" and t2 == "L" and y3 - y2 >= 6 * a and k3 - k2 <= 12 and c[i] <= y3 - 0.5 * (y3 - y2):
+                add("VT", -1, flat(y3), flat(y2), k2, "dn", p[-2:], y3 - y2)
+            # Dead Cat Bounce: schneller Absturz (≥ 8 ATR, ≥ 20 %), kurze Erholung um 20–60 % – dann meist weiter abwärts
+            if t3 == "H" and t2 == "L" and t1 == "H" and y1 - y2 >= max(8 * a, 0.2 * y1) and k2 - k1 <= 15 \
+                    and 0.2 * (y1 - y2) <= y3 - y2 <= 0.6 * (y1 - y2):
+                add("DCB", -1, flat(y3), flat(y2), k1, "dn", p[-3:], 0.5 * (y1 - y2))
+            if len(p) >= 4:
+                (f0, g0, u0), (f1, g1, u1), (f2, g2, u2), (f3, g3, u3) = p[-4:]
+                hh = [x for x in p[-4:] if x[2] == "H"]; ll = [x for x in p[-4:] if x[2] == "L"]
+                if len(hh) == 2 and len(ll) == 2:
+                    (ha, ya, _), (hb, yb, _) = hh; (la, za, _), (lb, zb, _) = ll
+                    up_f, lo_f = line(ha, ya, hb, yb), line(la, za, lb, zb); k0 = min(ha, la); hgt = up_f(k0) - lo_f(k0)
+                    su, sl = (yb - ya) / max(1, hb - ha), (zb - za) / max(1, lb - la)
+                    # Rechteck: beide Linien waagerecht, mindestens 2 ATR hoch
+                    if abs(yb - ya) <= tol and abs(zb - za) <= tol and hgt >= 2 * a and max(hb, lb) - k0 >= 10:
+                        add("RE", 0, flat(max(ya, yb)), flat(min(za, zb)), k0, "both", p[-4:], max(ya, yb) - min(za, zb))
+                    # Trendkanal: beide Linien gleich geneigt (parallel), deutlich schräg
+                    elif su * sl > 0 and abs(su - sl) <= 0.3 * max(abs(su), abs(sl)) and min(abs(yb - ya), abs(zb - za)) >= tol and hgt >= 2 * a:
+                        add("KAU" if su > 0 else "KAD", 0, up_f, lo_f, k0, "both", p[-4:], hgt)
+                    # Megaphon: höhere Hochs und tiefere Tiefs
+                    elif yb - ya >= tol and za - zb >= tol:
+                        add("MEG", 0, up_f, lo_f, k0, "both", p[-4:], up_f(max(hb, lb)) - lo_f(max(hb, lb)))
+                # Inverse Tasse mit Henkel: Tief – runde Kuppe – Tief auf gleicher Höhe – flacher Henkel nach oben
+                if u0 == "L" and u1 == "H" and u2 == "L" and u3 == "H" and abs(g2 - g0) <= 1.5 * tol and g1 - max(g0, g2) >= 3 * a \
+                        and f2 - f0 >= 15 and g3 < g1 - 0.5 * (g1 - max(g0, g2)) and f3 - f2 <= 0.6 * (f2 - f0):
+                    add("iCH", -1, None, flat(min(g0, g2)), f0, "dn", p[-4:], g1 - min(g0, g2))
             if len(p) >= 5:
                 (f0, g0, u0), (f1, g1, u1), (f2, g2, u2), (f3, g3, u3), (f4, g4, u4) = p[-5:]
+                # Dreifachboden/-top: drei Tiefs (Hochs) auf gleicher Höhe
+                if u4 == "L" and max(g0, g2, g4) - min(g0, g2, g4) <= tol and min(g1, g3) - max(g0, g2, g4) >= 2 * a and f4 - f0 >= 12:
+                    add("TB", 1, flat(max(g1, g3)), flat(min(g0, g2, g4)), f0, "up", p[-5:], max(g1, g3) - min(g0, g2, g4))
+                if u4 == "H" and max(g0, g2, g4) - min(g0, g2, g4) <= tol and min(g0, g2, g4) - max(g1, g3) >= 2 * a and f4 - f0 >= 12:
+                    add("TT", -1, flat(max(g0, g2, g4)), flat(min(g1, g3)), f0, "dn", p[-5:], max(g0, g2, g4) - min(g1, g3))
                 # Wimpel: starker Mast, danach kleines zusammenlaufendes Dreieck
                 if u0 == "L" and u1 == "H" and u4 == "L" and g1 - g0 >= 6 * a and f1 - f0 <= 25 and g3 < g1 and g4 > g2 \
                         and g2 >= g1 - 0.5 * (g1 - g0) and f4 - f1 <= 2 * (f1 - f0) + 10:
@@ -1616,7 +1703,7 @@ def chart_patterns(h, l, c, atr, n=5, decay=15, horizon=20):
                 if u0 == "H" and u1 == "L" and u4 == "H" and g0 - g1 >= 6 * a and f1 - f0 <= 25 and g3 > g1 and g4 < g2 \
                         and g2 <= g1 + 0.5 * (g0 - g1) and f4 - f1 <= 2 * (f1 - f0) + 10:
                     add("BeW", -1, line(f2, g2, f4, g4), line(f1, g1, f3, g3), f1, "dn", p[-5:], g0 - g1)
-            pend = pend[-6:]
+            pend = pend[-8:]
         # Ausbruch prüfen
         keep = []
         for m in pend:
@@ -1630,8 +1717,8 @@ def chart_patterns(h, l, c, atr, n=5, decay=15, horizon=20):
             if d is not None and m["trig"] in ("dn", "both") and c[i] < d and (i == 0 or c[i - 1] >= (m["lo"](i - 1))):
                 hit = -1
             # Muster ungültig: Kurs bricht auf der falschen Seite aus (bei Doppelboden/-top, SKS, Flaggen)
-            if m["trig"] != "both" and ((m["dir"] > 0 and d is not None and c[i] < d * 0.99 and m["code"] in ("DB", "BF", "BW", "FK")) or
-                                        (m["dir"] < 0 and u is not None and c[i] > u * 1.01 and m["code"] in ("DT", "BeF", "BeW", "SK"))):
+            if m["trig"] != "both" and ((m["dir"] > 0 and d is not None and c[i] < d * 0.99 and m["code"] in ("DB", "BF", "BW", "FK", "TB", "RB", "VB")) or
+                                        (m["dir"] < 0 and u is not None and c[i] > u * 1.01 and m["code"] in ("DT", "BeF", "BeW", "SK", "TT", "RT", "VT", "DCB"))):
                 # Gegen-Szenario: Ausbruch auf der anderen Seite – zählt nicht im Score, nur für die Kursziel-Auswertung
                 d_ = -m["dir"]; lvl = float(d if d_ < 0 else u); k0 = m["k0"]
                 lines = [[k0, float(f(k0)), i, float(f(i))] for f in (m["up"], m["lo"]) if f]
@@ -1688,6 +1775,90 @@ def chart_patterns(h, l, c, atr, n=5, decay=15, horizon=20):
                    "pts": m["pts"]})
     chart_patterns.last_open, chart_patterns.last_alt = op, alt_ev
     return val, up_line, lo_line, events, desc
+
+
+def market_structure(h, l, c, atr, n=5, decay=10):
+    """Marktstruktur aus bestätigten Wendepunkten: höhere Hochs + höhere Tiefs = Aufwärtsstruktur, tiefere = Abwärtsstruktur.
+    Strukturbruch (Schluss über dem letzten tieferen Hoch in einer Abwärtsstruktur bzw. unter dem letzten höheren Tief in einer
+    Aufwärtsstruktur) = Richtungswechsel, zählt stark und klingt über `decay` Kerzen ab. Wert −1 … +1, Beschreibung je Kerze."""
+    N = len(c); val = np.zeros(N); desc = [""] * N
+    if N < 4 * n:
+        return np.full(N, np.nan), desc, []
+    w = 2 * n + 1
+    ph = (pd.Series(h) == pd.Series(h).rolling(w, center=True).max()).values
+    pl = (pd.Series(l) == pd.Series(l).rolling(w, center=True).min()).values
+    H, L, st, brk, ev = [], [], 0, None, []
+    for i in range(N):
+        k = i - n
+        if k >= n:
+            if ph[k]: H = (H + [(k, h[k])])[-2:]
+            if pl[k]: L = (L + [(k, l[k])])[-2:]
+        if len(H) == 2 and len(L) == 2:
+            s_new = 1 if H[1][1] > H[0][1] and L[1][1] > L[0][1] else -1 if H[1][1] < H[0][1] and L[1][1] < L[0][1] else st
+            if st < 0 and c[i] > H[1][1] and (brk is None or brk[1] < 0 or i - brk[0] > decay):
+                brk = (i, 1); ev.append((i, 1)); s_new = 1
+            elif st > 0 and c[i] < L[1][1] and (brk is None or brk[1] > 0 or i - brk[0] > decay):
+                brk = (i, -1); ev.append((i, -1)); s_new = -1
+            st = s_new
+        v = 0.4 * st
+        if brk is not None and i - brk[0] < decay:
+            v = brk[1] * (0.4 + 0.6 * (1 - (i - brk[0]) / decay))
+        val[i] = v
+        desc[i] = (("Strukturbruch nach oben" if brk[1] > 0 else "Strukturbruch nach unten") + f" vor {i - brk[0]} Kerzen") \
+            if brk is not None and i - brk[0] < decay else ("höhere Hochs und Tiefs" if st > 0 else "tiefere Hochs und Tiefs" if st < 0 else "keine klare Struktur")
+    val[:4 * n] = np.nan
+    return val, desc, ev
+
+
+def fib_retracement(h, l, c, atr, n=10):
+    """Fibonacci-Rücksetzer im letzten großen Kursschub (bestätigte Wendepunkte, n Kerzen links/rechts):
+    Lage des Kurses im Schub (0 = Schubende, 1 = Schubstart). Im Bereich 50–78,6 % (Kern 61,8 %, „goldene Tasche“)
+    nach einem Aufwärtsschub = Kauf, nach einem Abwärtsschub = Verkauf. Wert −1 … +1, dazu Retracement und Niveaus."""
+    N = len(c); val = np.full(N, np.nan); ret = np.full(N, np.nan); lv = [None] * N
+    if N < 4 * n:
+        return val, ret, lv
+    w = 2 * n + 1
+    ph = (pd.Series(h) == pd.Series(h).rolling(w, center=True).max()).values
+    pl = (pd.Series(l) == pd.Series(l).rolling(w, center=True).min()).values
+    piv = []
+    for i in range(N):
+        k = i - n
+        if k >= n:
+            for typ, ok, pr in (("H", ph[k], h[k]), ("L", pl[k], l[k])):
+                if not ok: continue
+                if piv and piv[-1][2] == typ:
+                    if (typ == "H" and pr > piv[-1][1]) or (typ == "L" and pr < piv[-1][1]): piv[-1] = (k, pr, typ)
+                else: piv.append((k, pr, typ))
+            piv = piv[-3:]
+        if len(piv) < 2 or not np.isfinite(atr[i]): continue
+        (k1, a1, t1), (k2, a2, t2) = piv[-2], piv[-1]
+        leg = a2 - a1
+        if abs(leg) < 4 * atr[i]: val[i] = 0; continue
+        r = (a2 - c[i]) / leg                                  # 0 = am Schubende, 1 = ganz zurück
+        ret[i] = r; d = 1 if leg > 0 else -1
+        lv[i] = (a1, a2)
+        if r > 1.0 or r < 0: val[i] = 0; continue
+        val[i] = d * math.exp(-((r - 0.618) / 0.12) ** 2)        # am stärksten bei 61,8 %, wirkt etwa 50–78,6 %
+    return val, ret, lv
+
+
+def round_numbers(c, atr):
+    """Runde Zahlen (z. B. 50.000, 60.000 – Schritt je nach Größenordnung, halbe Schritte zählen schwächer) als psychologische Marken:
+    knapp darunter = Widerstand (leicht Verkauf), knapp darüber = Unterstützung (leicht Kauf). Wert −1 … +1, Abstand in ATR."""
+    N = len(c); val = np.zeros(N); dist = np.full(N, np.nan); lvl = np.full(N, np.nan)
+    for i in range(N):
+        p, a = c[i], atr[i]
+        if not (p > 0) or not np.isfinite(a) or a <= 0: continue
+        step = 10 ** math.floor(math.log10(p))
+        best = None
+        for st_, wgt in ((step, 1.0), (step / 2, 0.6)):
+            q = round(p / st_) * st_
+            dd = (p - q) / a
+            if best is None or abs(dd) < abs(best[0]) - 1e-9: best = (dd, wgt, q)
+        dd, wgt, q = best; dist[i] = dd; lvl[i] = q
+        if abs(dd) <= 1.5:
+            val[i] = wgt * (1 if dd >= 0 else -1) * (1 - abs(dd) / 1.5) ** 0.5 * 0.8
+    return val, dist, lvl
 
 
 def support_resistance(h, l, c, atr, n=5, keep=12):
@@ -2513,6 +2684,18 @@ def components(df, macro, dom=None, oi=None, liq=False, lead=None):
     hh300, ll300 = h.rolling(300, min_periods=120).max(), l.rolling(300, min_periods=120).min()
     rpos3 = (c - ll300) / (hh300 - ll300).replace(0, np.nan)
     sr, sr_sup, sr_res = support_resistance(h.values, l.values, c.values, atr.values)
+    try:
+        ms_v, ms_desc, ms_ev = market_structure(h.values, l.values, c.values, atr.values)
+        fb_v, fb_r, fb_lv = fib_retracement(h.values, l.values, c.values, atr.values)
+        rn_v, rn_d, rn_l = round_numbers(c.values, atr.values)
+    except Exception as e:
+        log(f"Struktur/Fibonacci/Runde Zahlen: {e}"); NNn = len(c)
+        ms_v, ms_desc, ms_ev = np.full(NNn, np.nan), [""] * NNn, []
+        fb_v, fb_r, fb_lv = np.full(NNn, np.nan), np.full(NNn, np.nan), [None] * NNn
+        rn_v, rn_d, rn_l = np.zeros(NNn), np.full(NNn, np.nan), np.full(NNn, np.nan)
+    _fl = fb_lv[-1]
+    fib_txt = (lambda x, L=_fl: (f"{x * 100:.0f} % zurück" + (f" (Schub {L[0]:,.6g} → {L[1]:,.6g})".replace(",", ".") if L else "")) if np.isfinite(x) else "kein großer Schub")
+    _rl = rn_l[-1]
     rsv = rsi.values.astype(float)
     rpv, _, _, rp_ev, rp_desc = chart_patterns(rsv, rsv, rsv, pd.Series(rsv).diff().abs().rolling(14).mean().values * 2.5)
     # Linien an den Kerzenkörpern statt an den Dochten: oberes Ende = max(Eröffnung, Schluss), unteres = min(…)
@@ -2590,6 +2773,12 @@ def components(df, macro, dom=None, oi=None, liq=False, lead=None):
                            lambda x: "Ausverkauf mit Volumen" if x < -1.5 else "Kaufrausch mit Volumen" if x > 1.5 else "normal"),
         "Kreuz naht": (50 + 50 * cross, cross, lambda x: f"{x:+.2f}",
                        lambda x: "bullisches Kreuz naht" if x > 0.3 else "bärisches Kreuz naht" if x < -0.3 else "kein Kreuz in Sicht"),
+        "Marktstruktur": (pd.Series(50 + 45 * ms_v), pd.Series(ms_v), lambda x, d=ms_desc[-1]: d or "–",
+                          lambda x: "Aufwärtsstruktur/Bruch nach oben" if x > 0.2 else "Abwärtsstruktur/Bruch nach unten" if x < -0.2 else "neutral"),
+        "Fibonacci": (pd.Series(50 + 45 * fb_v), pd.Series(fb_r), fib_txt,
+                      lambda x: "in der Rücksetzer-Zone 50–78,6 %" if np.isfinite(x) and 0.5 <= x <= 0.786 else "außerhalb der Zone"),
+        "Runde Zahlen": (pd.Series(50 + 45 * rn_v), pd.Series(rn_d), lambda x, q=_rl: f"{x:+.1f} ATR von {q:,.6g}".replace(",", ".") if np.isfinite(x) else "–",
+                         lambda x: "knapp über runder Marke" if np.isfinite(x) and 0 <= x <= 1.5 else "knapp unter runder Marke" if np.isfinite(x) and -1.5 <= x < 0 else "weit weg"),
         "Kerzenmuster": ((50 + 50 * np.tanh(1.2 * pd.Series(cdl_v))).clip(0, 100), pd.Series(cdl_v), lambda x, d=cdl_desc[-1]: d or "kein Muster",
                          lambda x: "Kaufmuster" if x > 0.2 else "Verkaufsmuster" if x < -0.2 else "kein klares Muster"),
     }
@@ -4050,7 +4239,7 @@ tr.weeded td{opacity:.5}
 <body>
 <div id="splash"><div class="lg"><svg viewBox="0 0 100 100" width="46" height="46"><path d="M14 72 L38 46 L54 60 L86 26" stroke="#fff" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div><b>Krypto Score</b><small>Daten werden geladen …</small><div class="ld"></div></div>
 <header>
-  <div class="hrow"><h1><span class="brand">Krypto Score</span><span class="pro-badge">PRO</span><span class="hver">V51<span class="hvd"></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
+  <div class="hrow"><h1><span class="brand">Krypto Score</span><span class="pro-badge">PRO</span><span class="hver">V52<span class="hvd"></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
   <div class="mbar" id="mbar"></div>
   <input class="search" id="q" type="search" placeholder="Coin suchen (z. B. BTC, Solana)…" autocomplete="off">
   <div class="chips"><span class="lbl">Modus:</span><div class="seg mseg"><button data-m="short">Kurzfristig</button><button data-m="long">Langfristig</button></div>
@@ -4073,13 +4262,13 @@ tr.weeded td{opacity:.5}
 <div class="stats" id="stats"></div>
 <ul id="list"></ul>
 <div class="sec exp" style="margin:0 10px 14px"><details><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-<footer>Keine Anlageberatung.<div class="verline">Version 51 · 02.12.2026, 22:52 Uhr</div></footer>
+<footer>Keine Anlageberatung.<div class="verline">Version 52 · 02.12.2026, 23:31 Uhr</div></footer>
 
 <div id="detail">
   <div class="dh">
     <div class="top">
       <button class="back" id="back" aria-label="Zurück">‹</button>
-      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 51<span class="hvd"></span></div></div>
+      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 52<span class="hvd"></span></div></div>
       <button class="fresh" id="ref2"></button>
       <div class="sc" id="dsc"></div>
     </div>
@@ -4261,7 +4450,7 @@ tr.weeded td{opacity:.5}
     <div class="exbar" id="exbar"></div>
     <div class="tw"><table id="all"></table></div><p class="note" style="margin:6px 0 0" id="allnote"></p></details></div>
   <div class="sec exp" id="expbox"><details data-k="exp"><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-  <p class="verline" id="verline2">Krypto-Dashboard Version 51 · erstellt 02.12.2026, 22:52 Uhr · Daten: <span id="verdata"></span></p>
+  <p class="verline" id="verline2">Krypto-Dashboard Version 52 · erstellt 02.12.2026, 23:31 Uhr · Daten: <span id="verdata"></span></p>
   <p class="note" id="dnote">▲ K = Kauf, ▼ V = Verkauf (mit Nummer der Tranche) laut „Signale &amp; Tranchen“. Lila Linie im Kurs-Chart = Wert der Simulation, umgerechnet auf den Kurs am Startdatum. Grüne gestrichelte Linien = Kaufzone: geschätzter Preisbereich des Tiefs, sobald sich der Score der Kaufstufe nähert (nur aus früheren Fällen berechnet). Tippe in der Indikator-Liste auf einen Indikator oder eine Gruppe für Chart und Erklärung.
   Der Score nutzt nur Daten bis zur jeweiligen Kerze. Senkrechte gestrichelte Linien = echte Hochs (rot) und Tiefs (grün),
   die erst im Nachhinein feststehen. Datenquelle: <span id="src"></span>. Keine Anlageberatung.</p>
@@ -5746,7 +5935,7 @@ function simulate(){
 // und dann im Fenster geprüft. Die Prüffenster werden aneinandergehängt: Das ist das ehrliche Ergebnis ohne Rückblick.
 // „+“ = dieselbe Strategie mit Trendfilter
 // Kandidaten für den Bestätigungs-Filter: beständig gute Indikatoren mit vielen Fällen (Tages-, 4-Std- und Wochenchart)
-const FILTER_CANDS = ['Bodenbildung', 'Coinbase-Prämie', 'Stablecoin-Menge', 'Börsen-Nettozufluss', 'COT: Vermögensverwalter', 'Kerzen-Docht', 'OBV-Divergenz', 'TD Sequential', 'Unterstützung/Widerstand'];
+const FILTER_CANDS = ['Bodenbildung', 'Coinbase-Prämie', 'Stablecoin-Menge', 'Börsen-Nettozufluss', 'COT: Vermögensverwalter', 'Kerzenmuster', 'Marktstruktur', 'OBV-Divergenz', 'TD Sequential', 'Unterstützung/Widerstand'];
 const RANK_S = ['trendf', 'combo', 'tranche', 'tranche+', 'pyra', 'pyra+', 'tpyra', 'dpyra', 'hedge', 'hedge+', 'phase', 'short', 'short+', 'sbtx', 'dcaw', 'dual', 'cyc', 'grid', 'grid+', 'rebal', 'volt', 'volt+', 'trends', 'cross', 'trend', 'rand', 'dca', 'hold'];
 const RANK_COL = {rot: '#06b6d4', carry: '#d946ef', phw: '#f43f5e', tranche: '#22c55e', dauer: '#38bdf8', pyra: '#c084fc', tpyra: '#e879f9', dpyra: '#f472b6', combo: '#fb923c', trendf: '#2dd4bf', rebal: '#93c5fd', grid: '#a78bfa', cyc: '#f97316', dual: '#14b8a6', sbtx: '#84cc16', dcaw: '#e5e7eb', volt: '#fde047', hedge: '#facc15', phase: '#818cf8', trendb: '#2dd4bf', trends: '#a3e635', cross: '#fb7185', short: '#ef4444', ls: '#f59e0b', trend: '#94a3b8', rand: '#64748b', dca: '#cbd5e1', hold: '#e2e8f0'};
 const sBase = st => st.replace('+', ''), sFlt = st => st.endsWith('+');
@@ -5873,7 +6062,7 @@ function reportText(full, part){
   const now = new Date();
   if (!part) {
   L.push(`# Krypto-Dashboard Bericht (${full ? 'vollständig' : 'kurz'})`);
-  L.push(`Seite: Version 51 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
+  L.push(`Seite: Version 52 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
   L.push(`Gerät: ${innerWidth}×${innerHeight} px · ${/Mobi|Android/.test(navigator.userAgent) ? 'Handy' : 'PC'} · Design ${document.documentElement.dataset.theme} · ${pro ? 'Profi' : 'Einfach'}-Modus · Reiter ${curTab}`);
   if (full) L.push(srcStatusTxt());
   if (full) { const ll = llReport(); if (ll) L.push('\n## Vorlauf zwischen Coins\n' + ll); }
@@ -5904,7 +6093,7 @@ function reportText(full, part){
         const top = o.rows.filter(r => r.st !== 'hold' && r.trades >= 0.5).sort((a, b) => b.oos - a.oos).slice(0, 5);
         L.push('In Bitcoin gerechnet (mehr/weniger BTC als Halten, ohne Steuer-Unterschiede): ' + top.map(r => `${sName(r.st)} ${btc(r) >= 0 ? '+' : ''}${p1(btc(r))} %`).join(' · '));
         const hg = o.rows.filter(r => /^hedge/.test(r.st)).sort((a, b) => b.oos - a.oos)[0];
-        if (hg) L.push(`Absicherung (beste Variante ${sName(hg.st)}${hg.cfg && hg.cfg.sp && hg.cfg.sp.hTrig === 'trend' ? ', Auslöser Trend' : ''}): ${btc(hg) >= 0 ? '+' : ''}${p1(btc(hg))} % mehr Bitcoin als Halten · schlägt Halten in ${hg.win}/${hg.nf} Prüffenstern`); } }
+        if (hg) L.push(`Absicherung (beste Variante ${sName(hg.st)}${hg.cfg && hg.cfg.sp && hg.cfg.sp.hTrig === 'trend' ? ', Auslöser Trend' : ''}): ${btc(hg) >= 0 ? '+' : ''}${p1(btc(hg))} % mehr Bitcoin als Halten · schlägt Halten in ${hg.win}/${hg.nf} Prüffenstern${(hg.own ?? hg.trades) <= hg.nf ? ' · hat im Prüfzeitraum NIE abgesichert (kein passendes Verkaufssignal) – deshalb identisch mit Halten' : ''}`); } }
     if (o.phTab) { const PN = {u: 'aufwärts', s: 'seitwärts', d: 'abwärts'};
       L.push('Sieger je Marktphase (Prüfzeitraum, Summe der Ergebnisse in Kerzen dieser Phase): ' + o.phTab.map(t => `${PN[t.p]} (${t.n} Kerzen): ` + t.top.map(([st, v]) => `${sName(st)} ${v >= 0 ? '+' : ''}${p1(v)} %`).join(', ')).join(' · ')); }
     o.rows.filter(r => r.note).forEach(r => L.push(`${sName(r.st)}: ${r.note}`));
@@ -5935,7 +6124,7 @@ function reportText(full, part){
       if (full) { const cl = candleText(T); if (cl.length) { L.push('\n## Lange Kerzen und Dochte'); cl.forEach(x => L.push(x)); } }
       if (full && I) { const ct = cdlText(I, T); if (ct.length > 1) { L.push('\n## Kerzenmuster (Treffer = 5 Kerzen später in erwarteter Richtung; Lage in der 50-Kerzen-Spanne)'); ct.forEach(x => L.push(x)); } }
       if (I) { const sc = scenNow(I, T), X0 = {}; try { tgtCollect(I, T, ctf, X0); } catch (e) {} const SS = X0[ctf] || {};
-        L.push(`\n## Kursziel-Szenarien jetzt (${sc.length ? sc.length : 'keine'})`);
+        L.push(`\n## Kursziel-Szenarien jetzt (${sc.filter(o => o.t !== 'X').length || 'keine'})`);
         sc.forEach(o => { const st = SS[o.key]; L.push('- ' + o.txt + (st && st.n ? ` · bisher Ziel erreicht in ${Math.round(100 * (st.wende + st.durch) / st.n)} % von ${st.n} Fällen${st.n < 10 ? ' (zu wenige)' : ''}` : '')); }); } }
   }
   if (full) {
@@ -6180,8 +6369,8 @@ function tgtCollect(ind, T, tf, TGS){
     const ys = (ln || []).map(x => x[3]), k0 = pts && pts.length ? Math.min(...pts.map(p => p[0])) + pre : j - 10;
     let stop = ys.length > 1 ? (d > 0 ? Math.min(...ys) : Math.max(...ys)) : pts && pts.length ? (d > 0 ? Math.min(...pts.map(p => p[1])) : Math.max(...pts.map(p => p[1]))) : null;
     if (stop != null && (d > 0 ? stop >= c[j][4] : stop <= c[j][4])) stop = null;
-    const meas = Math.abs(tgt - lvl), Dm = Math.max(3, j - k0);
-    tgtAdd(S, `M|${code}|${d > 0 ? 'up' : 'dn'}|${alt ? 1 : 0}`, zoneScan(c, j, d, lvl + d * 0.8 * meas, lvl + d * 1.2 * meas, stop, Math.min(400, Math.max(10, Math.round(2.5 * Dm))))); });
+    const meas = Math.abs(tgt - lvl), Dm = Math.max(3, j - k0), hl = lvl > 0 ? Math.log(1 + meas / lvl) : 0; if (!(hl > 0)) return;
+    tgtAdd(S, `M|${code}|${d > 0 ? 'up' : 'dn'}|${alt ? 1 : 0}`, zoneScan(c, j, d, lvl * Math.exp(d * 0.8 * hl), lvl * Math.exp(d * 1.2 * hl), stop, Math.min(400, Math.max(10, Math.round(2.5 * Dm))))); });
   (ind.ewt || []).forEach(([i, deg, kind, a, b, inv, res, qe, st]) => { const j = i + pre; if (j < 0 || j >= c.length) return;
     const d = (kind > 0 ? 1 : -1) * (Math.abs(kind) === 7 ? -1 : 1), near = d > 0 ? Math.min(a, b) : Math.max(a, b);
     const far = d > 0 ? Math.max(a, b) : Math.min(a, b);
@@ -6238,11 +6427,14 @@ function scenNow(ind, T){
   const out = [], pre = (T && T.pre) || 0, names = D.patnames || {}, n = T ? T.c.length : 0;
   (ind.popen || []).filter(o => !patHide.has(o[0])).forEach(([code, dir, k0, up, lo, meas]) => {
     const nm = names[code] || code, Dm = Math.max(3, n - 1 - (k0 + pre)), w0 = n - 1 + Math.round(0.5 * Dm), w1 = n - 1 + Math.round(2.5 * Dm);
-    [[1, up, lo], [-1, lo, up]].forEach(([d, trig, stop]) => { const a = trig + d * 0.8 * meas, b = trig + d * 1.2 * meas, tg = trig + d * meas;
+    const hl = Math.log(1 + meas / Math.max(1e-12, Math.min(up, lo)));   // Höhe prozentual (auch bei großen Mustern nie unter null)
+    [[1, up, lo], [-1, lo, up]].forEach(([d, trig, stop]) => { const a = trig * Math.exp(d * 0.8 * hl), b = trig * Math.exp(d * 1.2 * hl), tg = trig * Math.exp(d * hl);
+      if (!(trig > 0) || !(Math.min(a, b) > 0)) return;
       out.push({t: 'M', key: `M|${code}|${d > 0 ? 'up' : 'dn'}|${dir === d || !dir ? 0 : 1}`, d, j: k0 + pre, a, b, tgt: tg, trig, stop, w0, w1, lab: `${nm}: ${d > 0 ? '↑' : '↓'} Ziel ${price(Math.min(a, b))}–${price(Math.max(a, b))}`,
         txt: `${nm} – Ausbruch ${d > 0 ? 'oben über' : 'unten unter'} ${price(trig)} → Zielzone ${price(Math.min(a, b))}–${price(Math.max(a, b))} (klassisch ${price(tg)}), Stop ${d > 0 ? 'unter' : 'über'} ${price(stop)}${dir === d ? ' · erwartete Richtung' : ''}`}); }); });
   (ind.ewt || []).filter(e => e[6] === -2).sort((x, y) => y[0] - x[0]).slice(0, 6).forEach(([i, deg, kind, a, b, inv, res, qe, st]) => { const d = (kind > 0 ? 1 : -1) * (Math.abs(kind) === 7 ? -1 : 1), lo = Math.min(a, b), hi = Math.max(a, b);
     const nm = `Elliott ${EW_KIND[Math.abs(kind)]} ${d > 0 ? '↑' : '↓'} (${EW_DEG[deg] || deg})`, Dr = EW_DREF(kind, i, st), w0 = i + pre + Math.round(0.5 * Dr), w1 = i + pre + 2 * Dr;
+    const px = T.c[n - 1][4]; if (!(lo > 0) || hi > 3 * px || lo < px / 3) { out.push({t: 'X', txt: `${nm} – Ziel ${price(lo)}–${price(hi)} liegt mehr als Faktor 3 vom Kurs entfernt, nicht eingezeichnet (bei so großen Wellen ist die Zählung nicht belastbar)`}); return; }
     out.push({t: 'E', key: `E|${Math.abs(kind)}|${d > 0 ? 'up' : 'dn'}|${deg}`, d, j: i + pre, a, b, stop: inv, w0, w1, lab: `${nm}: ${price(lo)}–${price(hi)}`, txt: `${nm} – Wendezone ${price(lo)}–${price(hi)}, ungültig ${d > 0 ? 'unter' : 'über'} ${price(inv)}`}); });
   return out;
 }
@@ -6703,10 +6895,10 @@ var MEMJ = {};
 var getJ = k => { if (k in MEMJ) return MEMJ[k]; try { return JSON.parse(store(k) || 'null'); } catch (e) { return null; } };
 var putJ = (k, o) => { MEMJ[k] = o; try { localStorage.setItem(k, JSON.stringify(o)); } catch (e) { cleanOld(true); try { localStorage.setItem(k, JSON.stringify(o)); } catch (e2) {} } };
 function cleanOld(hard){ try { const ks = []; for (let q = 0; q < localStorage.length; q++) ks.push(localStorage.key(q));
-  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v51|')) localStorage.removeItem(k); });
-  if (hard) ks.filter(k => k && k.startsWith('rank4|v51|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
+  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v52|')) localStorage.removeItem(k); });
+  if (hard) ks.filter(k => k && k.startsWith('rank4|v52|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
 cleanOld(false);
-const rank1KeyFor = wm => cur ? `rank4|v51|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
+const rank1KeyFor = wm => cur ? `rank4|v52|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
 let rankBusy = null, rankChart = null, rankHide = new Set();
 try { rankHide = new Set(JSON.parse(store('rankHide') || '[]')); } catch (e) {}
 let rankPending = false, rankSeen = false;
@@ -6773,12 +6965,15 @@ async function extraStrats(T, res, msg){
     const ret = (r, j) => r.curve[j] != null && r.curve[j - 1] != null && r.curve[j - 1] > 0 ? Math.log(r.curve[j] / r.curve[j - 1]) : 0;
     const acc = {u: new Array(cand.length).fill(0), s: new Array(cand.length).fill(0), d: new Array(cand.length).fill(0)}, tst = {u: new Array(cand.length).fill(0), s: new Array(cand.length).fill(0), d: new Array(cand.length).fill(0)}, cnt = {u: 0, s: 0, d: 0};
     const eq = new Array(n).fill(null); let v = base, prevW = -1, turns = 0, lastSw = -1e9, phFees = 0; eq[j0] = v; const hi = cand.findIndex(r => r.st === 'hold');
-    for (let j = j0 + 1; j < n; j++) { const p = ph[j - 1], A = acc[p]; let w = hi, bv = -Infinity; A.forEach((x, q) => { if (x > bv + 1e-12) { bv = x; w = q; } }); if (!A.some(x => x !== 0)) w = hi;
+    // v52: Bilanz je Phase erst ab der Prüfmarke sammeln – die Kurven davor sind mit Rückblick eingestellt und würden die Wahl schönen.
+    // Bis eine Phase mindestens 30 Tage Prüf-Erfahrung hat, wird in ihr einfach gehalten.
+    const minN = Math.max(10, Math.round(30 * cpd)), seen = {u: 0, s: 0, d: 0};
+    for (let j = j0 + 1; j < n; j++) { const p = ph[j - 1], A = acc[p]; let w = hi, bv = -Infinity; A.forEach((x, q) => { if (x > bv + 1e-12) { bv = x; w = q; } }); if (!A.some(x => x !== 0) || seen[p] < minN) w = hi;
       if (prevW >= 0 && w !== prevW && (A[w] - A[prevW] < 0.1 || j - lastSw < Math.max(3, Math.round(7 * cpd)))) w = prevW;   // nur wechseln, wenn klar (> 10 %) vorn und frühestens nach 7 Tag
       if (w !== prevW) lastSw = j;
       if (w !== prevW && prevW >= 0) { v *= 1 - 0.002; if (j >= js) { turns++; phFees += 0.002; } } prevW = w; v *= Math.exp(ret(cand[w], j)); eq[j] = v;
-      cand.forEach((r, q) => { const x = ret(r, j); A[q] += x; if (j >= js) tst[p][q] += x; }); if (j >= js) cnt[p]++; }
-    curves.phw = eq; extraInfo.phw = {trades: turns, fees: phFees, inv: null, txt: 'je Marktphase die bis dahin beste Strategie (nur Vergangenheit); Kurven links der Prüfmarke sind mit Rückblick eingestellt'};
+      if (j >= js) { cand.forEach((r, q) => { const x = ret(r, j); A[q] += x; tst[p][q] += x; }); cnt[p]++; seen[p]++; } }
+    curves.phw = eq; extraInfo.phw = {trades: turns, fees: phFees, inv: null, txt: 'je Marktphase die bis dahin beste Strategie – Bilanz erst ab der Prüfmarke gesammelt (ohne Rückblick), vorher und bis 30 Tage Erfahrung je Phase wird gehalten'};
     phTab = ['u', 's', 'd'].map(p => ({p, n: cnt[p], top: cand.map((r, q) => [r.st, (Math.exp(tst[p][q]) - 1) * 100]).sort((a, b) => b[1] - a[1]).slice(0, 3)}));
   } catch (e) { console.log('phw', e); }
   // --- Zeilen für die Rangliste
@@ -7191,9 +7386,9 @@ const DOC = {
  'Kreuz naht': ['Beobachtet, ob sich EMA 20 und SMA 50 bzw. SMA 50 und SMA 200 aufeinander zubewegen und bald kreuzen werden (Golden Cross / Death Cross).',
    'Ein absehbares bullisches Kreuz zeigt, dass der kurzfristige Trend den langfristigen einholt. Kreuzungen selbst laufen dem Kurs hinterher – darum zählt hier schon die Annäherung.',
    'Bullisches Kreuz in Sicht → über 50, bärisches → unter 50.'],
- 'Kerzen-Docht': ['Vergleicht den unteren und den oberen Docht der letzten beiden Kerzen.',
-   'Ein langer unterer Docht heißt: Der Kurs war tief, Käufer haben ihn wieder hochgekauft (Abweisung). Ein langer oberer Docht das Gegenteil.',
-   'Abweisung unten → über 50, oben → unter 50.'],
+ 'Kerzenmuster': ['Erkennt rund 75 klassische Kerzenformationen aus 1–5 Kerzen (Hammer, Engulfing, Morning Star, Three White Soldiers, lange Dochte …).',
+   'Jedes Muster zählt nur so stark, wie es bei diesem Coin und Zeitrahmen bisher getroffen hat (Kurs 5 Kerzen später in erwarteter Richtung, verglichen mit Zufall). Antippen zeigt die Auswertung je Muster.',
+   'Kaufmuster mit guter Bilanz → über 50, Verkaufsmuster → unter 50.'],
  'Fear & Greed': ['Der Crypto Fear & Greed Index (alternative.me) fasst Stimmung, Volatilität, Volumen und soziale Medien in einer Zahl von 0 (extreme Angst) bis 100 (extreme Gier) zusammen.',
    'Antizyklisch gelesen: Wenn alle Angst haben, ist oft viel Schlechtes eingepreist; bei extremer Gier ist der Markt anfällig.',
    'Index 15 → Teil-Score 100, Index 85 → 0. Gilt für alle Coins gleich.'],
@@ -8486,7 +8681,7 @@ function drwRender(){
       Yp = p => { const y = G.cs.priceToCoordinate(MCTX.lv(G.n - 1, p)); return y == null ? null : y + oy; }, xNow = X(G.n - 1);
     // bisherige Quote je Szenario (dieser Coin, dieser Zeitrahmen): selten erreichte Ziele blass zeichnen
     let TS = G.ind._tgS; if (!TS || TS.n !== G.T.c.length) { const X0 = {}; try { tgtCollect(G.ind, G.T, ctf, X0); } catch (e) {} TS = G.ind._tgS = {n: G.T.c.length, S: X0[ctf] || {}}; }
-    scenNow(G.ind, G.T).filter(o => zoneMode === 'ziel' || (o.t === 'M' && ovs.has('Chartmuster')) || (o.t === 'E' && ovs.has('Elliott-Wellen'))).forEach(o => {
+    scenNow(G.ind, G.T).filter(o => o.t !== 'X').filter(o => zoneMode === 'ziel' || (o.t === 'M' && ovs.has('Chartmuster')) || (o.t === 'E' && ovs.has('Elliott-Wellen'))).forEach(o => {
       const col = o.d > 0 ? '#22c55e' : '#ef4444', y1 = Yp(o.a), y2 = Yp(o.b); if (y1 == null || y2 == null) return;
       const st = TS.S[o.key], qq = st && st.n >= 10 ? Math.round(100 * (st.wende + st.durch) / st.n) : null, fade = qq != null && qq < 35 ? 0.35 : 1;
       const lab = o.lab + (qq != null ? ` · bisher ${qq} % erreicht` : st && st.n ? ` · erst ${st.n} Fälle` : '');
