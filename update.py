@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Krypto-Dashboard – Version 43 – 02.12.2026, 13:59 Uhr
-APP_VERSION = "43 (02.12.2026, 13:59 Uhr)"
+# Krypto-Dashboard – Version 44 – 02.12.2026, 14:20 Uhr
+APP_VERSION = "44 (02.12.2026, 14:20 Uhr)"
 """
 Krypto-Dashboard v4 – läuft automatisch über GitHub Actions (stündlich).
 
@@ -83,7 +83,7 @@ GROUP_OF = {
     "Stablecoin-Menge": "Zyklus", "Hash Ribbons": "Zyklus", "MVRV Z-Score": "Zyklus",
     "BTC 200-Wochen-Ø": "Zyklus", "BTC Mayer-Multiple": "Zyklus", "BTC Pi-Cycle": "Zyklus", "Halving-Phase": "Zyklus",
     "MFI (Geld-Fluss)": "Lage", "OBV-Divergenz": "Wende", "SuperTrend": "Markt", "Bull Market Support Band": "Lage",
-    "Coinbase-Prämie": "Markt", "Netto-Liquidität": "Zyklus", "Kanal-Abstand": "Lage", "Kanal-Ausbruch": "Wende", "Elliott-Wellen": "Wende", "Bodenbildung": "Wende", "Hochzins-Spreads": "Markt", "Stablecoin-Kaufkraft (SSR)": "Zyklus",
+    "Coinbase-Prämie": "Markt", "Netto-Liquidität": "Zyklus", "Kanal-Abstand": "Lage", "Kanal-Ausbruch": "Wende", "Elliott-Wellen": "Wende", "Bodenbildung": "Wende", "Vorlauf durch Bitcoin": "Markt", "Hochzins-Spreads": "Markt", "Stablecoin-Kaufkraft (SSR)": "Zyklus",
     "ETH/BTC": "Markt", "TD Sequential": "Wende", "Choppiness (Seitwärts)": "Wende", "Volumen-Profil": "Lage",
     "STH-MVRV": "Zyklus", "LTH-MVRV": "Zyklus",
 }
@@ -102,7 +102,7 @@ BASE_WEIGHTS = {"Lage in 100-Kerzen-Spanne": 2.5, "Lage in 300-Kerzen-Spanne": 0
                 "Zyklus 1 Jahr": 1.0, "Zyklus 4 Jahre": 1.0, "Fed-Bilanz": 0.75, "Puell-Multiple": 1.0, "SOPR": 1.0,
                 "Börsen-Nettozufluss": 1.0, "BTC Pi-Cycle-Boden": 1.0, "Wochen-RSI": 1.0,
                 "MFI (Geld-Fluss)": 0.5, "OBV-Divergenz": 0.75, "SuperTrend": 0.75, "Bull Market Support Band": 1.0,
-                "Coinbase-Prämie": 0.75, "Netto-Liquidität": 1.0, "Kanal-Abstand": 0.75, "Kanal-Ausbruch": 0.5, "Elliott-Wellen": 0.5, "Bodenbildung": 0.5, "Hochzins-Spreads": 0.75, "Stablecoin-Kaufkraft (SSR)": 0.75,
+                "Coinbase-Prämie": 0.75, "Netto-Liquidität": 1.0, "Kanal-Abstand": 0.75, "Kanal-Ausbruch": 0.5, "Elliott-Wellen": 0.5, "Bodenbildung": 0.5, "Vorlauf durch Bitcoin": 0.5, "Hochzins-Spreads": 0.75, "Stablecoin-Kaufkraft (SSR)": 0.75,
                 "ETH/BTC": 0.5, "TD Sequential": 0.75, "Choppiness (Seitwärts)": 0.0, "Volumen-Profil": 1.0,
                 "STH-MVRV": 1.0, "LTH-MVRV": 0.75}
 MODES = {
@@ -125,6 +125,7 @@ MODES = {
 }
 IND_INFO = {
     "Kanal-Abstand": "Abstand des Kurses von der Mitte eines Trendkanals (Regression über 100 Kerzen, nur mit Daten bis dahin). −2 σ = am unteren Kanalrand (günstig), +2 σ = am oberen (teuer).",
+    "Vorlauf durch Bitcoin": "Nur für Altcoins: Ist Bitcoin in den letzten 3 Kerzen stärker gestiegen (oder gefallen), als der Coin gemessen an seinem üblichen Mitlaufen (Beta) mitgezogen hat, wird ein Nachziehen erwartet – Kauf bzw. Verkauf. Das Signal wirkt nur, wenn in den letzten 300 Kerzen wirklich ein Vorlauf messbar war (Bitcoin-Bewegung einer Kerze hing mit der nächsten Kerze des Coins zusammen); sonst bleibt es neutral. Die Tabelle „Vorlauf zwischen Coins“ (Reiter Mehr) zeigt, wo das bisher zutraf.",
     "Bodenbildung": "Erkennt Bodenbildungsphasen: Nach einem deutlichen Rückgang (mindestens 6 ATR unter dem Hoch der letzten 60 Kerzen) liegen die letzten 10 Kerzen in einem engen Band (höchstens 3,5 ATR) mit kleinen Körpern und nahe am Tief – der Verkaufsdruck lässt nach. Kaufsignal, umso stärker, je enger das Band. Als Kauffilter für „Trendfolge + Filter“ wählbar.",
     "Elliott-Wellen": "Vereinfachte, automatische Elliott-Zählung auf drei Zeitebenen (Wendepunkte ab 3, 6 und 12 ATR Umkehr – klein, mittel, groß; erst wenn sie feststehen). Passen mehrere Zählungen, werden sie als Alternativen angezeigt. Dann die Grundregeln – Welle 2 hält über dem Start, Welle 3 ist länger als Welle 1, Welle 4 überlappt Welle 1 nicht. Welle 3 läuft = Kauf (Trend), Welle 5 läuft = Verkauf (Ende naht, stärker je näher am Ziel), Korrektur nach einem fertigen Impuls ≥ 50 % = Kauf. Abwärts-Impulse spiegelbildlich. Elliott-Zählungen sind auch bei Profis umstritten – die Trefferquote zeigt, ob es hier etwas taugt.",
     "Kanal-Ausbruch": "Schließt der Kurs außerhalb des Trendkanals (±2 σ), zählt das als Ausbruch: nach oben = Kaufsignal (Trend setzt sich fort), nach unten = Verkaufssignal. Klingt nach 3 Kerzen ab.",
@@ -238,7 +239,7 @@ IND_LEAD = {
     "RSI-Schwung (3)": -1, "Erholung vom Tief": -2, "Wochen-RSI": -7,
     "MFI (Geld-Fluss)": 0, "OBV-Divergenz": 2, "SuperTrend": -3, "Bull Market Support Band": -20, "Coinbase-Prämie": 2,
     "Netto-Liquidität": 45, "Hochzins-Spreads": 10, "Stablecoin-Kaufkraft (SSR)": 7, "ETH/BTC": 3, "TD Sequential": 1,
-    "Choppiness (Seitwärts)": 0, "Volumen-Profil": 0, "STH-MVRV": 0, "LTH-MVRV": 0, "Kanal-Abstand": 0, "Kanal-Ausbruch": 0, "Elliott-Wellen": 0, "Bodenbildung": 0,
+    "Choppiness (Seitwärts)": 0, "Volumen-Profil": 0, "STH-MVRV": 0, "LTH-MVRV": 0, "Kanal-Abstand": 0, "Kanal-Ausbruch": 0, "Elliott-Wellen": 0, "Bodenbildung": 0, "Vorlauf durch Bitcoin": 1,
 }
 IND_SRC = {
     "Fear & Greed": "alternative.me", "Dollar-Index (DXY)": "Yahoo / FRED", "Bitcoin/Gold": "Kurs + Yahoo-Gold",
@@ -256,7 +257,7 @@ IND_SRC = {
     "Netto-Liquidität": "FRED (WALCL, WTREGEN, RRPONTSYD)", "Hochzins-Spreads": "FRED (BAMLH0A0HYM2), ersatzweise Yahoo (HYG/IEF)",
     "Stablecoin-Kaufkraft (SSR)": "Coin Metrics + DefiLlama", "ETH/BTC": "Binance", "TD Sequential": "Kurs",
     "Choppiness (Seitwärts)": "Kurs", "Volumen-Profil": "Kurs + Volumen", "STH-MVRV": "BGeometrics (bitcoin-data.com)",
-    "LTH-MVRV": "BGeometrics (bitcoin-data.com)", "Kanal-Abstand": "Kurs", "Kanal-Ausbruch": "Kurs", "Elliott-Wellen": "Kurs", "Bodenbildung": "Kurs",
+    "LTH-MVRV": "BGeometrics (bitcoin-data.com)", "Kanal-Abstand": "Kurs", "Kanal-Ausbruch": "Kurs", "Elliott-Wellen": "Kurs", "Bodenbildung": "Kurs", "Vorlauf durch Bitcoin": "Kurs + Bitcoin-Kurs",
 }
 
 STABLE_SYMBOLS = {
@@ -2158,7 +2159,56 @@ def _ew_all(P, piv, yi, up_leg, impulse):
                     out.append(7 * s)
     return list(dict.fromkeys(out))
 
-def components(df, macro, dom=None, oi=None, liq=False):
+
+LEADLAG = {}
+
+
+def lead_lag_table(loaded, n_lead=6, n_follow=25):
+    """Läuft ein Coin einem anderen voraus? Korrelation der Rendite des Vorläufers (Kerze t) mit der Rendite des Folgers
+    (Kerze t+lag), getrennt im Lernzeitraum (erste 70 %) und Prüfzeitraum (letzte 30 %). Zum Vergleich die Gleichlauf-Korrelation (lag 0)."""
+    coins = [(m, fr) for m, s_, fr in loaded if not m.get("idx") and not m.get("stable")][:n_follow]
+    out = {}
+    for tf, lags in (("1h", (1, 2, 3, 6)), ("4h", (1, 2)), ("1d", (1, 2))):
+        R = {}
+        for m, fr in coins:
+            d = fr.get(tf)
+            if d is None or len(d) < 600:
+                continue
+            ser = pd.Series(d["c"].values.astype(float), index=d["t"].values)
+            ser = ser[~ser.index.duplicated(keep="last")].tail(6000)
+            R[m["sym"]] = np.log(ser).diff()
+        if len(R) < 3:
+            continue
+        rows = []
+        leaders = list(R)[:n_lead]
+        for a in leaders:
+            for b in R:
+                if a == b:
+                    continue
+                j = pd.concat([R[a], R[b]], axis=1, join="inner").dropna()
+                if len(j) < 600:
+                    continue
+                x, y = j.iloc[:, 0].values, j.iloc[:, 1].values
+                n = len(x); cut = int(n * 0.7)
+                c0 = float(np.corrcoef(x, y)[0, 1])
+                best = None
+                for lag in lags:
+                    xl, yl = x[:-lag], y[lag:]
+                    k = cut - lag
+                    if k < 300 or len(xl) - k < 150:
+                        continue
+                    cl = float(np.corrcoef(xl[:k], yl[:k])[0, 1]); ct = float(np.corrcoef(xl[k:], yl[k:])[0, 1])
+                    if not (np.isfinite(cl) and np.isfinite(ct)):
+                        continue
+                    if best is None or abs(cl) > abs(best[1]):
+                        best = (lag, cl, ct, len(xl) - k)
+                if best and abs(best[1]) >= 0.03:
+                    rows.append([a, b, best[0], round(best[1], 3), round(best[2], 3), round(c0, 3), int(best[3])])
+        rows.sort(key=lambda r: -(r[4] if r[3] > 0 else -r[4]))
+        out[tf] = rows[:60]
+    return out
+
+def components(df, macro, dom=None, oi=None, liq=False, lead=None):
     """Alle Teil-Scores einer Kerzenreihe + Gruppen (Lage, Wende, Markt)."""
     o, h, l, c, v = df["o"], df["h"], df["l"], df["c"], df["v"]
     tr = pd.concat([h - l, (h - c.shift()).abs(), (l - c.shift()).abs()], axis=1).max(axis=1)
@@ -2380,6 +2430,26 @@ def components(df, macro, dom=None, oi=None, liq=False):
         ind["Bodenbildung"] = (50 + 45 * bb, band.where(base_ok, -1.0),
                                lambda x: f"Band {x:.1f} ATR" if x == x and x >= 0 else "–",
                                lambda x: "Bodenbildung (enge Seitwärtsphase nach Rückgang)" if x == x and x >= 0 else "keine Bodenbildung")
+    # Vorlauf durch Bitcoin: Bewegt sich Bitcoin in den letzten 3 Kerzen stärker, als der Coin (gemessen an seinem Beta) mitgezogen hat,
+    # wird ein Nachziehen erwartet. Gewichtet mit der bisherigen Vorlauf-Korrelation (BTC-Rendite t−1 gegen Coin-Rendite t, 300 Kerzen) –
+    # zeigt die Vergangenheit keinen Vorlauf, bleibt der Indikator neutral. Nur vergangene Kerzen.
+    if lead is not None and np.isfinite(lead).sum() > 400:
+        bc = pd.Series(lead, dtype=float)
+        rb, rc = np.log(bc).diff(), np.log(c).diff()
+        varb = rb.rolling(300, min_periods=150).var()
+        beta = (rc.rolling(300, min_periods=150).cov(rb) / varb.replace(0, np.nan)).clip(0, 3)
+        L3 = 3
+        gap = beta * rb.rolling(L3).sum() - rc.rolling(L3).sum()
+        gz = gap / (rc.rolling(300, min_periods=150).std() * np.sqrt(L3)).replace(0, np.nan)
+        lc = rb.shift(1).rolling(300, min_periods=150).corr(rc)
+        wlc = (lc / 0.08).clip(0, 1)
+        sig_ld = np.tanh(gz / 1.5) * wlc
+        ind["Vorlauf durch Bitcoin"] = (50 + 45 * sig_ld, gz,
+                                        lambda x: f"{x:+.1f} σ" if x == x else "–",
+                                        lambda x, w=float(wlc.iloc[-1]) if wlc.notna().any() else 0.0:
+                                        ("kein messbarer Vorlauf (Signal aus)" if w < 0.05 else
+                                         "Coin hinkt Bitcoin hinterher (Nachziehen erwartet)" if x > 0.7 else
+                                         "Coin ist Bitcoin vorausgelaufen" if x < -0.7 else "im Gleichlauf mit Bitcoin") if x == x else "–")
     # TD Sequential: Kerzen in Folge, die tiefer (Kauf-Zählung) bzw. höher (Verkaufs-Zählung) schließen als 4 Kerzen zuvor
     nC = len(cv)
     bsq, ssq = np.zeros(nC), np.zeros(nC)
@@ -2877,7 +2947,12 @@ def run(coins_loader=load_coins, macro_loader=load_macro, html=None):
             oi = None
             if mt_own and tf in ("1h", "4h", "1d"):
                 oi = align(close_times(df["t"].values), np.array(mt_own["t"], dtype="int64") + 3600, np.array(mt_own["oi"], float))
-            cc[tf] = components(df, own, dom, oi, liq=tf in ("1h", "4h", "1d"))
+            lead = None
+            if meta["sym"] != "BTC" and not meta.get("idx") and btc is not None and tf in btc and tf in ("1h", "4h", "1d"):
+                bser = pd.Series(btc[tf]["c"].values.astype(float), index=btc[tf]["t"].values)
+                bser = bser[~bser.index.duplicated(keep="last")]
+                lead = bser.reindex(df["t"].values).values
+            cc[tf] = components(df, own, dom, oi, liq=tf in ("1h", "4h", "1d"), lead=lead)
             # Bilanz je Chartmuster: lief der Kurs 20 Kerzen nach dem Ausbruch in die erwartete Richtung?
             cv = cc[tf]["c"]
             hv, lv_ = cc[tf]["h"], cc[tf]["l"]
@@ -2897,6 +2972,11 @@ def run(coins_loader=load_coins, macro_loader=load_macro, html=None):
                         st[4] += int(len(seg) > 0 and ((d > 0 and np.nanmax(seg) >= shp["tgt"]) or (d < 0 and np.nanmin(seg) <= shp["tgt"])))
         comps.append(cc)
     log(f"Indikatoren berechnet nach {time.time() - started:.0f}s")
+    try:
+        LEADLAG.update(lead_lag_table(loaded))
+        log(f"Vorlauf-Tabelle: " + ", ".join(f"{k}: {len(v)} Paare" for k, v in LEADLAG.items()))
+    except Exception as e:
+        log(f"Vorlauf-Tabelle fehlgeschlagen: {e}")
 
     # 4) Kalibrierung je Modus (wöchentlich)
     calib = previous_calibration()
@@ -3111,7 +3191,7 @@ def run(coins_loader=load_coins, macro_loader=load_macro, html=None):
                "basew": {m: M["weights"] for m, M in MODES.items()},
                "cal": calib, "mkt": mk, "overall": OVERALL, "overall_k": OVERALL_K,
                "btcc": btc_cycle_points(btc.get("1d") if btc else None), "fx": fx, "coins": listing,
-               "srcstat": SRC_STATUS, "appver": APP_VERSION}
+               "srcstat": SRC_STATUS, "appver": APP_VERSION, "leadlag": LEADLAG}
     data = json.dumps(payload, ensure_ascii=False, separators=(",", ":"), default=float).replace("</", "<\\/")
     with open(os.path.join(OUT_DIR, "index.html"), "w", encoding="utf-8") as f:
         f.write(html.replace("__DATA__", data))
@@ -3667,7 +3747,7 @@ html,body{overflow-x:hidden;max-width:100%}
 <div class="stats" id="stats"></div>
 <ul id="list"></ul>
 <div class="sec exp" style="margin:0 10px 14px"><details><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-<footer>Keine Anlageberatung.<div class="verline">Version 43 · 02.12.2026, 13:59 Uhr</div></footer>
+<footer>Keine Anlageberatung.<div class="verline">Version 44 · 02.12.2026, 14:20 Uhr</div></footer>
 
 <div id="detail">
   <div class="dh">
@@ -3838,6 +3918,7 @@ html,body{overflow-x:hidden;max-width:100%}
     <div class="chips" id="patevSel" style="margin:6px 0"><button class="chip sm" data-pe="BTC">Bitcoin</button><button class="chip sm" data-pe="cur">geöffneter Coin</button><button class="chip sm" data-pe="all">alle Coins</button></div>
     <div id="patev"><span class="mut">Auswahl antippen.</span></div>
   </details></div>
+  <div class="sec" id="llbox"><details data-k="ll"><summary>Vorlauf zwischen Coins (läuft ein Coin einem anderen voraus?)</summary><div id="llsel" class="chips" style="margin:6px 0"></div><div id="ll"><span class="mut">Öffnen zum Anzeigen.</span></div></details></div>
   <div class="sec" id="pairbox"><details data-k="pair"><summary>Indikator-Kombinationen (treffen zwei zusammen besser?)</summary><div id="pairs"><span class="mut">Öffnen zum Berechnen.</span></div></details></div>
   <div class="sec" id="tpbox"><details data-k="tp"><summary>Wendepunkt-Analyse (Score an großen Hochs und Tiefs)</summary><div id="tpa"><span class="mut">Öffnen zum Berechnen.</span></div></details></div>
   <div class="sec" id="statbox"><details data-k="stat" open><summary>Bilanz der Signale (gesamte Historie, Standard-Tranchen)</summary><div class="grid2" id="stat"></div><div class="grid4" id="stat2"></div></details></div>
@@ -3849,7 +3930,7 @@ html,body{overflow-x:hidden;max-width:100%}
     <div class="exbar" id="exbar"></div>
     <div class="tw"><table id="all"></table></div><p class="note" style="margin:6px 0 0" id="allnote"></p></details></div>
   <div class="sec exp" id="expbox"><details data-k="exp"><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-  <p class="verline" id="verline2">Krypto-Dashboard Version 43 · erstellt 02.12.2026, 13:59 Uhr · Daten: <span id="verdata"></span></p>
+  <p class="verline" id="verline2">Krypto-Dashboard Version 44 · erstellt 02.12.2026, 14:20 Uhr · Daten: <span id="verdata"></span></p>
   <p class="note" id="dnote">▲ K = Kauf, ▼ V = Verkauf (mit Nummer der Tranche) laut „Signale &amp; Tranchen“. Lila Linie im Kurs-Chart = Wert der Simulation, umgerechnet auf den Kurs am Startdatum. Grüne gestrichelte Linien = Kaufzone: geschätzter Preisbereich des Tiefs, sobald sich der Score der Kaufstufe nähert (nur aus früheren Fällen berechnet). Tippe in der Indikator-Liste auf einen Indikator oder eine Gruppe für Chart und Erklärung.
   Der Score nutzt nur Daten bis zur jeweiligen Kerze. Senkrechte gestrichelte Linien = echte Hochs (rot) und Tiefs (grün),
   die erst im Nachhinein feststehen. Datenquelle: <span id="src"></span>. Keine Anlageberatung.</p>
@@ -5422,9 +5503,10 @@ function reportText(full, part){
   const now = new Date();
   if (!part) {
   L.push(`# Krypto-Dashboard Bericht (${full ? 'vollständig' : 'kurz'})`);
-  L.push(`Seite: Version 43 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
+  L.push(`Seite: Version 44 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
   L.push(`Gerät: ${innerWidth}×${innerHeight} px · ${/Mobi|Android/.test(navigator.userAgent) ? 'Handy' : 'PC'} · Design ${document.documentElement.dataset.theme} · ${pro ? 'Profi' : 'Einfach'}-Modus · Reiter ${curTab}`);
   if (full) L.push(srcStatusTxt());
+  if (full) { const ll = llReport(); if (ll) L.push('\n## Vorlauf zwischen Coins\n' + ll); }
   }
   if (!cur || !cur.data) { L.push('Kein Coin geöffnet.'); return L.join('\n'); }
   const T = cur.data.tf[ctf], m = cur.meta;
@@ -5636,6 +5718,30 @@ function outTable(o3, names){
     Gegenausbruch = der Kurs durchbrach innerhalb von 20 Kerzen die andere Seite des Musters (z. B. bei einem Doppelboden unter die beiden Tiefs).
     Ist der Gegenausbruch bei einem Muster häufig, ist er ein wiederkehrendes Szenario – genau das nutzt die Strategie „Doppel-Szenario“. Unter ~20 Fällen ist alles stark vom Zufall geprägt.</span>`;
 }
+// ---- Vorlauf zwischen Coins (Server-Auswertung): Rendite des Vorläufers in Kerze t gegen die des Folgers in Kerze t+Versatz
+let llTf = store('llTf') || '1h';
+const LLTF = {'1h': 3600, '4h': 14400, '1d': 86400};
+const llOK = r => Math.sign(r[3]) === Math.sign(r[4]) && Math.abs(r[4]) >= 0.03;
+function llRender(){
+  const box = $('ll'), sel = $('llsel'); if (!box) return; const LL = D.leadlag || {};
+  if (!Object.keys(LL).length) { box.innerHTML = '<span class="mut">Noch keine Daten – erst nach dem nächsten GitHub-Lauf mit Version 44.</span>'; sel.innerHTML = ''; return; }
+  if (!LL[llTf]) llTf = Object.keys(LL)[0];
+  sel.innerHTML = Object.keys(LL).map(tf => `<button class="chip sm${tf === llTf ? ' on' : ''}" data-ll="${tf}">${TFL[tf] || tf}</button>`).join('');
+  const rows = LL[llTf] || [], f2 = v => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(2).replace('.', ',');
+  const ok = rows.filter(llOK).length;
+  box.innerHTML = `<div class="tradew"><table class="rank"><tr><th>Vorläufer</th><th>Folger</th><th>Versatz</th><th>Lernzeitraum</th><th>Prüfzeitraum</th><th>Gleichlauf</th><th>bestätigt</th></tr>
+    ${rows.map(r => `<tr><td><b>${esc(r[0])}</b></td><td>${esc(r[1])}</td><td class="v">${r[2]} ${r[2] === 1 ? 'Kerze' : 'Kerzen'}<br><small class="mut">${dur(r[2] * LLTF[llTf])}</small></td>
+      <td class="v">${f2(r[3])}</td><td class="v ${llOK(r) ? 'up' : 'dn'}">${f2(r[4])}</td><td class="v mut">${f2(r[5])}</td><td class="v">${llOK(r) ? '<span class="up">✓</span>' : '<span class="dn">✗</span>'}</td></tr>`).join('')}</table></div>
+    <span class="mut">${ok} von ${rows.length} Paaren bestätigt (gleiches Vorzeichen und mindestens 0,03 auch im Prüfzeitraum).
+    Lesart: Korrelation der Rendite des Vorläufers in einer Kerze mit der Rendite des Folgers so viele Kerzen später. Positiv = der Folger zieht nach, negativ = er dreht eher zurück.
+    Zum Vergleich „Gleichlauf“: wie stark beide in derselben Kerze zusammen laufen (meist 0,5–0,9). Werte um 0,05 sind schwach – ob sie nach Gebühren handelbar sind,
+    zeigt der Indikator „Vorlauf durch Bitcoin“ mit seinen Trefferquoten.</span>`;
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-ll]'); if (!b) return; llTf = b.dataset.ll; store('llTf', llTf); llRender(); });
+document.addEventListener('toggle', e => { if (e.target && e.target.dataset && e.target.dataset.k === 'll' && e.target.open) llRender(); }, true);
+try { const dl = document.querySelector('details[data-k=ll]'); if (dl && dl.open) setTimeout(llRender, 0); } catch (e) {}
+function llReport(){ const LL = D.leadlag || {}; if (!Object.keys(LL).length) return '';
+  return Object.entries(LL).map(([tf, rows]) => `Zeitrahmen ${TFL[tf] || tf} (Vorläufer | Folger | Versatz | Lern | Prüf | Gleichlauf | bestätigt):\n` + rows.slice(0, 30).map(r => `${r[0]} | ${r[1]} | ${r[2]} | ${r[3]} | ${r[4]} | ${r[5]} | ${llOK(r) ? 'ja' : 'nein'}`).join('\n')).join('\n'); }
 // Liste der einzelnen Muster zum Antippen: Chart springt hin (Zeitrahmen wird umgestellt, Muster eingeblendet)
 function occList(occ, sym, codes){
   const sel = patEval.fc || '', tsel = patEval.ft || '', names = D.patnames || {};
@@ -6007,7 +6113,7 @@ const RANK_DAYS = 7;
 const simSig = () => JSON.stringify([SIM.goal, SIM.budget, SIM.prod, SIM.lev, SIM.fee, SIM.slip, SIM.fund, SIM.dPct, SIM.pStake, SIM.pMax, SIM.lsL, SIM.lsS, SIM.rule, SIM.taxP, SIM.taxC, SIM.freeP, SIM.freeC, TR.mand || {}, TR.bN, TR.sN, TR.bStep, TR.sStep, TR.bRe, TR.sRe, TR.sSize]);
 const linesSig = () => { if (!cur) return ''; const a = JSON.stringify(linesGet(cur.meta.s, ctf)); let h = 0; for (let i = 0; i < a.length; i++) h = (h * 31 + a.charCodeAt(i)) | 0; return h.toString(36); };
 const rank1Key = () => rank1KeyFor(wmode);
-const rank1KeyFor = wm => cur ? `rank4|v43|${wm}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
+const rank1KeyFor = wm => cur ? `rank4|v44|${wm}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
 let rankBusy = null, rankChart = null, rankHide = new Set();
 try { rankHide = new Set(JSON.parse(store('rankHide') || '[]')); } catch (e) {}
 let rankPending = false, rankSeen = false;
