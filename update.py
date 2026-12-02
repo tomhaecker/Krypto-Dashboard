@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Krypto-Dashboard – Version 47 – 02.12.2026, 19:05 Uhr
-APP_VERSION = "47 (02.12.2026, 19:05 Uhr)"
+# Krypto-Dashboard – Version 48 – 02.12.2026, 20:01 Uhr
+APP_VERSION = "48 (02.12.2026, 20:01 Uhr)"
 """
 Krypto-Dashboard v4 – läuft automatisch über GitHub Actions (stündlich).
 
@@ -127,7 +127,7 @@ IND_INFO = {
     "Kanal-Abstand": "Abstand des Kurses von der Mitte eines Trendkanals (Regression über 100 Kerzen, nur mit Daten bis dahin). −2 σ = am unteren Kanalrand (günstig), +2 σ = am oberen (teuer).",
     "Vorlauf durch Bitcoin": "Nur für Altcoins: Ist Bitcoin in den letzten 3 Kerzen stärker gestiegen (oder gefallen), als der Coin gemessen an seinem üblichen Mitlaufen (Beta) mitgezogen hat, wird ein Nachziehen erwartet – Kauf bzw. Verkauf. Das Signal wirkt nur, wenn in den letzten 300 Kerzen wirklich ein Vorlauf messbar war (Bitcoin-Bewegung einer Kerze hing mit der nächsten Kerze des Coins zusammen); sonst bleibt es neutral. Die Tabelle „Vorlauf zwischen Coins“ (Reiter Mehr) zeigt, wo das bisher zutraf.",
     "Bodenbildung": "Erkennt Bodenbildungsphasen: Nach einem deutlichen Rückgang (mindestens 6 ATR unter dem Hoch der letzten 60 Kerzen) liegen die letzten 10 Kerzen in einem engen Band (höchstens 3,5 ATR) mit kleinen Körpern und nahe am Tief – der Verkaufsdruck lässt nach. Kaufsignal, umso stärker, je enger das Band. Als Kauffilter für „Trendfolge + Filter“ wählbar.",
-    "Elliott-Wellen": "Vereinfachte, automatische Elliott-Zählung auf drei Zeitebenen (Wendepunkte ab 3, 6 und 12 ATR Umkehr – klein, mittel, groß; erst wenn sie feststehen). Passen mehrere Zählungen, werden sie als Alternativen angezeigt. Dann die Grundregeln – Welle 2 hält über dem Start, Welle 3 ist länger als Welle 1, Welle 4 überlappt Welle 1 nicht. Welle 3 läuft = Kauf (Trend), Welle 5 läuft = Verkauf (Ende naht, stärker je näher am Ziel), Korrektur nach einem fertigen Impuls ≥ 50 % = Kauf. Abwärts-Impulse spiegelbildlich. Elliott-Zählungen sind auch bei Profis umstritten – die Trefferquote zeigt, ob es hier etwas taugt.",
+    "Elliott-Wellen": "Vereinfachte, automatische Elliott-Zählung auf drei Zeitebenen (Wendepunkte ab 3, 6 und 12 ATR Umkehr – klein, mittel, groß; erst wenn sie feststehen). Passen mehrere Zählungen, werden sie als Alternativen angezeigt. Dann die Grundregeln – Welle 2 hält über dem Start, Welle 3 ist länger als Welle 1, Welle 4 überlappt Welle 1 nicht. Welle 3 läuft = Kauf (Trend), Welle 5 läuft = Verkauf (Ende naht, stärker je näher am Ziel), Korrektur nach einem fertigen Impuls ≥ 50 % = Kauf. Abwärts-Impulse spiegelbildlich. Dazu Kursziele nach Fibonacci: Welle 3 ≈ 1,0–1,618 × Welle 1, Welle 5 ≈ 0,618–1,0 × Welle 1, Korrektur 38,2–61,8 % des Impulses – als Zone im Kurs-Chart; ausgewertet wird, wie oft das Ziel erreicht wurde, bevor die Zählung ungültig war. Elliott-Zählungen sind auch bei Profis umstritten – die Trefferquote zeigt, ob es hier etwas taugt.",
     "Kanal-Ausbruch": "Schließt der Kurs außerhalb des Trendkanals (±2 σ), zählt das als Ausbruch: nach oben = Kaufsignal (Trend setzt sich fort), nach unten = Verkaufssignal. Klingt nach 3 Kerzen ab.",
     "Netto-Liquidität": "Fed-Bilanz minus Konto der US-Regierung (TGA) minus Reverse Repo (FRED), Veränderung über 13 Wochen. Wächst sie, ist mehr Geld im System – Rückenwind für Bitcoin. Ersetzt die reine Fed-Bilanz.",
     "Hochzins-Spreads": "Risikoaufschlag auf schwache Unternehmensanleihen (ICE BofA, FRED), Veränderung über ca. 3 Monate. Steigt er schnell, flüchtet Geld aus Risiko – Frühwarnung vor Krisen.",
@@ -243,7 +243,7 @@ IND_LEAD = {
 }
 IND_SRC = {
     "Fear & Greed": "alternative.me", "Dollar-Index (DXY)": "Yahoo / FRED", "Bitcoin/Gold": "Kurs + Yahoo-Gold",
-    "US-Geldmenge M2": "FRED (M2SL)", "Fed-Bilanz": "FRED (WALCL)", "US-Zinsen 10J": "FRED (DGS10), ersatzweise Yahoo (^TNX)",
+    "US-Geldmenge M2": "FRED (M2SL), ersatzweise US-Notenbank H.6 oder eco3min", "Fed-Bilanz": "FRED (WALCL)", "US-Zinsen 10J": "FRED (DGS10), ersatzweise Yahoo (^TNX)",
     "Stablecoin-Menge": "DefiLlama", "Hash Ribbons": "Blockchain.com", "Puell-Multiple": "Blockchain.com",
     "MVRV Z-Score": "Coin Metrics", "SOPR": "Coin Metrics", "Börsen-Nettozufluss": "Coin Metrics",
     "Funding-Rate": "Binance Futures", "CVD-Divergenz": "Binance (Taker-Volumen)", "BTC-Dominanz": "Top-20-Kurse",
@@ -687,6 +687,81 @@ def fred_daily(series_id):
     return pd.Series(df["v"].values, index=idx, dtype=float)
 
 
+def m2_fed_h6():
+    """US-M2 (saisonbereinigt, Monat) direkt von der US-Notenbank (H.6, Data Download Program, SDMX-ZIP).
+    Zwischengespeichert in site/data/m2_cache.csv (Monatswert – Neuladen höchstens alle 3 Tage)."""
+    cpath = os.path.join(OUT_DIR, "data", "m2_cache.csv")
+    try:
+        if os.path.exists(cpath) and time.time() - os.path.getmtime(cpath) < 3 * 86400:
+            df = pd.read_csv(cpath)
+            if len(df) > 100:
+                return pd.Series(df["v"].values.astype(float), index=df["t"].values.astype("int64"))
+    except Exception:
+        pass
+    import zipfile, re as _re
+    r = SESSION.get("https://www.federalreserve.gov/datadownload/Output.aspx", params={"rel": "H6", "filetype": "zip"},
+                    headers={"User-Agent": BROWSER_UA}, timeout=90)
+    r.raise_for_status()
+    z = zipfile.ZipFile(io.BytesIO(r.content))
+    xml = None
+    for nm in z.namelist():
+        if nm.lower().endswith(".xml") and "struct" not in nm.lower():
+            xml = z.read(nm).decode("utf-8", "ignore"); break
+    if not xml:
+        raise RuntimeError("H.6: keine Datendatei im ZIP")
+    # Serie „M2.M“ = M2, saisonbereinigt, monatlich (NSA hieße M2_N.M)
+    best = None
+    for m_ in _re.finditer(r"<(?:\w+:)?Series\b([^>]*)>(.*?)</(?:\w+:)?Series>", xml, _re.S):
+        attrs, body = m_.group(1), m_.group(2)
+        nm = _re.search(r'SERIES_NAME="([^"]+)"', attrs)
+        if not nm or nm.group(1) != "M2.M":
+            continue
+        obs = _re.findall(r'TIME_PERIOD="(\d{4}-\d{2})(?:-\d{2})?"[^>]*?OBS_VALUE="([-\d.]+)"', body)
+        if not obs:
+            obs = [(b, a) for a, b in _re.findall(r'OBS_VALUE="([-\d.]+)"[^>]*?TIME_PERIOD="(\d{4}-\d{2})', body)]
+        if obs:
+            best = obs; break
+    if not best:
+        raise RuntimeError("H.6: Serie M2.M nicht gefunden")
+    idx = to_epoch(pd.Series([d + "-01" for d, _ in best])).values
+    s = pd.Series([float(v) for _, v in best], index=idx, dtype=float)
+    try:
+        os.makedirs(os.path.dirname(cpath), exist_ok=True)
+        pd.DataFrame({"t": s.index, "v": s.values}).to_csv(cpath, index=False)
+    except Exception:
+        pass
+    return s
+
+
+def m2_eco3min():
+    """Ersatz: fertige Jahreswachstums-Reihe von eco3min (aus FRED M2SL). Liefert J/J-Wachstum (Anteil), nicht den Bestand."""
+    txt = SESSION.get("https://eco3min.fr/dataset/m2-growth-rate.csv", headers={"User-Agent": BROWSER_UA}, timeout=40)
+    txt.raise_for_status()
+    df = pd.read_csv(io.StringIO(txt.text))
+    dc = [c for c in df.columns if "date" in c.lower()][0]
+    vc = [c for c in df.columns if "yoy" in c.lower()][0]
+    df[vc] = pd.to_numeric(df[vc], errors="coerce")
+    df = df.dropna(subset=[vc])
+    s = pd.Series(df[vc].values / 100.0, index=to_epoch(df[dc]).values, dtype=float)
+    s.attrs["yoy"] = True
+    return s
+
+
+def m2_fallback():
+    errs = []
+    for nm, fn in (("Notenbank H.6", m2_fed_h6), ("eco3min", m2_eco3min)):
+        try:
+            s = fn()
+            if len(s) > 30:
+                log(f"M2 über {nm}: {len(s)} Werte")
+                s.attrs["src"] = nm
+                return s
+            errs.append(f"{nm}: nur {len(s)} Werte")
+        except Exception as e:
+            errs.append(f"{nm}: {str(e)[:80]}")
+    raise RuntimeError(" · ".join(errs))
+
+
 def blockchain_chart(name):
     d = http_get(f"https://api.blockchain.info/charts/{name}", {"timespan": "all", "format": "json", "sampled": "false"},
                  timeout=40)
@@ -840,7 +915,7 @@ def load_macro():
     def tnx():
         s_ = yahoo_daily("^TNX")
         return s_ / 10 if s_.tail(60).median() > 20 else s_      # Yahoo liefert die Rendite teils ×10
-    ALT = {"dgs10": tnx, "hy": hy_proxy_daily, "funding": funding_hl_daily, "sopr": lambda: bgeo_daily("sopr")}
+    ALT = {"m2": m2_fallback, "dgs10": tnx, "hy": hy_proxy_daily, "funding": funding_hl_daily, "sopr": lambda: bgeo_daily("sopr")}
     for key, fn, lag in (
             ("m2", lambda: fred_daily("M2SL"), 55 * 86400),        # Monatswert, erscheint ca. 4 Wochen nach Monatsende
             ("stable", stable_daily, 86400),
@@ -867,14 +942,18 @@ def load_macro():
             if f_ is None:
                 continue
             try:
-                s = f_().sort_index()
+                raw_ = f_()
+                s = raw_.sort_index()
                 s = s[~s.index.duplicated(keep="last")].dropna()
+                s.attrs.update(getattr(raw_, "attrs", {}) or {})
                 if len(s) > 30:
                     m[key] = (s, lag)
                     log(f"{key}: {len(s)} Werte" + (" (Ersatzquelle)" if k_ else ""))
                     SRC_STATUS[key] = f"ok ({len(s)})" + (" – Ersatzquelle" if k_ else "") + (f" · Hauptquelle: {err}" if err else "")
                     if k_ and key == "hy":
                         m["hy_proxy"] = True
+                    if key == "m2" and s.attrs.get("src"):
+                        SRC_STATUS[key] += f" ({s.attrs['src']})"
                     break
                 err = f"nur {len(s)} Werte"
             except Exception as e:
@@ -953,10 +1032,11 @@ def macro_scores(m, btc_daily):
                                      if v < -0.5 else "neutral", lambda v: f"{v:+.1f}", s.values)
     if "m2" in m:
         s, lag = m["m2"]
-        yoy = s / s.shift(12) - 1
+        isy = bool(s.attrs.get("yoy"))       # Ersatzquelle eco3min liefert direkt das Jahreswachstum
+        yoy = s.copy() if isy else s / s.shift(12) - 1
         out["US-Geldmenge M2"] = (s.index.values + lag, lin(yoy, 0.10, -0.02).values, yoy.values,
                                   lambda v: "wächst stark (Rückenwind)" if v > 0.07 else "schrumpft (Gegenwind)" if v < 0
-                                  else "wächst langsam", lambda v: f"{v * 100:+.1f} % J/J", s.values / 1000)
+                                  else "wächst langsam", lambda v: f"{v * 100:+.1f} % J/J", (yoy.values * 100) if isy else s.values / 1000)
     if "stable" in m:
         s, lag = m["stable"]
         g = s / s.shift(30) - 1
@@ -1299,6 +1379,7 @@ def chart_patterns(h, l, c, atr, n=5, decay=15, horizon=20):
     pl = (ls == ls.rolling(w, center=True).min()).values
     piv = []                       # abwechselnd Hoch/Tief: (Kerze, Preis, "H"/"L")
     pend, events, last = [], [], None
+    alt_ev = []
     for i in range(N):
         k = i - n
         newp = False
@@ -1392,6 +1473,10 @@ def chart_patterns(h, l, c, atr, n=5, decay=15, horizon=20):
             # Muster ungültig: Kurs bricht auf der falschen Seite aus (bei Doppelboden/-top, SKS, Flaggen)
             if m["trig"] != "both" and ((m["dir"] > 0 and d is not None and c[i] < d * 0.99 and m["code"] in ("DB", "BF", "BW", "FK")) or
                                         (m["dir"] < 0 and u is not None and c[i] > u * 1.01 and m["code"] in ("DT", "BeF", "BeW", "SK"))):
+                # Gegen-Szenario: Ausbruch auf der anderen Seite – zählt nicht im Score, nur für die Kursziel-Auswertung
+                d_ = -m["dir"]; lvl = float(d if d_ < 0 else u); k0 = m["k0"]
+                lines = [[k0, float(f(k0)), i, float(f(i))] for f in (m["up"], m["lo"]) if f]
+                alt_ev.append((i, m["code"], int(d_), lvl, {"k0": k0, "pts": m["pts"], "ln": lines, "tgt": lvl + d_ * m["meas"], "alt": True}))
                 continue
             for kk in range(max(m["k0"], i - 3 * max(10, i - m["k0"])), i + 1):
                 if m["up"]:
@@ -1428,6 +1513,16 @@ def chart_patterns(h, l, c, atr, n=5, decay=15, horizon=20):
             elif same:
                 desc[i] = f"{PAT_NAMES[same[-1]['code']]} in Bildung (noch kein Ausbruch)"
     val[:6 * n] = np.nan
+    # offene Muster an der letzten Kerze (beide Szenarien: Ausbruch oben/unten mit Kursziel) und Gegen-Szenarien
+    op = []
+    for m in pend:
+        if N - 1 > m["exp"]:
+            continue
+        u = m["up"](N - 1) if m["up"] else max(y for _, y in m["pts"])
+        d = m["lo"](N - 1) if m["lo"] else min(y for _, y in m["pts"])
+        op.append({"code": m["code"], "dir": m["dir"], "k0": int(m["k0"]), "up": float(u), "lo": float(d), "meas": m["meas"],
+                   "pts": m["pts"]})
+    chart_patterns.last_open, chart_patterns.last_alt = op, alt_ev
     return val, up_line, lo_line, events, desc
 
 
@@ -2090,6 +2185,9 @@ def elliott_codes(y, thr):
     n = len(y)
     code, sig = np.full(n, np.nan), np.full(n, np.nan)
     alts = []
+    tev, seen = [], set()           # Kursziel-Ereignisse: (Kerze, Art ±3/±5/±7, Zone a, Zone b, Ungültig-Marke, Start-Kerze) – alles Log-Kurs
+    PI = []                         # Kerze je Wendepunkt
+    ei = 0
     piv = []                        # bestätigte Wendepunkte: (Log-Kurs, Typ +1 Hoch / −1 Tief)
     P = []                          # nur die Kurse der Wendepunkte
     d, ext = 0, y[0]
@@ -2108,19 +2206,32 @@ def elliott_codes(y, thr):
     for i in range(n):
         t = thr[i] if thr[i] == thr[i] and thr[i] > 0 else 0.05
         if d == 0:
-            if y[i] - y[0] >= t: d, ext = 1, y[i]; piv.append((y[0], -1)); P.append(piv[-1][0])
-            elif y[0] - y[i] >= t: d, ext = -1, y[i]; piv.append((y[0], 1)); P.append(piv[-1][0])
+            if y[i] - y[0] >= t: d, ext, ei = 1, y[i], i; piv.append((y[0], -1)); P.append(piv[-1][0]); PI.append(0)
+            elif y[0] - y[i] >= t: d, ext, ei = -1, y[i], i; piv.append((y[0], 1)); P.append(piv[-1][0]); PI.append(0)
             continue
         if d == 1:
-            if y[i] > ext: ext = y[i]
-            elif ext - y[i] >= t: piv.append((ext, 1)); P.append(piv[-1][0]); d, ext = -1, y[i]
+            if y[i] > ext: ext, ei = y[i], i
+            elif ext - y[i] >= t: piv.append((ext, 1)); P.append(piv[-1][0]); PI.append(ei); d, ext, ei = -1, y[i], i
         else:
-            if y[i] < ext: ext = y[i]
-            elif y[i] - ext >= t: piv.append((ext, -1)); P.append(piv[-1][0]); d, ext = 1, y[i]
+            if y[i] < ext: ext, ei = y[i], i
+            elif y[i] - ext >= t: piv.append((ext, -1)); P.append(piv[-1][0]); PI.append(ei); d, ext, ei = 1, y[i], i
         cd, sg = 0, 0.0
         up_leg = d == 1                         # aktuelles (unbestätigtes) Bein läuft aufwärts
         if i == n - 1:                          # letzte Kerze: alle passenden Zählungen sammeln (Haupt- und Alternativ-Szenario)
             alts.extend(_ew_all(P, piv, y[i], up_leg, impulse))
+        # Kursziele (Fibonacci) – je Zählung einmal, sobald sie erkennbar ist (nur bestätigte Wendepunkte, also ohne Rückblick)
+        for up in (True, False):
+            s = 1 if up else -1
+            leg_with = up_leg == up
+            if leg_with and len(P) >= 3 and piv[-3][1] == -s and impulse(P[-3:], up) and s * (y[i] - P[-2]) > 0 and (3 * s, PI[-1]) not in seen:
+                seen.add((3 * s, PI[-1])); w1 = s * (P[-2] - P[-3])          # Welle 3 ≈ 1,0–1,618 × Welle 1 ab Ende Welle 2
+                tev.append((i, 3 * s, P[-1] + s * w1, P[-1] + s * 1.618 * w1, P[-1], PI[-3]))
+            if leg_with and len(P) >= 5 and piv[-5][1] == -s and impulse(P[-5:], up) and s * (y[i] - P[-1]) > 0 and (5 * s, PI[-1]) not in seen:
+                seen.add((5 * s, PI[-1])); w1 = s * (P[-4] - P[-5])          # Welle 5 ≈ 0,618–1,0 × Welle 1 ab Ende Welle 4
+                tev.append((i, 5 * s, P[-1] + s * 0.618 * w1, P[-1] + s * w1, P[-1], PI[-5]))
+            if not leg_with and len(P) >= 6 and piv[-6][1] == -s and impulse(P[-6:], up) and (7 * s, PI[-1]) not in seen:
+                seen.add((7 * s, PI[-1])); imp = s * (P[-1] - P[-6])          # Korrektur: Rücklauf 38,2–61,8 % des Impulses
+                tev.append((i, 7 * s, P[-1] - s * 0.382 * imp, P[-1] - s * 0.618 * imp, P[-1], PI[-6]))
         for up in (True, False):
             s = 1 if up else -1
             leg_with = up_leg == up             # Bein in Richtung des Impulses
@@ -2139,7 +2250,7 @@ def elliott_codes(y, thr):
                     if ret >= 0.5: cd, sg = 7 * s, s * min(0.8, 0.4 + 0.6 * (ret - 0.5)); break
             if cd: break
         code[i], sig[i] = cd, sg
-    return code, sig, alts
+    return code, sig, alts, tev
 
 
 def _ew_all(P, piv, yi, up_leg, impulse):
@@ -2244,6 +2355,7 @@ def components(df, macro, dom=None, oi=None, liq=False, lead=None):
     body_hi = np.maximum(o.values.astype(float), c.values.astype(float)) if o is not None else h.values.astype(float)
     body_lo = np.minimum(o.values.astype(float), c.values.astype(float)) if o is not None else l.values.astype(float)
     pv, p_up, p_lo, p_ev, p_desc = chart_patterns(body_hi, body_lo, c.values.astype(float), atr.values)
+    p_alt, p_open = list(getattr(chart_patterns, "last_alt", [])), list(getattr(chart_patterns, "last_open", []))
     macd = ema(c, 12) - ema(c, 26)
     hist = macd - ema(macd, 9)
     hist_turn = (hist - hist.shift(2)) / (0.15 * atr)
@@ -2399,12 +2511,36 @@ def components(df, macro, dom=None, oi=None, liq=False, lead=None):
     # dann Grundregeln prüfen: Welle 2 hält über dem Start, Welle 3 länger als Welle 1, Welle 4 überlappt Welle 1 nicht.
     # Codes: +3 = Welle 3 aufwärts läuft (Kauf), +5 = Welle 5 aufwärts (Ende naht → Verkauf), +7 = Korrektur nach Aufwärts-Impuls weit gelaufen (Kauf);
     # negative Codes spiegelbildlich für Abwärts-Impulse.
+    ewt, ew_ov = [], None
     if len(c) > 120:
         # drei Zeitebenen (Wellengrade): Wendepunkte ab 3, 6 und 12 ATR; größere Grade zählen stärker
         EWT = {3: "Welle 3 aufwärts läuft", 5: "Welle 5 aufwärts – Ende naht", 7: "Korrektur nach Aufwärts-Impuls weit gelaufen",
                -3: "Welle 3 abwärts läuft", -5: "Welle 5 abwärts – Ende naht", -7: "Gegenbewegung nach Abwärts-Impuls weit gelaufen", 0: "keine klare Zählung"}
         ylog = np.log(np.maximum(c.values.astype(float), 1e-12))
         degs = [(k, w, elliott_codes(ylog, (k * atr / c).values)) for k, w in ((3, 0.3), (6, 0.35), (12, 0.35))]
+        # Kursziele auswerten: erreicht (Kurs berührt die nähere Zonengrenze), ungültig (Kurs fällt hinter die Marke zurück),
+        # Zeit abgelaufen (nach 2 × Länge der Zählung, 20–300 Kerzen) oder noch offen
+        hv, lv_, NN = h.values.astype(float), l.values.astype(float), len(c)
+        ewt, za, zb, zd = [], np.full(NN, np.nan), np.full(NN, np.nan), np.zeros(NN)
+        for k, _, ev in degs:
+            for (i0, kind, a_, b_, inv, st) in ev[3]:
+                dirn = (1 if kind > 0 else -1) * (-1 if abs(kind) == 7 else 1)
+                near = math.exp(min(a_, b_) if dirn > 0 else max(a_, b_)); iv = math.exp(inv)
+                H = int(min(300, max(20, 2 * (i0 - st)))); res, qe = -2, NN - 1
+                for q in range(i0 + 1, min(NN, i0 + H + 1)):
+                    if (lv_[q] < iv) if dirn > 0 else (hv[q] > iv):
+                        res, qe = 0, q; break
+                    if (hv[q] >= near) if dirn > 0 else (lv_[q] <= near):
+                        res, qe = 1, q; break
+                else:
+                    if i0 + H < NN:
+                        res, qe = -1, i0 + H
+                ewt.append((int(i0), int(k), int(kind), math.exp(a_), math.exp(b_), iv, int(res), int(qe), int(st)))
+                if k >= zd[i0]:          # Zone im Chart: größter Wellengrad gewinnt
+                    end = qe if res != -2 else NN - 1
+                    zz = slice(i0, end + 1); za[zz] = math.exp(a_); zb[zz] = math.exp(b_); zd[zz] = k
+        ewt.sort()
+        ew_ov = {"Ziel A": za, "Ziel B": zb}
         ew_sig = pd.Series(sum(w * np.nan_to_num(ev[1]) for _, w, ev in degs))
         ew_sig[np.isnan(degs[0][2][1])] = np.nan
         # Code: der Grad mit dem stärksten Beitrag
@@ -2584,6 +2720,8 @@ def components(df, macro, dom=None, oi=None, liq=False, lead=None):
                             else "dazwischen")
     ov["Anchored VWAP"] = {"VWAP ab Tief": vwl, "VWAP ab Hoch": vwh}
     ov["Chartmuster"] = {"Musterlinie oben": p_up, "Musterlinie unten": p_lo}
+    if ew_ov is not None:
+        ov["Elliott-Wellen"] = ew_ov
     if oi is not None and np.isfinite(oi).sum() > 100:
         k = max(3, int(round(86400 / max(1, np.median(np.diff(df["t"].values))))))
         ois = pd.Series(oi)
@@ -2598,7 +2736,7 @@ def components(df, macro, dom=None, oi=None, liq=False, lead=None):
     subs = pd.DataFrame({name: np.asarray(v[0], dtype=float) for name, v in ind.items()})
     trend = ((c - ema(c, 20)) / atr).values        # über/unter dem 20er-EMA (für die Verkaufs-Bestätigung)
     return {"subs": subs, "ind": ind, "ct": ct, "t": df["t"].values, "c": df["c"].values,
-            "h": df["h"].values, "l": df["l"].values, "trend": trend, "ov": ov, "pat": p_ev, "rpat": rp_ev,
+            "h": df["h"].values, "l": df["l"].values, "trend": trend, "ov": ov, "pat": p_ev, "rpat": rp_ev, "ewt": ewt, "palt": p_alt, "popen": p_open,
             "adx": adx.values, "didir": didir, "bwp": bwp.values, "chop": chop.values}
 
 
@@ -3148,7 +3286,15 @@ def run(coins_loader=load_coins, macro_loader=load_macro, html=None):
                                         None if e[4]["tgt"] is None else float(f"{e[4]['tgt']:.6g}"),
                                         [[int(k), float(f"{y:.6g}")] for k, y in e[4]["pts"]],
                                         [[int(a), float(f"{b:.6g}"), int(c_), float(f"{d_:.6g}")] for a, b, c_, d_ in e[4]["ln"]]]
-                                       for e in C.get("pat", [])]}, f, separators=(",", ":"))
+                                       for e in C.get("pat", [])],
+                               "palt": [[int(e[0]), e[1], int(e[2]), float(f"{e[3]:.6g}"), float(f"{e[4]['tgt']:.6g}"),
+                                         [[int(k), float(f"{y:.6g}")] for k, y in e[4]["pts"]],
+                                         [[int(a), float(f"{b:.6g}"), int(c_), float(f"{d_:.6g}")] for a, b, c_, d_ in e[4]["ln"]]]
+                                        for e in C.get("palt", [])],
+                               "popen": [[o["code"], int(o["dir"]), o["k0"], float(f"{o['up']:.6g}"), float(f"{o['lo']:.6g}"), float(f"{o['meas']:.6g}"),
+                                          [[int(k), float(f"{y:.6g}")] for k, y in o["pts"]]] for o in C.get("popen", [])],
+                               "ewt": [[e[0], e[1], e[2], float(f"{e[3]:.6g}"), float(f"{e[4]:.6g}"), float(f"{e[5]:.6g}"), e[6], e[7], e[8]]
+                                       for e in C.get("ewt", [])]}, f, separators=(",", ":"))
                 extra["ind"] = 1
             ct = close_times(df["t"].values)
             overall = {mode: overall_at(ct, mode, scores[mode]) for mode in MODES}
@@ -3754,7 +3900,7 @@ tr.weeded td{opacity:.5}
 <div class="stats" id="stats"></div>
 <ul id="list"></ul>
 <div class="sec exp" style="margin:0 10px 14px"><details><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-<footer>Keine Anlageberatung.<div class="verline">Version 47 · 02.12.2026, 19:05 Uhr</div></footer>
+<footer>Keine Anlageberatung.<div class="verline">Version 48 · 02.12.2026, 20:01 Uhr</div></footer>
 
 <div id="detail">
   <div class="dh">
@@ -3924,6 +4070,7 @@ tr.weeded td{opacity:.5}
     <button class="bestall" data-rep="all" style="margin-top:6px">⬇ Alle Daten abrufen (alle Zeitrahmen, als Datei)</button>
     <div class="mut" style="font-size:12px">Rechnet alles selbst und liest jeden Zeitrahmen dieses Coins aus: Indikatoren mit Trefferquoten, Simulation, Wendepunkte, Rangliste und rollierende Analyse (je nach Häkchen), Chartmuster-Auswertung, Vorlauf zwischen Coins, alle Coins und den Status der Datenquellen. Das kann 10–20 Minuten dauern – Seite dabei offen lassen. Die Datei dann hier im Chat anhängen.</div>
     <div class="mut" id="repinfo" style="font-size:12px;margin-top:6px"></div></div>
+  <div class="sec" id="cdlbox"><details data-k="cdl"><summary>Lange Kerzen &amp; Dochte (was passiert danach?)</summary><div id="cdl"><span class="mut">Öffnen zum Berechnen.</span></div></details></div>
   <div class="sec" id="patevbox"><details data-k="patev"><summary>Chartmuster-Auswertung</summary>
     <div id="patfb"></div>
     <div class="chips" id="patevSel" style="margin:6px 0"><button class="chip sm" data-pe="BTC">Bitcoin</button><button class="chip sm" data-pe="cur">geöffneter Coin</button><button class="chip sm" data-pe="all">alle Coins</button></div>
@@ -3941,7 +4088,7 @@ tr.weeded td{opacity:.5}
     <div class="exbar" id="exbar"></div>
     <div class="tw"><table id="all"></table></div><p class="note" style="margin:6px 0 0" id="allnote"></p></details></div>
   <div class="sec exp" id="expbox"><details data-k="exp"><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-  <p class="verline" id="verline2">Krypto-Dashboard Version 47 · erstellt 02.12.2026, 19:05 Uhr · Daten: <span id="verdata"></span></p>
+  <p class="verline" id="verline2">Krypto-Dashboard Version 48 · erstellt 02.12.2026, 20:01 Uhr · Daten: <span id="verdata"></span></p>
   <p class="note" id="dnote">▲ K = Kauf, ▼ V = Verkauf (mit Nummer der Tranche) laut „Signale &amp; Tranchen“. Lila Linie im Kurs-Chart = Wert der Simulation, umgerechnet auf den Kurs am Startdatum. Grüne gestrichelte Linien = Kaufzone: geschätzter Preisbereich des Tiefs, sobald sich der Score der Kaufstufe nähert (nur aus früheren Fällen berechnet). Tippe in der Indikator-Liste auf einen Indikator oder eine Gruppe für Chart und Erklärung.
   Der Score nutzt nur Daten bis zur jeweiligen Kerze. Senkrechte gestrichelte Linien = echte Hochs (rot) und Tiefs (grün),
   die erst im Nachhinein feststehen. Datenquelle: <span id="src"></span>. Keine Anlageberatung.</p>
@@ -3984,7 +4131,7 @@ let TRALL = {}; try { TRALL = JSON.parse(store('tr3') || '{}') || {}; } catch (e
 const trKey = () => ssrc === 'T' ? `T|${mode}|${ctf}` : `${ssrc}|${ctf}`;
 let TR = Object.assign({}, TRBASE), trCur = null;
 var minTP = +(store('minTP') || 2), minLT = +(store('minLT') || 2);
-var patAuto = store('patAuto') !== '0';   // schwache Mustertypen erst ab mehr Berührungen   // Mindest-Berührungen: Musterlinien / eigene Linien
+var patAuto = store('patAuto') !== '0', patW = store('patW') !== '0';   // schwache Mustertypen erst ab mehr Berührungen   // Mindest-Berührungen: Musterlinien / eigene Linien
 const SRCNAME = () => ssrc === 'K' ? 'Kurzfrist-Gesamt-Score' : ssrc === 'L' ? (cur && cur.data && lAuto(cur.data.tf[ctf]) ? 'Kurzfrist-Gesamt-Score (im 1-Std/4-Std-Chart statt Langfrist, der sich nur täglich ändert)' : 'Langfrist-Gesamt-Score') : `Score ${TFL[ctf] || ctf} · ${D.modes[mode].label}`;
 const buyLv = () => { const out = []; for (let k = 0; k < TR.bN; k++) { const v = TR.bStart + k * TR.bStep; if (v <= 100 && !out.includes(v)) out.push(v); } return out; };
 const sellLv = () => { const out = []; for (let k = 0; k < TR.sN; k++) { const v = TR.sStart - k * TR.sStep; if (v >= 0 && !out.includes(v)) out.push(v); } return out; };
@@ -5547,7 +5694,7 @@ function reportText(full, part){
   const now = new Date();
   if (!part) {
   L.push(`# Krypto-Dashboard Bericht (${full ? 'vollständig' : 'kurz'})`);
-  L.push(`Seite: Version 47 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
+  L.push(`Seite: Version 48 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
   L.push(`Gerät: ${innerWidth}×${innerHeight} px · ${/Mobi|Android/.test(navigator.userAgent) ? 'Handy' : 'PC'} · Design ${document.documentElement.dataset.theme} · ${pro ? 'Profi' : 'Einfach'}-Modus · Reiter ${curTab}`);
   if (full) L.push(srcStatusTxt());
   if (full) { const ll = llReport(); if (ll) L.push('\n## Vorlauf zwischen Coins\n' + ll); }
@@ -5596,7 +5743,9 @@ function reportText(full, part){
         L.push(`Aussortieren ${weed ? 'AN' : 'AUS'} – Stand heute, Vorsprung vor Zufall Kauf/Verkauf in Punkten, ab ${WEED_N} Fällen:`);
         L.push('  ganz aussortiert: ' + ls(q => q.b <= WEED_OFF && q.s <= WEED_OFF));
         L.push('  nur eine Seite aussortiert: ' + ls(q => (q.b <= WEED_OFF) !== (q.s <= WEED_OFF)));
-        L.push('  verstärkt (1,5-fach): ' + ls(q => q.b > 1 || q.s > 1)); } }
+        L.push('  verstärkt (1,5-fach): ' + ls(q => q.b > 1 || q.s > 1)); }
+      if (full) { const cl = candleText(T); if (cl.length) { L.push('\n## Lange Kerzen und Dochte'); cl.forEach(x => L.push(x)); } }
+      if (I) { const sc = scenNow(I, T); L.push(`\n## Kursziel-Szenarien jetzt (${sc.length ? sc.length : 'keine'})`); sc.forEach(o => L.push('- ' + o.txt)); } }
   }
   if (full) {
     // Chart-Daten in Zahlen
@@ -5661,8 +5810,17 @@ async function reportAll(){
     try { await patEval('cur'); const pe = $('patev');
       if (pe) { out.push('\n\n## Chartmuster-Auswertung (' + cur.meta.s + ', alle Zeitrahmen)');
         const cellTxt = td => { const d = document.createElement('div'); d.innerHTML = td.innerHTML.replace(/<br\s*\/?>/gi, ' · '); return d.textContent.replace(/\s+/g, ' ').trim(); };
-        pe.querySelectorAll('table').forEach((tb, q) => { out.push(q === 0 ? 'Trefferquote je Muster und Zeitrahmen (Anzahl · ✓/✗ · Quote · Ø-Bewegung · Kursziel erreicht):' : 'Was danach passiert (20 Kerzen nach dem Ausbruch, alle Zeitrahmen):');
-          tb.querySelectorAll('tr').forEach(r => out.push([...r.children].map(cellTxt).join(' | '))); out.push(''); }); } } catch (e) {}
+        pe.querySelectorAll('table:not(.tpb):not(.tgtb)').forEach((tb, q) => { out.push(q === 0 ? 'Trefferquote je Muster und Zeitrahmen (Anzahl · ✓/✗ · Quote · Ø-Bewegung · Kursziel erreicht):' : 'Was danach passiert (20 Kerzen nach dem Ausbruch, alle Zeitrahmen):');
+          tb.querySelectorAll('tr').forEach(r => out.push([...r.children].map(cellTxt).join(' | '))); out.push(''); });
+        const tpS = patEval.tpS || {}, rS = patEval.ruleS || {}, nm = D.patnames || {};
+        if (Object.keys(tpS).length) { out.push('Trefferquote nach Berührungen je Zeitrahmen (Quote, Anzahl; unter 10 = zu wenige):');
+          PE_TFS().filter(tf => rS[tf]).forEach(tf => { const r = rS[tf]; out.push(`${TFL[tf] || tf}: ohne Regel ${tpTxt([r[0], r[1]])} · mit Regel ${tpTxt([r[2], r[3]])}`);
+            Object.keys(tpS).filter(cd => tpS[cd][tf]).forEach(cd => out.push(`  ${nm[cd] || cd}: ` + TP_B.map(b => `${b} Ber. ${tpTxt(tpS[cd][tf][b])}`).join(' · '))); }); }
+        const TGS = patEval.TGS || {};
+        if (Object.keys(TGS).length) { out.push('\nKursziele je Szenario (Ziel vor Stop / Stop zuerst / Zeit um / Ø Zielstrecke):');
+          out.push('Alle Zeitrahmen:'); const A = tgtSum(TGS); Object.keys(A).sort().forEach(k => out.push(`  ${tgtName(k, nm)}: ${tgtTxt(A[k])}`));
+          PE_TFS().filter(tf => TGS[tf]).forEach(tf => { out.push(`${TFL[tf] || tf}:`); Object.keys(TGS[tf]).sort().forEach(k => out.push(`  ${tgtName(k, nm)}: ${tgtTxt(TGS[tf][k])}`)); }); }
+      } } catch (e) {}
     doneW = tot; say('Fertig');
   } finally { ctf = keepTf; chartStale = true; allBusy = false; try { await show(true); goTab(keepTab); } catch (e) {} }
   return out.join('\n');
@@ -5732,7 +5890,7 @@ $('bestAll').addEventListener('click', bestAll);
 const PE_TFS = () => (D.tfs || []).map(x => Array.isArray(x) ? x[0] : x);
 async function patEval(which){
   const box = $('patev'); document.querySelectorAll('#patevSel .chip').forEach(b => b.classList.toggle('on', b.dataset.pe === which));
-  const tfs = PE_TFS(), names = D.patnames || {}, res = {}, occ = [], out3 = {};      // res[code][tf] = {n, ok, tn, tok, mv}; out3[code] = Ausgänge
+  const tfs = PE_TFS(), names = D.patnames || {}, res = {}, occ = [], out3 = {}, tpS = {}, ruleS = {}, TGS = {};      // res[code][tf] = {n, ok, tn, tok, mv}; out3[code] = Ausgänge
   patEval.last = which; let msym = null;
   if (which === 'all') {
     Object.entries(D.patstats || {}).forEach(([code, m]) => { if (code.startsWith('RSI-')) return;
@@ -5745,11 +5903,15 @@ async function patEval(which){
     for (const tf of tfs) { const T = cache[meta.f].tf && cache[meta.f].tf[tf]; if (!T || !T.ind) continue;
       const ik = meta.f + '_' + tf; box.innerHTML = `<span class="mut">Werte ${esc(meta.s)} ${TFL[tf] || tf} aus …</span>`;
       if (!indCache[ik]) { try { const r = await fetch('data/ind/' + ik + '.json?v=' + encodeURIComponent(D.updated)); indCache[ik] = r.ok ? await r.json() : {v: {}}; } catch (e) { indCache[ik] = {v: {}}; } }
-      const ind = indCache[ik], c = T.c, n = c.length, pre = T.pre || 0; patTP(ind, T);
+      const ind = indCache[ik], c = T.c, n = c.length, pre = T.pre || 0; patTP(ind, T); try { tgtCollect(ind, T, tf, TGS); } catch (e) { console.log('tgt', e); }
       // „Seitwärts“-Grenze: halbe typische 20-Kerzen-Bewegung in diesem Zeitrahmen (Median der Beträge)
       const mvs = []; for (let q = Math.max(0, n - 3000); q + 20 < n; q += 5) mvs.push(Math.abs(c[q + 20][4] / c[q][4] - 1) * 100); mvs.sort((a, b) => a - b);
       const sideB = mvs.length ? Math.max(1, mvs[Math.floor(mvs.length / 2)] / 2) : 3;
-      (ind.pat || []).forEach(e => { const [i, code, d, lvl, tgt, pts] = e; if (!d || !patOK(e)) return; const j = i + pre; if (j < 0 || j + 20 >= n) return;
+      (ind.pat || []).forEach(e => { const [i, code, d, lvl, tgt, pts] = e; if (!d) return; const j0 = i + pre; if (j0 < 0 || j0 + 20 >= n) return;
+        // Trefferquote nach Anzahl Berührungen (alle Muster, ohne Berührungs-Regel) und mit/ohne Regel im Vergleich
+        { const ok0 = (c[j0 + 20][4] / c[j0][4] - 1) * d > 0, b = tpBucket(e.tp), T2 = ((tpS[code] = tpS[code] || {})[tf] = tpS[code][tf] || {}), B = (T2[b] = T2[b] || [0, 0]);
+          B[0]++; if (ok0) B[1]++; const RS = (ruleS[tf] = ruleS[tf] || [0, 0, 0, 0]); RS[0]++; if (ok0) RS[1]++; if (patOK(e)) { RS[2]++; if (ok0) RS[3]++; } }
+        if (!patOK(e)) return; const j = j0;
         const R = ((res[code] = res[code] || {})[tf] = res[code][tf] || {n: 0, ok: 0, tn: 0, tok: 0, mv: 0});
         const mv = (c[j + 20][4] / c[j][4] - 1) * 100 * d, ok = mv > 0;
         R.n++; R.mv += mv; if (ok) R.ok++;
@@ -5785,7 +5947,106 @@ async function patEval(which){
     Die Muster werden automatisch erkannt; ein geübtes Auge zeichnet manche anders ein.${which === 'all' ? ' Der Berührungs-Filter gilt hier nicht (Server-Auswertung).' : ''}</span>
     ${Object.keys(out3).length ? outTable(out3, names) : ''}
     ${occ.length ? occList(occ, msym, codes) : ''}`;
-  patEval.occ = occ; patEval.sym = msym;
+  if (Object.keys(tpS).length) box.insertAdjacentHTML('beforeend', tpTable(tpS, ruleS, names));
+  if (Object.keys(TGS).length) box.insertAdjacentHTML('beforeend', tgtTable(TGS, names));
+  patEval.occ = occ; patEval.sym = msym; patEval.tpS = tpS; patEval.ruleS = ruleS; patEval.TGS = TGS;
+}
+// ---------------- Kursziele je Szenario (Chartmuster: Ausbruch oben/unten; Elliott: Welle 3, Welle 5, Korrektur)
+// Gefragt ist nicht die Richtung, sondern: WENN das Szenario eintritt, wird das Kursziel erreicht, bevor die Gegenseite (Stop) fällt?
+// Ausgewertet: Ziel vor Stop, Stop zuerst, Zeit abgelaufen; dazu „Zielstrecke“ = wie weit der Kurs in Zielrichtung kam (100 % = genau am Ziel).
+const EW_KIND = {3: 'Welle 3', 5: 'Welle 5', 7: 'Korrektur'}, EW_DEG = {3: 'klein', 6: 'mittel', 12: 'groß'};
+function tgtScan(c, j, d, tgt, stop, w){
+  const n = c.length, e0 = c[j][4], dist = Math.abs(tgt - e0); if (!(dist > 0)) return null; let fav = 0, res = 'zeit';
+  const end = Math.min(n - 1, j + w); if (j + 1 > end) return null;
+  for (let q = j + 1; q <= end; q++) { const hi = c[q][2], lo = c[q][3];
+    if (stop != null && (d > 0 ? lo <= stop : hi >= stop)) { res = 'stop'; break; }
+    fav = Math.max(fav, d > 0 ? hi - e0 : e0 - lo);
+    if (d > 0 ? hi >= tgt : lo <= tgt) { res = 'ziel'; break; } }
+  if (res === 'zeit' && j + w > n - 1) res = 'offen';
+  return {res, reach: Math.min(3, fav / dist)}; }
+function tgtAdd(S, key, r){ if (!r) return; const o = (S[key] = S[key] || {n: 0, ziel: 0, stop: 0, zeit: 0, offen: 0, rs: 0}); o[r.res]++; if (r.res !== 'offen') { o.n++; o.rs += r.reach; } }
+function tgtCollect(ind, T, tf, TGS){
+  const c = T.c, pre = T.pre || 0, S = (TGS[tf] = TGS[tf] || {});
+  const pat = (ind.pat || []).filter(e => e[2] && e[4] != null).map(e => [e, false]).concat((ind.palt || []).map(e => [e, true]));
+  pat.forEach(([e, alt]) => { const [i, code, d, lvl, tgt, pts, ln] = e, j = i + pre; if (j < 0 || j >= c.length) return;
+    const ys = (ln || []).map(x => x[3]), k0 = pts && pts.length ? Math.min(...pts.map(p => p[0])) + pre : j - 10;
+    let stop = ys.length > 1 ? (d > 0 ? Math.min(...ys) : Math.max(...ys)) : pts && pts.length ? (d > 0 ? Math.min(...pts.map(p => p[1])) : Math.max(...pts.map(p => p[1]))) : null;
+    if (stop != null && (d > 0 ? stop >= c[j][4] : stop <= c[j][4])) stop = null;
+    tgtAdd(S, `M|${code}|${d > 0 ? 'up' : 'dn'}|${alt ? 1 : 0}`, tgtScan(c, j, d, tgt, stop, Math.min(200, Math.max(20, 3 * (j - k0))))); });
+  (ind.ewt || []).forEach(([i, deg, kind, a, b, inv, res, qe, st]) => { const j = i + pre; if (j < 0 || j >= c.length) return;
+    const d = (kind > 0 ? 1 : -1) * (Math.abs(kind) === 7 ? -1 : 1), near = d > 0 ? Math.min(a, b) : Math.max(a, b);
+    tgtAdd(S, `E|${Math.abs(kind)}|${d > 0 ? 'up' : 'dn'}|${deg}`, tgtScan(c, j, d, near, inv, Math.min(300, Math.max(20, 2 * (i - st))))); });
+}
+const tgtTxt = o => !o || !o.n ? '–' : `Ziel vor Stop ${Math.round(100 * o.ziel / o.n)} % · Stop zuerst ${Math.round(100 * o.stop / o.n)} % · Zeit um ${Math.round(100 * o.zeit / o.n)} % · Ø Zielstrecke ${Math.round(100 * o.rs / o.n)} % (${o.n}×${o.n < 10 ? ', zu wenige' : ''}${o.offen ? `, ${o.offen} offen` : ''})`;
+const tgtName = (k, names) => { const [t, a, dir, x] = k.split('|');
+  return t === 'M' ? `${names[a] || a}: Ausbruch ${dir === 'up' ? 'oben' : 'unten'}${x === '1' ? ' (Gegen-Szenario)' : ''}` : `Elliott ${EW_KIND[a]} ${dir === 'up' ? '↑' : '↓'} (${EW_DEG[x] || x})`; };
+function tgtSum(TGS){ const all = {}; Object.values(TGS).forEach(S => Object.entries(S).forEach(([k, o]) => { const A = (all[k] = all[k] || {n: 0, ziel: 0, stop: 0, zeit: 0, offen: 0, rs: 0}); Object.keys(A).forEach(x => A[x] += o[x] || 0); })); return all; }
+function tgtTable(TGS, names){
+  const all = tgtSum(TGS), keys = Object.keys(all).sort((a, b) => a[0] === b[0] ? all[b].n - all[a].n : a < b ? 1 : -1);
+  const cell = o => { if (!o || !o.n) return '<td class="v"><span class="mut">–</span></td>'; const q = Math.round(100 * o.ziel / o.n);
+    return `<td class="v"><b class="${o.n < 10 ? '' : q >= 60 ? 'up' : q <= 40 ? 'dn' : ''}">${q} %</b><br><small class="mut">Stop ${Math.round(100 * o.stop / o.n)} % · ${o.n}×${o.n < 10 ? ' · zu wenige' : ''}</small></td>`; };
+  const rs = o => !o || !o.n ? '<td class="v">–</td>' : `<td class="v">${Math.round(100 * o.rs / o.n)} %</td>`;
+  return `<h4 style="margin:12px 0 4px">Kursziele je Szenario (alle Zeitrahmen zusammen)</h4><div class="tradew"><table class="rank pe tgtb"><tr><th>Szenario</th><th>Ziel vor Stop</th><th>Ø Zielstrecke</th></tr>
+    ${keys.map(k => `<tr><td>${esc(tgtName(k, names))}</td>${cell(all[k])}${rs(all[k])}</tr>`).join('')}</table></div>
+    <span class="mut">Nicht die Richtung wird bewertet, sondern das Kursziel, falls das Szenario eintritt. Chartmuster: Ziel = Musterhöhe ab Ausbruch, Stop = andere Seite des Musters, Zeit = 3 × Musterlänge.
+    Elliott: Welle 3 ≈ 1,0–1,618 × Welle 1, Welle 5 ≈ 0,618–1,0 × Welle 1, Korrektur 38,2–61,8 % des Impulses; gezählt wird das Erreichen der näheren Zonengrenze, Stop = Ende der Vorwelle.
+    Ø Zielstrecke = wie weit der Kurs im Schnitt Richtung Ziel kam (100 % = Ziel erreicht; Werte darüber = darüber hinaus). Gegen-Szenario = Muster brach zur „falschen“ Seite aus.</span>`;
+}
+// ---------------- Lange Kerzen und lange Dochte: wie oft, wie stark, was passiert danach (getrennt nach Richtung und Docht)
+// Lang = Körper ≥ 2 × ATR(14) bzw. Docht ≥ 1,5 × ATR und ≥ 50 % der Kerzenspanne. ATR nur aus den Kerzen davor.
+function candleStats(T){
+  const c = T.c, n = c.length; if (n < 200) return null; const H = [1, 5, 20], atr = new Array(n).fill(null); let a = null;
+  for (let i = 1; i < n; i++) { const tr = Math.max(c[i][2] - c[i][3], Math.abs(c[i][2] - c[i - 1][4]), Math.abs(c[i][3] - c[i - 1][4])); a = a == null ? tr : a + (tr - a) / 14; atr[i] = a; }
+  const G = {}, add = (k, i, sz) => { const g = (G[k] = G[k] || {n: 0, sz: 0, f: H.map(() => [0, 0, 0])}); g.n++; g.sz += sz;
+    H.forEach((h, q) => { if (i + h < n) { const r = (c[i + h][4] / c[i][4] - 1) * 100; g.f[q][0]++; g.f[q][1] += r; if (r > 0) g.f[q][2]++; } }); };
+  for (let i = 20; i < n; i++) { const A = atr[i - 1]; if (!A) continue; const [, , hi, lo, cl] = c[i], op = c[i][1], body = Math.abs(cl - op), rg = hi - lo; if (!(rg > 0)) continue;
+    add('alle Kerzen', i, rg / c[i - 1][4] * 100);
+    const uw = hi - Math.max(op, cl), lw = Math.min(op, cl) - lo, big = body >= 2 * A, longU = uw >= 1.5 * A && uw >= 0.5 * rg, longL = lw >= 1.5 * A && lw >= 0.5 * rg;
+    if (big) { const up = cl > op, wick = up ? uw >= 0.5 * body : lw >= 0.5 * body;
+      add(`lange ${up ? 'grüne' : 'rote'} Kerze${wick ? ` mit Gegendocht (${up ? 'oben' : 'unten'})` : ' ohne Gegendocht'}`, i, body / op * 100); }
+    if (longU) add('langer Docht oben', i, uw / c[i - 1][4] * 100);
+    if (longL) add('langer Docht unten', i, lw / c[i - 1][4] * 100); }
+  return {H, G, n};
+}
+function candleRows(S){ if (!S) return [];
+  const base = S.G['alle Kerzen'], f = (g, q) => g.f[q][0] ? `${g.f[q][1] / g.f[q][0] >= 0 ? '+' : ''}${(g.f[q][1] / g.f[q][0]).toFixed(2).replace('.', ',')} % (${Math.round(100 * g.f[q][2] / g.f[q][0])} % steigend)` : '–';
+  return Object.keys(S.G).map(k => { const g = S.G[k];
+    return {k, n: g.n, per: g.n / S.n * 1000, sz: g.sz / g.n, cols: S.H.map((h, q) => f(g, q)), base: k === 'alle Kerzen'}; }); }
+function candleText(T){ const S = candleStats(T); if (!S) return []; const L = [`Art | Anzahl | je 1000 Kerzen | Ø Größe % | danach ${S.H.map(h => h + ' Kerze' + (h > 1 ? 'n' : '')).join(' | danach ')}`];
+  candleRows(S).forEach(r => L.push([r.k, r.n, r.per.toFixed(1).replace('.', ','), r.sz.toFixed(1).replace('.', ','), ...r.cols].join(' | ')));
+  L.push('Zum Vergleich steht „alle Kerzen“ (normaler Verlauf). Nur sinnvoll, wenn eine Art mehrere Dutzend Fälle hat.'); return L; }
+function candleRender(){ const box = $('cdl'); if (!box || !G || !G.T) return; const S = candleStats(G.T);
+  if (!S) { box.innerHTML = '<span class="mut">Zu wenig Kerzen.</span>'; return; }
+  box.innerHTML = `<div class="tradew"><table class="rank pe"><tr><th>Art</th><th>Anzahl</th><th>Ø Größe</th>${S.H.map(h => `<th>nach ${h}</th>`).join('')}</tr>
+    ${candleRows(S).map(r => `<tr${r.base ? ' class="mut"' : ''}><td>${esc(r.k)}</td><td class="v">${r.n}<br><small class="mut">${r.per.toFixed(1).replace('.', ',')} / 1000</small></td><td class="v">${r.sz.toFixed(1).replace('.', ',')} %</td>${r.cols.map(x => `<td class="v">${x.replace(' (', '<br><small class="mut">(').replace(')', ')</small>')}</td>`).join('')}</tr>`).join('')}</table></div>
+    <span class="mut">Zeitrahmen ${TFL[ctf] || ctf}. Lang = Körper ≥ 2 × ATR bzw. Docht ≥ 1,5 × ATR und mindestens halbe Kerzenspanne. „Nach h“ = Ø Kursänderung h Kerzen später und wie oft der Kurs dann höher stand. Vergleich mit „alle Kerzen“ zeigt, ob danach wirklich etwas Besonderes passiert.</span>`; }
+// Szenarien an der letzten Kerze: je offenem Chartmuster zwei Ziele (Ausbruch oben/unten), je laufender Elliott-Zählung eine Zielzone
+function scenNow(ind, T){
+  const out = [], pre = (T && T.pre) || 0, names = D.patnames || {}, n = T ? T.c.length : 0;
+  (ind.popen || []).filter(o => !patHide.has(o[0])).forEach(([code, dir, k0, up, lo, meas]) => {
+    const nm = names[code] || code;
+    out.push({t: 'M', d: 1, j: k0 + pre, tgt: up + meas, trig: up, stop: lo, lab: `${nm}: Ausbruch oben → Ziel ${price(up + meas)}`, txt: `${nm} – Ausbruch oben über ${price(up)} → Ziel ${price(up + meas)} (Stop unter ${price(lo)})${dir > 0 ? ' · erwartete Richtung' : ''}`});
+    out.push({t: 'M', d: -1, j: k0 + pre, tgt: lo - meas, trig: lo, stop: up, lab: `${nm}: Ausbruch unten → Ziel ${price(lo - meas)}`, txt: `${nm} – Ausbruch unten unter ${price(lo)} → Ziel ${price(lo - meas)} (Stop über ${price(up)})${dir < 0 ? ' · erwartete Richtung' : ''}`}); });
+  (ind.ewt || []).filter(e => e[6] === -2).sort((x, y) => y[0] - x[0]).slice(0, 6).forEach(([i, deg, kind, a, b, inv]) => { const d = (kind > 0 ? 1 : -1) * (Math.abs(kind) === 7 ? -1 : 1), lo = Math.min(a, b), hi = Math.max(a, b);
+    const nm = `Elliott ${EW_KIND[Math.abs(kind)]} ${d > 0 ? '↑' : '↓'} (${EW_DEG[deg] || deg})`;
+    out.push({t: 'E', d, j: i + pre, a, b, stop: inv, lab: `${nm}: ${price(lo)}–${price(hi)}`, txt: `${nm} – Zielzone ${price(lo)}–${price(hi)}, ungültig ${d > 0 ? 'unter' : 'über'} ${price(inv)}`}); });
+  return out;
+}
+// Berührungen in Gruppen: 2 (nur die zwei Wendepunkte), 3, 4, 5+ (0/1 = Linie ohne Zusatzberührung → wie 2)
+const TP_B = ['2', '3', '4', '5+'];
+const tpBucket = t => { t = t || 0; return t >= 5 ? '5+' : t <= 2 ? '2' : String(t); };
+const tpTxt = B => !B || !B[0] ? '–' : `${Math.round(100 * B[1] / B[0])} % (${B[0]}×${B[0] < 10 ? ', zu wenige' : ''})`;
+function tpTable(tpS, ruleS, names){
+  const sum = code => { const o = {}; Object.values(tpS[code]).forEach(T2 => Object.entries(T2).forEach(([b, B]) => { const S = (o[b] = o[b] || [0, 0]); S[0] += B[0]; S[1] += B[1]; })); return o; };
+  const codes = Object.keys(tpS).sort((a, b) => Object.values(sum(b)).reduce((x, B) => x + B[0], 0) - Object.values(sum(a)).reduce((x, B) => x + B[0], 0));
+  const all = {}; codes.forEach(cd => Object.entries(sum(cd)).forEach(([b, B]) => { const S = (all[b] = all[b] || [0, 0]); S[0] += B[0]; S[1] += B[1]; }));
+  const rs = Object.values(ruleS).reduce((a, r) => a.map((x, k) => x + r[k]), [0, 0, 0, 0]);
+  const cell = B => { if (!B || !B[0]) return '<td class="v"><span class="mut">–</span></td>'; const q = Math.round(100 * B[1] / B[0]);
+    return `<td class="v"><b class="${B[0] < 10 ? '' : q >= 55 ? 'up' : q <= 45 ? 'dn' : ''}">${q} %</b><br><small class="mut">${B[0]}×${B[0] < 10 ? ' · zu wenige' : ''}</small></td>`; };
+  return `<h4 style="margin:12px 0 4px">Trefferquote nach Berührungen (alle Zeitrahmen zusammen)</h4><div class="tradew"><table class="rank pe tpb"><tr><th>Muster</th>${TP_B.map(b => `<th>${b} Ber.</th>`).join('')}</tr>
+    <tr><td><b>alle Muster</b></td>${TP_B.map(b => cell(all[b])).join('')}</tr>
+    ${codes.map(cd => `<tr><td>${esc(names[cd] || cd)}</td>${TP_B.map(b => cell(sum(cd)[b])).join('')}</tr>`).join('')}</table></div>
+    <span class="mut">Berührungen = kleinste Zahl je Musterlinie (Docht innerhalb 0,3 ATR). Mit Berührungs-Regel ${tpTxt([rs[2], rs[3]])} gegenüber ohne ${tpTxt([rs[0], rs[1]])}. Unter 10 Fällen ist die Quote kaum aussagekräftig.</span>`;
 }
 // Was nach einem Muster passiert (alle Zeitrahmen dieses Coins zusammen) und was in den Fehlfällen geschah
 function outTable(o3, names){
@@ -5820,6 +6081,7 @@ function llRender(){
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-ll]'); if (!b) return; llTf = b.dataset.ll; store('llTf', llTf); llRender(); });
 document.addEventListener('toggle', e => { if (e.target && e.target.dataset && e.target.dataset.k === 'll' && e.target.open) llRender(); }, true);
+document.addEventListener('toggle', e => { if (e.target && e.target.dataset && e.target.dataset.k === 'cdl' && e.target.open) setTimeout(candleRender, 30); }, true);
 try { const dl = document.querySelector('details[data-k=ll]'); if (dl && dl.open) setTimeout(llRender, 0); } catch (e) {}
 function llReport(){ const LL = D.leadlag || {}; if (!Object.keys(LL).length) return '';
   return Object.entries(LL).map(([tf, rows]) => `Zeitrahmen ${TFL[tf] || tf} (Vorläufer | Folger | Versatz | Lern | Prüf | Gleichlauf | bestätigt):\n` + rows.slice(0, 30).map(r => `${r[0]} | ${r[1]} | ${r[2]} | ${r[3]} | ${r[4]} | ${r[5]} | ${llOK(r) ? 'ja' : 'nein'}`).join('\n')).join('\n'); }
@@ -5845,7 +6107,9 @@ document.addEventListener('click', async e => { const b = e.target.closest('.occ
 // Muster-Filter: Mindest-Berührungen je Musterlinie
 function patFilterBar(){ return `<div class="chips" style="margin:4px 0"><span class="lbl">Muster nur mit mind.</span><input type="number" id="minTP" min="2" max="8" step="1" value="${minTP}" class="mtp"> <span class="lbl">Berührungen je Linie</span>
   <button class="chip sm" id="minTPdef">⟲ Grundeinstellung</button>
-  <label class="chk" style="flex-basis:100%"><input type="checkbox" id="patAuto"${patAuto ? ' checked' : ''}> Schwache Mustertypen erst ab mehr Berührungen (bisher unter 55 % getroffen → 3, unter 45 % → 4; nur aus Mustern, deren Ergebnis damals schon feststand)</label><span class="mut" style="flex-basis:100%">Jede Musterlinie läuft durch 2 Wendepunkte; weitere Berührungen (Docht innerhalb 0,3 ATR) machen sie aussagekräftiger. Gilt für Anzeige, Auswertung und Pyramide.</span></div>`; }
+  <label class="chk" style="flex-basis:100%"><input type="checkbox" id="patAuto"${patAuto ? ' checked' : ''}> Schwache Mustertypen erst ab mehr Berührungen (bisher unter 55 % getroffen → 3, unter 45 % → 4; nur aus Mustern, deren Ergebnis damals schon feststand)</label><span class="mut" style="flex-basis:100%">Jede Musterlinie läuft durch 2 Wendepunkte; weitere Berührungen (Docht innerhalb 0,3 ATR) machen sie aussagekräftiger. Gilt für Anzeige, Auswertung und Pyramide.</span>
+  <label class="chk" style="flex-basis:100%"><input type="checkbox" id="patW"${patW ? ' checked' : ''}> Im Score nach Berührungen gewichten (treffen Muster mit so vielen Berührungen bisher mehr als 5 Punkte besser → 1,5-fach, schlechter → halb; ab 10 bekannten Fällen)</label></div>`; }
+document.addEventListener('change', e => { if (e.target.id !== 'patW') return; patW = e.target.checked; store('patW', patW ? '1' : '0'); show(true); });
 document.addEventListener('change', e => { if (e.target.id !== 'patAuto') return; patAuto = e.target.checked; store('patAuto', patAuto ? '1' : '0'); if (patEval.last) patEval(patEval.last); show(true); });
 document.addEventListener('change', e => { if (e.target.id !== 'minTP') return; minTP = Math.max(2, Math.min(8, +e.target.value || 2)); store('minTP', minTP); if (patEval.last) patEval(patEval.last); show(true); });
 document.addEventListener('click', e => { if (e.target.id !== 'minTPdef') return; minTP = 2; store('minTP', 2); $('minTP').value = 2; if (patEval.last) patEval(patEval.last); show(true); });
@@ -6105,7 +6369,7 @@ document.querySelectorAll('[data-theme-tg]').forEach(b => b.textContent = docume
 { const m = document.getElementById('mtheme'); if (m) m.content = document.documentElement.dataset.theme === 'light' ? '#f3f5fb' : '#07080d'; }
 setTimeout(() => { const sp = $('splash'); if (sp) { sp.classList.add('gone'); setTimeout(() => sp.remove(), 600); } }, 650);
 // ---------------- Aufbau: Reiter unten, Einfach-/Profi-Modus, Übersichtskarte
-const TABS = {chart: ['sumcard', 'tfsbox', 'ibox'], strat: ['trbox', 'simbox'], cmp: ['rankbox'], ind: ['allbox', 'pairbox', 'tpbox', 'statbox', 'fbox'], more: ['reportbox', 'patevbox', 'expbox', 'dnote', 'verline2']};
+const TABS = {chart: ['sumcard', 'tfsbox', 'ibox'], strat: ['trbox', 'simbox'], cmp: ['rankbox'], ind: ['allbox', 'pairbox', 'tpbox', 'statbox', 'fbox'], more: ['reportbox', 'patevbox', 'cdlbox', 'expbox', 'dnote', 'verline2']};
 const TABNM = {chart: 'Übersicht', strat: 'Strategie', cmp: 'Vergleich', ind: 'Indikatoren', more: 'Mehr'};
 var curTab = 'chart', chartStale = false;
 function goTab(t){
@@ -6208,10 +6472,10 @@ var MEMJ = {};
 var getJ = k => { if (k in MEMJ) return MEMJ[k]; try { return JSON.parse(store(k) || 'null'); } catch (e) { return null; } };
 var putJ = (k, o) => { MEMJ[k] = o; try { localStorage.setItem(k, JSON.stringify(o)); } catch (e) { cleanOld(true); try { localStorage.setItem(k, JSON.stringify(o)); } catch (e2) {} } };
 function cleanOld(hard){ try { const ks = []; for (let q = 0; q < localStorage.length; q++) ks.push(localStorage.key(q));
-  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v47|')) localStorage.removeItem(k); });
-  if (hard) ks.filter(k => k && k.startsWith('rank4|v47|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
+  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v48|')) localStorage.removeItem(k); });
+  if (hard) ks.filter(k => k && k.startsWith('rank4|v48|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
 cleanOld(false);
-const rank1KeyFor = wm => cur ? `rank4|v47|${wm}${weed ? '~w' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
+const rank1KeyFor = wm => cur ? `rank4|v48|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
 let rankBusy = null, rankChart = null, rankHide = new Set();
 try { rankHide = new Set(JSON.parse(store('rankHide') || '[]')); } catch (e) {}
 let rankPending = false, rankSeen = false;
@@ -7006,15 +7270,36 @@ function weightFn0(m, ind, side){
 function zTopArr(){
   if (wmode === 'top' || ssrc !== 'T' || !cur || !cur.data) return null;
   const raw = cur.data.tf[ctf], ind = indCache[cur.meta.f + '_' + ctf]; if (!raw || !ind || !ind.s || !ind.x || !raw['z' + sfx()]) return null;
-  const key = [raw.c.length, [...excl].join(','), sfx(), mode, weed].join('|'); if (ind._zt && ind._zt.k === key) return ind._zt.z;
+  const key = [raw.c.length, [...excl].join(','), sfx(), mode, weed, patW].join('|'); if (ind._zt && ind._zt.k === key) return ind._zt.z;
   const keep = wmode; let z = null;
   try { wmode = 'top'; hitStats(raw, ind); recompute(raw, ind); z = raw['z' + sfx()].slice(); } catch (e) { z = null; } finally { wmode = keep; recompute(raw, ind); }
   ind._zt = {k: key, z}; return z;
 }
 function restoreZ(T){ if (T._z0) { Object.assign(T, T._z0); delete T._z0; } }
+// Chartmuster nach Berührungen gewichten: Treffen Muster mit dieser Zahl an Berührungen bisher (nur Fälle, deren Ergebnis
+// beim Ausbruch schon feststand, ab 10 je Gruppe) mehr als 5 Punkte besser als alle Muster, zählt der Ausschlag 1,5-fach,
+// mehr als 5 Punkte schlechter nur halb. Zeigen die Daten keinen Unterschied, bleibt alles gleich.
+function patWeightApply(T, ind){
+  if (!ind || !ind.s || !ind.pat || !T) return false; const K = 'Chartmuster', A = ind.s[K]; if (!A) return false;
+  if (!ind._cm0) ind._cm0 = A.slice();
+  if (!patW) { ind.s[K] = ind._cm0; return false; }
+  const key = T.c.length + '|' + minTP; if (ind._cmK === key) return ind._cmOn;
+  patTP(ind, T); const pre = T.pre || 0, c = T.c, ev = ind.pat.filter(e => e[2]).slice().sort((a, b) => a[0] - b[0]), done = [];
+  const a = ind._cm0.slice(); let on = false;
+  ev.forEach((e, q) => { const j = e[0] + pre, tb = {}, all = [0, 0];
+    done.forEach(o => { if (o.j + 20 < j && o.j + 20 < c.length) { const ok = (c[o.j + 20][4] / c[o.j][4] - 1) * o.d > 0, S = (tb[o.b] = tb[o.b] || [0, 0]); S[0]++; all[0]++; if (ok) { S[1]++; all[1]++; } } });
+    const b = tpBucket(e.tp), S = tb[b]; let f = 1;
+    if (S && S[0] >= 10 && all[0] >= 20) { const dq = S[1] / S[0] - all[1] / all[0]; f = dq > 0.05 ? 1.5 : dq < -0.05 ? 0.5 : 1; }
+    e.tw = f;
+    if (f !== 1) { const end = Math.min(a.length - 1, e[0] + 60, q + 1 < ev.length ? ev[q + 1][0] - 1 : Infinity);
+      for (let i = Math.max(0, e[0]); i <= end; i++) { const v = a[i]; if (v == null || !isFinite(v)) continue; a[i] = Math.max(0, Math.min(100, 50 + (v - 50) * f)); on = true; } }
+    if (j >= 0 && j < c.length) done.push({j, d: e[2], b}); });
+  ind.s[K] = a; ind._cmK = key; ind._cmOn = on; return on;
+}
 function recompute(T, ind){
   restoreZ(T);
-  if ((!excl.size && wmode === 'std' && !weed) || !ind || !ind.s || !ind.x) return;
+  const pw = patWeightApply(T, ind);
+  if ((!excl.size && wmode === 'std' && !weed && !pw) || !ind || !ind.s || !ind.x) return;
   if (wmode === 'hit' || wmode === 'top' || weed) hitStats(T, ind);
   if (wmode === 'piv') pivStats(T, ind);
   const pre = T.pre || 0, n = T.c.length, z0 = {};
@@ -7842,6 +8127,20 @@ function drwRender(){
       if (pp.length) { const ly = Math.max(10, top - 5 - (xa - lastLab < 30 ? 12 : 0));      // Beschriftung versetzen, wenn sie die vorige berühren würde
         out.push(`<text x="${xa}" y="${ly}" fill="${col}" font-size="${full ? 11 : 10}" font-weight="600" paint-order="stroke" stroke="${CHC().bg}" stroke-width="3">${esc(full ? (names[code] || code) : code)}</text>`); lastLab = xa + (full ? 120 : 24); }
     });
+  }
+  // Kursziel-Szenarien jetzt: offene Chartmuster (Ausbruch oben/unten) und laufende Elliott-Zählungen
+  if (G.ind && (ovs.has('Chartmuster') || ovs.has('Elliott-Wellen'))) {
+    const ts = G.pc.timeScale(), pre = G.T.pre || 0, X = l => { const x = ts.logicalToCoordinate(l); return x == null ? null : x + ox; },
+      Yp = p => { const y = G.cs.priceToCoordinate(MCTX.lv(G.n - 1, p)); return y == null ? null : y + oy; };
+    scenNow(G.ind, G.T).filter(o => (o.t === 'M' && ovs.has('Chartmuster')) || (o.t === 'E' && ovs.has('Elliott-Wellen'))).forEach((o, q) => {
+      const x0 = Math.max(0, X(o.j) ?? 0), col = o.d > 0 ? '#4ade80' : '#f87171';
+      if (o.t === 'E') { const y1 = Yp(o.a), y2 = Yp(o.b); if (y1 == null || y2 == null) return;
+        out.push(`<rect x="${x0}" y="${Math.min(y1, y2)}" width="${Math.max(4, W - x0)}" height="${Math.max(2, Math.abs(y2 - y1))}" fill="${col}" fill-opacity=".12" stroke="${col}" stroke-opacity=".5" stroke-dasharray="4 3"/>`);
+        const ys = Yp(o.stop); if (ys != null) out.push(`<line x1="${x0}" y1="${ys}" x2="${W}" y2="${ys}" stroke="#94a3b8" stroke-opacity=".6" stroke-dasharray="2 3"/>`);
+        out.push(`<text x="${W - 4}" y="${Math.min(y1, y2) - 3}" fill="${col}" font-size="10" text-anchor="end" paint-order="stroke" stroke="${CHC().bg}" stroke-width="3">${esc(o.lab)}</text>`); }
+      else { const y = Yp(o.tgt); if (y == null) return;
+        out.push(`<line x1="${x0}" y1="${y}" x2="${W}" y2="${y}" stroke="${col}" stroke-width="1.2" stroke-dasharray="6 4"/>`);
+        out.push(`<text x="${W - 4}" y="${y + (o.d > 0 ? -3 : 11)}" fill="${col}" font-size="10" text-anchor="end" paint-order="stroke" stroke="${CHC().bg}" stroke-width="3">${esc(o.lab)}</text>`); } });
   }
   // eigene Linien
   DRW.lines.forEach(L => { const [x1, y1, x2, y2] = lnXY(L); if ([x1, y1, x2, y2].some(v => v == null)) return;
