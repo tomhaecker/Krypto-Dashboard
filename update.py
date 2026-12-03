@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Krypto-Dashboard – Version 57 – 03.12.2026, 03:47 Uhr
-APP_VERSION = "57 (03.12.2026, 03:47 Uhr)"
+# Krypto-Dashboard – Version 58 – 03.12.2026, 13:47 Uhr
+APP_VERSION = "58 (03.12.2026, 13:47 Uhr)"
 """
 Krypto-Dashboard v4 – läuft automatisch über GitHub Actions (stündlich).
 
@@ -4730,7 +4730,7 @@ tr.weeded td{opacity:.5}
 <body>
 <div id="splash"><div class="lg"><svg viewBox="0 0 100 100" width="46" height="46"><path d="M14 72 L38 46 L54 60 L86 26" stroke="#fff" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div><b>Krypto Score</b><small>Daten werden geladen …</small><div class="ld"></div></div>
 <header>
-  <div class="hrow"><h1><span class="brand">Krypto Score</span><span class="pro-badge">PRO</span><span class="hver">V57<span class="hvd"></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
+  <div class="hrow"><h1><span class="brand">Krypto Score</span><span class="pro-badge">PRO</span><span class="hver">V58<span class="hvd"></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
   <div class="mbar" id="mbar"></div>
   <input class="search" id="q" type="search" placeholder="Coin suchen (z. B. BTC, Solana)…" autocomplete="off">
   <div class="chips"><span class="lbl">Modus:</span><div class="seg mseg"><button data-m="short">Kurzfristig</button><button data-m="long">Langfristig</button></div>
@@ -4753,13 +4753,13 @@ tr.weeded td{opacity:.5}
 <div class="stats" id="stats"></div>
 <ul id="list"></ul>
 <div class="sec exp" style="margin:0 10px 14px"><details><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-<footer>Keine Anlageberatung.<div class="verline">Version 57 · 03.12.2026, 03:47 Uhr</div></footer>
+<footer>Keine Anlageberatung.<div class="verline">Version 58 · 03.12.2026, 13:47 Uhr</div></footer>
 
 <div id="detail">
   <div class="dh">
     <div class="top">
       <button class="back" id="back" aria-label="Zurück">‹</button>
-      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 57<span class="hvd"></span></div></div>
+      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 58<span class="hvd"></span></div></div>
       <button class="fresh" id="ref2"></button>
       <div class="sc" id="dsc"></div>
     </div>
@@ -4798,7 +4798,7 @@ tr.weeded td{opacity:.5}
   <div class="sec" id="simbox"><details data-k="sim" open><summary>Simulation (Backtest) mit diesen Signalen</summary>
     <div class="simplehint">Einfach-Modus: nur Strategie, Ziel, Start und Budget. Alle Feineinstellungen (Tranchen, Steuern, Hebel, Crash-Netz …) im <button class="chip sm" data-pro="1">Profi-Modus</button></div>
     <div class="simf">
-      <label>Strategie<select id="simStrat"><option value="lgap">Liquiditätslücke (Hebel in dünne Zonen, Dollar-Konto)</option><option value="lgapm">Liquiditätslücke mit Musterausbruch</option><option value="lgapb">Bitcoin halten + Lücken-Trades (Sicherheit: BTC)</option><option value="lgapu">Bitcoin halten + Lücken-Trades (Short gegen BTC, Long gegen Dollar)</option><option value="trendx">Trendfolge Plus (Wochentrend, Stufen, Schwankung, Zyklus)</option><option value="trendxs">Trendfolge Plus Long + Short (Futures)</option><option value="anti">Antizyklisch (vom großen Tief abbauen, oben Bargeld)</option><option value="antis">Antizyklisch mit 5×-Tranchen (nach Liquidation neu)</option><option value="antil">Antizyklisch mit 5×-Tranchen (höchstens 3 Versuche)</option><option value="lline">Lange Trendlinien (Kauf an Mehrjahres-Unterstützung)</option><option value="tlr">Trendlinien-Retest (Futures, Fixrisiko, gleich voll)</option><option value="tlrs">Trendlinien-Retest (Futures, Fixrisiko, hochskalieren)</option><option value="trendf">Trendfolge + Filter (Bestätigung durch einen Indikator)</option><option value="combo">Kombi (Phasen + Top-Indikatoren + Wendepunkte + Crash-Netz)</option><option value="tranche">Tranchen (feste Beträge je Stufe)</option><option value="pyra">Pyramide (Futures, Retest + Nachkauf aus Gewinn)</option><option value="tpyra">Trend-Pyramide (Futures, Hebel 1, Gewinne hochskalieren)</option><option value="short">Short-Tranchen (Futures)</option><option value="trends">Trendfolge + Score (ohne Hebel)</option><option value="cross">Kreuzung zweier Durchschnitte</option><option value="trend">Trendfolge (Durchschnitt, mit Puffer)</option><option value="sbtx">Score kaufen, Trend verkaufen</option><option value="dcaw">Sparplan nach Score (wöchentlich, Betrag je nach Score)</option><option value="dual">Doppel-Szenario (Chartmuster: Long + Short, falsche Seite beim Ausbruch schließen)</option><option value="cyc">Zyklus-Stufen (je tiefer unter dem Hoch, desto mehr kaufen)</option><option value="grid">Grid-Trading (Kauf- und Verkaufsstufen in festen Abständen)</option><option value="rebal">Rebalancing (feste Aufteilung BTC/Bargeld)</option><option value="volt">Schwankungs-Steuerung (weniger investiert, wenn es wild wird)</option><option value="rand">Zufallssignale (Messlatte)</option><option value="dca">Sparplan wöchentlich (Messlatte)</option><option value="dpyra">Tief-Pyramide (Kauf weit unter dem Hoch, Nachkauf aus Gewinn)</option><option value="hedge">Absicherung (BTC halten, Short bei Verkaufssignal)</option><option value="phase">Phasen (Verhalten je Marktphase)</option></select></label>
+      <label>Strategie<select id="simStrat"><option value="trendxn">Trendfolge Plus ohne Zyklus-Verstärker</option><option value="lgap">Liquiditätslücke (Hebel in dünne Zonen, Dollar-Konto)</option><option value="lgapm">Liquiditätslücke mit Musterausbruch</option><option value="lgapb">Bitcoin halten + Lücken-Trades (Sicherheit: BTC)</option><option value="lgapu">Bitcoin halten + Lücken-Trades (Short gegen BTC, Long gegen Dollar)</option><option value="trendx">Trendfolge Plus (Wochentrend, Stufen, Schwankung, Zyklus)</option><option value="trendxs">Trendfolge Plus Long + Short (Futures)</option><option value="anti">Antizyklisch (vom großen Tief abbauen, oben Bargeld)</option><option value="antis">Antizyklisch mit 5×-Tranchen (nach Liquidation neu)</option><option value="antil">Antizyklisch mit 5×-Tranchen (höchstens 3 Versuche)</option><option value="lline">Lange Trendlinien (Kauf an Mehrjahres-Unterstützung)</option><option value="tlr">Trendlinien-Retest (Futures, Fixrisiko, gleich voll)</option><option value="tlrs">Trendlinien-Retest (Futures, Fixrisiko, hochskalieren)</option><option value="trendf">Trendfolge + Filter (Bestätigung durch einen Indikator)</option><option value="combo">Kombi (Phasen + Top-Indikatoren + Wendepunkte + Crash-Netz)</option><option value="tranche">Tranchen (feste Beträge je Stufe)</option><option value="pyra">Pyramide (Futures, Retest + Nachkauf aus Gewinn)</option><option value="tpyra">Trend-Pyramide (Futures, Hebel 1, Gewinne hochskalieren)</option><option value="short">Short-Tranchen (Futures)</option><option value="trends">Trendfolge + Score (ohne Hebel)</option><option value="cross">Kreuzung zweier Durchschnitte</option><option value="trend">Trendfolge (Durchschnitt, mit Puffer)</option><option value="sbtx">Score kaufen, Trend verkaufen</option><option value="dcaw">Sparplan nach Score (wöchentlich, Betrag je nach Score)</option><option value="dual">Doppel-Szenario (Chartmuster: Long + Short, falsche Seite beim Ausbruch schließen)</option><option value="cyc">Zyklus-Stufen (je tiefer unter dem Hoch, desto mehr kaufen)</option><option value="grid">Grid-Trading (Kauf- und Verkaufsstufen in festen Abständen)</option><option value="rebal">Rebalancing (feste Aufteilung BTC/Bargeld)</option><option value="volt">Schwankungs-Steuerung (weniger investiert, wenn es wild wird)</option><option value="rand">Zufallssignale (Messlatte)</option><option value="dca">Sparplan wöchentlich (Messlatte)</option><option value="dpyra">Tief-Pyramide (Kauf weit unter dem Hoch, Nachkauf aus Gewinn)</option><option value="hedge">Absicherung (BTC halten, Short bei Verkaufssignal)</option><option value="phase">Phasen (Verhalten je Marktphase)</option></select></label>
       <label class="chk"><span>Ziel</span><select id="simGoal"><option value="usd">Ziel Geld (Gewinn in €/$)</option><option value="btc">Ziel BTC (mehr Bitcoin als Halten)</option></select></label>
       <label class="stDP">Erster Kauf ab − % unter Allzeithoch<input type="number" id="simDEnt" min="5" max="95" step="5"></label>
       <label class="stDP">Nachkauf je weitere − %<input type="number" id="simDStep" min="2" max="60" step="1"></label>
@@ -4943,7 +4943,7 @@ tr.weeded td{opacity:.5}
     <div class="exbar" id="exbar"></div>
     <div class="tw"><table id="all"></table></div><p class="note" style="margin:6px 0 0" id="allnote"></p></details></div>
   <div class="sec exp" id="expbox"><details data-k="exp"><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-  <p class="verline" id="verline2">Krypto-Dashboard Version 57 · erstellt 03.12.2026, 03:47 Uhr · Daten: <span id="verdata"></span></p>
+  <p class="verline" id="verline2">Krypto-Dashboard Version 58 · erstellt 03.12.2026, 13:47 Uhr · Daten: <span id="verdata"></span></p>
   <p class="note" id="dnote">▲ K = Kauf, ▼ V = Verkauf (mit Nummer der Tranche) laut „Signale &amp; Tranchen“. Lila Linie im Kurs-Chart = Wert der Simulation, umgerechnet auf den Kurs am Startdatum. Grüne gestrichelte Linien = Kaufzone: geschätzter Preisbereich des Tiefs, sobald sich der Score der Kaufstufe nähert (nur aus früheren Fällen berechnet). Tippe in der Indikator-Liste auf einen Indikator oder eine Gruppe für Chart und Erklärung.
   Der Score nutzt nur Daten bis zur jeweiligen Kerze. Senkrechte gestrichelte Linien = echte Hochs (rot) und Tiefs (grün),
   die erst im Nachhinein feststehen. Datenquelle: <span id="src"></span>. Keine Anlageberatung.</p>
@@ -5694,7 +5694,7 @@ const SIMDEF = {gpW: 150, gpT: 0.3, gpR: 2, gpF: 1, gpH: 30, gpL: 0, wF: 1, stg:
   rule: 'now', kist: '0', mar: false,
   strat: 'tranche', dPct: 5, pStake: 50, pStop: 3, pAdd: 10, pMax: 3, pRet: 20, slip: 0.05, lsL: 35, lsS: 35, lsT: 5, lsC: 50, trN: 200, tf: false, crv: 0, trB: 2, trF: 50, tsInit: 50, tsAdd: 25, tsPart: 25, re: 0, reAmt: 25, cn: 0, cnBud: 15, cnK: 3, cnF: 1.5, cnR: 50, cnX: 'b', bBase: 'start', bGrow: 1, rbW: 50, rbB: 10, vtT: 60, vtN: 30, fInd: 'Coinbase-Prämie', fTh: 60, fMode: 'in', kCn: 1, kTop: 1, gStep: 3, gN: 10, gRe: 'yes', cyM: 'trend', cyG: 2, cyS: 0, dsS: 50, dsF: 'all', dsRt: 1, dsL: 1, dwK: 15, dwMax: 3, sTp: false,
   goal: 'usd', fr: 0, dEnt: 50, dStep: 20, dGrow: 1.5, dT: 10, dRb: 8, dLev: 3, hPct: 100, hTrig: 'sig', phU: 'hold', phS: 'sig', phD: 'cash', kU: 'hold', kD: 'hedge', kTp: 1};
-const STRATS = {lgap: 'Liquiditätslücke', lgapm: 'Liquiditätslücke + Musterausbruch', lgapb: 'BTC halten + Lücken (BTC-Sicherheit)', lgapu: 'BTC halten + Lücken (Short BTC / Long Dollar)', trendx: 'Trendfolge Plus', trendxs: 'Trendfolge Plus Long + Short', anti: 'Antizyklisch (oben Bargeld)', antis: 'Antizyklisch 5× (unbegrenzt neu)', antil: 'Antizyklisch 5× (max. 3 Versuche)', lline: 'Lange Trendlinien', tlr: 'Trendlinien-Retest (voll)', tlrs: 'Trendlinien-Retest (hochskalieren)', rot: 'Rotation Top 10 (geschönt)', carry: 'Funding-Carry (Spot long + Perp short)', phw: 'Phasen-Sieger', tranche: 'Tranchen', dauer: 'Dauer-Tranchen', pyra: 'Pyramide (Futures)', tpyra: 'Trend-Pyramide (Futures)', short: 'Short-Tranchen (Futures)', ls: 'Long + Short (Futures)', hedge: 'Absicherung', dpyra: 'Tief-Pyramide', phase: 'Phasen', combo: 'Kombi',
+const STRATS = {trendxn: 'Trendfolge Plus ohne Zyklus', lgap: 'Liquiditätslücke', lgapm: 'Liquiditätslücke + Musterausbruch', lgapb: 'BTC halten + Lücken (BTC-Sicherheit)', lgapu: 'BTC halten + Lücken (Short BTC / Long Dollar)', trendx: 'Trendfolge Plus', trendxs: 'Trendfolge Plus Long + Short', anti: 'Antizyklisch (oben Bargeld)', antis: 'Antizyklisch 5× (unbegrenzt neu)', antil: 'Antizyklisch 5× (max. 3 Versuche)', lline: 'Lange Trendlinien', tlr: 'Trendlinien-Retest (voll)', tlrs: 'Trendlinien-Retest (hochskalieren)', rot: 'Rotation Top 10 (geschönt)', carry: 'Funding-Carry (Spot long + Perp short)', phw: 'Phasen-Sieger', tranche: 'Tranchen', dauer: 'Dauer-Tranchen', pyra: 'Pyramide (Futures)', tpyra: 'Trend-Pyramide (Futures)', short: 'Short-Tranchen (Futures)', ls: 'Long + Short (Futures)', hedge: 'Absicherung', dpyra: 'Tief-Pyramide', phase: 'Phasen', combo: 'Kombi',
   trend: 'Trendfolge (Durchschnitt)', trendf: 'Trendfolge + Filter', rebal: 'Rebalancing', grid: 'Grid-Trading', cyc: 'Zyklus-Stufen', dual: 'Doppel-Szenario', sbtx: 'Score kaufen, Trend verkaufen', dcaw: 'Sparplan nach Score', volt: 'Schwankungs-Steuerung', trendb: 'Trendfolge mit Puffer', trends: 'Trendfolge + Score', cross: 'Kreuzung zweier Durchschnitte', rand: 'Zufallssignale', dca: 'Sparplan wöchentlich', hold: 'Kaufen & Halten'};
 const BASES = new Set(['trend', 'rand', 'dca', 'hold']);   // Messlatten
 const EXTRA = new Set(['rot', 'carry', 'phw']);              // eigene Rechnung außerhalb der Simulation (nicht „Anwenden“-fähig)
@@ -5773,6 +5773,7 @@ function randomSig(sig, i0, i1, seed){
 // Kern der Simulation: von Kerze i0 bis i1, mit Einstellungen P (Simulation) und den aktuellen Tranchen (TR).
 // Positionen (lots) haben eine Richtung d: +1 = long, −1 = short (nur Futures).
 function simCore(c, Z, i0, i1, P){
+  if (P.strat === 'trendxn') P = Object.assign({}, P, {strat: 'trendx', cyA: 0});    // Trendfolge Plus ohne Zyklus-Verstärker
   const strat = P.strat || 'tranche';
   if (strat === 'trendxs' || strat === 'antis' || strat === 'antil') P = Object.assign({}, P, {prod: 'fut', lev: 1});
   if (strat === 'trendx' || strat === 'anti' || strat === 'lline' || strat === 'lgapb' || strat === 'lgapu') P = Object.assign({}, P, {prod: 'spot', lev: 1});
@@ -6054,10 +6055,12 @@ function simCore(c, Z, i0, i1, P){
             if (!(R > 0) || d * (tgt - px) < 1.5 * Math.abs(px - stop)) continue;                       // mindestens 1,5 : 1
             const eqN = cash + lots.reduce((a, lt) => a + lotValue(lt, px, t), 0); if (eqN <= 0) break;
             let notional = eqN * (+P.gpR || 2) / 100 / (R / px), col = 'usd', margin = 0;
-            if (strat === 'lgap' || strat === 'lgapm') { notional = Math.min(notional, 10 * (cash - netRes)); margin = notional / 10; }
-            else if (d < 0) { notional = Math.min(notional, 2 * gpBtc() * px); col = 'btc'; }                      // Short gegen Bitcoin
-            else if (strat === 'lgapb') { notional = Math.min(notional, 0.5 * gpBtc() * px); col = 'btc'; }          // Long gegen Bitcoin: klein
-            else { const pot = Math.max(0, cash - netRes); notional = Math.min(notional, 5 * pot); margin = pot; }    // Long gegen Dollar-Topf
+            // Hebel so begrenzt, dass der Stop (mit Schlupf) sicher vor der Liquidation greift: Verlust am Stop ≤ 70 % der Sicherheit
+            const sd = (R / px), sPx = stop, V = gpBtc() * px;
+            if (strat === 'lgap' || strat === 'lgapm') { const lev = Math.max(1, Math.min(10, 0.7 / sd)); notional = Math.min(notional, lev * (cash - netRes)); margin = notional / lev; }
+            else if (d < 0) { notional = Math.min(notional, 2 * V, 0.7 * V * (sPx / px) / Math.max(1e-9, sd)); col = 'btc'; }   // Short gegen Bitcoin
+            else if (strat === 'lgapb') { notional = Math.min(notional, 0.5 * V, 0.7 * V * (sPx / px) / Math.max(1e-9, sd)); col = 'btc'; }   // Long gegen Bitcoin: klein
+            else { const pot = Math.max(0, cash - netRes); notional = Math.min(notional, 5 * pot, 0.7 * pot / Math.max(1e-9, sd)); margin = pot; }   // Long gegen Dollar-Topf
             if (notional * fee + margin > cash - netRes + (col === 'btc' ? Infinity : 0) || notional < MIN) continue;
             const f = notional * fee; fees += f; cash -= f + margin;
             gp = {d, entry: px, units: notional / px, stop, tgt, k: i, margin, col}; gpSt.n++;
@@ -6583,6 +6586,7 @@ function simulate(){
     lgapm: `Strategie Liquiditätslücke mit Musterausbruch: wie Liquiditätslücke, aber nur, wenn in den letzten 3 Kerzen ein Chartmuster in dieselbe Richtung ausgebrochen ist.`,
     lgapb: `Strategie Bitcoin halten + Lücken-Trades: das ganze Geld in Bitcoin; Trades in den dünnen Zonen laufen obendrauf mit den Bitcoin als Sicherheit – Short bis 2× des Bestands (gleicht sich mit dem Bestand aus), Long ${+SIM.gpL ? 'höchstens 0,5×' : 'gar nicht'}. Gewinne werden in Bitcoin getauscht, Verluste mit Bitcoin bezahlt. Achtung: Liquidation kostet den Bestand.`,
     lgapu: `Strategie Bitcoin halten + Lücken-Trades, getrennte Sicherheit: 85 % Bitcoin, 15 % Dollar-Topf. Shorts mit Bitcoin als Sicherheit (bis 2×), Longs nur mit dem Dollar-Topf als Sicherheit (bis 5× des Topfs) – fällt der Kurs, bleibt die Sicherheit gleich viel wert. Was über 15 % hinaus gewonnen wird, wandert in Bitcoin.`,
+    trendxn: `Strategie Trendfolge Plus ohne Zyklus-Verstärker: wie Trendfolge Plus, aber ohne die Halving-Regel – die ist aus denselben wenigen Bitcoin-Zyklen abgeleitet, auf denen getestet wird, und schönt den Rückblick.`,
     trendx: `Strategie Trendfolge Plus: Anteil in Bitcoin nach drei Bedingungen – Kurs über dem ${SIM.trN}er-Durchschnitt, Durchschnitt steigt, ${+SIM.wF ? 'Wochentrend (≈ 30-Wochen-Durchschnitt) aufwärts' : 'ohne Wochentrend-Filter'}. ${+SIM.stg === 3 ? 'Stufenweise: je erfüllter Bedingung ein Drittel.' : 'Alles oder nichts: nur wenn alle erfüllt sind.'}${+SIM.vtT > 0 ? ` Bei hoher Schwankung kleiner (Ziel ${SIM.vtT} % p. a.).` : ''}${+SIM.cyA ? ' Zyklus: in der schwachen Phase (18–30 Monate nach dem Halving) nur halber Anteil, seit 2024 (ETFs) abgeschwächt.' : ''}`,
     trendxs: `Strategie Trendfolge Plus Long + Short (Futures, ohne Hebel): wie Trendfolge Plus; Short nur, wenn Kurs unter dem Durchschnitt, der Durchschnitt fällt und der Wochentrend abwärts zeigt.`,
     anti: `Strategie Antizyklisch: ab dem letzten großen Tief (≈ 120 Tage links/rechts bestätigt) wird je +${Math.round(+SIM.anSt * 100)} % Kursanstieg ein Anteil von ${Math.round(+SIM.anTr * 100)} % verkauft (oben Bargeld); nach einem großen Hoch wird je −${Math.round(100 - 100 / (1 + +SIM.anSt))} % wieder ein Anteil gekauft.`,
@@ -6640,8 +6644,8 @@ function simulate(){
 // „+“ = dieselbe Strategie mit Trendfilter
 // Kandidaten für den Bestätigungs-Filter: beständig gute Indikatoren mit vielen Fällen (Tages-, 4-Std- und Wochenchart)
 const FILTER_CANDS = ['Bodenbildung', 'Coinbase-Prämie', 'Stablecoin-Menge', 'Börsen-Nettozufluss', 'COT: Vermögensverwalter', 'Kerzenmuster', 'Marktstruktur', 'OBV-Divergenz', 'TD Sequential', 'Unterstützung/Widerstand'];
-const RANK_S = ['lgap', 'lgapm', 'lgapb', 'lgapu', 'trendx', 'trendxs', 'anti', 'antis', 'antil', 'lline', 'tlr', 'tlrs', 'trendf', 'combo', 'tranche', 'tranche+', 'pyra', 'pyra+', 'tpyra', 'dpyra', 'hedge', 'hedge+', 'phase', 'short', 'sbtx', 'dcaw', 'cyc', 'grid', 'grid+', 'rebal', 'volt', 'volt+', 'trends', 'cross', 'trend', 'rand', 'dca', 'hold'];
-const RANK_COL = {lgap: '#14b8a6', lgapm: '#0d9488', lgapb: '#f59e0b', lgapu: '#d97706', trendx: '#10b981', trendxs: '#059669', anti: '#eab308', antis: '#ef4444', antil: '#f97316', lline: '#6366f1', tlr: '#0ea5e9', tlrs: '#a855f7', rot: '#06b6d4', carry: '#d946ef', phw: '#f43f5e', tranche: '#22c55e', dauer: '#38bdf8', pyra: '#c084fc', tpyra: '#e879f9', dpyra: '#f472b6', combo: '#fb923c', trendf: '#2dd4bf', rebal: '#93c5fd', grid: '#a78bfa', cyc: '#f97316', dual: '#14b8a6', sbtx: '#84cc16', dcaw: '#e5e7eb', volt: '#fde047', hedge: '#facc15', phase: '#818cf8', trendb: '#2dd4bf', trends: '#a3e635', cross: '#fb7185', short: '#ef4444', ls: '#f59e0b', trend: '#94a3b8', rand: '#64748b', dca: '#cbd5e1', hold: '#e2e8f0'};
+const RANK_S = ['lgap', 'lgapm', 'lgapb', 'lgapu', 'trendx', 'trendxn', 'trendxs', 'anti', 'tlr', 'tlrs', 'trendf', 'combo', 'tranche', 'tranche+', 'pyra', 'pyra+', 'tpyra', 'dpyra', 'hedge', 'hedge+', 'phase', 'short', 'sbtx', 'dcaw', 'cyc', 'grid', 'grid+', 'rebal', 'volt', 'volt+', 'trends', 'cross', 'trend', 'rand', 'dca', 'hold'];
+const RANK_COL = {trendxn: '#34d399', lgap: '#14b8a6', lgapm: '#0d9488', lgapb: '#f59e0b', lgapu: '#d97706', trendx: '#10b981', trendxs: '#059669', anti: '#eab308', antis: '#ef4444', antil: '#f97316', lline: '#6366f1', tlr: '#0ea5e9', tlrs: '#a855f7', rot: '#06b6d4', carry: '#d946ef', phw: '#f43f5e', tranche: '#22c55e', dauer: '#38bdf8', pyra: '#c084fc', tpyra: '#e879f9', dpyra: '#f472b6', combo: '#fb923c', trendf: '#2dd4bf', rebal: '#93c5fd', grid: '#a78bfa', cyc: '#f97316', dual: '#14b8a6', sbtx: '#84cc16', dcaw: '#e5e7eb', volt: '#fde047', hedge: '#facc15', phase: '#818cf8', trendb: '#2dd4bf', trends: '#a3e635', cross: '#fb7185', short: '#ef4444', ls: '#f59e0b', trend: '#94a3b8', rand: '#64748b', dca: '#cbd5e1', hold: '#e2e8f0'};
 const sBase = st => st.replace('+', ''), sFlt = st => st.endsWith('+');
 const sName = st => STRATS[sBase(st)] + (sFlt(st) ? ' + Trendfilter' : '');
 const sCol = st => RANK_COL[sBase(st)];
@@ -6653,6 +6657,7 @@ const RANK_GRID = {
   lgapm: [['sp', 'gpR', [1, 2, 5]], ['sp', 'gpT', [0.2, 0.3, 0.45]], ['sp', 'gpW', [100, 200]], ['sp', 'gpF', [1, 0]], ['sp', 'gpH', [10, 30]]],
   lgapb: [['sp', 'gpR', [1, 2, 5]], ['sp', 'gpT', [0.2, 0.3, 0.45]], ['sp', 'gpW', [100, 200]], ['sp', 'gpF', [1, 0]], ['sp', 'gpL', [0, 1]]],
   lgapu: [['sp', 'gpR', [1, 2, 5]], ['sp', 'gpT', [0.2, 0.3, 0.45]], ['sp', 'gpW', [100, 200]], ['sp', 'gpF', [1, 0]]],
+  trendxn: [['sp', 'trN', [50, 100, 200]], ['sp', 'wF', [1, 0]], ['sp', 'stg', [3, 1]], ['sp', 'vtT', [0, 60, 90]]],
   trendx: [['sp', 'trN', [50, 100, 200]], ['sp', 'wF', [1, 0]], ['sp', 'stg', [3, 1]], ['sp', 'vtT', [0, 60, 90]], ['sp', 'cyA', [0, 1]]],
   trendxs: [['sp', 'trN', [50, 100, 200]], ['sp', 'wF', [1, 0]], ['sp', 'stg', [3, 1]], ['sp', 'vtT', [0, 60, 90]], ['sp', 'cyA', [0, 1]]],
   anti: [['sp', 'anSt', [0.5, 1]], ['sp', 'anTr', [0.2, 0.25, 0.34]]],
@@ -6688,7 +6693,7 @@ const RANK_GRID = {
 RANK_GRID.dauer.push(['sp', 'bGrow', [1, 1.5]]);
 ['pyra', 'tpyra'].forEach(k => RANK_GRID[k].push(['sp', 'fr', [0, 1, 2]]));
 // Crash-Netz bei allen eigenen Strategien mittesten (aus / Rückprall / Halten)
-Object.keys(RANK_GRID).filter(k => !/^(dca|hold|rand|combo|rebal|volt|trend|grid|cyc|dual|dcaw|sbtx|tlr|tlrs|trendx|trendxs|anti|antis|antil|lline|lgap|lgapm|lgapb|lgapu)$/.test(k)).forEach(k => RANK_GRID[k].push(['sp', 'cn', [0, 1]], ['sp', 'cnX', ['b', 'h']], ['sp', 'cnK', [2, 3, 4]]));
+Object.keys(RANK_GRID).filter(k => !/^(dca|hold|rand|combo|rebal|volt|trend|grid|cyc|dual|dcaw|sbtx|tlr|tlrs|trendx|trendxs|anti|antis|antil|lline|lgap|lgapm|lgapb|lgapu|trendxn)$/.test(k)).forEach(k => RANK_GRID[k].push(['sp', 'cn', [0, 1]], ['sp', 'cnX', ['b', 'h']], ['sp', 'cnK', [2, 3, 4]]));
 let COMBO_Z0 = null;      // normaler Score – für die Kombi-Variante „ohne Top-Indikatoren“
 function runCfg(c, Z, a, b, st, cfg, seed){
   const P = Object.assign({}, SIM, {tf: sFlt(st), crv: 0, re: 0, cn: 0, sTp: 0, bBase: 'start', bGrow: 1, noSell: false}, cfg.sp, {strat: sBase(st), seed: seed || 1}); if (cfg.lev) P.lev = cfg.lev;
@@ -6781,7 +6786,7 @@ function reportText(full, part){
   const now = new Date();
   if (!part) {
   L.push(`# Krypto-Dashboard Bericht (${full ? 'vollständig' : 'kurz'})`);
-  L.push(`Seite: Version 57 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
+  L.push(`Seite: Version 58 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
   L.push(`Gerät: ${innerWidth}×${innerHeight} px · ${/Mobi|Android/.test(navigator.userAgent) ? 'Handy' : 'PC'} · Design ${document.documentElement.dataset.theme} · ${pro ? 'Profi' : 'Einfach'}-Modus · Reiter ${curTab}`);
   if (full) L.push(srcStatusTxt());
   if (full) { const ll = llReport(); if (ll) L.push('\n## Vorlauf zwischen Coins\n' + ll); }
@@ -6920,7 +6925,7 @@ async function reportAll(){
     // Chartmuster-Auswertung dieses Coins über alle Zeitrahmen (Trefferquote, Ausgänge, Fehlfälle)
     try { const pt = poolText(); out.push('\n\n## Muster über alle Coins (Langzeit-Auswertung)\n' + (pt || 'noch nicht verfügbar (läuft in den stündlichen Läufen an)')); } catch (e) {}
     say('Prüfung über die großen Coins …');
-    try { out.push('\n\n## Prüfung über die großen Coins (Tageschart, ohne Score – nur Kursregeln)\n' + await crossText(m => say(m))); } catch (e) { out.push('\nPrüfung über die großen Coins fehlgeschlagen: ' + e); }
+    try { out.push('\n\n## Prüfung über die großen Coins (Tageschart)\n' + await crossText(m => say(m))); } catch (e) { out.push('\nPrüfung über die großen Coins fehlgeschlagen: ' + e); }
     say('Live-Protokoll …');
     try { const lt = liveTable(await liveCalc(), true); out.push('\n\n## Live-Protokoll (Score wie damals berechnet, ohne Rückblick)\n' + (lt || 'noch keine Einträge (beginnt mit Version 54)')); } catch (e) {}
     say('Chartmuster-Auswertung …');
@@ -7251,20 +7256,27 @@ function poolText(){ const P = D.patpool; if (!P) return ''; const L = [`${P.coi
     const A = (P.amp || {})[kind]; if (A) Object.entries(A).forEach(([dim, d]) => { if (Object.keys(d).length) L.push(`Verstärker ${{tf: 'Zeitrahmen', qb: 'Ausprägung', tb: 'Berührungen'}[dim]}: ` + Object.entries(d).map(([k, v]) => `${AMP_L[dim](k)} ${v[1] >= 0 ? '+' : ''}${v[1]} Pkt. (${v[0]})`).join(' · ')); }); });
   return L.join('\n'); }
 // ---- v56: Kursregel-Strategien über die 10 größten Coins prüfen (walk-forward wie in der Rangliste, ohne Score)
-const CROSS_S = ['trendx', 'trendxs', 'trend', 'anti', 'antil', 'lline', 'hold'];
+const CROSS_S = ['combo', 'trendx', 'trendxn', 'trendxs', 'trend', 'anti', 'lgap', 'hold'];
 async function crossText(say){
   const coins = D.coins.filter(m => !m.idx).slice().sort((a, b) => (a.r || 999) - (b.r || 999)).slice(0, 10), res = {};
   for (const m of coins) { try { say && say(`Prüfung über die großen Coins … ${m.s}`);
       if (!cache[m.f]) { const r = await fetch('data/' + m.f + '.json?v=' + encodeURIComponent(D.updated)); if (!r.ok) continue; cache[m.f] = await r.json(); }
       const X = cache[m.f].tf && cache[m.f].tf['1d']; if (!X || !X.c || X.c.length < 400) continue; const c = X.c, Z = new Array(c.length).fill(50);
-      for (const st of CROSS_S) { await new Promise(r => setTimeout(r, 0)); const R = await rankStrat(c, Z, st, 0, null); if (R) { (res[m.s] = res[m.s] || {})[st] = R.oos; (res[m.s]._t = res[m.s]._t || {})[st] = R.trades; } } } catch (e) { console.log('cross', m.s, e); } }
+      // Score dieses Coins für die Kombi (wie in „Rangliste über alle Coins“)
+      let Zc = null, ind = null; const ik = m.f + '_1d';
+      if (X.ind) { if (!indCache[ik]) { try { const r = await fetch('data/ind/' + ik + '.json?v=' + encodeURIComponent(D.updated)); indCache[ik] = r.ok ? await r.json() : {v: {}}; } catch (e) { indCache[ik] = {v: {}}; } } ind = indCache[ik]; }
+      try { Zc = zArr(X); } catch (e) { Zc = null; }
+      for (const st of CROSS_S) { await new Promise(r => setTimeout(r, 0)); if (st === 'combo' && !Zc) continue;
+        const keepM = MCTX; if (st === 'combo') MCTX = {ind, pre: X.pre || 0, lv: (j, v) => v};
+        const i0c = st === 'combo' ? Math.max(0, Zc.findIndex(v => v != null)) : 0;
+        let R = null; try { R = await rankStrat(c, st === 'combo' ? Zc : Z, st, i0c, null); } finally { MCTX = keepM; } if (R) { (res[m.s] = res[m.s] || {})[st] = R.oos; (res[m.s]._t = res[m.s]._t || {})[st] = R.trades; } } } catch (e) { console.log('cross', m.s, e); } }
   const syms = Object.keys(res); if (!syms.length) return 'keine Daten';
   const rel = (s_, st) => res[s_][st] == null || res[s_].hold == null ? null : ((1 + res[s_][st] / 100) / (1 + res[s_].hold / 100) - 1) * 100;
   const L = ['Strategie | schlägt Halten bei | Median mehr Coins als Halten | je Coin (mehr/weniger Coins als Halten)'];
   CROSS_S.filter(st => st !== 'hold').forEach(st => { const v = syms.map(s_ => [s_, rel(s_, st)]).filter(x => x[1] != null), srt = v.map(x => x[1]).sort((a, b) => a - b);
     L.push(`${sName(st)} | ${v.filter(x => x[1] > 0).length}/${v.length} Coins | ${srt.length ? (srt[srt.length >> 1] >= 0 ? '+' : '') + Math.round(srt[srt.length >> 1]) + ' %' : '–'} | ` + v.map(([s_, x]) => `${s_} ${x >= 0 ? '+' : ''}${Math.round(x)}${(res[s_]._t || {})[st] < 1 ? '°' : ''}`).join(', ')); });
   L.push('° = kaum gehandelt (draußen geblieben) – der Vorsprung kommt dann nur daher, dass der Coin selbst gefallen ist.');
-  L.push('Was auf vielen Coins vorn liegt, ist glaubwürdiger als ein Sieg nur bei Bitcoin. Die Kombi braucht den Score jedes Coins und ist hier nicht dabei.');
+  L.push('Was auf vielen Coins vorn liegt, ist glaubwürdiger als ein Sieg nur bei Bitcoin. Die Kombi läuft hier mit dem Score des jeweiligen Coins (ohne Top-Indikator-Auswahl).');
   return L.join('\n'); }
 // ---- v54: Live-Protokoll – was passierte nach den Scores, die der Server damals wirklich ausgegeben hat?
 const LIVE_Z = [['Kaufzone (≥ 80)', z => z >= 80], ['eher Kauf (60–80)', z => z >= 60 && z < 80], ['neutral (40–60)', z => z > 40 && z < 60], ['eher Verkauf (20–40)', z => z > 20 && z <= 40], ['Verkaufszone (≤ 20)', z => z <= 20]];
@@ -7694,10 +7706,10 @@ var MEMJ = {};
 var getJ = k => { if (k in MEMJ) return MEMJ[k]; try { return JSON.parse(store(k) || 'null'); } catch (e) { return null; } };
 var putJ = (k, o) => { MEMJ[k] = o; try { localStorage.setItem(k, JSON.stringify(o)); } catch (e) { cleanOld(true); try { localStorage.setItem(k, JSON.stringify(o)); } catch (e2) {} } };
 function cleanOld(hard){ try { const ks = []; for (let q = 0; q < localStorage.length; q++) ks.push(localStorage.key(q));
-  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v57|')) localStorage.removeItem(k); });
-  if (hard) ks.filter(k => k && k.startsWith('rank4|v57|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
+  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v58|')) localStorage.removeItem(k); });
+  if (hard) ks.filter(k => k && k.startsWith('rank4|v58|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
 cleanOld(false);
-const rank1KeyFor = wm => cur ? `rank4|v57|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
+const rank1KeyFor = wm => cur ? `rank4|v58|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
 let rankBusy = null, rankChart = null, rankHide = new Set();
 try { rankHide = new Set(JSON.parse(store('rankHide') || '[]')); } catch (e) {}
 let rankPending = false, rankSeen = false;
