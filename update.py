@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Krypto-Dashboard – Version 54 – 03.12.2026, 00:22 Uhr
-APP_VERSION = "54 (03.12.2026, 00:22 Uhr)"
+# Krypto-Dashboard – Version 55 – 03.12.2026, 01:47 Uhr
+APP_VERSION = "55 (03.12.2026, 01:47 Uhr)"
 """
 Krypto-Dashboard v4 – läuft automatisch über GitHub Actions (stündlich).
 
@@ -694,28 +694,68 @@ def fred_daily(series_id):
 
 
 def walcl_h41():
-    """Fed-Bilanzsumme (Mio. USD, Mittwochsstand) direkt aus der H.4.1 der US-Notenbank (Data Download Program, SDMX-ZIP).
-    Serie RESPPANWW = „Total assets (less eliminations from consolidation), Wednesday level“ – dieselbe Reihe wie FRED WALCL."""
+    """Fed-Bilanzsumme (Mio. USD, Mittwochsstand) aus der H.4.1 der US-Notenbank (XML-Paket der Release-Seite, ca. 120 MB).
+    Serie RESPPANWW = „Total assets, Wednesday level“ – dieselbe Reihe wie FRED WALCL. Wegen der Größe nur einmal pro Woche
+    neu laden; dazwischen der zuletzt veröffentlichte Stand (data/walcl.json)."""
     import re as _re
-    r = SESSION.get("https://www.federalreserve.gov/datadownload/Output.aspx", params={"rel": "H41", "filetype": "zip"},
-                    headers={"User-Agent": BROWSER_UA}, timeout=120)
-    r.raise_for_status()
-    z = zipfile.ZipFile(io.BytesIO(r.content))
-    for nm in z.namelist():
-        if not nm.lower().endswith(".xml") or "struct" in nm.lower():
-            continue
-        xml = z.read(nm).decode("utf-8", "ignore")
-        for m_ in _re.finditer(r"<(?:\w+:)?Series\b([^>]*)>(.*?)</(?:\w+:)?Series>", xml, _re.S):
-            sn = _re.search(r'SERIES_NAME="([^"]+)"', m_.group(1))
-            if not sn or not sn.group(1).startswith("RESPPANWW"):
-                continue
-            obs = _re.findall(r'TIME_PERIOD="(\d{4}-\d{2}-\d{2})"[^>]*?OBS_VALUE="([-\d.]+)"', m_.group(2))
-            if not obs:
-                obs = [(b, a) for a, b in _re.findall(r'OBS_VALUE="([-\d.]+)"[^>]*?TIME_PERIOD="(\d{4}-\d{2}-\d{2})"', m_.group(2))]
-            if len(obs) > 30:
-                idx = to_epoch(pd.Series([d for d, _ in obs])).values
-                return pd.Series([float(v) for _, v in obs], index=idx, dtype=float)
-    raise RuntimeError("H.4.1: Serie RESPPANWW nicht gefunden")
+    old = prev_json("data/walcl.json")
+    if old and old.get("t") and time.time() - old["t"] < 6 * 86400 and len(old.get("d", [])) > 100:
+        s_ = pd.Series([v for _, v in old["d"]], index=np.array([t for t, _ in old["d"]], dtype="int64"), dtype=float)
+        save_json("data/walcl.json", old)
+        return s_
+    last_err = None
+    for url, params in (("https://www.federalreserve.gov/releases/h41/data/FRB_h41_xml.zip", None),
+                        ("https://www.federalreserve.gov/datadownload/Output.aspx", {"rel": "H41", "filetype": "zip"})):
+        try:
+            r = SESSION.get(url, params=params, headers={"User-Agent": BROWSER_UA}, timeout=240)
+            r.raise_for_status()
+            z = zipfile.ZipFile(io.BytesIO(r.content))
+            names_, found = [], None
+            for nm in z.namelist():
+                if not nm.lower().endswith(".xml") or "struct" in nm.lower():
+                    continue
+                buf = ""
+                with z.open(nm) as fh:
+                    while True:
+                        chunk = fh.read(8 << 20)
+                        if not chunk and not buf:
+                            break
+                        buf += chunk.decode("utf-8", "ignore")
+                        # vollständige Serien im Puffer abarbeiten
+                        while True:
+                            m_ = _re.search(r"<(?:\w+:)?Series\b([^>]*)>", buf)
+                            if not m_:
+                                buf = buf[-2000:]
+                                break
+                            e_ = _re.search(r"</(?:\w+:)?Series>", buf[m_.end():])
+                            if not e_:
+                                buf = buf[m_.start():]
+                                break
+                            body = buf[m_.end():m_.end() + e_.start()]
+                            sn = _re.search(r'SERIES_NAME="([^"]+)"', m_.group(1))
+                            snm = sn.group(1) if sn else "?"
+                            if snm.startswith("RESPPANWW") or snm.startswith("RESPPA_N.WW"):
+                                obs = _re.findall(r'TIME_PERIOD="(\d{4}-\d{2}-\d{2})"[^>]*?OBS_VALUE="([-\d.]+)"', body) or \
+                                    [(b, a) for a, b in _re.findall(r'OBS_VALUE="([-\d.]+)"[^>]*?TIME_PERIOD="(\d{4}-\d{2}-\d{2})"', body)]
+                                if len(obs) > 100:
+                                    found = obs
+                                    break
+                            elif snm.startswith("RESPPA"):
+                                names_.append(snm)
+                            buf = buf[m_.end() + e_.end():]
+                        if found or not chunk:
+                            break
+                if found:
+                    break
+            if not found:
+                raise RuntimeError(f"Bilanzsumme nicht gefunden (ähnliche Reihen: {', '.join(names_[:6]) or 'keine'})")
+            idx = to_epoch(pd.Series([d for d, _ in found])).values
+            s_ = pd.Series([float(v) for _, v in found], index=idx, dtype=float)
+            save_json("data/walcl.json", {"t": int(time.time()), "d": [[int(t), float(v)] for t, v in s_.items()]})
+            return s_
+        except Exception as e:
+            last_err = e
+    raise RuntimeError(f"H.4.1: {last_err}")
 
 
 def tga_treasury():
@@ -2184,6 +2224,49 @@ def round_numbers(c, atr):
     return val, dist, lvl
 
 
+def sr_lines(h, l, c, n=10, near=0.35, per_side=4, broken=3):
+    """Gerade Linien zum Einzeichnen (wie von Hand): waagerechte Marken an wichtigen Hochs/Tiefs (n Kerzen links/rechts),
+    die nach rechts laufen, bis ein Schlusskurs sie bricht; dazu die Trendlinien durch die letzten zwei fallenden Hochs bzw.
+    steigenden Tiefs. Ergebnis: [[Start-Kerze, Preis, End-Kerze, Preis, Art]] – Art: 'W' Widerstand, 'U' Unterstützung,
+    'TW' fallende Trendlinie (Widerstand), 'TU' steigende Trendlinie (Unterstützung)."""
+    N = len(c)
+    if N < 4 * n:
+        return []
+    w = 2 * n + 1
+    ph = (pd.Series(h) == pd.Series(h).rolling(w, center=True).max()).values
+    pl = (pd.Series(l) == pd.Series(l).rolling(w, center=True).min()).values
+    px = c[-1]
+    segs = []
+    for typ, mask, arr in (("W", ph, h), ("U", pl, l)):
+        live, dead = [], []
+        for k in np.where(mask)[0]:
+            y = float(arr[k])
+            after = c[k + n:]
+            br = np.where(after > y)[0] if typ == "W" else np.where(after < y)[0]
+            end = int(k + n + br[0]) if len(br) else N - 1
+            (dead if len(br) else live).append((int(k), y, end))
+        live = [x for x in live if abs(x[1] / px - 1) <= near]
+        live.sort(key=lambda x: abs(x[1] - px))
+        dead = [x for x in dead if x[2] >= N - 200 and abs(x[1] / px - 1) <= near]
+        dead.sort(key=lambda x: -x[2])
+        for k, y, e in live[:per_side] + dead[:broken]:
+            segs.append([k, y, e, y, typ])
+    for typ, mask, arr, ok in (("TW", ph, h, lambda a, b: b < a), ("TU", pl, l, lambda a, b: b > a)):
+        ks = np.where(mask)[0][-2:]
+        if len(ks) == 2 and ok(arr[ks[0]], arr[ks[1]]):
+            k1, k2 = int(ks[0]), int(ks[1])
+            y1, y2 = float(arr[k1]), float(arr[k2])
+            f = lambda x: y1 + (y2 - y1) / (k2 - k1) * (x - k1)
+            end = N - 1
+            for j in range(k2 + n, N):                     # bis zum Bruch per Schlusskurs
+                if (typ == "TW" and c[j] > f(j)) or (typ == "TU" and c[j] < f(j)):
+                    end = j
+                    break
+            if f(end) > 0:
+                segs.append([k1, y1, end, float(f(end)), typ])
+    return segs
+
+
 def support_resistance(h, l, c, atr, n=5, keep=12):
 
     """Nächste Unterstützung und nächster Widerstand aus bestätigten Wendepunkten (n Kerzen links/rechts) und den
@@ -3034,6 +3117,10 @@ def components(df, macro, dom=None, oi=None, liq=False, lead=None):
     rpos3 = (c - ll300) / (hh300 - ll300).replace(0, np.nan)
     sr, sr_sup, sr_res = support_resistance(h.values, l.values, c.values, atr.values)
     try:
+        srl_ = sr_lines(h.values.astype(float), l.values.astype(float), c.values.astype(float))
+    except Exception as e:
+        log(f"Linien: {e}"); srl_ = []
+    try:
         ms_v, ms_desc, ms_ev = market_structure(h.values, l.values, c.values, atr.values)
         fb_v, fb_r, fb_lv = fib_retracement(h.values, l.values, c.values, atr.values)
         rn_v, rn_d, rn_l = round_numbers(c.values, atr.values)
@@ -3443,7 +3530,7 @@ def components(df, macro, dom=None, oi=None, liq=False, lead=None):
     subs = pd.DataFrame({name: np.asarray(v[0], dtype=float) for name, v in ind.items()})
     trend = ((c - ema(c, 20)) / atr).values        # über/unter dem 20er-EMA (für die Verkaufs-Bestätigung)
     return {"subs": subs, "ind": ind, "ct": ct, "t": df["t"].values, "c": df["c"].values,
-            "h": df["h"].values, "l": df["l"].values, "trend": trend, "ov": ov, "pat": p_ev, "rpat": rp_ev, "cdl": cdl_ev, "ewt": ewt, "palt": p_alt, "popen": p_open,
+            "h": df["h"].values, "l": df["l"].values, "trend": trend, "ov": ov, "srl": srl_, "pat": p_ev, "rpat": rp_ev, "cdl": cdl_ev, "ewt": ewt, "palt": p_alt, "popen": p_open,
             "adx": adx.values, "didir": didir, "bwp": bwp.values, "chop": chop.values}
 
 
@@ -4019,6 +4106,7 @@ def run(coins_loader=load_coins, macro_loader=load_macro, html=None):
                                         [[int(a), float(f"{b:.6g}"), int(c_), float(f"{d_:.6g}")] for a, b, c_, d_ in e[4]["ln"]]]
                                        for e in C.get("pat", [])],
                                "cdl": [[int(e[0]), e[1], int(e[2])] for e in C.get("cdl", [])],
+                               "srl": [[int(a), float(f"{b:.6g}"), int(c_), float(f"{d_:.6g}"), k_] for a, b, c_, d_, k_ in C.get("srl", [])],
                                "palt": [[int(e[0]), e[1], int(e[2]), float(f"{e[3]:.6g}"), float(f"{e[4]['tgt']:.6g}"),
                                          [[int(k), float(f"{y:.6g}")] for k, y in e[4]["pts"]],
                                          [[int(a), float(f"{b:.6g}"), int(c_), float(f"{d_:.6g}")] for a, b, c_, d_ in e[4]["ln"]]]
@@ -4625,7 +4713,7 @@ tr.weeded td{opacity:.5}
 <body>
 <div id="splash"><div class="lg"><svg viewBox="0 0 100 100" width="46" height="46"><path d="M14 72 L38 46 L54 60 L86 26" stroke="#fff" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div><b>Krypto Score</b><small>Daten werden geladen …</small><div class="ld"></div></div>
 <header>
-  <div class="hrow"><h1><span class="brand">Krypto Score</span><span class="pro-badge">PRO</span><span class="hver">V54<span class="hvd"></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
+  <div class="hrow"><h1><span class="brand">Krypto Score</span><span class="pro-badge">PRO</span><span class="hver">V55<span class="hvd"></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
   <div class="mbar" id="mbar"></div>
   <input class="search" id="q" type="search" placeholder="Coin suchen (z. B. BTC, Solana)…" autocomplete="off">
   <div class="chips"><span class="lbl">Modus:</span><div class="seg mseg"><button data-m="short">Kurzfristig</button><button data-m="long">Langfristig</button></div>
@@ -4648,13 +4736,13 @@ tr.weeded td{opacity:.5}
 <div class="stats" id="stats"></div>
 <ul id="list"></ul>
 <div class="sec exp" style="margin:0 10px 14px"><details><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-<footer>Keine Anlageberatung.<div class="verline">Version 54 · 03.12.2026, 00:22 Uhr</div></footer>
+<footer>Keine Anlageberatung.<div class="verline">Version 55 · 03.12.2026, 01:47 Uhr</div></footer>
 
 <div id="detail">
   <div class="dh">
     <div class="top">
       <button class="back" id="back" aria-label="Zurück">‹</button>
-      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 54<span class="hvd"></span></div></div>
+      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 55<span class="hvd"></span></div></div>
       <button class="fresh" id="ref2"></button>
       <div class="sc" id="dsc"></div>
     </div>
@@ -4693,7 +4781,7 @@ tr.weeded td{opacity:.5}
   <div class="sec" id="simbox"><details data-k="sim" open><summary>Simulation (Backtest) mit diesen Signalen</summary>
     <div class="simplehint">Einfach-Modus: nur Strategie, Ziel, Start und Budget. Alle Feineinstellungen (Tranchen, Steuern, Hebel, Crash-Netz …) im <button class="chip sm" data-pro="1">Profi-Modus</button></div>
     <div class="simf">
-      <label>Strategie<select id="simStrat"><option value="trendf">Trendfolge + Filter (Bestätigung durch einen Indikator)</option><option value="combo">Kombi (Phasen + Top-Indikatoren + Wendepunkte + Crash-Netz)</option><option value="tranche">Tranchen (feste Beträge je Stufe)</option><option value="pyra">Pyramide (Futures, Retest + Nachkauf aus Gewinn)</option><option value="tpyra">Trend-Pyramide (Futures, Hebel 1, Gewinne hochskalieren)</option><option value="short">Short-Tranchen (Futures)</option><option value="trends">Trendfolge + Score (ohne Hebel)</option><option value="cross">Kreuzung zweier Durchschnitte</option><option value="trend">Trendfolge (Durchschnitt, mit Puffer)</option><option value="sbtx">Score kaufen, Trend verkaufen</option><option value="dcaw">Sparplan nach Score (wöchentlich, Betrag je nach Score)</option><option value="dual">Doppel-Szenario (Chartmuster: Long + Short, falsche Seite beim Ausbruch schließen)</option><option value="cyc">Zyklus-Stufen (je tiefer unter dem Hoch, desto mehr kaufen)</option><option value="grid">Grid-Trading (Kauf- und Verkaufsstufen in festen Abständen)</option><option value="rebal">Rebalancing (feste Aufteilung BTC/Bargeld)</option><option value="volt">Schwankungs-Steuerung (weniger investiert, wenn es wild wird)</option><option value="rand">Zufallssignale (Messlatte)</option><option value="dca">Sparplan wöchentlich (Messlatte)</option><option value="dpyra">Tief-Pyramide (Kauf weit unter dem Hoch, Nachkauf aus Gewinn)</option><option value="hedge">Absicherung (BTC halten, Short bei Verkaufssignal)</option><option value="phase">Phasen (Verhalten je Marktphase)</option></select></label>
+      <label>Strategie<select id="simStrat"><option value="tlr">Trendlinien-Retest (Futures, Fixrisiko, gleich voll)</option><option value="tlrs">Trendlinien-Retest (Futures, Fixrisiko, hochskalieren)</option><option value="trendf">Trendfolge + Filter (Bestätigung durch einen Indikator)</option><option value="combo">Kombi (Phasen + Top-Indikatoren + Wendepunkte + Crash-Netz)</option><option value="tranche">Tranchen (feste Beträge je Stufe)</option><option value="pyra">Pyramide (Futures, Retest + Nachkauf aus Gewinn)</option><option value="tpyra">Trend-Pyramide (Futures, Hebel 1, Gewinne hochskalieren)</option><option value="short">Short-Tranchen (Futures)</option><option value="trends">Trendfolge + Score (ohne Hebel)</option><option value="cross">Kreuzung zweier Durchschnitte</option><option value="trend">Trendfolge (Durchschnitt, mit Puffer)</option><option value="sbtx">Score kaufen, Trend verkaufen</option><option value="dcaw">Sparplan nach Score (wöchentlich, Betrag je nach Score)</option><option value="dual">Doppel-Szenario (Chartmuster: Long + Short, falsche Seite beim Ausbruch schließen)</option><option value="cyc">Zyklus-Stufen (je tiefer unter dem Hoch, desto mehr kaufen)</option><option value="grid">Grid-Trading (Kauf- und Verkaufsstufen in festen Abständen)</option><option value="rebal">Rebalancing (feste Aufteilung BTC/Bargeld)</option><option value="volt">Schwankungs-Steuerung (weniger investiert, wenn es wild wird)</option><option value="rand">Zufallssignale (Messlatte)</option><option value="dca">Sparplan wöchentlich (Messlatte)</option><option value="dpyra">Tief-Pyramide (Kauf weit unter dem Hoch, Nachkauf aus Gewinn)</option><option value="hedge">Absicherung (BTC halten, Short bei Verkaufssignal)</option><option value="phase">Phasen (Verhalten je Marktphase)</option></select></label>
       <label class="chk"><span>Ziel</span><select id="simGoal"><option value="usd">Ziel Geld (Gewinn in €/$)</option><option value="btc">Ziel BTC (mehr Bitcoin als Halten)</option></select></label>
       <label class="stDP">Erster Kauf ab − % unter Allzeithoch<input type="number" id="simDEnt" min="5" max="95" step="5"></label>
       <label class="stDP">Nachkauf je weitere − %<input type="number" id="simDStep" min="2" max="60" step="1"></label>
@@ -4838,7 +4926,7 @@ tr.weeded td{opacity:.5}
     <div class="exbar" id="exbar"></div>
     <div class="tw"><table id="all"></table></div><p class="note" style="margin:6px 0 0" id="allnote"></p></details></div>
   <div class="sec exp" id="expbox"><details data-k="exp"><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-  <p class="verline" id="verline2">Krypto-Dashboard Version 54 · erstellt 03.12.2026, 00:22 Uhr · Daten: <span id="verdata"></span></p>
+  <p class="verline" id="verline2">Krypto-Dashboard Version 55 · erstellt 03.12.2026, 01:47 Uhr · Daten: <span id="verdata"></span></p>
   <p class="note" id="dnote">▲ K = Kauf, ▼ V = Verkauf (mit Nummer der Tranche) laut „Signale &amp; Tranchen“. Lila Linie im Kurs-Chart = Wert der Simulation, umgerechnet auf den Kurs am Startdatum. Grüne gestrichelte Linien = Kaufzone: geschätzter Preisbereich des Tiefs, sobald sich der Score der Kaufstufe nähert (nur aus früheren Fällen berechnet). Tippe in der Indikator-Liste auf einen Indikator oder eine Gruppe für Chart und Erklärung.
   Der Score nutzt nur Daten bis zur jeweiligen Kerze. Senkrechte gestrichelte Linien = echte Hochs (rot) und Tiefs (grün),
   die erst im Nachhinein feststehen. Datenquelle: <span id="src"></span>. Keine Anlageberatung.</p>
@@ -5585,11 +5673,11 @@ function idxAt(t){ const c = G.T.c; let lo = 0, hi = c.length - 1; if (t < c[0][
 
 
 // ---------------- Simulation (Backtest) mit deutschen Steuer-Varianten (Schätzung)
-const SIMDEF = {start: '2022-01-01', budget: 10000, prod: 'spot', fee: 0.1, lev: 2, fund: 10, taxP: 35, freeP: 1000, taxC: 26.375, freeC: 1000,
+const SIMDEF = {tlR: 1, tlS: 1, tlBE: 1, tlTP: 'a', tlTr: 'swing', tlD: 'long', start: '2022-01-01', budget: 10000, prod: 'spot', fee: 0.1, lev: 2, fund: 10, taxP: 35, freeP: 1000, taxC: 26.375, freeC: 1000,
   rule: 'now', kist: '0', mar: false,
   strat: 'tranche', dPct: 5, pStake: 50, pStop: 3, pAdd: 10, pMax: 3, pRet: 20, slip: 0.05, lsL: 35, lsS: 35, lsT: 5, lsC: 50, trN: 200, tf: false, crv: 0, trB: 2, trF: 50, tsInit: 50, tsAdd: 25, tsPart: 25, re: 0, reAmt: 25, cn: 0, cnBud: 15, cnK: 3, cnF: 1.5, cnR: 50, cnX: 'b', bBase: 'start', bGrow: 1, rbW: 50, rbB: 10, vtT: 60, vtN: 30, fInd: 'Coinbase-Prämie', fTh: 60, fMode: 'in', kCn: 1, kTop: 1, gStep: 3, gN: 10, gRe: 'yes', cyM: 'trend', cyG: 2, cyS: 0, dsS: 50, dsF: 'all', dsRt: 1, dsL: 1, dwK: 15, dwMax: 3, sTp: false,
   goal: 'usd', fr: 0, dEnt: 50, dStep: 20, dGrow: 1.5, dT: 10, dRb: 8, dLev: 3, hPct: 100, hTrig: 'sig', phU: 'hold', phS: 'sig', phD: 'cash', kU: 'hold', kD: 'hedge', kTp: 1};
-const STRATS = {rot: 'Rotation Top 10 (geschönt)', carry: 'Funding-Carry (Spot long + Perp short)', phw: 'Phasen-Sieger', tranche: 'Tranchen', dauer: 'Dauer-Tranchen', pyra: 'Pyramide (Futures)', tpyra: 'Trend-Pyramide (Futures)', short: 'Short-Tranchen (Futures)', ls: 'Long + Short (Futures)', hedge: 'Absicherung', dpyra: 'Tief-Pyramide', phase: 'Phasen', combo: 'Kombi',
+const STRATS = {tlr: 'Trendlinien-Retest (voll)', tlrs: 'Trendlinien-Retest (hochskalieren)', rot: 'Rotation Top 10 (geschönt)', carry: 'Funding-Carry (Spot long + Perp short)', phw: 'Phasen-Sieger', tranche: 'Tranchen', dauer: 'Dauer-Tranchen', pyra: 'Pyramide (Futures)', tpyra: 'Trend-Pyramide (Futures)', short: 'Short-Tranchen (Futures)', ls: 'Long + Short (Futures)', hedge: 'Absicherung', dpyra: 'Tief-Pyramide', phase: 'Phasen', combo: 'Kombi',
   trend: 'Trendfolge (Durchschnitt)', trendf: 'Trendfolge + Filter', rebal: 'Rebalancing', grid: 'Grid-Trading', cyc: 'Zyklus-Stufen', dual: 'Doppel-Szenario', sbtx: 'Score kaufen, Trend verkaufen', dcaw: 'Sparplan nach Score', volt: 'Schwankungs-Steuerung', trendb: 'Trendfolge mit Puffer', trends: 'Trendfolge + Score', cross: 'Kreuzung zweier Durchschnitte', rand: 'Zufallssignale', dca: 'Sparplan wöchentlich', hold: 'Kaufen & Halten'};
 const BASES = new Set(['trend', 'rand', 'dca', 'hold']);   // Messlatten
 const EXTRA = new Set(['rot', 'carry', 'phw']);              // eigene Rechnung außerhalb der Simulation (nicht „Anwenden“-fähig)
@@ -5669,7 +5757,7 @@ function randomSig(sig, i0, i1, seed){
 // Positionen (lots) haben eine Richtung d: +1 = long, −1 = short (nur Futures).
 function simCore(c, Z, i0, i1, P){
   const strat = P.strat || 'tranche';
-  if (strat === 'pyra' || strat === 'tpyra' || strat === 'dpyra' || strat === 'dual' || strat === 'short' || strat === 'ls' || (strat === 'phase' && P.phD === 'short') || (strat === 'combo' && (P.kU === 'pyr' || P.kD === 'short'))) P = Object.assign({}, P, {prod: 'fut'});
+  if (strat === 'tlr' || strat === 'tlrs' || strat === 'pyra' || strat === 'tpyra' || strat === 'dpyra' || strat === 'dual' || strat === 'short' || strat === 'ls' || (strat === 'phase' && P.phD === 'short') || (strat === 'combo' && (P.kU === 'pyr' || P.kD === 'short'))) P = Object.assign({}, P, {prod: 'fut'});
   if (strat === 'combo' && P.prod === 'fut' && !(P.kU === 'pyr' || P.kD === 'short')) P = Object.assign({}, P, {prod: 'spot'});   // Futures
   if (strat === 'tpyra' || strat === 'dpyra' || strat === 'phase' || strat === 'combo') P = Object.assign({}, P, {lev: 1});
   if (strat === 'dual') P = Object.assign({}, P, {lev: Math.max(1, +P.dsL || 1)});   // ohne Hebel starten, Hebel wächst nur aus Gewinnen
@@ -5816,6 +5904,10 @@ function simCore(c, Z, i0, i1, P){
     const eqNow = cash + lots.reduce((a, lt) => a + lotValue(lt, px, t0g), 0), notional = eqNow * P.fr / 100 / ((px - st0) / px);
     return Math.min(cash - netRes, notional / Math.max(1, L)); };
   let t0g = c[i0][0];
+  // Trendlinien-Retest: Zustand und Eröffnen mit eigener Positionsgröße (Nominalwert), Marge = Nominalwert / 5 (Hebel höchstens 5-fach)
+  const TLN = 5, tlOn = strat === 'tlr' || strat === 'tlrs', tlPH = [], tlPL = [], tlUsed = new Set(); let tlPend = null, tlPos = null;
+  const tlOpen = (t, px, d, notional, label) => { const margin = notional / 5, f = notional * fee, amt = margin + f; if (amt > cash - netRes || margin < MIN) return false;
+    fees += f; cash -= amt; lots.push({t, d, entry: px, units: notional / px, margin, cost: amt, lev: 5}); rows.push([t, label, px, amt, null, '']); return true; };
   const buyIdx = new Set(strat === 'tpyra' ? sig.filter(x => x[1][0] === 'B').map(x => x[0]) : []);
   const closeAll = (t, xp, label) => { closeUnits(t, xp, unitsOf(1), 1, label); closeUnits(t, xp, unitsOf(-1), -1, label); };
   // Long + Short: getrennte Budgets, der Rest ist Sicherheitsreserve
@@ -6086,6 +6178,58 @@ function simCore(c, Z, i0, i1, P){
         if (code[0] === 'B') openLot(t, px, P.budget * TR.bSize / 100, 1, `Kauf ${nB > 1 ? k + '/' + nB : ''}`);
         else { const u = unitsOf(1); if (u > 0) closeUnits(t, px, TR.sAll && k === nS ? u : u * TR.sSize / 100, 1, `Verk. ${nS > 1 ? k + '/' + nS : ''}`); } });
     }
+    else if (tlOn) {
+      // ---- Trendlinien-Retest: Wendepunkte bestätigen (TLN Kerzen links/rechts – erst TLN Kerzen später bekannt)
+      const kq = i - TLN;
+      if (kq >= TLN) { let isH = true, isL = true; for (let q = kq - TLN; q <= i; q++) { if (q === kq) continue; if (c[q][2] > c[kq][2]) isH = false; if (c[q][3] < c[kq][3]) isL = false; }
+        if (isH) { tlPH.push([kq, c[kq][2]]); if (tlPH.length > 4) tlPH.shift(); } if (isL) { tlPL.push([kq, c[kq][3]]); if (tlPL.length > 4) tlPL.shift(); } }
+      const lineOf = (A, d) => { if (A.length < 2) return null; const [k1, y1] = A[A.length - 2], [k2, y2] = A[A.length - 1];
+        if (k2 - k1 < 5 || (d > 0 ? !(y2 < y1) : !(y2 > y1)) || i > k2 + 3 * (k2 - k1) + 10) return null;
+        return {key: k2, f: x => y1 + (y2 - y1) / (k2 - k1) * (x - k1)}; };
+      const units = unitsOf(tlPos ? tlPos.d : 1);
+      if (tlPos && units <= 1e-12) tlPos = null;
+      if (tlPos) { const d = tlPos.d, R = tlPos.R;
+        if (i === tlPos.k) { /* Einstiegskerze: Stop erst ab der nächsten Kerze prüfen */ }
+        // 1) Stop (Kurslücke: Ausführung zum Eröffnungskurs)
+        if (d > 0 ? lo <= tlPos.stop : hi >= tlPos.stop) { closeUnits(t, d > 0 ? Math.min(op, tlPos.stop) : Math.max(op, tlPos.stop), units, d, tlPos.be ? 'Stop (nachgezogen)' : 'Stop'); tlPos = null; }
+        else {
+          // 2) Gewinn-Tranchen zum Zielkurs
+          while (tlPos.tp.length && (d > 0 ? hi >= tlPos.entry + tlPos.tp[0][0] * R : lo <= tlPos.entry - tlPos.tp[0][0] * R)) { const [m, fr] = tlPos.tp.shift(), u = unitsOf(d) * fr / tlPos.rem; tlPos.rem -= fr;
+            closeUnits(t, tlPos.entry + d * m * R, u, d, `Gewinn-Tranche ${String(m).replace('.', ',')}R`); }
+          // 3) Stop auf Einstieg
+          if (!tlPos.be && d * ((d > 0 ? hi : lo) - tlPos.entry) >= (+P.tlBE || 1) * R) { tlPos.be = true; tlPos.stop = d > 0 ? Math.max(tlPos.stop, tlPos.entry * (1 + 2 * fee)) : Math.min(tlPos.stop, tlPos.entry * (1 - 2 * fee)); rows.push([t, 'Stop auf Einstieg', px, null, null, '']); }
+          // 4) Hochskalieren aus dem Buchgewinn (nur Variante „hochskalieren“, erst wenn der Stop auf Einstieg steht)
+          if (strat === 'tlrs' && tlPos.be && tlPos.adds < 2 && d * (px - tlPos.entry) >= (tlPos.adds + 1) * R) { const eqN = cash + lots.reduce((a, lt) => a + lotValue(lt, px, t), 0);
+            const posN = unitsOf(d) * px, addN = Math.min(tlPos.part, 5 * eqN - posN);
+            if (addN > MIN && tlOpen(t, px, d, addN, `Nachlegen ${tlPos.adds + 2}/3 (aus Buchgewinn)`)) { tlPos.adds++;
+              const U = lots.filter(lt => lt.d === d), su = U.reduce((a, lt) => a + lt.units, 0), avg = U.reduce((a, lt) => a + lt.units * lt.entry, 0) / su;
+              tlPos.stop = d > 0 ? Math.max(tlPos.stop, avg * (1 + 2 * fee)) : Math.min(tlPos.stop, avg * (1 - 2 * fee)); } }
+          // 5) Stop nachziehen (erst ab Stop auf Einstieg)
+          if (tlPos.be) { const buf = (+P.tlS || 1) / 100; let ns = null;
+            if (P.tlTr === 'pct') { tlPos.ext = d > 0 ? Math.max(tlPos.ext, px) : Math.min(tlPos.ext, px); ns = tlPos.ext * (1 - d * 0.10); }
+            else if (P.tlTr === 'line') { const A = (d > 0 ? tlPL : tlPH).filter(p => p[0] > tlPos.k); if (A.length >= 2) { const [k1, y1] = A[A.length - 2], [k2, y2] = A[A.length - 1];
+                if (d > 0 ? y2 > y1 : y2 < y1) ns = (y1 + (y2 - y1) / (k2 - k1) * (i - k1)) * (1 - d * buf); } }
+            else { const A = (d > 0 ? tlPL : tlPH).filter(p => p[0] > tlPos.k); if (A.length) ns = A[A.length - 1][1] * (1 - d * buf); }
+            if (ns != null && (d > 0 ? ns > tlPos.stop && ns < px : ns < tlPos.stop && ns > px)) tlPos.stop = ns; }
+        }
+      } else {
+        // Wartet auf den Retest einer gebrochenen Linie
+        if (tlPend) { const L0 = tlPend.f(i), d = tlPend.d;
+          if (i > tlPend.until || d * (px - L0) < -0.01 * L0) tlPend = null;
+          else if (d > 0 ? lo <= L0 * 1.003 && px > L0 && px <= L0 * (1 + 3 * (+P.tlS || 1) / 100) : hi >= L0 * 0.997 && px < L0 && px >= L0 * (1 - 3 * (+P.tlS || 1) / 100)) {   // Schluss nah an der Linie, sonst wäre der Stop nicht knapp
+            const stop0 = L0 * (1 - d * (+P.tlS || 1) / 100), R = Math.abs(px - stop0);      // knapper Stop: tlS % jenseits der Linie
+            const eqN = cash + lots.reduce((a, lt) => a + lotValue(lt, px, t), 0), full = Math.min(5 * eqN, eqN * (+P.tlR || 1) / 100 / (R / px));
+            const first = strat === 'tlrs' ? full / 3 : full;
+            if (R > 0 && tlOpen(t, px, d, first, `${d > 0 ? 'Long' : 'Short'} nach Retest${strat === 'tlrs' ? ' (1/3)' : ''} · Stop ${price(stop0)} · Hebel ${(first / eqN).toFixed(1).replace('.', ',')}×`)) {
+              const plan = {a: [[1, 1 / 3], [2, 1 / 3]], b: [[2, 1 / 2]], c: [[1.5, 1 / 3], [3, 1 / 3]]}[P.tlTP] || [[1, 1 / 3], [2, 1 / 3]];
+              tlPos = {d, entry: px, R, stop: stop0, be: false, tp: plan.map(x => x.slice()), rem: 1, adds: 0, part: full / 3, k: i, ext: px}; }
+            tlPend = null; } }
+        // Neuer Ausbruch durch eine Trendlinie?
+        if (!tlPend && i > 0) for (const [d, A] of [[1, tlPH], [-1, tlPL]]) { if (d < 0 && P.tlD !== 'both') continue; const Ln = lineOf(A, d); if (!Ln || tlUsed.has(d + ':' + Ln.key)) continue;
+          const a1 = Ln.f(i - 1), a0 = Ln.f(i); if (!(a0 > 0)) continue;
+          if (d > 0 ? c[i - 1][4] <= a1 && px > a0 * 1.002 : c[i - 1][4] >= a1 && px < a0 * 0.998) { tlUsed.add(d + ':' + Ln.key); tlPend = {d, f: Ln.f, until: i + 10}; break; } }
+      }
+    }
     else if (strat === 'pyra' || strat === 'tpyra') {
       if (strat === 'pyra') (pev.get(i) || []).forEach(e => { if (e.d > 0) pend = {lvl: e.lvl, tgt: e.tgt, from: i, until: i + P.pRet}; else if (lots.length) closeAll(t, px, 'Verk. (Muster ↓)'); });
       if (lots.length) {
@@ -6281,6 +6425,8 @@ function simulate(){
     dauer: `Strategie Dauer-Tranchen: Jedes Kaufsignal kauft ${f_(SIM.dPct)} % des freien Geldes, jedes Verkaufssignal verkauft ${f_(SIM.dPct)} % des Bestands – das Budget geht nie ganz aus, die Beträge werden aber kleiner.`,
     pyra: `Strategie Pyramide (Futures, Hebel ${L}×): Nach einem Chartmuster-Ausbruch nach oben wird bis zu ${SIM.pRet} Kerzen auf einen Retest der Ausbruchslinie gewartet; hält sie (Schluss darüber), Einstieg mit ${f_(SIM.pStake)} % des Geldes, Stop ${f_(SIM.pStop)} % unter der Linie. Steigt der Kurs je ${f_(SIM.pAdd)} %, wird der Buchgewinn als Marge für einen Nachkauf genutzt (höchstens ${SIM.pMax}×) und der Stop auf den Einstand der Gesamtposition gezogen. Ausstieg bei Stop, Verkaufssignal oder Ausbruch nach unten.
       Ehrlich gesagt: Gestoppt wird zum Stop-Kurs abzüglich 0,3 % Schlupf, bei Kurslücken schlechter; Dochte innerhalb der Kerze lösen den Stop aus, auch wenn der Schlusskurs darüber liegt. Mit Hebel und Nachkäufen liegt der Einstand nah am Kurs – ein normaler Rücksetzer kann die Pyramide beenden. Ohne Ausbruchsdaten (Chartmuster) gibt es keine Trades.`,
+    tlr: `Strategie Trendlinien-Retest (Futures): Trendlinie durch zwei Wendepunkte (fallende Hochs für Long${SIM.tlD === 'both' ? ', steigende Tiefs für Short' : ''}). Bricht der Kurs sie, wird bis zu 10 Kerzen auf den Retest an der Linie gewartet, dann Einstieg mit knappem Stop ${f_(SIM.tlS)} % hinter dem Retest. Positionsgröße so, dass ein Stop ${f_(SIM.tlR)} % des Vermögens kostet (Hebel höchstens 5-fach). Ab ${f_(SIM.tlBE)} × Risiko Gewinn wandert der Stop auf den Einstieg; Gewinne in Tranchen (${{a: '⅓ bei 1R, ⅓ bei 2R', b: '½ bei 2R', c: '⅓ bei 1,5R, ⅓ bei 3R'}[SIM.tlTP] || SIM.tlTP}), Rest mit nachgezogenem Stop (${{swing: 'unter dem letzten Zwischentief', line: 'an der neuen Trendlinie', pct: '10 % unter dem Hoch'}[SIM.tlTr] || SIM.tlTr}). Gebühren, Schlupf und Finanzierung werden mitgerechnet.`,
+    tlrs: `Strategie Trendlinien-Retest, hochskalieren (Futures): wie „voll“, aber der Einstieg am Retest nur mit einem Drittel der Größe. Steht der Stop auf Einstieg, wird bei +1R und +2R je ein weiteres Drittel aus dem Buchgewinn nachgelegt; der Stop wandert dabei mindestens auf den Einstand der Gesamtposition. Risiko pro Trade höchstens ${f_(SIM.tlR)} % (anfangs ein Drittel davon), Hebel höchstens 5-fach.`,
     tpyra: `Strategie Trend-Pyramide (Futures, Start ohne Hebel): Einstieg mit ${f_(SIM.pStake)} % des Geldes, wenn der Kurs über dem ${SIM.trN}er-Durchschnitt liegt und der Score ein Kaufsignal gibt; Stop ${f_(SIM.pStop)} % darunter. Liegt der Trade je ${f_(SIM.pAdd)} % im Plus, wird der Buchgewinn als Marge herausgezogen und damit nachgekauft (höchstens ${SIM.pMax}×) – die Position wird größer, der Hebel steigt, und der Stop rückt auf den Einstand der Gesamtposition. Nachgekauft wird nur, wenn der Stop sicher über dem Liquidationspreis liegt. Ausstieg bei Stop, Trendbruch (Kurs unter dem Durchschnitt) oder Verkaufssignal.
       Ehrlich gesagt: „Nie im Verlust“ gilt nur ohne Kurslücken – springt der Kurs unter den Stop, wird zum schlechteren Eröffnungskurs verkauft.`,
     short: `Strategie Short-Tranchen (Futures, Hebel ${L}×): Jedes Verkaufssignal eröffnet eine Short-Position über ${f_(SIM.lsT)} % des Budgets (zusammen höchstens ${f_(SIM.lsL + SIM.lsS)} %), jedes Kaufsignal deckt ${f_(SIM.lsC)} % davon ein. Short verdient an fallenden Kursen, verliert bei steigenden – Liquidation, wenn die Marge aufgebraucht ist.`,
@@ -6330,8 +6476,8 @@ function simulate(){
 // „+“ = dieselbe Strategie mit Trendfilter
 // Kandidaten für den Bestätigungs-Filter: beständig gute Indikatoren mit vielen Fällen (Tages-, 4-Std- und Wochenchart)
 const FILTER_CANDS = ['Bodenbildung', 'Coinbase-Prämie', 'Stablecoin-Menge', 'Börsen-Nettozufluss', 'COT: Vermögensverwalter', 'Kerzenmuster', 'Marktstruktur', 'OBV-Divergenz', 'TD Sequential', 'Unterstützung/Widerstand'];
-const RANK_S = ['trendf', 'combo', 'tranche', 'tranche+', 'pyra', 'pyra+', 'tpyra', 'dpyra', 'hedge', 'hedge+', 'phase', 'short', 'sbtx', 'dcaw', 'cyc', 'grid', 'grid+', 'rebal', 'volt', 'volt+', 'trends', 'cross', 'trend', 'rand', 'dca', 'hold'];
-const RANK_COL = {rot: '#06b6d4', carry: '#d946ef', phw: '#f43f5e', tranche: '#22c55e', dauer: '#38bdf8', pyra: '#c084fc', tpyra: '#e879f9', dpyra: '#f472b6', combo: '#fb923c', trendf: '#2dd4bf', rebal: '#93c5fd', grid: '#a78bfa', cyc: '#f97316', dual: '#14b8a6', sbtx: '#84cc16', dcaw: '#e5e7eb', volt: '#fde047', hedge: '#facc15', phase: '#818cf8', trendb: '#2dd4bf', trends: '#a3e635', cross: '#fb7185', short: '#ef4444', ls: '#f59e0b', trend: '#94a3b8', rand: '#64748b', dca: '#cbd5e1', hold: '#e2e8f0'};
+const RANK_S = ['tlr', 'tlrs', 'trendf', 'combo', 'tranche', 'tranche+', 'pyra', 'pyra+', 'tpyra', 'dpyra', 'hedge', 'hedge+', 'phase', 'short', 'sbtx', 'dcaw', 'cyc', 'grid', 'grid+', 'rebal', 'volt', 'volt+', 'trends', 'cross', 'trend', 'rand', 'dca', 'hold'];
+const RANK_COL = {tlr: '#0ea5e9', tlrs: '#a855f7', rot: '#06b6d4', carry: '#d946ef', phw: '#f43f5e', tranche: '#22c55e', dauer: '#38bdf8', pyra: '#c084fc', tpyra: '#e879f9', dpyra: '#f472b6', combo: '#fb923c', trendf: '#2dd4bf', rebal: '#93c5fd', grid: '#a78bfa', cyc: '#f97316', dual: '#14b8a6', sbtx: '#84cc16', dcaw: '#e5e7eb', volt: '#fde047', hedge: '#facc15', phase: '#818cf8', trendb: '#2dd4bf', trends: '#a3e635', cross: '#fb7185', short: '#ef4444', ls: '#f59e0b', trend: '#94a3b8', rand: '#64748b', dca: '#cbd5e1', hold: '#e2e8f0'};
 const sBase = st => st.replace('+', ''), sFlt = st => st.endsWith('+');
 const sName = st => STRATS[sBase(st)] + (sFlt(st) ? ' + Trendfilter' : '');
 const sCol = st => RANK_COL[sBase(st)];
@@ -6339,6 +6485,8 @@ const FOLDS = [0.4, 0.55, 0.7, 0.85, 1];
 const NSEED = 5;
 // Kleine Suchgitter je Strategie: ['tr', Feld] = Signal-Einstellung, ['sp', Feld] = Simulations-Einstellung, ['lev'] = Hebel
 const RANK_GRID = {
+  tlr: [['sp', 'tlD', ['long', 'both']], ['sp', 'tlS', [0.5, 1, 2]], ['sp', 'tlR', [1, 2]], ['sp', 'tlBE', [1, 1.5]], ['sp', 'tlTP', ['a', 'b', 'c']], ['sp', 'tlTr', ['swing', 'line', 'pct']]],
+  tlrs: [['sp', 'tlD', ['long', 'both']], ['sp', 'tlS', [0.5, 1, 2]], ['sp', 'tlR', [1, 2]], ['sp', 'tlBE', [1, 1.5]], ['sp', 'tlTP', ['a', 'b', 'c']], ['sp', 'tlTr', ['swing', 'line', 'pct']]],
   tranche: [['sp', 'sTp', [0, 1]], ['tr', 'bStart', [60, 70, 80, 90]], ['tr', 'sStart', [10, 20, 30, 40]], ['tr', 'tTurn', [0, 3, 8]], ['tr', 'sTrail', [0, 10, 20]]],
   dauer: [['sp', 'dPct', [3, 5, 10, 20]], ['tr', 'bStart', [60, 70, 80, 90]], ['tr', 'sStart', [10, 20, 30, 40]]],
   pyra: [['sp', 'pStop', [2, 4, 8]], ['sp', 'pAdd', [10, 20, 40]], ['sp', 'pRet', [10, 30]], ['lev', null, [2, 3]], ['sp', 'crv', [0, 2]]],
@@ -6365,7 +6513,7 @@ const RANK_GRID = {
 RANK_GRID.dauer.push(['sp', 'bGrow', [1, 1.5]]);
 ['pyra', 'tpyra'].forEach(k => RANK_GRID[k].push(['sp', 'fr', [0, 1, 2]]));
 // Crash-Netz bei allen eigenen Strategien mittesten (aus / Rückprall / Halten)
-Object.keys(RANK_GRID).filter(k => !/^(dca|hold|rand|combo|rebal|volt|trend|grid|cyc|dual|dcaw|sbtx)$/.test(k)).forEach(k => RANK_GRID[k].push(['sp', 'cn', [0, 1]], ['sp', 'cnX', ['b', 'h']], ['sp', 'cnK', [2, 3, 4]]));
+Object.keys(RANK_GRID).filter(k => !/^(dca|hold|rand|combo|rebal|volt|trend|grid|cyc|dual|dcaw|sbtx|tlr|tlrs)$/.test(k)).forEach(k => RANK_GRID[k].push(['sp', 'cn', [0, 1]], ['sp', 'cnX', ['b', 'h']], ['sp', 'cnK', [2, 3, 4]]));
 let COMBO_Z0 = null;      // normaler Score – für die Kombi-Variante „ohne Top-Indikatoren“
 function runCfg(c, Z, a, b, st, cfg, seed){
   const P = Object.assign({}, SIM, {tf: sFlt(st), crv: 0, re: 0, cn: 0, sTp: 0, bBase: 'start', bGrow: 1, noSell: false}, cfg.sp, {strat: sBase(st), seed: seed || 1}); if (cfg.lev) P.lev = cfg.lev;
@@ -6457,7 +6605,7 @@ function reportText(full, part){
   const now = new Date();
   if (!part) {
   L.push(`# Krypto-Dashboard Bericht (${full ? 'vollständig' : 'kurz'})`);
-  L.push(`Seite: Version 54 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
+  L.push(`Seite: Version 55 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
   L.push(`Gerät: ${innerWidth}×${innerHeight} px · ${/Mobi|Android/.test(navigator.userAgent) ? 'Handy' : 'PC'} · Design ${document.documentElement.dataset.theme} · ${pro ? 'Profi' : 'Einfach'}-Modus · Reiter ${curTab}`);
   if (full) L.push(srcStatusTxt());
   if (full) { const ll = llReport(); if (ll) L.push('\n## Vorlauf zwischen Coins\n' + ll); }
@@ -6657,7 +6805,7 @@ async function bestAll(){
   // Steuern: Grundeinstellungen eintragen, wenn der persönliche Satz auf 0 steht (sonst würden Gewinne unversteuert gerechnet)
   if (!(+SIM.taxP > 0)) { Object.assign(SIM, taxDefaults(SIM)); done.push('Steuersatz 35 %'); }
   // Strategie: beste laut Rangliste (ohne Messlatten), mit deren Einstellungen
-  ['strat', 'tf', 'crv', 're', 'reAmt', 'bBase', 'bGrow', 'cn', 'cnBud', 'cnK', 'cnF', 'cnR', 'cnX', 'trB', 'trF', 'tsInit', 'tsAdd', 'tsPart', 'dPct', 'pStake', 'pStop', 'pAdd', 'pMax', 'pRet', 'slip', 'lsL', 'lsS', 'lsT', 'lsC', 'trN', 'lev', 'prod'].forEach(k => SIM[k] = SIMDEF[k]);
+  ['strat', 'tf', 'crv', 're', 'reAmt', 'bBase', 'bGrow', 'cn', 'cnBud', 'cnK', 'cnF', 'cnR', 'cnX', 'trB', 'trF', 'tsInit', 'tsAdd', 'tsPart', 'dPct', 'pStake', 'pStop', 'pAdd', 'pMax', 'pRet', 'slip', 'lsL', 'lsS', 'lsT', 'lsC', 'trN', 'lev', 'prod', 'tlR', 'tlS', 'tlBE', 'tlTP', 'tlTr', 'tlD'].forEach(k => SIM[k] = SIMDEF[k]);
   let r1 = null; try { r1 = [wmode, wPrev, 'std'].map(m => getJ(rank1KeyFor(m))).find(Boolean) || null; } catch (e) {}
   const best = r1 && r1.rows ? r1.rows.filter(r => !BASES.has(sBase(r.st))).sort((a, b) => b.oos - a.oos)[0] : null;
   if (best) { const cfg = best.cfg || {}; SIM.strat = sBase(best.st); SIM.tf = sFlt(best.st); Object.assign(SIM, cfg.sp || {}); if (cfg.lev) SIM.lev = cfg.lev;
@@ -6928,7 +7076,7 @@ async function liveCalc(){
     for (const [tf, rows] of Object.entries(byTf)) { const X = cache[m.f].tf && cache[m.f].tf[tf]; if (!X || !X.c) continue; const pos = new Map(X.c.map((k, j) => [k[0], j]));
       const S = (out.tf[tf] = out.tf[tf] || LIVE_Z.map(() => ({n: 0, r: [[0, 0, 0], [0, 0, 0], [0, 0, 0]]})));
       rows.forEach(([t, z, zl, px]) => { const j = pos.get(t); if (j == null || z == null) return; const b = LIVE_Z.findIndex(([, f]) => f(z)); if (b < 0) return; S[b].n++;
-        [1, 5, 20].forEach((h, q) => { if (j + h < X.c.length) { const r = (X.c[j + h][4] / px - 1) * 100; S[b].r[q][0]++; S[b].r[q][1] += r; S[b].r[q][2] += r > 0; } }); }); } }
+        [1, 5, 20].forEach((h, q) => { if (j + h < X.c.length - 1) { const r = (X.c[j + h][4] / px - 1) * 100; S[b].r[q][0]++; S[b].r[q][1] += r; S[b].r[q][2] += r > 0; } }); }); } }
   return out; }
 function liveTable(o, txt){ if (!o) return txt ? '' : '<p class="note">Noch kein Live-Protokoll – es beginnt mit dem ersten Lauf von Version 54.</p>';
   const f = (x) => !x[0] ? '–' : `${(x[1] / x[0] >= 0 ? '+' : '') + (x[1] / x[0]).toFixed(1).replace('.', ',')} % (${Math.round(100 * x[2] / x[0])} % höher, ${x[0]})`;
@@ -7346,10 +7494,10 @@ var MEMJ = {};
 var getJ = k => { if (k in MEMJ) return MEMJ[k]; try { return JSON.parse(store(k) || 'null'); } catch (e) { return null; } };
 var putJ = (k, o) => { MEMJ[k] = o; try { localStorage.setItem(k, JSON.stringify(o)); } catch (e) { cleanOld(true); try { localStorage.setItem(k, JSON.stringify(o)); } catch (e2) {} } };
 function cleanOld(hard){ try { const ks = []; for (let q = 0; q < localStorage.length; q++) ks.push(localStorage.key(q));
-  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v54|')) localStorage.removeItem(k); });
-  if (hard) ks.filter(k => k && k.startsWith('rank4|v54|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
+  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v55|')) localStorage.removeItem(k); });
+  if (hard) ks.filter(k => k && k.startsWith('rank4|v55|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
 cleanOld(false);
-const rank1KeyFor = wm => cur ? `rank4|v54|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
+const rank1KeyFor = wm => cur ? `rank4|v55|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
 let rankBusy = null, rankChart = null, rankHide = new Set();
 try { rankHide = new Set(JSON.parse(store('rankHide') || '[]')); } catch (e) {}
 let rankPending = false, rankSeen = false;
@@ -7619,7 +7767,7 @@ const STRAT_GRID = {tranche: TF_G, pyra: Object.assign({}, PYRA_GRID, CRV_G, TF_
 ['tranche', 'dauer', 'ls'].forEach(k => STRAT_GRID[k] = Object.assign({}, STRAT_GRID[k], {re: [0, 10, 20], reAmt: [25, 50]}));
 ['tranche', 'dauer', 'ls'].forEach(k => STRAT_GRID[k] = Object.assign({}, STRAT_GRID[k], {bBase: ['start', 'equity', 'cash'], bGrow: [1, 1.25, 1.5, 2]}));
 Object.keys(STRAT_GRID).forEach(k => STRAT_GRID[k] = Object.assign({}, STRAT_GRID[k], {cn: [0, 1], cnX: ['b', 'h'], cnK: [2, 3, 4], cnF: [1, 1.5, 2], cnBud: [10, 15, 20]}));
-const FUT_S = new Set(['pyra', 'tpyra', 'dpyra', 'short', 'ls']);
+const FUT_S = new Set(['pyra', 'tpyra', 'dpyra', 'short', 'ls', 'tlr', 'tlrs']);
 const MAND_CAND = {b: ['Erholung vom Tief', 'MACD dreht', 'RSI-Schwung (3)', 'Chartmuster', 'RSI (14)', 'Trend (ADX)'],
                    s: ['Erholung vom Tief', 'MACD dreht', 'MVRV Z-Score', 'BTC Mayer-Multiple', 'RSI (14)', 'Chartmuster']};
 const MAND_THR = {b: [55, 60, 65], s: [45, 40, 35]};
@@ -8395,6 +8543,14 @@ function drawOverlays(chart, T, ind, prec){
   const pre = T.pre || 0; let q = 0, leg = [];
   T.ovn.filter(k => ovs.has(k) && ind.ov[k]).forEach(k => {
     if (k === 'Chartmuster') { leg.push(`<span class="ovc"><span class="ovn"><i style="background:#4ade80"></i><i style="background:#f87171"></i>Chartmuster mit Kursziel (gestrichelt)</span><button class="pbt x" data-a="x" data-n="${esc(k)}" aria-label="ausblenden">✕</button></span>`); return; }
+    // v55: Unterstützung/Widerstand als gerade Linien (waagerechte Marken bis zum Bruch, Trendlinien durch zwei Wendepunkte)
+    if (k === 'Unterstützung/Widerstand' && ind.srl) { const SC = {W: '#f87171', U: '#4ade80', TW: '#fb923c', TU: '#38bdf8'};
+      ind.srl.forEach(([k0, y0, k1, y1, typ]) => { const j0 = k0 + pre, j1 = Math.min(T.c.length - 1, k1 + pre); if (j0 < 0 || j1 <= j0) return;
+        const live = k1 + pre >= T.c.length - 1;
+        const ls = chart.addLineSeries({color: SC[typ] || '#e2e8f0', lineWidth: typ[0] === 'T' ? 1.5 : 1, lineStyle: live ? 0 : 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false,
+          priceFormat: {type: 'price', precision: prec, minMove: Math.pow(10, -prec)}});
+        ls.setData([{time: T.c[j0][0], value: toC(y0, T.c[j0][0])}, {time: T.c[j1][0], value: toC(y1, T.c[j1][0])}]); });
+      leg.push(`<span class="ovc"><span class="ovn"><i style="background:#f87171"></i><i style="background:#4ade80"></i><i style="background:#fb923c"></i><i style="background:#38bdf8"></i>Widerstand · Unterstützung · Trendlinien (gestrichelt = gebrochen)</span><button class="pbt x" data-a="x" data-n="${esc(k)}" aria-label="ausblenden">✕</button></span>`); return; }
     const cols = [];
     Object.entries(ind.ov[k]).forEach(([lab, arr]) => { const col = OV_COL[q++ % OV_COL.length]; cols.push(col);
       const ls = chart.addLineSeries({color: col, lineWidth: 1.5, lineStyle: /Band|σ|×/.test(lab) ? 2 : 0, priceLineVisible: false,
