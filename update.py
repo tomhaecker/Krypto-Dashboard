@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Krypto-Dashboard – Version 67 – 04.12.2026 00:05
-APP_VERSION = "67 (04.12.2026 00:05)"
+# Krypto-Dashboard – Version 68 – 04.12.2026 01:20
+APP_VERSION = "68 (04.12.2026 01:20)"
 """
 Krypto-Dashboard v4 – läuft automatisch über GitHub Actions (stündlich).
 
@@ -923,6 +923,40 @@ def cm_daily(metric):
         url, params = nxt, None
         time.sleep(0.7)
     return pd.Series([r[1] for r in rows], index=np.array([r[0] for r in rows], dtype="int64"))
+
+
+def realized_others(syms):
+    """v68: Realized Price (= Realized Cap / Umlaufmenge) für weitere Coins aus der kostenlosen Coin-Metrics-Schnittstelle.
+    Nicht jeder Coin ist dort frei verfügbar – was fehlt, wird im Browser durch einen Ersatz (2-Jahres-Durchschnitt) ersetzt."""
+    out, info = {}, {}
+    for sym in syms:
+        a = sym.lower()
+        try:
+            rows, url, params = [], "https://community-api.coinmetrics.io/v4/timeseries/asset-metrics", \
+                {"assets": a, "metrics": "CapRealUSD,SplyCur", "frequency": "1d", "page_size": 10000}
+            for _ in range(3):
+                d = http_get(url, params, tries=2, timeout=40)
+                for x in d.get("data", []):
+                    try:
+                        cr, sp = float(x.get("CapRealUSD") or "nan"), float(x.get("SplyCur") or "nan")
+                    except (TypeError, ValueError):
+                        continue
+                    if np.isfinite(cr) and np.isfinite(sp) and sp > 0 and cr > 0:
+                        rows.append([int(pd.Timestamp(x["time"]).timestamp()) // 86400 * 86400, float(f"{cr / sp:.6g}")])
+                nxt = d.get("next_page_url")
+                if not nxt:
+                    break
+                url, params = nxt, None
+                time.sleep(0.7)
+            if len(rows) > 365:
+                out[sym] = rows[::7] + ([rows[-1]] if (len(rows) - 1) % 7 else [])   # wöchentlich reicht für die Prüfung
+                info[sym] = "ok"
+            else:
+                info[sym] = "keine Daten"
+        except Exception as e:
+            info[sym] = "nicht frei verfügbar" if "40" in str(e)[:200] else "Abruf fehlgeschlagen"
+        time.sleep(0.7)
+    return {"rp": out, "info": info}
 
 
 def funding_daily():
@@ -4297,6 +4331,15 @@ def run(coins_loader=load_coins, macro_loader=load_macro, html=None):
                         "sc": {tf: last_valid(tfs.get(tf, {}).get("z")) for tf in LIST_TFS},
                         "scl": {tf: last_valid(tfs.get(tf, {}).get("zl")) for tf in LIST_TFS}})
     listing.sort(key=lambda c: c["r"])
+    # v68: Realized Price der großen Coins (Coin Metrics), höchstens einmal am Tag neu holen
+    try:
+        old = prev_json("data/rpx.json") or {}
+        if not old.get("at") or time.time() - old["at"] > 86400:
+            syms = [c["s"] for c in listing if not c.get("idx") and c["s"] != "BTC"][:10]
+            rx = realized_others(syms); rx["at"] = int(time.time())
+            save_json("data/rpx.json", rx); log(f"Realized Price andere Coins: {rx['info']}")
+    except Exception as e:
+        log(f"Realized Price andere Coins: {e}")
     try:
         save_json("data/livelog.json", live_log(prev_json("data/livelog.json"), LIVE_ROWS))
     except Exception as e:
@@ -4903,9 +4946,10 @@ display:flex;align-items:center;justify-content:space-between;padding:0 10px;fon
 </style>
 </head>
 <body>
+.ohtr{white-space:normal;margin-top:2px;line-height:1.35}
 <div id="splash"><div class="lg"><svg viewBox="0 0 100 100" width="46" height="46"><path d="M14 72 L38 46 L54 60 L86 26" stroke="#fff" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div><b>Krypto Score</b><small>Daten werden geladen …</small><div class="ld"></div></div>
 <header>
-  <div class="hrow"><h1><span class="brand">Krypto Score</span><span class="pro-badge">PRO</span><span class="hver">V67<span class="hvd"></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
+  <div class="hrow"><h1><span class="brand">Krypto Score</span><span class="pro-badge">PRO</span><span class="hver">V68<span class="hvd"></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
   <div class="mbar" id="mbar"></div>
   <input class="search" id="q" type="search" placeholder="Coin suchen (z. B. BTC, Solana)…" autocomplete="off">
   <div class="chips"><span class="lbl">Währung:</span><div class="seg cseg"><button data-c="USD">$</button><button data-c="EUR">€</button></div></div>
@@ -4927,13 +4971,13 @@ display:flex;align-items:center;justify-content:space-between;padding:0 10px;fon
 <div class="stats" id="stats"></div>
 <ul id="list"></ul>
 <div class="sec exp" style="margin:0 10px 14px"><details><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-<footer>Keine Anlageberatung.<div class="verline">Version 67 · 04.12.2026 00:05</div></footer>
+<footer>Keine Anlageberatung.<div class="verline">Version 68 · 04.12.2026 01:20</div></footer>
 
 <div id="detail">
   <div class="dh">
     <div class="top">
       <button class="back" id="back" aria-label="Zurück">‹</button>
-      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 67<span class="hvd"></span></div></div>
+      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 68<span class="hvd"></span></div></div>
       <button class="fresh" id="ref2"></button>
       <div class="sc" id="dsc"></div>
     </div>
@@ -4950,7 +4994,7 @@ display:flex;align-items:center;justify-content:space-between;padding:0 10px;fon
       <button class="chip sm" id="tgBZ" style="--c:#4ade80">Kaufzone</button><button class="chip sm" id="tgSZ" style="--c:#f87171">Verkaufszone</button><button class="chip sm" id="tgTZ" style="--c:#facc15" title="Statt der Score-Zonen die Zielzonen aus Chartmustern und Elliott (Preis × Zeitfenster) zeigen">Zielzonen</button>
       <button class="chip sm adv" id="tgFC" style="--c:#a78bfa">Prognose</button>
       <span class="fcset adv" id="fcset"><input type="range" id="fcR" min="0" max="1000" step="1" aria-label="Prognose-Weite"><input type="number" id="fcD" min="0" max="365" inputmode="numeric" aria-label="Tage"><small>T</small><input type="number" id="fcHh" min="0" max="23" inputmode="numeric" aria-label="Stunden"><small>Std</small><button class="pbt" id="fcInfo" aria-label="Erklärung zur Prognose">ⓘ</button><select id="fcP"><option value="50">50 %</option><option value="80">80 %</option><option value="90">90 %</option></select></span>
-      <button class="chip sm" id="tgSim" style="--c:#e879f9">Simulation</button>
+      <button class="chip sm" id="tgSim" style="--c:#e879f9">Simulation</button><button class="chip sm" id="tgZw" style="--c:#facc15">Score-Fenster</button>
       <button class="chip sm adv" id="tgPiv">Hochs/Tiefs</button>
       <span class="thr adv" id="thrw"><input type="range" id="thr" min="3" max="80" step="1"><b id="thrv"></b></span>
       <button class="chip sm adv" id="tgCyc" style="--c:#eab308">₿-Zyklus <span style="color:#eab308">▲</span><span style="color:#22d3ee">▼</span></button>
@@ -5120,7 +5164,7 @@ display:flex;align-items:center;justify-content:space-between;padding:0 10px;fon
     <div class="exbar" id="exbar"></div>
     <div class="tw"><table id="all"></table></div><p class="note" style="margin:6px 0 0" id="allnote"></p></details></div>
   <div class="sec exp" id="expbox"><details data-k="exp"><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-  <p class="verline" id="verline2">Krypto-Dashboard Version 67 · erstellt 04.12.2026 00:05 · Daten: <span id="verdata"></span></p>
+  <p class="verline" id="verline2">Krypto-Dashboard Version 68 · erstellt 04.12.2026 01:20 · Daten: <span id="verdata"></span></p>
   <p class="note" id="dnote">▲ K = Kauf, ▼ V = Verkauf (mit Nummer der Tranche) laut „Signale &amp; Tranchen“. Lila Linie im Kurs-Chart = Wert der Simulation, umgerechnet auf den Kurs am Startdatum. Grüne gestrichelte Linien = Kaufzone: geschätzter Preisbereich des Tiefs, sobald sich der Score der Kaufstufe nähert (nur aus früheren Fällen berechnet). Tippe in der Indikator-Liste auf einen Indikator oder eine Gruppe für Chart und Erklärung.
   Der Score nutzt nur Daten bis zur jeweiligen Kerze. Senkrechte gestrichelte Linien = echte Hochs (rot) und Tiefs (grün),
   die erst im Nachhinein feststehen. Datenquelle: <span id="src"></span>. Keine Anlageberatung.</p>
@@ -5653,7 +5697,7 @@ function maSeries(c, k){
 }
 function syncOpts(){
   document.querySelectorAll('#mas .ma').forEach(b => b.classList.toggle('on', mas.includes(b.dataset.k)));
-  $('tgPiv').classList.toggle('on', showPiv); $('tgCyc').classList.toggle('on', showCyc); $('tgSim').classList.toggle('on', simOn); $('tgBZ').classList.toggle('on', showBZ && zoneMode !== 'ziel'); $('tgSZ').classList.toggle('on', showSZ && zoneMode !== 'ziel'); $('tgTZ').classList.toggle('on', zoneMode === 'ziel'); $('tgFC').classList.toggle('on', showFC); $('fcset').style.display = showFC ? '' : 'none';
+  $('tgPiv').classList.toggle('on', showPiv); $('tgCyc').classList.toggle('on', showCyc); $('tgSim').classList.toggle('on', simOn); $('tgZw').classList.toggle('on', zWin); $('tgBZ').classList.toggle('on', showBZ && zoneMode !== 'ziel'); $('tgSZ').classList.toggle('on', showSZ && zoneMode !== 'ziel'); $('tgTZ').classList.toggle('on', zoneMode === 'ziel'); $('tgFC').classList.toggle('on', showFC); $('fcset').style.display = showFC ? '' : 'none';
   $('thrw').style.opacity = showPiv ? 1 : .35; $('thr').value = thrGet(); $('thrv').textContent = thrGet() + ' %';
 }
 // ---------------- Prognose-Trichter: frühere Situationen mit ähnlichem Score und ähnlichem Schwung suchen und schauen,
@@ -5986,9 +6030,12 @@ function stBadge(){ const b = $('stbadge'); if (!b) return; if (!simOn) { b.styl
   const st = SIM.strat || 'tranche', x = [];
   if (SIM.goal === 'btc') x.push('Ziel BTC'); if (SIM.tf && !BASES.has(st)) x.push('Trendfilter'); if (st === 'combo') x.push('Top-Indikatoren', 'Wendepunkt-Schwellen', 'Crash-Netz'); else if (SIM.cn) x.push('Crash-Netz'); if (SIM.re > 0) x.push('Wiedereinstieg');
   if (SIM.crv > 0) x.push('Chance/Risiko ≥ ' + SIM.crv); if (SIM.fr > 0) x.push('Fixrisiko ' + SIM.fr + ' %'); if (wmode !== 'std') x.push('Gewichtung ' + WMODES[wmode]);
-  b.style.display = ''; b.innerHTML = `<span>▶ Strategie:</span><b>${esc(STRATS[st] || st)}</b>${x.map(t => `<span class="chip sm on" style="--c:#e879f9">${esc(t)}</span>`).join('')}<span class="mut">› Einstellungen</span>`; }
+  b.style.display = ''; b.innerHTML = `<span>▶ Pfeile, Linie „Sim.“ und Vorsprung zeigen:</span><b>${esc(STRATS[st] || st)}</b>${x.map(t => `<span class="chip sm on" style="--c:#e879f9">${esc(t)}</span>`).join('')}<span class="mut">› Einstellungen</span>`; }
 $('stbadge').addEventListener('click', () => { goTab('strat'); const d = $('simbox').querySelector('details'); if (d) d.open = true; $('simbox').scrollIntoView({behavior: 'smooth', block: 'start'}); });
 let simOn = store('simOn') !== '0';
+// v68: Score-Fenster unter dem Kurs nur auf Wunsch – sonst zeigt das untere Fenster den Vorsprung der Simulation gegen Halten
+let zWin = store('zWin') === '1';
+document.addEventListener('click', e => { const b = e.target.closest('#tgZw,[data-zw]'); if (!b) return; zWin = !zWin; store('zWin', zWin ? '1' : '0'); try { syncOpts(); } catch (x) {} if (cur && cur.data) show(true); });
 $('tgSim').addEventListener('click', () => { simOn = !simOn; store('simOn', simOn ? '1' : '0'); syncOpts(); simulate(); });
 function eqClear(){ if (G && G.eqS) { try { G.pc.removeSeries(G.eqS); } catch (e) {} G.eqS = null; }
   if (G && G.vsS) { try { G.pc.removeSeries(G.vsS); } catch (e) {} G.vsS = null; }
@@ -6068,7 +6115,7 @@ function simCore(c, Z, i0, i1, P){
   const fundOf = (lt, t) => fut && lt.d > 0 && !lt.spot ? lt.margin * lt.lev * fund * (t - lt.t) / 31557600 : 0;
   const lotValue = (lt, px, t) => fut ? Math.max(0, lt.margin + lt.d * lt.units * (px - lt.entry) - fundOf(lt, t)) : lt.units * px;
   let curYear = new Date(c[i0][0] * 1000).getUTCFullYear();
-  const eq = new Array(c.length).fill(null);
+  const eq = new Array(c.length).fill(null), snap = new Map(); let snapN = 0;
   const used = d => lots.reduce((a, lt) => a + (lt.d === d ? lt.cost : 0), 0);
   // Position eröffnen: Betrag amt (Marge bzw. Kaufbetrag); Gebühr auf den Positionswert (bei Futures inkl. Hebel)
   const openLot = (t, px, amt, d, label) => { amt = Math.min(amt, cash - netRes); if (amt < MIN) return false;
@@ -6721,6 +6768,7 @@ function simCore(c, Z, i0, i1, P){
     if (hedge && strat === 'hedge') { const u = unitsOf(1); if (hedge.units > u * 1.0001) { const x = hedge.units - u, pnl = (hedge.entry - px) * x, f = x * px * fee;
         fees += f; cash += pnl - f; addGain(t, 'cap', pnl - f); hedge.units = u; rows.push([t, 'Short verkleinert (Bestand gesunken)', px, pnl - f, null, '']); if (u <= 0) hedge = null; } }
     const pos = lots.reduce((a, lt) => a + lotValue(lt, px, t), 0) + (gp ? (gp.margin || 0) + gp.d * gp.units * (px - gp.entry) : 0) + netVal(px) + (hedge ? (hedge.entry - px) * hedge.units - hedge.f : 0); eq[i] = cash + pos;
+    if (rows.length !== snapN) { snap.set(i, [pos, cash]); snapN = rows.length; }
     if (eq[i] > 0) { invSum += Math.min(1, pos / eq[i]); invN++; }
     // v52: Konto bei null → alles weg, Rechnung endet (kein Weiterrechnen mit negativem Vermögen)
     if (eq[i] <= 0) { bust = t; rows.push([t, 'Konto bei null – alles verloren', px, 0, -100, '']); lots = []; netLots = []; hedge = null; cash = 0; for (let j = i; j <= i1; j++) eq[j] = 0; break; }
@@ -6744,7 +6792,7 @@ function simCore(c, Z, i0, i1, P){
   const avgW = wins.length ? wins.reduce((a, b) => a + b, 0) / wins.length : 0, avgL = losses.length ? losses.reduce((a, b) => a + b, 0) / losses.length : 0;
   const llStat = {U: [0, 0], W: [0, 0]}; llEv.forEach(([j, ty, v]) => { if (j + 20 >= c.length) return; const sl = (+P.llS || 5) / 100; let br = false;
     for (let q = j + 1; q <= j + 20; q++) if (ty === 'U' ? c[q][4] < v * (1 - sl) : c[q][4] > v * (1 + sl)) { br = true; break; } llStat[ty][br ? 1 : 0]++; });
-  return {rfTot, gpSt, llStat, bust, eq, rows, fees, fund: fundTot, taxes, taxOpen, open, lots, after, hold: hold - holdTax, holdRaw: hold, fee, L, tN, i0, mdd: mdd * 100, nTr, nOwn,
+  return {snap, rfTot, gpSt, llStat, bust, eq, rows, fees, fund: fundTot, taxes, taxOpen, open, lots, after, hold: hold - holdTax, holdRaw: hold, fee, L, tN, i0, mdd: mdd * 100, nTr, nOwn,
     inv: invN ? invSum / invN * 100 : 0, cnN, nW: wins.length, nL: losses.length, avgW, avgL, payoff: avgL > 0 ? avgW / avgL : null, crvSkip};
 }
 function simulate(){
@@ -6807,14 +6855,7 @@ function simulate(){
     const relC = j => { const k0 = j - 20; if (k0 < i0 || eq[j] == null || eq[k0] == null || !(eq[k0] > 0)) return null; return Math.log(eq[j] / eq[k0]) - Math.log(c[j][4] / c[k0][4]); };
     G.eqS.setData(c.map((k, j) => { if (eq[j] == null) return {time: k[0]}; const r = relC(j);
       return {time: k[0], value: eq[j] / P.budget * p0c, color: r == null ? '#e879f9' : r > 0.02 ? '#22c55e' : r < -0.02 ? '#ef4444' : '#94a3b8'}; }));
-    // Vorsprungs-Linie: wie viel % die Simulation vor (grün) oder hinter (rot) Kaufen & Halten liegt – im unteren Fünftel des Charts
-    G.vsS = G.pc.addBaselineSeries({priceScaleId: 'vs', baseValue: {type: 'price', price: 0}, lineWidth: 2, title: 'Vorsprung %',
-      // ohne Flächenfüllung: lag die 0-%-Linie außerhalb des sichtbaren Bereichs, färbte die Füllung sonst den ganzen Chart rot/grün
-      topLineColor: '#4ade80', topFillColor1: 'rgba(0,0,0,0)', topFillColor2: 'rgba(0,0,0,0)',
-      bottomLineColor: '#f87171', bottomFillColor1: 'rgba(0,0,0,0)', bottomFillColor2: 'rgba(0,0,0,0)',
-      priceLineVisible: false, lastValueVisible: true, crosshairMarkerVisible: false, priceFormat: {type: 'custom', formatter: v => (v >= 0 ? '+' : '') + Math.round(v) + ' %'}});
-    G.pc.priceScale('vs').applyOptions({scaleMargins: {top: 0.82, bottom: 0.02}, visible: false, autoScale: true});
-    G.vsS.setData(c.map((k, j) => eq[j] == null ? {time: k[0]} : {time: k[0], value: ((eq[j] / P.budget) / (k[4] / p0c) - 1) * 100}));
+    simPaint(c, eq, P, p0c, R);   // v68: Vorsprung im eigenen Fenster, Pfeile = Trades der Simulation
     if (st === 'phase' || st === 'combo') {      // Marktphasen als Hintergrund: grün = aufwärts, grau = seitwärts, rot = abwärts
       const ph = phasesOf(c, SIM.trN), col = {u: 'rgba(34,197,94,.75)', s: 'rgba(148,163,184,.45)', d: 'rgba(239,68,68,.75)'};
       G.phS = G.pc.addHistogramSeries({priceScaleId: 'ph', priceLineVisible: false, lastValueVisible: false, base: 0});
@@ -7071,7 +7112,7 @@ function reportText(full, part){
   const now = new Date();
   if (!part) {
   L.push(`# Krypto-Dashboard Bericht (${full ? 'vollständig' : 'kurz'})`);
-  L.push(`Seite: Version 67 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
+  L.push(`Seite: Version 68 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
   L.push(`Gerät: ${innerWidth}×${innerHeight} px · ${/Mobi|Android/.test(navigator.userAgent) ? 'Handy' : 'PC'} · Design ${document.documentElement.dataset.theme} · ${pro ? 'Profi' : 'Einfach'}-Modus · Reiter ${curTab}`);
   if (full) L.push(srcStatusTxt());
   if (full) { const ll = llReport(); if (ll) L.push('\n## Vorlauf zwischen Coins\n' + ll); }
@@ -7232,6 +7273,8 @@ async function reportAll(){
         D.rpstats.map(([t, nm, p, r90, r365, mn]) => `${fmtDate(t)} | ${nm} | ${price(p)} | ${r90 == null ? '–' : (r90 >= 0 ? '+' : '') + Math.round(r90 * 100) + ' %'} | ${r365 == null ? '–' : (r365 >= 0 ? '+' : '') + Math.round(r365 * 100) + ' %'} | ${mn == null ? '–' : Math.round(mn * 100) + ' %'}`).join('\n')); } catch (e) {}
     say('Harte Prüfung der Favoriten …');
     try { out.push('\n\n## Harte Prüfung – Favoriten und Neigungs-Strategie (Stetigkeit, 1-Jahres-Fenster, späte Jahre, große Coins, Reform-Szenario)\n' + await hardReport(t => say(t))); } catch (e) { out.push('\nHarte Prüfung: ' + e); }
+    say('Zusatz-Tests …');
+    try { out.push('\n\n## Zusatz-Tests – 1 Jahr halten zum Start, Verlustvortrag, Verlustverkäufe, Makro als Kaufgrund (Bitcoin Tageschart)\n' + await extraTests(t => say(t))); } catch (e) { out.push('\nZusatz-Tests: ' + e); }
     say('Einfache Regel …');
     try { out.push('\n\n## Einfache Regel – Bremsen, Realized-Price-Käufe und Risikomanagement (nach Steuern)\n' + await ruleReport()); } catch (e) { out.push('\nEinfache Regel: ' + e); }
     say('Trendfolge Plus …');
@@ -8083,10 +8126,10 @@ var MEMJ = {};
 var getJ = k => { if (k in MEMJ) return MEMJ[k]; try { return JSON.parse(store(k) || 'null'); } catch (e) { return null; } };
 var putJ = (k, o) => { MEMJ[k] = o; try { localStorage.setItem(k, JSON.stringify(o)); } catch (e) { cleanOld(true); try { localStorage.setItem(k, JSON.stringify(o)); } catch (e2) {} } };
 function cleanOld(hard){ try { const ks = []; for (let q = 0; q < localStorage.length; q++) ks.push(localStorage.key(q));
-  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v67|')) localStorage.removeItem(k); });
-  if (hard) ks.filter(k => k && k.startsWith('rank4|v67|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
+  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v68|')) localStorage.removeItem(k); });
+  if (hard) ks.filter(k => k && k.startsWith('rank4|v68|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
 cleanOld(false);
-const rank1KeyFor = wm => cur ? `rank4|v67|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
+const rank1KeyFor = wm => cur ? `rank4|v68|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
 let rankBusy = null, rankChart = null, rankHide = new Set();
 try { rankHide = new Set(JSON.parse(store('rankHide') || '[]')); } catch (e) {}
 let rankPending = false, rankSeen = false;
@@ -8377,11 +8420,11 @@ async function taxReport(){ const m = D.coins.find(x => x.s === 'BTC'); if (!m) 
 // rp: unter dem Ø trotzdem Drittel kaufen – unter Realized Price, unter 200-Wochen-Ø, unter Realized −30 %.
 // Risiko: vol (Anteil nach Schwankung, Ziel 60 % p. a.), trail (Nachlauf-Stop 25 % vom Hoch seit Einstieg), ddb (Depot −30 % vom Höchststand → halbieren).
 function ruleSim(T, ind, tf, j0, base, o){ const c = T.c, n = c.length, pre = T.pre || 0, spd = SEC[tf] || 86400, cpy = 31557600 / spd, N = Math.max(5, Math.round(200 * 86400 / spd)), ma = smaN(c, N);
-  const ov = (ind && ind.ov) || {}, g = (grp, lab, j) => { const a = ov[grp] && ov[grp][lab], v = a ? a[j - pre] : null; return v > 0 ? v : null; };
+  const ov = (ind && ind.ov) || {}, g = (grp, lab, j) => { if (o.rpArr && grp === 'Realized Price') { const v = o.rpArr[j]; return lab === 'Realized Price' && v > 0 ? v : null; } const a = ov[grp] && ov[grp][lab], v = a ? a[j - pre] : null; return v > 0 ? v : null; };
   const confN = Math.max(1, Math.round((o.conf || 1) * 86400 / spd)), rate = o.rate ?? 0.35, free = o.free ?? 1000, fee = 0.0015;
   let cash = base, lots = [], st = 0, run = 0, stage = 0, lock = false, peakPx = 0, eqPk = base, ddHalf = false, taxes = 0, yGain = 0, yr = null, trades = 0, mdd = 0, lastE = 0, topCut = false, carry = 0, bust = false; const eq = new Array(n).fill(null), rets = [];
   const units = () => lots.reduce((a, l) => a + l.u, 0), yearEnd = () => { if (o.reform) { const g2 = yGain + carry; if (g2 < 0) carry = g2; else { carry = 0; const tx = Math.max(0, g2 - free) * rate; taxes += tx; cash -= tx; } }
-    else if (yGain > free) { const tx = yGain * rate; taxes += tx; cash -= tx; } yGain = 0; };
+    else { const g2 = yGain + (o.carry ? carry : 0); if (o.carry && g2 < 0) carry = g2; else { if (o.carry) carry = 0; if (g2 > free) { const tx = g2 * rate; taxes += tx; cash -= tx; } } } yGain = 0; };
   for (let j = j0; j < n; j++) { const [t, , , , px] = c[j], y = new Date(t * 1000).getUTCFullYear(); if (yr == null) yr = y; if (y !== yr) { yearEnd(); yr = y; }
     if (bust) { eq[j] = 0; continue; }
     if (j > j0) { if (cash > 0) cash *= 1 + rfAt(t) / 100 / cpy; else if (cash < 0) cash *= 1 + (rfAt(t) / 100 + 0.04) / cpy; rets.push(Math.log(px / c[j - 1][4])); }
@@ -8397,6 +8440,9 @@ function ruleSim(T, ind, tf, j0, base, o){ const c = T.c, n = c.length, pre = T.
     if (o.tilt) { e = Math.max(o.tilt, e); const rp = g('Realized Price', 'Realized Price', j); if (rp && px < rp) e = 1; }
     if (o.lev && st && !lock) e = Math.max(e, o.lev);
     if (o.top) { const bu = g('Realized Price', 'RP-Topzone Band unten', j); if (bu && px >= bu) topCut = true; if (!st) topCut = false; if (topCut) e = Math.min(e, o.tilt ? Math.max(o.tilt, 2 / 3) : 2 / 3); }
+    // v68: Makro/Stimmung als zusätzlicher Kaufgrund (Teil-Score in seiner Kaufzone ≥ 70) – ein Drittel, bei der Neigung voll
+    if (o.buyK) for (const k of o.buyK) { const a = ind && ind.s && ind.s[k], v = a ? a[j - pre] : null; if (v != null && v >= 70) e = Math.max(e, o.tilt ? 1 : 1 / 3); }
+    if (o.hold1 && t - c[j0][0] < 365 * 86400) e = 1;   // v68: erstes Jahr nur halten
     const val = cash + units() * px; eqPk = Math.max(eqPk, val); if (o.ddb) { if (val < eqPk * 0.7) ddHalf = true; else if (val > eqPk * 0.9) ddHalf = false; if (ddHalf) e *= 0.5; }
     const cur = val > 0 ? units() * px / val : 0;
     if (Math.abs(e - cur) > 0.1 || (e === 0 && cur > 0) || (e >= 0.99 && cur < 0.9)) {
@@ -8404,6 +8450,9 @@ function ruleSim(T, ind, tf, j0, base, o){ const c = T.c, n = c.length, pre = T.
       else { let need = (cur - e) * val / px; for (const l of lots) { if (need <= 0) break; const held = t - l.t >= 365 * 86400, gain = l.u * px * (1 - fee) - l.cost;
           if (o.txH && !o.reform && !held && gain > 0 && cash >= 0) continue; const q = Math.min(l.u, need), part = q / l.u, pr = q * px * (1 - fee), cs = l.cost * part; if (!held || o.reform) yGain += pr - cs; cash += pr; l.u -= q; l.cost -= cs; need -= q; trades++; }
         lots = lots.filter(l => l.u > 1e-12); } }
+    // v68: gezielte Verlustverkäufe – am letzten Tag des Jahres Lose im Minus (unter 1 Jahr) verkaufen und sofort zurückkaufen
+    if (o.tlh && j + 1 < n && new Date(c[j + 1][0] * 1000).getUTCFullYear() !== y && (yGain > 0 || o.carry)) for (const l of lots) { const held = t - l.t >= 365 * 86400, v = l.u * px * (1 - fee);
+      if ((!held || o.reform) && v < l.cost) { yGain += v - l.cost; l.u *= (1 - fee) ** 2; l.cost = v; l.t = t; trades += 2; } }
     const v2 = cash + units() * px; eq[j] = v2; mdd = Math.min(mdd, v2 / eqPk - 1); lastE = e; }
   yearEnd(); const pxN = c[n - 1][4], tN = c[n - 1][0], open = Math.max(0, lots.filter(l => o.reform || tN - l.t < 365 * 86400).reduce((a, l) => a + l.u * pxN - l.cost, 0)) * rate;
   return {eq, val: cash + units() * pxN, net: cash + units() * pxN - open, taxes, open, trades, mdd: mdd * 100, bust}; }
@@ -8473,10 +8522,58 @@ async function hardReport(msg){ const m = D.coins.find(x => x.s === 'BTC'); if (
       out.push(`${C.nm}: ${cells.join(' · ')} → hilft ${help}/4, schadet ${hurt}/4 · ganze 9 Jahre ${pc((F1.net / F0.net - 1) * 100)} · ${help >= 3 ? '✓ bleibt' : '✗ fällt durch'}`); } } catch (e) { out.push('Obere Zone: ' + e); }
   out.push('Hinweis: Reform-Szenario = Entwurf, Haltefrist für Käufe ab 2027 abzuschaffen (noch nicht beschlossen; Bestandsschutz für ältere Käufe ist hier nicht abgebildet). Keine Steuerberatung.');
   return out.join('\n'); }
+// ---------------- v68: Zusatz-Tests (nur Bericht – Papierdepot bleibt eingefroren)
+let RPX = null;
+async function rpxLoad(){ if (RPX) return RPX; try { const r = await fetch('data/rpx.json?v=' + encodeURIComponent(D.updated)); RPX = r.ok ? await r.json() : {rp: {}, info: {}}; } catch (e) { RPX = {rp: {}, info: {}}; } return RPX; }
+// Realized Price je Kerze für einen anderen Coin: Coin Metrics (wöchentliche Punkte, jeweils letzter bekannter Wert) – sonst Ersatz: 2-Jahres-Durchschnitt des Kurses
+function rpFor(sym, TT){ const c = TT.c, n = c.length, P = RPX && RPX.rp && RPX.rp[sym];
+  if (P && P.length > 50) { const a = new Array(n).fill(null); let q = 0, last = null; for (let j = 0; j < n; j++) { while (q < P.length && P[q][0] <= c[j][0]) { last = P[q][1]; q++; } if (last != null && c[j][0] - P[Math.max(0, q - 1)][0] < 21 * 86400) a[j] = last; } return {a, src: 'Coin Metrics'}; }
+  return {a: smaN(c, 730), src: '2-Jahres-Ø'}; }
+async function extraTests(msg){ const m = D.coins.find(x => x.s === 'BTC'); if (!m) return 'kein Bitcoin';
+  const rate = (+SIM.taxP || 35) / 100, free = +SIM.freeP || 1000, pc = v => v == null || !isFinite(v) ? '–' : (v >= 0 ? '+' : '') + Math.round(v) + ' %', f0 = v => Math.round(v).toLocaleString('de-DE');
+  const X = await loadCoinInd(m, '1d'); if (!X) return 'kein Tageschart'; const T = X.T, c = T.c, n = c.length, j0 = Math.max(0, n - Math.round(9 * 365.25)), hold = a => 10000 * c[n - 1][4] / c[a][4];
+  const CS = [['Favorit 1', {rp: 1, trail: 1, txH: 1}], ['Neigung', {tilt: 0.6, rp: 1, txH: 1}]], sim = (a, o, TT, ind) => ruleSim(TT || T, ind === undefined ? X.ind : ind, '1d', a, 10000, Object.assign({rate, free}, o));
+  const out = ['Nur Favorit 1 und Neigung (eigene Rechnung mit Steuer-Losen). Trendfolge Plus läuft im Simulationskern, dort sind diese Bausteine noch nicht eingebaut. Alles nach Steuern.'];
+  // a) Start mit einem Jahr Halten
+  msg && msg('Zusatz-Tests: 1 Jahr halten …'); out.push('\na) Erst 1 Jahr nur halten, dann Strategie mit Warteregel – gegen sofortigen Start. Je ein Start alle 3 Monate (bis vor 2 Jahren), jeweils bis heute gerechnet.');
+  out.push('Strategie | Starts | 1 Jahr halten besser | Median Unterschied | schlechtester | bester | schlägt Halten: sofort / mit Haltejahr');
+  for (const [nm, o] of CS) { const d = []; let hs = 0, hh = 0, k = 0;
+    for (let a = j0; a < n - 730; a += 91) { const A = sim(a, o), B = sim(a, Object.assign({hold1: 1}, o)), h = hold(a); k++; d.push((B.net / A.net - 1) * 100); if (A.net > h) hs++; if (B.net > h) hh++; }
+    d.sort((x, y) => x - y); out.push(`${nm} | ${k} | ${d.filter(x => x > 0.5).length}/${k} | ${pc(d[d.length >> 1])} | ${pc(d[0])} | ${pc(d[d.length - 1])} | ${hs}/${k} · ${hh}/${k}`); }
+  // b) Verlustvortrag und gezielte Verlustverkäufe
+  msg && msg('Zusatz-Tests: Verluste …'); out.push('\nb) Verlustvortrag (Jahresverlust ins nächste Jahr) und gezielte Verlustverkäufe (am Jahresende Lose im Minus unter 1 Jahr verkaufen und sofort zurückkaufen). 9 Jahre, gegen Halten / bezahlte Steuern.');
+  out.push('Strategie | Variante | ohne Verlust-Regeln | + Verlustvortrag | + Vortrag + Verlustverkäufe');
+  for (const [nm, o] of CS) for (const txH of [0, 1]) { const cell = x => { const R = sim(j0, Object.assign({}, o, {txH}, x)); return `${pc((R.net / hold(j0) - 1) * 100)} / ${f0(R.taxes + R.open)}`; };
+    out.push(`${nm} | ${txH ? 'Gewinne erst nach 1 Jahr' : 'sofort verkaufen'} | ${cell({})} | ${cell({carry: 1})} | ${cell({carry: 1, tlh: 1})}`); }
+  // c) Makro und Stimmung als zusätzlicher Kaufgrund
+  msg && msg('Zusatz-Tests: Makro …'); const W = 4, len = Math.floor((n - 1 - j0) / W);
+  out.push(`\nc) Zusätzlicher Kaufgrund, wenn der Teil-Score in seiner Kaufzone steht (Fear & Greed = extreme Angst, Zinsen fallend, Liquidität steigend): Favorit 1 kauft ein Drittel, die Neigung geht auf 100 %. ${W} Zeitfenster, je frisch gestartet; Wert = mehr/weniger BTC als ohne. Bleibt nur bei mindestens 3 von 4 Fenstern mit Vorteil.`);
+  for (const k of ['Fear & Greed', 'US-Zinsen 10J', 'Netto-Liquidität']) { if (!(X.ind && X.ind.s && X.ind.s[k])) { out.push(`${k}: keine Daten`); continue; }
+    for (const [nm, o] of CS) { const cells = []; let help = 0, hurt = 0;
+      for (let q = 0; q < W; q++) { const a = j0 + q * len, b = q === W - 1 ? n - 1 : a + len, R0 = sim(a, o), R1 = sim(a, Object.assign({buyK: [k]}, o)), dd = R0.eq[b] > 0 ? (R1.eq[b] / R0.eq[b] - 1) * 100 : 0;
+        if (dd > 0.5) help++; else if (dd < -0.5) hurt++; cells.push(Math.abs(dd) <= 0.5 ? '±0' : pc(dd)); }
+      const F0 = sim(j0, o), F1 = sim(j0, Object.assign({buyK: [k]}, o));
+      out.push(`${k} → ${nm}: ${cells.join(' / ')} · hilft ${help}/4, schadet ${hurt}/4 · 9 Jahre ${pc((F1.net / F0.net - 1) * 100)} · ${help >= 3 ? '✓ bleibt' : '✗ fällt durch'}`); } }
+  // d) Realized Price auch für andere Coins
+  msg && msg('Zusatz-Tests: Realized Price andere Coins …'); await rpxLoad();
+  out.push(`\nd) Große Coins mit Realized Price (Coin Metrics, wo frei verfügbar – sonst Ersatz: 2-Jahres-Durchschnitt des Kurses). Tageschart bis 9 Jahre, nach Steuern, gegen Halten. Abruf beim Server: ${Object.entries((RPX && RPX.info) || {}).map(([k, v]) => k + ' ' + v).join(', ') || 'noch kein Abruf (kommt mit dem nächsten Lauf)'}.`);
+  try { const big = D.coins.filter(x => !x.idx && x.s !== 'BTC').sort((a, b) => (a.r || 999) - (b.r || 999)).slice(0, 8), rows = {};
+    const tfr = (Y, a, rpa) => { const keepM = MCTX, ind = {ov: {'Realized Price': {'Realized Price': rpa ? rpa.slice(Y.T.pre || 0) : []}}};
+      MCTX = {ind, pre: Y.T.pre || 0, lv: (j, v) => v}; try { return runCfg(Y.T.c, new Array(Y.T.c.length).fill(50), a, Y.T.c.length - 1, 'trendxn', {tr: {}, sp: {prod: 'spot', rule: 'now', budget: 10000, start: new Date(Y.T.c[a][0] * 1000).toISOString().slice(0, 10), trN: 100, wF: 1, stg: 3, vtT: 60, rpB: rpa ? 1 : 0, txH: 1, cyA: 0, topB: 0}}, 1).after; } finally { MCTX = keepM; } };
+    const V = [['Favorit 1', o => o], ['Favorit 2', null], ['Neigung', o => o]], cnt = {};
+    for (const cm of big) { const Y = await loadCoinInd(cm, '1d', true); if (!Y) continue; const nn = Y.T.c.length, a = Math.max(0, nn - Math.round(9 * 365.25)); if (nn - a < 400) continue;
+      const R = rpFor(cm.s, Y.T), h = 10000 * Y.T.c[nn - 1][4] / Y.T.c[a][4];
+      for (const [nm] of V) { let without, withRp; if (nm === 'Favorit 2') { without = tfr(Y, a, null); withRp = tfr(Y, a, R.a); }
+        else { const o = nm === 'Favorit 1' ? {rp: 1, trail: 1, txH: 1} : {tilt: 0.6, rp: 1, txH: 1}; without = ruleSim(Y.T, null, '1d', a, 10000, Object.assign({rate, free}, o)).net; withRp = ruleSim(Y.T, null, '1d', a, 10000, Object.assign({rate, free, rpArr: R.a}, o)).net; }
+        (rows[nm] = rows[nm] || []).push(`${cm.s} ${pc((without / h - 1) * 100)} → ${pc((withRp / h - 1) * 100)}${R.src === 'Coin Metrics' ? ' (CM)' : ''}`); cnt[nm] = cnt[nm] || [0, 0, 0]; cnt[nm][2]++; if (without > h) cnt[nm][0]++; if (withRp > h) cnt[nm][1]++; } }
+    for (const [nm] of V) if (rows[nm]) out.push(`${nm}: schlägt Halten ohne RP ${cnt[nm][0]}/${cnt[nm][2]}, mit RP ${cnt[nm][1]}/${cnt[nm][2]} (${rows[nm].join(', ')})`);
+    out.push('(CM) = echter Realized Price von Coin Metrics, sonst Ersatz.'); } catch (e) { out.push('Andere Coins: ' + e); }
+  out.push('Keine Steuerberatung – vor echten Entscheidungen mit einem Steuerberater klären.');
+  return out.join('\n'); }
 // Trendfolge Plus: Grundform und Verbesserungen nach Steuern (Bitcoin) und über die großen Coins
 async function tfpReport(){ const m = D.coins.find(x => x.s === 'BTC'); if (!m) return 'kein Bitcoin'; const X = await loadCoinInd(m, '1d'); if (!X) return 'kein Tageschart';
   const T = X.T, c = T.c, n = c.length, j0 = Math.max(0, n - Math.round(9 * 365.25)), hold = 10000 * c[n - 1][4] / c[j0][4], keepM = MCTX, pc = v => (v >= 0 ? '+' : '') + Math.round(v) + ' %', Z50 = new Array(n).fill(50);
-  const run = (TT, ind, a, st, sp) => { MCTX = {ind, pre: TT.pre || 0, lv: (j, v) => v}; try { return runCfg(TT.c, new Array(TT.c.length).fill(50), a, TT.c.length - 1, st, {tr: {}, sp: Object.assign({prod: 'spot', rule: 'now', budget: 10000, start: new Date(TT.c[a][0] * 1000).toISOString().slice(0, 10)}, sp)}, 1); } finally { MCTX = keepM; } };
+  const run = (TT, ind, a, st, sp) => { MCTX = {ind, pre: TT.pre || 0, lv: (j, v) => v}; try { return runCfg(TT.c, new Array(TT.c.length).fill(50), a, TT.c.length - 1, st, {tr: {}, sp: Object.assign({prod: 'spot', rule: 'now', budget: 10000, txH: 0, rpB: 0, vtT: 0, cyA: 0, topB: 0, start: new Date(TT.c[a][0] * 1000).toISOString().slice(0, 10)}, sp)}, 1); } finally { MCTX = keepM; } };
   const V = [['Grundform', {}], ['+ Gewinne erst nach 1 Jahr', {txH: 1}], ['+ Realized-Price-Baustein', {rpB: 1}], ['+ beides', {txH: 1, rpB: 1}], ['+ beides + Schwankungs-Steuerung', {txH: 1, rpB: 1, vtT: 60}]];
   const out = ['Bitcoin Tageschart, letzte 9 Jahre, nach Steuern (Steuer auf offene Gewinne unter 1 Jahr abgezogen). Grundeinstellung wie im Papierdepot (100er Ø, Wochenfilter, 3 Stufen).', 'Variante | mit Zyklus: gegen Halten / max. Rückgang | ohne Zyklus: gegen Halten / max. Rückgang'];
   for (const [nm, sp] of V) { const a = run(T, X.ind, j0, 'trendx', Object.assign({trN: 100, wF: 1, stg: 3, vtT: 0, cyA: 1}, sp)), b = run(T, X.ind, j0, 'trendxn', Object.assign({trN: 100, wF: 1, stg: 3, vtT: 0}, sp));
@@ -9934,21 +10031,22 @@ function draw(T, ind){
   const L = window.LightweightCharts, Z = zArr(T), hasZ = !!Z, pre = T.pre || 0;
   const wrap = $('cwrap');
   const list = [{kind: 'price'}];
-  if (hasZ) list.push({kind: 'score'});
+  if (hasZ && zWin) list.push({kind: 'score'}); else if (hasZ && simOn) list.push({kind: 'vs', name: 'Vorsprung gegen Halten'});
+  const low = list.length > 1;
   activePanes().forEach(name => { if (name === 'Zyklen' ? cycFits().length : ind && ind.v && ind.v[name]) list.push({kind: 'ind', name}); });
-  const H = heights(list.length - 1 - (hasZ ? 1 : 0), hasZ);
+  const H = heights(list.length - 1 - (low ? 1 : 0), low);
   if (focus) { H.pane = Math.max(H.pane, desktop() ? 260 : landscape() ? H.pane : 210); if (!landscape()) H.price = Math.min(H.price, 260); }
   const ovList = (T.ovn || []).filter(k => ovs.has(k) && ind && ind.ov && ind.ov[k]);
   const indNames = list.filter(p => p.kind === 'ind').map(p => p.name);
   wrap.innerHTML = list.map((p, i) => {
-    const h = (p.kind === 'price' ? H.price : p.kind === 'score' ? H.score : H.pane) + (i === list.length - 1 ? AXH() : 0);
+    const h = (p.kind === 'price' ? H.price : p.kind === 'score' || p.kind === 'vs' ? H.score : H.pane) + (i === list.length - 1 ? AXH() : 0);
     // Kopfzeile: Name, Wert, Quelle – die Linien beginnen erst darunter; rechts ▲ ✕ ▼ zum Sortieren und Ausblenden
     const k = indNames.indexOf(p.name);
     const btns = p.kind === 'ind' && !focus ? `<span class="pbg"><button class="pbt" data-a="up" data-n="${esc(p.name)}" ${k <= 0 ? 'disabled' : ''} aria-label="nach oben">▲</button><button class="pbt x" data-a="x" data-n="${esc(p.name)}" aria-label="ausblenden">✕</button><button class="pbt" data-a="dn" data-n="${esc(p.name)}" ${k >= indNames.length - 1 ? 'disabled' : ''} aria-label="nach unten">▼</button></span>` : '';
     const note = p.kind === 'ind' && p.name === 'Zyklen' ? '<span class="pnote">glatt = heutige Sicht, im Rückblick geschönt</span>'
       : p.kind === 'ind' && p.name.startsWith('Zyklus ') ? '<span class="pnote">Stufen = damals (im Score) · glatt = heute</span>' : '';
     const head = p.kind === 'price' ? (ovList.length || mas.length || ((showBZ || showSZ || showFC) && Z) ? `<div class="ph" id="ph0"></div>` : '')
-      : `<div class="ph"><div class="plab" id="plab${i}">${esc(p.name || '')}</div>${note}${p.name === 'Zyklen' ? cycBar() : ''}${p.kind === 'score' ? zlBar() : ''}${btns}</div>`;
+      : `<div class="ph"><div class="plab" id="plab${i}">${esc(p.name || '')}</div>${note}${p.name === 'Zyklen' ? cycBar() : ''}${p.kind === 'score' ? zlBar() + '<button class="cyb" data-zw="1">Score ausblenden</button>' : p.kind === 'vs' ? '<button class="cyb" data-zw="1">Score statt Vorsprung</button>' : ''}${btns}</div>`;
     const bot = i === list.length - 1 ? AXH() : 0;
     return head + `<div class="cw${p.kind === 'price' ? ' cwp' : ''}" style="height:${h}px">${p.kind === 'price' ? '<svg class="usv" id="usv"></svg>' : ''}<div class="ch" id="ch${i}" style="height:${h}px"></div>
       ${p.kind === 'price' ? '<div class="layer" id="ml"></div><div class="zbtn"><button data-z="v+" aria-label="Kerzen länger">↕＋</button><button data-z="v-" aria-label="Kerzen kürzer">↕－</button><button data-z="h+" aria-label="weniger Kerzen">↔＋</button><button data-z="h-" aria-label="mehr Kerzen">↔－</button></div>' : ''}
@@ -10010,7 +10108,7 @@ function draw(T, ind){
       // sonst die eingestellte Tranchengröße. Bei Pyramide und Sparplan zeigen die Pfeile die Trades der Simulation.
       const mk = [], strat = SIM.strat || 'tranche';
       let simRows = null;
-      if (hasZ && simOn) { try { const t0s = Date.parse(SIM.start + 'T00:00:00Z') / 1000; let a = T.c.findIndex(k => k[0] >= t0s); if (a < 0) a = n - 1;
+      if (false) { try { const t0s = Date.parse(SIM.start + 'T00:00:00Z') / 1000; let a = T.c.findIndex(k => k[0] >= t0s); if (a < 0) a = n - 1;
         simRows = simCore(T.c, Z, a, n - 1, SIM).rows; } catch (e) { simRows = null; } }
       const idxOf = new Map(T.c.map((k, j) => [k[0], j]));
       const byBar = new Map(); (simRows || []).forEach(r => { if (r[2] == null) return; const j = idxOf.get(r[0]); if (j == null) return;
@@ -10020,7 +10118,7 @@ function draw(T, ind){
       const cfgTxt = buy => strat === 'dauer' ? `${String(SIM.dPct).replace('.', ',')} %` : buy ? (TR.bMode === 'pct' ? `${String(TR.bSize).replace('.', ',')} %` : mkAmt(TR.bSize))
         : (TR.sMode === 'pct' ? `${String(TR.sSize).replace('.', ',')} %` : mkAmt(TR.sSize));
       const groups = new Map();
-      if (/^(pyra|dca|trend|rand)$/.test(strat) && simRows) byBar.forEach((g, key) => groups.set(key, {j: g.j, buy: g.buy, txt: (g.buy ? 'K ' : g.stop ? 'Stop ' : 'V ') + mkAmt(g.amt)}));
+      if (simOn) {}   // v68: Pfeile = Trades der Simulation (setzt simulate())
       else (hasZ ? sigTrail(signalsJS(Z), T.c) : []).forEach(([j, code]) => { if (j < 0 || j >= n) return;
         const buy = code[0] === 'B', key = j + (buy ? 'B' : 'S'); if (groups.has(key)) return;
         const g = byBar.get(key); groups.set(key, {j, buy, txt: (buy ? 'K ' : 'V ') + (g ? mkAmt(g.amt) : cfgTxt(buy))}); });
@@ -10029,7 +10127,7 @@ function draw(T, ind){
         shape: buy ? 'arrowUp' : 'arrowDown', size: 0.8, text: dens > 0.08 ? '' : txt}));
       // Chartmuster: Kürzel am Ausbruch (nur wenn „Chartmuster“ im Chart eingeblendet ist)
       mk.sort((a, b) => a.time - b.time);
-      series.setMarkers(mk);
+      series.setMarkers(mk); mk0Tmp = mk.slice();
       let maLeg = '';
       MA.forEach(([k, l, col]) => { if (!mas.includes(k)) return; const v = maSeries(T.c, k); if (!v) return;
         maLeg += `<span class="ovc"><span class="ovn"><i style="background:${col}"></i>${esc(l)}</span><button class="pbt x" data-a="x" data-n="__ma_${k}" aria-label="ausblenden">✕</button></span>`;
@@ -10055,6 +10153,12 @@ function draw(T, ind){
         const ls = chart.addLineSeries({color: TF_COL[q % 9], lineWidth: 1.5, priceLineVisible: false, lastValueVisible: true, title: l2,
           crosshairMarkerVisible: false, autoscaleInfoProvider: () => ({priceRange: {minValue: 0, maxValue: 100}})});
         ls.setData(T.c.map((k, j) => v[j] == null ? {time: k[0]} : {time: k[0], value: 100 - v[j]})); });
+    } else if (p.kind === 'vs') {   // v68: Vorsprung der Simulation gegen Halten (Daten setzt simulate())
+      series = chart.addBaselineSeries({baseValue: {type: 'price', price: 0}, lineWidth: 2, topLineColor: '#4ade80', topFillColor1: 'rgba(74,222,128,.18)', topFillColor2: 'rgba(74,222,128,.02)',
+        bottomLineColor: '#f87171', bottomFillColor1: 'rgba(248,113,113,.02)', bottomFillColor2: 'rgba(248,113,113,.18)', priceLineVisible: false, lastValueVisible: true, crosshairMarkerVisible: false,
+        priceFormat: {type: 'custom', formatter: v => (v >= 0 ? '+' : '') + Math.round(v) + ' %', minMove: 0.01}});
+      series.setData(timesX.map(t => ({time: t}))); series.createPriceLine({price: 0, color: CHC().grey, lineWidth: 1, lineStyle: 2, axisLabelVisible: false});
+      vals = new Array(timesX.length).fill(null);
     } else {
       const isCyc = p.name === 'Zyklen', src = isCyc ? [] : ind.v[p.name];
       vals = T.c.map((k, j) => { const q = j - pre; return q >= 0 && q < src.length ? src[q] : null; });
@@ -10087,7 +10191,7 @@ function draw(T, ind){
     }
     charts.push({kind: p.kind, name: p.name, chart, series, vals, svals, i});
   });
-  G = {T, n, nf: n + futN, tx: timesX, charts, pc: charts[0].chart, cs: charts[0].series, ind, leg: legTmp, ph0base: ph0Tmp};
+  G = {T, n, nf: n + futN, tx: timesX, charts, pc: charts[0].chart, cs: charts[0].series, ind, leg: legTmp, ph0base: ph0Tmp, mk0: mk0Tmp};
   // v63: aktuelle Konfluenz-Zonen (mind. 3 Methoden) als Linien im Bitcoin-Chart ab Tageschart
   try { if (cur && cur.meta.s === 'BTC' && (SEC[ctf] || 0) >= 86400 && ind && ind.ov) { const P = confPrep(T, ind, ctf), L = confLevels(T, ind, n - 1, P), all = new Set(L.map(x => x.m)).size, px = T.c[n - 1][4];
       confClusters(L).filter(z => z.k >= 3 && z.mid > px * 0.4 && z.mid < px * 2.5).forEach(z => G.cs.createPriceLine({price: toC(z.mid), color: '#f59e0b', lineWidth: 2, lineStyle: 1, axisLabelVisible: true, title: `Konfluenz ${z.k}/${all}`})); } } catch (e) { console.log('conf', e); }
@@ -10110,13 +10214,31 @@ function draw(T, ind){
   G.pc.timeScale().subscribeVisibleLogicalRangeChange(() => requestAnimationFrame(redraw));
   labels(n - 1);
 }
+let mk0Tmp = [];
+function simPaint(c, eq, P, p0c, R){ if (!G || !G.cs) return; const gi = new Map(G.T.c.map((k, j) => [k[0], j]));
+  const vp = G.charts.find(x => x.kind === 'vs');
+  if (vp) { const v = new Array(G.tx.length).fill(null); c.forEach((k, j) => { const g = gi.get(k[0]); if (g != null && eq[j] != null) v[g] = ((eq[j] / P.budget) / (k[4] / p0c) - 1) * 100; });
+    vp.vals = v; vp.series.setData(G.tx.map((t, j) => v[j] == null ? {time: t} : {time: t, value: v[j]})); try { labels(G.n - 1); } catch (e) {} }
+  if (!simOn) { G.simInfo = null; return; }
+  // Pfeile = Trades der Simulation, je Kerze zusammengefasst: Betrag und Kurs am Pfeil, Depotstand danach in der Zeile über dem Chart (Kerze antippen)
+  const ci = new Map(c.map((k, j) => [k[0], j])), by = new Map(), info = new Map(), mk = [];
+  R.rows.forEach(r => { if (r[2] == null) return; const j = ci.get(r[0]); if (j == null) return; const buy = r[4] == null && !/^Short/.test(r[1]), key = j + (buy ? 'B' : 'S');
+    const g = by.get(key) || {j, buy, amt: 0, px: r[2], why: new Set(), stop: false}; g.amt += r[3] || 0; g.why.add(String(r[1]).replace(/ \(Long ab\)/, '')); if (/Stop/.test(r[1])) g.stop = true; by.set(key, g); });
+  const dens = by.size / Math.max(1, c.length), amt = (v, t) => Math.round(toC(v, t)).toLocaleString('de-DE') + (ccy === 'EUR' ? ' €' : ' $');
+  by.forEach(g => { const t = c[g.j][0], gj = gi.get(t); if (gj == null) return; const tag = g.buy ? 'K ' : g.stop ? 'Stop ' : 'V ';
+    mk.push({time: t, position: g.buy ? 'belowBar' : 'aboveBar', color: g.buy ? '#22c55e' : '#ef4444', shape: g.buy ? 'arrowUp' : 'arrowDown', size: 0.8,
+      text: dens > 0.08 ? '' : tag + amt(g.amt, t) + (dens > 0.025 ? '' : ' @ ' + price(toC(g.px, t)))});
+    const sn = R.snap && R.snap.get(g.j), pxj = c[g.j][4];
+    const dep = sn ? (() => { const [pos, cash] = sn, tot = pos + cash, u = pos / pxj; return ` · danach ${u.toLocaleString('de-DE', {maximumFractionDigits: 4})} ${cur && cur.meta ? cur.meta.s : ''} (${amt(pos, t)}) + ${amt(cash, t)} Bargeld = ${tot > 0 ? Math.round(pos / tot * 100) : 0} % investiert`; })() : '';
+    info.set(gj, (info.get(gj) ? info.get(gj) + '<br>' : '') + `<b class="${g.buy ? 'up' : 'dn'}">${g.buy ? 'Kauf' : g.stop ? 'Stop' : 'Verkauf'} ${amt(g.amt, t)} @ ${price(toC(g.px, t))}</b> · ${esc([...g.why].join(', '))}${dep}`); });
+  G.simInfo = info; try { G.cs.setMarkers((G.mk0 || []).concat(mk).sort((a, b) => a.time - b.time)); } catch (e) {} }
 function redraw(){ drawPiv(); drawM(); drwRender(); usvRender(); }
 function labels(i){
   if (!G) return;
   G.charts.forEach(c => { if (c.kind === 'price') return; const el = $('plab' + c.i); if (!el) return;
     const v = c.vals ? (c.vals[Math.max(0, Math.min((G.nf || G.n) - 1, i))] ?? (i >= G.n ? null : c.vals[Math.max(0, Math.min(G.n - 1, i))])) : null;
     const sv = c.svals ? c.svals[Math.max(0, Math.min(G.n - 1, i))] : null;
-    el.innerHTML = (c.kind === 'score' ? `${esc(SRCNAME())}${G.T._z0 && ssrc === 'T' ? ' · ' + [wmode !== 'std' ? 'Gewichtung ' + WMODES[wmode] : '', excl.size ? excl.size + ' aus' : ''].filter(Boolean).join(', ') : ''}` : esc(c.name)) + ` <b>${c.kind === 'score' ? sn(v) : num(v)}</b>`
+    el.innerHTML = (c.kind === 'score' ? `${esc(SRCNAME())}${G.T._z0 && ssrc === 'T' ? ' · ' + [wmode !== 'std' ? 'Gewichtung ' + WMODES[wmode] : '', excl.size ? excl.size + ' aus' : ''].filter(Boolean).join(', ') : ''}` : esc(c.name)) + ` <b>${c.kind === 'score' ? sn(v) : c.kind === 'vs' ? (v == null ? '–' : pct(v)) : num(v)}</b>`
       + (c.svals ? ` · Score <b style="color:${color(sv)}">${sn(sv)}</b>` : '')
       + (c.kind === 'ind' ? ` <span class="psrc">· ${esc(c.name === 'Zyklen' ? 'Tageskurs' : srcOf(c.name))}</span>` : ''); });
 }
@@ -10538,7 +10660,9 @@ function bubPos(P, W, half){
 function ohlcRow(i){ const el = $('ohlc'); if (!el) return; if (!G || !G.T || !G.T.c.length) { el.innerHTML = ''; return; }
   const k = G.T.c[i == null ? G.T.c.length - 1 : Math.max(0, Math.min(G.T.c.length - 1, i))]; if (!k) { el.innerHTML = ''; return; }
   const ch = k[1] ? (k[4] / k[1] - 1) * 100 : null, cl = ch == null ? '' : ch >= 0 ? 'up' : 'dn';
-  el.innerHTML = `<span class="mut">${i == null ? 'letzte Kerze' : esc(fmtDate(k[0]))}</span> E <b>${price(toC(k[1], k[0]))}</b> H <b>${price(toC(k[2], k[0]))}</b> T <b>${price(toC(k[3], k[0]))}</b> S <b class="${cl}">${price(toC(k[4], k[0]))}</b>${ch == null ? '' : ` <b class="${cl}">${pct(ch)}</b>`}`; }
+  el.innerHTML = `<span class="mut">${i == null ? 'letzte Kerze' : esc(fmtDate(k[0]))}</span> E <b>${price(toC(k[1], k[0]))}</b> H <b>${price(toC(k[2], k[0]))}</b> T <b>${price(toC(k[3], k[0]))}</b> S <b class="${cl}">${price(toC(k[4], k[0]))}</b>${ch == null ? '' : ` <b class="${cl}">${pct(ch)}</b>`}`;
+  const si = G.simInfo, ii = i == null ? null : Math.round(i), hit = si && ii != null ? [ii, ii - 1, ii + 1, ii - 2, ii + 2].find(q => si.has(q)) : null;
+  if (hit != null) el.innerHTML += `<div class="ohtr"><span class="mut">${esc(fmtDate(G.T.c[hit][0]))}:</span> ${si.get(hit)}</div>`; }
 function drawM(){
   const layer = $('ml'); if (!layer) return; layer.innerHTML = '';
   if (!G || !M) { if (G) { vline(null); xplHide(); } return; }
