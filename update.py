@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Krypto-Dashboard – Version 72 – 04.12.2026 16:55
-APP_VERSION = "72 (04.12.2026 16:55)"
+# Krypto-Dashboard – Version 73 – 04.12.2026 16:12
+APP_VERSION = "73 (04.12.2026 16:12)"
 """
 Krypto-Dashboard v4 – läuft automatisch über GitHub Actions (stündlich).
 
@@ -5112,7 +5112,7 @@ select.tosim{background:var(--card2);color:var(--txt);border:1px solid var(--lin
 <body>
 <div id="splash"><div class="lg"><svg viewBox="0 0 100 100" width="46" height="46"><path d="M14 72 L38 46 L54 60 L86 26" stroke="#fff" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div><b>Krypto Score</b><small>Daten werden geladen …</small><div class="ld"></div></div>
 <header>
-  <div class="hrow"><h1><span class="brand">Krypto Score</span><span class="pro-badge">PRO</span><span class="hver">V72<span class="hvd"></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
+  <div class="hrow"><h1><span class="brand">Krypto Score</span><span class="pro-badge">PRO</span><span class="hver">V73<span class="hvd"></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
   <div class="mbar" id="mbar"></div>
   <input class="search" id="q" type="search" placeholder="Coin suchen (z. B. BTC, Solana)…" autocomplete="off">
   <div class="chips"><span class="lbl">Währung:</span><div class="seg cseg"><button data-c="USD">$</button><button data-c="EUR">€</button></div></div>
@@ -5137,13 +5137,13 @@ select.tosim{background:var(--card2);color:var(--txt);border:1px solid var(--lin
 <div class="stats" id="stats"></div>
 <ul id="list"></ul>
 <div class="sec exp" style="margin:0 10px 14px"><details><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-<footer>Keine Anlageberatung.<div class="verline">Version 72 · 04.12.2026 16:55</div></footer>
+<footer>Keine Anlageberatung.<div class="verline">Version 73 · 04.12.2026 16:12</div></footer>
 
 <div id="detail">
   <div class="dh">
     <div class="top">
       <button class="back" id="back" aria-label="Zurück">‹</button>
-      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 72<span class="hvd"></span></div></div>
+      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 73<span class="hvd"></span></div></div>
       <button class="fresh" id="ref2"></button>
       <div class="sc" id="dsc"></div>
     </div>
@@ -5309,7 +5309,7 @@ select.tosim{background:var(--card2);color:var(--txt);border:1px solid var(--lin
     <div class="mut" style="margin:4px 0 8px;font-size:12.5px">Legt alle Einstellungen, Ergebnisse, Rangliste und Indikatoren dieses Coins als Text in die Zwischenablage – einfach im Chat einfügen. Für das Aussehen der Seite zusätzlich lange Screenshots schicken.</div>
     <div class="chips"><button class="chip sm" data-rep="short">📋 Kurz kopieren</button><button class="chip sm" data-rep="full">📋 Vollständig kopieren</button><button class="chip sm" data-rep="file">💾 Als Datei speichern</button></div>
     <div id="repoptbox"></div>
-    <button class="bigrep" data-rep="all">⬇ Großer Bericht für Claude (alle Zeitrahmen, als Datei)</button>
+    <div id="kpk"></div>
     <div class="mut" style="font-size:12px">Rechnet alles selbst und liest jeden Zeitrahmen dieses Coins aus: Indikatoren mit Trefferquoten, Simulation, Wendepunkte, Rangliste und rollierende Analyse (je nach Häkchen), Chartmuster-Auswertung, Vorlauf zwischen Coins, alle Coins und den Status der Datenquellen. Das kann 10–20 Minuten dauern – Seite dabei offen lassen. Die Datei dann hier im Chat anhängen.</div>
     <div class="mut" id="repinfo" style="font-size:12px;margin-top:6px"></div></div>
   <div class="sec" id="cdlbox"><details data-k="cdl"><summary>Lange Kerzen &amp; Dochte (was passiert danach?)</summary><div id="cdl"><span class="mut">Öffnen zum Berechnen.</span></div></details></div>
@@ -5333,7 +5333,7 @@ select.tosim{background:var(--card2);color:var(--txt);border:1px solid var(--lin
     <div class="exbar" id="exbar"></div>
     <div class="tw"><table id="all"></table></div><p class="note" style="margin:6px 0 0" id="allnote"></p></details></div>
   <div class="sec exp" id="expbox"><details data-k="exp"><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-  <p class="verline" id="verline2">Krypto-Dashboard Version 72 · erstellt 04.12.2026 16:55 · Daten: <span id="verdata"></span></p>
+  <p class="verline" id="verline2">Krypto-Dashboard Version 73 · erstellt 04.12.2026 16:12 · Daten: <span id="verdata"></span></p>
   <p class="note" id="dnote">▲ K = Kauf, ▼ V = Verkauf (mit Nummer der Tranche) laut „Signale &amp; Tranchen“. Lila Linie im Kurs-Chart = Wert der Simulation, umgerechnet auf den Kurs am Startdatum. Grüne gestrichelte Linien = Kaufzone: geschätzter Preisbereich des Tiefs, sobald sich der Score der Kaufstufe nähert (nur aus früheren Fällen berechnet). Tippe in der Indikator-Liste auf einen Indikator oder eine Gruppe für Chart und Erklärung.
   Der Score nutzt nur Daten bis zur jeweiligen Kerze. Senkrechte gestrichelte Linien = echte Hochs (rot) und Tiefs (grün),
   die erst im Nachhinein feststehen. Datenquelle: <span id="src"></span>. Keine Anlageberatung.</p>
@@ -7282,7 +7282,7 @@ function reportText(full, part){
   const now = new Date();
   if (!part) {
   L.push(`# Krypto-Dashboard Bericht (${full ? 'vollständig' : 'kurz'})`);
-  L.push(`Seite: Version 72 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
+  L.push(`Seite: Version 73 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
   L.push(`Gerät: ${innerWidth}×${innerHeight} px · ${/Mobi|Android/.test(navigator.userAgent) ? 'Handy' : 'PC'} · Design ${document.documentElement.dataset.theme} · ${pro ? 'Profi' : 'Einfach'}-Modus · Reiter ${curTab}`);
   if (full) L.push(srcStatusTxt());
   // v71: Vorlauf zwischen Coins nicht mehr im Bericht
@@ -7403,17 +7403,20 @@ function repOptHtml(){ return `<div class="chips" id="repopt" style="margin:8px 
 document.addEventListener('change', e => { const k = e.target.dataset && e.target.dataset.ro; if (!k) return; REPOPT[k] = e.target.checked; store('repOpt', JSON.stringify(REPOPT)); });
 function repProgress(p, t){ const info = $('repinfo'); if (!info) return;
   info.innerHTML = `<div class="rprog"><i style="width:${Math.round(Math.max(0, Math.min(1, p)) * 100)}%"></i></div><span>${esc(t)}</span>`; }
-async function reportAll(){
+const KPK = [[1, 'Übersicht & Papierdepot', 'Alle Coins, Gesamtmarkt, Papierdepot, Live-Protokoll – schnell'], [2, 'Simulationen', 'Tages- und Wochenchart mit Simulation, Einfache Regel, Trendfolge Plus, Steuer-Vergleich'],
+  [3, 'Harte Prüfung & Tests', 'Favoriten-Prüfung, Zusatz-Tests, große Coins, Cross, Konfluenz, Realized Price'], [4, 'Indikatoren & Chartmuster', 'Alle Zeitrahmen mit Indikatoren und Trefferquoten, Chartmuster'], [5, 'Alles zusammen', 'Der große Bericht – kann 10–20 Minuten dauern']];
+async function reportAll(pk){ pk = pk || 5; const W = (...l) => pk === 5 || l.includes(pk);
   if (allBusy || !cur || !cur.data) { if (!cur) hint('Erst einen Coin öffnen.'); return null; }
   allBusy = true; const keepTf = ctf, keepTab = curTab, out = [], t0 = Date.now();
   try {
-    out.push(reportText(true).split('\n## Coin')[0]);
-    out.push('\n## Alle Coins (Kurs, 24 h, Hauptscore)');
+    out.push(`# KRYPTO SCORE – PAKET ${pk}: ${KPK[pk - 1][1]}`);
+    if (W(1, 2, 3, 4)) out.push(reportText(true).split('\n## Coin')[0]);
+    if (W(1)) { out.push('\n## Alle Coins (Kurs, 24 h, Hauptscore)');
     D.coins.slice().sort((a, b) => (a.r || 999) - (b.r || 999)).forEach(m => out.push(`${m.r || '–'} | ${m.s} | ${price(toC(m.p))} | ${pct(m.ch)} | ${sn(m.gl)}${m.idx ? ' | Index' : ''}`));
     if (D.mks && D.mks.length) { const M = D.mks, last = M[M.length - 1], at = d => { const t = last[0] - d * 86400; let r = null; for (const x of M) { if (x[0] <= t) r = x; else break; } return r; };
       out.push('\n## Gesamtmarkt-Score (Hauptscore aller Coins nach Marktkapitalisierung)\n' + [['heute', last], ['vor 1 Woche', at(7)], ['vor 1 Monat', at(30)], ['vor 3 Monaten', at(91)], ['vor 1 Jahr', at(365)]]
-        .filter(x => x[1]).map(([l, r]) => `${l}: ${sn(r[1])} (${r[2]} Coins)`).join(' · ')); }
-    const tfs = (D.tfs || []).map(x => x[0]).filter(t => cur.data.tf[t]);
+        .filter(x => x[1]).map(([l, r]) => `${l}: ${sn(r[1])} (${r[2]} Coins)`).join(' · ')); } }
+    const tfs = (D.tfs || []).map(x => x[0]).filter(t => cur.data.tf[t]).filter(t => W(4) || (W(2) && (t === '1d' || t === '1w')));
     const heavy = tf => (SEC[tf] || 0) >= 86400 && (!REPOPT.dw || tf === '1d' || tf === '1w');
     // Fortschritt: je Zeitrahmen 1 Schritt, aufwendige Zeitrahmen mehr (Rangliste ≈ 4, rollierende Analyse ≈ 3), dazu Muster-Auswertung
     const wOf = tf => 1 + (heavy(tf) ? (REPOPT.rk ? 4 : 0) + (REPOPT.rl ? 3 : 0) : 0), tot = tfs.reduce((a, tf) => a + wOf(tf), 0) + 2; let doneW = 0;
@@ -7434,35 +7437,35 @@ async function reportAll(){
       doneW += wOf(tf); await new Promise(r => setTimeout(r, 30));
     }
     // Chartmuster-Auswertung dieses Coins über alle Zeitrahmen (Trefferquote, Ausgänge, Fehlfälle)
-    say('Prüfung über die großen Coins …');
+    if (W(3)) say('Prüfung über die großen Coins …'); if (W(3))
     try { out.push('\n\n## Prüfung über die großen Coins (Tageschart)\n' + await crossText(m => say(m))); } catch (e) { out.push('\nPrüfung über die großen Coins fehlgeschlagen: ' + e); }
-    say('Papierdepot …');
+    if (W(1)) say('Papierdepot …'); if (W(1))
     try { out.push('\n\n## Papierdepot (11 feste Strategien, Bitcoin Tages- und Wochenchart, ohne Rückblick)\n' + paperTable(await paperCalc(), true)); } catch (e) { out.push('\nPapierdepot: ' + e); }
-    try { if (D.rpstats && D.rpstats.length) out.push('\n\n## Realized Price – frühere Unterschreitungen (nach mind. 90 Tagen darüber)\nDatum | Ereignis | Kurs | nach 90 Tagen | nach 1 Jahr | tiefster Kurs im Jahr danach\n' +
+    if (W(3)) try { if (D.rpstats && D.rpstats.length) out.push('\n\n## Realized Price – frühere Unterschreitungen (nach mind. 90 Tagen darüber)\nDatum | Ereignis | Kurs | nach 90 Tagen | nach 1 Jahr | tiefster Kurs im Jahr danach\n' +
         D.rpstats.map(([t, nm, p, r90, r365, mn]) => `${fmtDate(t)} | ${nm} | ${price(p)} | ${r90 == null ? '–' : (r90 >= 0 ? '+' : '') + Math.round(r90 * 100) + ' %'} | ${r365 == null ? '–' : (r365 >= 0 ? '+' : '') + Math.round(r365 * 100) + ' %'} | ${mn == null ? '–' : Math.round(mn * 100) + ' %'}`).join('\n')); } catch (e) {}
-    say('Harte Prüfung der Favoriten …');
+    if (W(3)) say('Harte Prüfung der Favoriten …'); if (W(3))
     try { out.push('\n\n## Harte Prüfung – Favoriten und Neigungs-Strategie (Stetigkeit, 1-Jahres-Fenster, späte Jahre, große Coins, Reform-Szenario)\n' + await hardReport(t => say(t))); } catch (e) { out.push('\nHarte Prüfung: ' + e); }
-    say('Zusatz-Tests …');
+    if (W(3)) say('Zusatz-Tests …'); if (W(3))
     try { out.push('\n\n## Zusatz-Tests – 1 Jahr halten zum Start, Verlustvortrag, Verlustverkäufe, Makro als Kaufgrund (Bitcoin Tageschart)\n' + await extraTests(t => say(t))); } catch (e) { out.push('\nZusatz-Tests: ' + e); }
-    say('Einfache Regel …');
+    if (W(2)) say('Einfache Regel …'); if (W(2))
     try { out.push('\n\n## Einfache Regel – Bremsen, Realized-Price-Käufe und Risikomanagement (nach Steuern)\n' + await ruleReport()); } catch (e) { out.push('\nEinfache Regel: ' + e); }
-    say('Trendfolge Plus …');
+    if (W(2)) say('Trendfolge Plus …'); if (W(2))
     try { out.push('\n\n## Trendfolge Plus – Verbesserungen nach Steuern\n' + await tfpReport()); } catch (e) { out.push('\nTrendfolge Plus: ' + e); }
-    say('Golden/Death Cross …');
+    if (W(3)) say('Golden/Death Cross …'); if (W(3))
     try { out.push('\n\n## Golden und Death Cross (Bitcoin)\n' + await crossReport()); } catch (e) { out.push('\nCross: ' + e); }
-    say('Steuer-Vergleich …');
+    if (W(2)) say('Steuer-Vergleich …'); if (W(2))
     try { out.push('\n\n## Steuer-Vergleich nach Steuern – sofort verkaufen oder Gewinne erst nach 1 Jahr (Bitcoin Tageschart)\n' + await taxReport()); } catch (e) { out.push('\nSteuer-Vergleich: ' + e); }
-    say('Einfach-Regel …');
+    if (W(3)) say('Einfach-Regel …'); if (W(3))
     try { out.push('\n\n## Keep it simple – 200-Tage-Regel und Treppe aus Ja-Nein-Bedingungen\n' + await kissReport()); } catch (e) { out.push('\nEinfach-Regel: ' + e); }
-    say('Konfluenz …');
+    if (W(3)) say('Konfluenz …'); if (W(3))
     try { out.push('\n\n## Konfluenz – halten Zonen besser, wenn mehrere Methoden dorthin zeigen? (Bitcoin)\n' + await confReport()); } catch (e) { out.push('\nKonfluenz: ' + e); }
-    try { if (D.rptop && D.rptop.length) { const now_ = D.rptop[D.rptop.length - 1];
+    if (W(3)) try { if (D.rptop && D.rptop.length) { const now_ = D.rptop[D.rptop.length - 1];
       out.push('\n\n## Realized Price oben – erwartetes Top-Vielfaches (schrumpft je Zyklus, Untergrenze 2×; nur damals bekannte Hochs)\nZyklushoch | erwartet (damals) | tatsächlich | Abweichung\n' +
         D.rptop.filter(r => r[2] != null).map(([t, e, a]) => `${fmtDate(t)} | ${String(e).replace('.', ',')}× | ${String(a).replace('.', ',')}× | ${a >= e ? '+' : ''}${Math.round((a / e - 1) * 100)} %`).join('\n') +
         `\nHeute erwartet für das nächste Zyklushoch: ${String(now_[1]).replace('.', ',')}× Realized Price (Band ±15 %).`); } } catch (e) {}
-    say('Live-Protokoll …');
+    if (W(1)) say('Live-Protokoll …'); if (W(1))
     try { const lt = liveTable(await liveCalc(), true); out.push('\n\n## Live-Protokoll (Score wie damals berechnet, ohne Rückblick)\n' + (lt || 'noch keine Einträge (beginnt mit Version 54)')); } catch (e) {}
-    say('Chartmuster-Auswertung …');
+    if (W(4)) say('Chartmuster-Auswertung …'); if (W(4))
     try { await patEval('cur'); const pe = $('patev');
       if (pe) { out.push('\n\n## Chartmuster-Auswertung (' + cur.meta.s + ', alle Zeitrahmen)');
         const cellTxt = td => { const d = document.createElement('div'); d.innerHTML = td.innerHTML.replace(/<br\s*\/?>/gi, ' · '); return d.textContent.replace(/\s+/g, ' ').trim(); };
@@ -7482,13 +7485,14 @@ async function reportAll(){
   return out.join('\n');
 }
 try { const rb = document.getElementById('repoptbox'); if (rb) rb.innerHTML = repOptHtml(); } catch (e) {}
+try { const kb = document.getElementById('kpk'); if (kb) kb.innerHTML = KPK.map(([n, t, d]) => `<button class="bigrep" data-rep="pk${n}" style="text-align:left">⬇ Paket ${n}: ${t}<br><small style="font-weight:500;opacity:.8">${d}</small></button>`).join(''); } catch (e) {}
 async function copyText(t){ try { await navigator.clipboard.writeText(t); return true; } catch (e) {}
   try { const ta = document.createElement('textarea'); ta.value = t; ta.style.cssText = 'position:fixed;top:0;opacity:0'; document.body.appendChild(ta); ta.focus(); ta.select(); const ok = document.execCommand('copy'); ta.remove(); if (ok) return true; } catch (e) {}
   return false; }
-function saveText(t){ const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t], {type: 'text/plain;charset=utf-8'}));
-  a.download = `krypto-bericht-${cur ? cur.meta.s : 'liste'}-${ctf}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.txt`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); }
+function saveText(t, pk){ const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t], {type: 'text/plain;charset=utf-8'}));
+  a.download = pk ? `krypto-paket-${pk}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.txt` : `krypto-bericht-${cur ? cur.meta.s : 'liste'}-${ctf}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.txt`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); }
 document.addEventListener('click', async e => { const b = e.target.closest('[data-rep]'); if (!b) return;
-  if (b.dataset.rep === 'all') { const t = await reportAll(); if (!t) return; saveText(t); const ok = await copyText(t);
+  if (b.dataset.rep === 'all' || b.dataset.rep.startsWith('pk')) { const pk = b.dataset.rep === 'all' ? 5 : +b.dataset.rep.slice(2); const t = await reportAll(pk); if (!t) return; saveText(t, pk); const ok = await copyText(t);
     hint(`✓ Alle Daten gesammelt (${t.length.toLocaleString('de-DE')} Zeichen) – als Datei gespeichert${ok ? ' und kopiert' : ''}`, 4000);
     const info = $('repinfo'); if (info) info.textContent = `Fertig: ${t.length.toLocaleString('de-DE')} Zeichen, als Datei gespeichert${ok ? ' und in der Zwischenablage' : ''}. Die Datei im Chat anhängen.`; return; }
   const full = b.dataset.rep !== 'short', t = reportText(full), info = $('repinfo');
@@ -8301,10 +8305,10 @@ var MEMJ = {};
 var getJ = k => { if (k in MEMJ) return MEMJ[k]; try { return JSON.parse(store(k) || 'null'); } catch (e) { return null; } };
 var putJ = (k, o) => { MEMJ[k] = o; try { localStorage.setItem(k, JSON.stringify(o)); } catch (e) { cleanOld(true); try { localStorage.setItem(k, JSON.stringify(o)); } catch (e2) {} } };
 function cleanOld(hard){ try { const ks = []; for (let q = 0; q < localStorage.length; q++) ks.push(localStorage.key(q));
-  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v72|')) localStorage.removeItem(k); });
-  if (hard) ks.filter(k => k && k.startsWith('rank4|v72|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
+  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v73|')) localStorage.removeItem(k); });
+  if (hard) ks.filter(k => k && k.startsWith('rank4|v73|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
 cleanOld(false);
-const rank1KeyFor = wm => cur ? `rank4|v72|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
+const rank1KeyFor = wm => cur ? `rank4|v73|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
 let rankBusy = null, rankChart = null, rankHide = new Set();
 try { rankHide = new Set(JSON.parse(store('rankHide') || '[]')); } catch (e) {}
 let rankPending = false, rankSeen = false;
