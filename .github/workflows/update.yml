@@ -1,4 +1,4 @@
-# Krypto-Dashboard Steuerdatei – Stand 04.12.2026 19:10 (Telegram mit Chat)
+# Krypto-Dashboard Steuerdatei – Stand 04.12.2026 20:40 (Telegram erst am Ende, 2. Veröffentlichungsversuch)
 name: Krypto Dashboard Update
 
 on:
@@ -39,7 +39,11 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: Daten laden und Seite bauen
-        run: python update.py
+        id: build
+        shell: bash
+        run: |
+          set -o pipefail
+          python update.py 2>&1 | tee build.log
         env:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT: ${{ secrets.TELEGRAM_CHAT }}
@@ -48,6 +52,7 @@ jobs:
         uses: actions/configure-pages@v5
 
       - name: Seite hochladen
+        id: upload
         uses: actions/upload-pages-artifact@v3
         with:
           path: site
@@ -55,6 +60,29 @@ jobs:
 
       - name: Auf GitHub Pages veröffentlichen
         id: deployment
+        continue-on-error: true
         uses: actions/deploy-pages@v4
         with:
           artifact_name: github-pages-${{ github.run_attempt }}
+
+      - name: Kurz warten (GitHub-Schluckauf)
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 45
+
+      - name: Veröffentlichen – zweiter Versuch
+        id: deployment2
+        if: steps.deployment.outcome == 'failure'
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
+
+      - name: Telegram-Meldung (erst ganz am Ende)
+        if: always()
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT: ${{ secrets.TELEGRAM_CHAT }}
+          S_BUILD: ${{ steps.build.outcome }}
+          S_UPLOAD: ${{ steps.upload.outcome }}
+          S_DEPLOY: ${{ steps.deployment.outcome == 'success' && 'success' || steps.deployment2.outcome }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: python update.py --telegram "Krypto-Dashboard" || true
