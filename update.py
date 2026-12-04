@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Krypto-Dashboard – Version 79 – 04.12.2026 20:20
-APP_VERSION = "79 (04.12.2026 20:20)"
+# Krypto-Dashboard – Version 81 – 04.12.2026 21:23
+APP_VERSION = "81 (04.12.2026 21:23)"
 """
 Krypto-Dashboard v4 – läuft automatisch über GitHub Actions (stündlich).
 
@@ -4592,7 +4592,7 @@ if len(sys.argv) > 1 and sys.argv[1] == "--telegram":
 
 
 HTML = r"""<!DOCTYPE html>
-<html lang="de">
+<html lang="de" data-app="kr">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -5313,12 +5313,18 @@ body{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
 .pform{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}.pform select,.pform input{width:100%;padding:8px;border-radius:10px;border:1px solid var(--line);background:var(--card2);color:var(--txt);font:inherit;font-size:13px}.pform #pTy,.pform #pAdd{grid-column:1/-1}.pform .pfut{display:contents}
 .hpos{margin:10px}.hpos .ptot{font-size:22px;font-weight:800;margin:4px 0 6px}.prow{display:grid;grid-template-columns:60px 1fr auto;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--line);cursor:pointer}.prow span{text-align:right;font-variant-numeric:tabular-nums}
 .pbk{display:flex;gap:8px;margin-top:10px}
+/* v80: gemeinsame App-Leiste unten (Vermögen · Aktien · Krypto), Krypto-Menü direkt darüber */
+:root{--ab-bg:color-mix(in srgb,var(--card) 96%,transparent);--ab-line:var(--line);--ab-mut:var(--mut);--ab-acc:#8b7cff}
+.tabbar{bottom:calc(44px + env(safe-area-inset-bottom))!important;padding:3px 4px!important}
+.tabbar button{padding:4px 0!important;font-size:10.5px!important}.tabbar button i svg{width:20px!important;height:20px!important}
+#dmain{padding-bottom:calc(140px + env(safe-area-inset-bottom))!important}body{padding-bottom:calc(132px + env(safe-area-inset-bottom))!important}
+@media (orientation:landscape) and (max-height:560px) and (max-width:999px){.appbar{display:none!important}}
 </style>
 </head>
 <body>
 <div id="splash"><div class="lg"><svg viewBox="0 0 100 100" width="46" height="46"><path d="M14 72 L38 46 L54 60 L86 26" stroke="#fff" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div><b>Krypto Score</b><small>Daten werden geladen …</small><div class="ld"></div></div>
 <header>
-  <div class="hrow"><h1><span class="brand">Krypto Score</span><span class="pro-badge">PRO</span><span class="hver">V79<span class="hvd"></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
+  <div class="hrow"><h1><span class="brand">Krypto Score</span><span class="pro-badge">PRO</span><span class="hver">V81<span class="hvd"></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
   <div class="mbar" id="mbar"></div>
   <input class="search" id="q" type="search" placeholder="Coin suchen (z. B. BTC, Solana)…" autocomplete="off">
   <div class="chips"><span class="lbl">Währung:</span><div class="seg cseg"><button data-c="USD">$</button><button data-c="EUR">€</button></div></div>
@@ -5344,13 +5350,13 @@ body{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
 <div class="stats" id="stats"></div>
 <ul id="list"></ul>
 <div class="sec exp" style="margin:0 10px 14px"><details><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-<footer>Keine Anlageberatung.<div class="verline">Version 79 · 04.12.2026 20:20</div></footer>
+<footer>Keine Anlageberatung.<div class="verline">Version 81 · 04.12.2026 21:23</div></footer>
 
 <div id="detail">
   <div class="dh">
     <div class="top">
       <button class="back" id="back" aria-label="Zurück">‹</button>
-      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 79<span class="hvd"></span></div></div>
+      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 81<span class="hvd"></span></div></div>
       <button class="fresh" id="ref2"></button>
       <div class="sc" id="dsc"></div>
     </div>
@@ -5541,7 +5547,7 @@ body{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
     <div class="exbar" id="exbar"></div>
     <div class="tw"><table id="all"></table></div><p class="note" style="margin:6px 0 0" id="allnote"></p></details></div>
   <div class="sec exp" id="expbox"><details data-k="exp"><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-  <p class="verline" id="verline2">Krypto-Dashboard Version 79 · erstellt 04.12.2026 20:20 · Daten: <span id="verdata"></span></p>
+  <p class="verline" id="verline2">Krypto-Dashboard Version 81 · erstellt 04.12.2026 21:23 · Daten: <span id="verdata"></span></p>
   <p class="note" id="dnote">▲ K = Kauf, ▼ V = Verkauf (mit Nummer der Tranche) laut „Signale &amp; Tranchen“. Lila Linie im Kurs-Chart = Wert der Simulation, umgerechnet auf den Kurs am Startdatum. Grüne gestrichelte Linien = Kaufzone: geschätzter Preisbereich des Tiefs, sobald sich der Score der Kaufstufe nähert (nur aus früheren Fällen berechnet). Tippe in der Indikator-Liste auf einen Indikator oder eine Gruppe für Chart und Erklärung.
   Der Score nutzt nur Daten bis zur jeweiligen Kerze. Senkrechte gestrichelte Linien = echte Hochs (rot) und Tiefs (grün),
   die erst im Nachhinein feststehen. Datenquelle: <span id="src"></span>. Keine Anlageberatung.</p>
@@ -7490,7 +7496,7 @@ function reportText(full, part){
   const now = new Date();
   if (!part) {
   L.push(`# Krypto-Dashboard Bericht (${full ? 'vollständig' : 'kurz'})`);
-  L.push(`Seite: Version 79 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
+  L.push(`Seite: Version 81 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
   L.push(`Gerät: ${innerWidth}×${innerHeight} px · ${/Mobi|Android/.test(navigator.userAgent) ? 'Handy' : 'PC'} · Design ${document.documentElement.dataset.theme} · ${pro ? 'Profi' : 'Einfach'}-Modus · Reiter ${curTab}`);
   if (full) L.push(srcStatusTxt());
   // v71: Vorlauf zwischen Coins nicht mehr im Bericht
@@ -8520,10 +8526,10 @@ var MEMJ = {};
 var getJ = k => { if (k in MEMJ) return MEMJ[k]; try { return JSON.parse(store(k) || 'null'); } catch (e) { return null; } };
 var putJ = (k, o) => { MEMJ[k] = o; try { localStorage.setItem(k, JSON.stringify(o)); } catch (e) { cleanOld(true); try { localStorage.setItem(k, JSON.stringify(o)); } catch (e2) {} } };
 function cleanOld(hard){ try { const ks = []; for (let q = 0; q < localStorage.length; q++) ks.push(localStorage.key(q));
-  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v79|')) localStorage.removeItem(k); });
-  if (hard) ks.filter(k => k && k.startsWith('rank4|v79|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
+  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v81|')) localStorage.removeItem(k); });
+  if (hard) ks.filter(k => k && k.startsWith('rank4|v81|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
 cleanOld(false);
-const rank1KeyFor = wm => cur ? `rank4|v79|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
+const rank1KeyFor = wm => cur ? `rank4|v81|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
 let rankBusy = null, rankChart = null, rankHide = new Set();
 try { rankHide = new Set(JSON.parse(store('rankHide') || '[]')); } catch (e) {}
 let rankPending = false, rankSeen = false;
@@ -11522,6 +11528,94 @@ function posHome(){ const el = $('hpos'); if (!el) return; const syms = Object.k
 document.addEventListener('click', e => { const r = e.target.closest('[data-popen]'); if (r) openCoin(r.dataset.popen); });
 try { posHome(); } catch (e) {}
 </script>
+<!--APPBAR-->
+<style>
+.appbar{position:fixed;left:0;right:0;bottom:0;z-index:60;display:flex;align-items:center;justify-content:space-between;height:calc(44px + env(safe-area-inset-bottom));box-sizing:border-box;background:var(--ab-bg,rgba(255,255,255,.96));backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-top:1px solid var(--ab-line,rgba(16,24,40,.08));padding:0 6px env(safe-area-inset-bottom);font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;touch-action:pan-y;user-select:none;-webkit-user-select:none;overflow:hidden}
+.appbar .abx{flex:0 0 44px;height:40px;border:0;background:none;color:var(--ab-mut,#6b7280);opacity:.55;font-size:22px;line-height:1;cursor:pointer;padding:0}
+.appbar .abc{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px}
+.appbar .abt{display:flex;align-items:center;gap:6px;font-size:13.5px;font-weight:750;color:var(--ab-acc,#0f9d8a);transition:transform .18s ease,opacity .18s ease;will-change:transform}
+.appbar .abt svg{width:18px;height:18px}
+.appbar .abd{display:flex;gap:6px}.appbar .abd a{display:block;width:6px;height:6px;border-radius:6px;background:var(--ab-mut,#6b7280);opacity:.35;transition:width .2s}
+.appbar .abd a.on{width:16px;background:var(--ab-acc,#0f9d8a);opacity:1}
+</style>
+<nav class="appbar" id="appbar" aria-label="Seiten – zum Wechseln wischen">
+ <button class="abx" data-d="-1" aria-label="vorherige Seite">‹</button>
+ <div class="abc"><div class="abt" id="abt"></div><div class="abd"><a data-app="hub" href="/" aria-label="Vermögen"></a><a data-app="ak" href="/Aktien-Dashboard/" aria-label="Aktien"></a><a data-app="kr" href="/Krypto-Dashboard/" aria-label="Krypto"></a></div></div>
+ <button class="abx" data-d="1" aria-label="nächste Seite">›</button>
+</nav>
+<script>
+(function(){ try {
+  const IC = {hub: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h13a1 1 0 0 1 1 1v3"/><path d="M3 7v11a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1H5a2 2 0 0 1-2-2z"/><circle cx="16.5" cy="14.5" r="1.3"/></svg>',
+    ak: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>',
+    kr: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 8h4a2 2 0 0 1 0 4h-4zm0 4h4.5a2 2 0 0 1 0 4H9.5zM9.5 6.5v11M12 6.5V8M12 16v1.5"/></svg>'};
+  const NM = {hub: 'Vermögen', ak: 'Aktien', kr: 'Krypto'}, ORD = ['hub', 'ak', 'kr'];
+  const me = document.documentElement.dataset.app || 'hub', P = JSON.parse(localStorage.getItem('hub_paths') || '{}');
+  if (me !== 'hub') { const here = location.pathname.replace(/[^/]*$/, ''); if (P[me] !== here) { P[me] = here; localStorage.setItem('hub_paths', JSON.stringify(P)); } }
+  const href = k => k === 'hub' ? '/' : (P[k] || (k === 'ak' ? '/Aktien-Dashboard/' : '/Krypto-Dashboard/'));
+  const bar = document.getElementById('appbar'), t = document.getElementById('abt');
+  t.innerHTML = IC[me] + NM[me];
+  bar.querySelectorAll('.abd a').forEach(a => { const k = a.dataset.app; a.href = href(k); if (k === me) a.classList.add('on'); });
+  const go = d => { const k = ORD[(ORD.indexOf(me) + d + 3) % 3]; t.style.transform = `translateX(${-d * 60}%)`; t.style.opacity = '0'; setTimeout(() => { location.href = href(k); }, 150); };
+  bar.querySelectorAll('.abx').forEach(b => b.onclick = () => go(+b.dataset.d));
+  let x0 = null, y0 = 0, dx = 0;
+  bar.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; t.style.transition = 'none'; }, {passive: true});
+  bar.addEventListener('touchmove', e => { if (x0 == null) return; dx = e.touches[0].clientX - x0; if (Math.abs(dx) > Math.abs(e.touches[0].clientY - y0)) t.style.transform = `translateX(${dx * .6}px)`; }, {passive: true});
+  bar.addEventListener('touchend', () => { if (x0 == null) return; x0 = null; t.style.transition = ''; if (Math.abs(dx) > 45) go(dx < 0 ? 1 : -1); else t.style.transform = ''; });
+  addEventListener('pageshow', () => { t.style.transform = ''; t.style.opacity = ''; });
+} catch (e) {} })();
+/* Abgleich Handy ↔ PC: verschlüsselt (AES-GCM, Schlüssel aus deinem Passwort) in einem geheimen GitHub-Gist */
+(function(){
+  const SK = ['ak_pos', 'ak_imp', 'ak_favs', 'pos', 'ksig', 'hub_acc', 'hub_hist'], FN = 'vermoegen-sync.json', API = 'https://api.github.com', LS = localStorage;
+  const h = s => { s = s == null ? '∅' : s; let x = 5381, y = 52711; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); x = Math.imul(x, 33) ^ c; y = Math.imul(y, 31) ^ c; } return (x >>> 0).toString(36) + (y >>> 0).toString(36) + s.length; };
+  const cfg = () => { try { return JSON.parse(LS.getItem('sync_cfg') || 'null'); } catch (e) { return null; } };
+  const st = (m, ok) => { LS.setItem('sync_st', JSON.stringify({m, ok, at: Date.now()})); dispatchEvent(new CustomEvent('hubsync', {detail: {m, ok}})); };
+  const b64 = u => { u = new Uint8Array(u); let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(s); };
+  const ub = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  let KEY = null, KS = '';
+  async function key(pw, salt){ if (KEY && KS === pw + '|' + salt) return KEY; const m = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']);
+    KEY = await crypto.subtle.deriveKey({name: 'PBKDF2', salt: ub(salt), iterations: 250000, hash: 'SHA-256'}, m, {name: 'AES-GCM', length: 256}, false, ['encrypt', 'decrypt']); KS = pw + '|' + salt; return KEY; }
+  async function enc(pw, salt, obj){ const iv = crypto.getRandomValues(new Uint8Array(12)), ct = await crypto.subtle.encrypt({name: 'AES-GCM', iv}, await key(pw, salt), new TextEncoder().encode(JSON.stringify(obj)));
+    return JSON.stringify({v: 1, app: 'Mein Vermögen (verschlüsselt)', salt, iv: b64(iv), ct: b64(ct)}); }
+  async function dec(pw, txt){ const o = JSON.parse(txt), pt = await crypto.subtle.decrypt({name: 'AES-GCM', iv: ub(o.iv)}, await key(pw, o.salt), ub(o.ct)); return {salt: o.salt, data: JSON.parse(new TextDecoder().decode(pt))}; }
+  async function gh(c, path, opt){ const r = await fetch(API + path, Object.assign({cache: 'no-store'}, opt || {}, {headers: {Authorization: 'Bearer ' + c.t, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json'}}));
+    if (r.status === 401) throw new Error('GitHub-Schlüssel ungültig oder abgelaufen'); if (r.status === 404) { const e = new Error('nicht gefunden'); e.nf = 1; throw e; }
+    if (r.status === 403) throw new Error('GitHub-Schlüssel hat keine Gist-Berechtigung'); if (!r.ok) throw new Error('GitHub antwortet nicht (' + r.status + ')'); return r.json(); }
+  let busy = false;
+  async function sync(o){ o = o || {}; const c = cfg(); if (!c || busy) return {ok: false}; if (navigator.onLine === false) { st('Offline – Abgleich folgt', false); return {ok: false}; } busy = true;
+    try {
+      let g = null;
+      if (c.id) { try { g = await gh(c, '/gists/' + c.id); } catch (e) { if (!e.nf) throw e; c.id = null; } }
+      if (!c.id) { const L = await gh(c, '/gists?per_page=100'), f = L.find(x => x.files && x.files[FN]); if (f) { c.id = f.id; g = await gh(c, '/gists/' + f.id); } }
+      let base = null; try { base = JSON.parse(LS.getItem('sync_base') || 'null'); } catch (e) {}
+      const first = !base, loc = {}; SK.forEach(k => loc[k] = LS.getItem(k));
+      let R = null, salt;
+      if (g) { const f = g.files[FN]; let txt = f.content; if (f.truncated) txt = await (await fetch(f.raw_url, {cache: 'no-store'})).text();
+        try { const d = await dec(c.p, txt); R = (d.data && d.data.data) || {}; salt = d.salt; } catch (e) { throw new Error('Passwort passt nicht zu den gespeicherten Daten'); } }
+      else salt = b64(crypto.getRandomValues(new Uint8Array(16)));
+      const M = {}, applied = [];
+      SK.forEach(k => { const l = loc[k], r = R ? (R[k] == null ? null : R[k]) : null;
+        if (!R) M[k] = l; else if (first) M[k] = r != null ? r : l; else if (h(l) !== base[k]) M[k] = l; else if (h(r) !== base[k]) M[k] = r; else M[k] = l;
+        if (M[k] !== l) applied.push(k); });
+      applied.forEach(k => { if (M[k] == null) LS.removeItem(k); else LS.setItem(k, M[k]); });
+      const push = !R || SK.some(k => (M[k] == null ? null : M[k]) !== (R[k] == null ? null : R[k]));
+      if (push) { const content = await enc(c.p, salt, {at: new Date().toISOString(), data: M});
+        if (c.id) await gh(c, '/gists/' + c.id, {method: 'PATCH', body: JSON.stringify({files: {[FN]: {content}}})});
+        else { const n = await gh(c, '/gists', {method: 'POST', body: JSON.stringify({description: 'Mein Vermögen – verschlüsselter Abgleich (nur mit deinem Passwort lesbar)', public: false, files: {[FN]: {content}}})}); c.id = n.id; } }
+      const nb = {}; SK.forEach(k => nb[k] = h(M[k])); LS.setItem('sync_base', JSON.stringify(nb)); LS.setItem('sync_cfg', JSON.stringify(c));
+      st(applied.length ? 'Neuer Stand vom anderen Gerät übernommen' : push ? 'Änderungen gespeichert' : 'Alles aktuell', true);
+      if (applied.length && !o.noReload) { const t = +sessionStorage.getItem('sync_rl') || 0; if (Date.now() - t > 15000) { sessionStorage.setItem('sync_rl', Date.now()); location.reload(); } }
+      return {ok: true, applied};
+    } catch (e) { st(e.message || 'Abgleich fehlgeschlagen', false); return {ok: false, err: e.message}; } finally { busy = false; } }
+  const dirty = () => { let b = null; try { b = JSON.parse(LS.getItem('sync_base') || 'null'); } catch (e) {} return !b || SK.some(k => h(LS.getItem(k)) !== b[k]); };
+  window.HubSync = {
+    on: () => !!cfg(), status: () => { try { return JSON.parse(LS.getItem('sync_st') || 'null'); } catch (e) { return null; } }, now: () => sync(),
+    connect: async (t, p) => { LS.setItem('sync_cfg', JSON.stringify({t: t.trim(), p})); LS.removeItem('sync_base'); KEY = null; const r = await sync({noReload: true}); if (!r.ok) { LS.removeItem('sync_cfg'); LS.removeItem('sync_base'); } return r; },
+    off: () => { ['sync_cfg', 'sync_base', 'sync_st'].forEach(k => LS.removeItem(k)); KEY = null; st('Abgleich ausgeschaltet', true); }};
+  if (cfg()) { setTimeout(() => sync(), 300); setInterval(() => { if (cfg() && dirty()) sync(); }, 15000);
+    document.addEventListener('visibilitychange', () => { if (!cfg()) return; if (document.visibilityState === 'visible') sync(); else if (dirty()) sync(); }); }
+})();
+</script>
+<!--/APPBAR-->
 </body>
 </html>
 """
