@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Krypto-Dashboard – Version 81 – 04.12.2026 21:23
-APP_VERSION = "81 (04.12.2026 21:23)"
+# Krypto-Dashboard – Version 82 – 04.12.2026 22:52
+APP_VERSION = "82 (04.12.2026 22:52)"
 """
 Krypto-Dashboard v4 – läuft automatisch über GitHub Actions (stündlich).
 
@@ -4592,7 +4592,7 @@ if len(sys.argv) > 1 and sys.argv[1] == "--telegram":
 
 
 HTML = r"""<!DOCTYPE html>
-<html lang="de" data-app="kr">
+<html lang="de" data-app="kr" data-nav=".tabbar" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -4600,11 +4600,11 @@ HTML = r"""<!DOCTYPE html>
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Krypto Score Dashboard</title>
+<title>Krypto</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<script>try{var th=localStorage.getItem("theme")||(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark");document.documentElement.dataset.theme=th;}catch(e){document.documentElement.dataset.theme="dark";}</script>
-<link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" sizes="192x192" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<script>document.documentElement.dataset.theme="dark";</script>
+<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" type="image/png" sizes="192x192" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
 <style>
 :root{--bg:#0b0e14;--card:#131821;--card2:#1a202c;--line:#242b38;--txt:#e6e9ef;--mut:#8b93a5;
 --buy:#22c55e;--sell:#ef4444;--acc:#60a5fa}
@@ -5313,18 +5313,43 @@ body{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
 .pform{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}.pform select,.pform input{width:100%;padding:8px;border-radius:10px;border:1px solid var(--line);background:var(--card2);color:var(--txt);font:inherit;font-size:13px}.pform #pTy,.pform #pAdd{grid-column:1/-1}.pform .pfut{display:contents}
 .hpos{margin:10px}.hpos .ptot{font-size:22px;font-weight:800;margin:4px 0 6px}.prow{display:grid;grid-template-columns:60px 1fr auto;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--line);cursor:pointer}.prow span{text-align:right;font-variant-numeric:tabular-nums}
 .pbk{display:flex;gap:8px;margin-top:10px}
-/* v80: gemeinsame App-Leiste unten (Vermögen · Aktien · Krypto), Krypto-Menü direkt darüber */
-:root{--ab-bg:color-mix(in srgb,var(--card) 96%,transparent);--ab-line:var(--line);--ab-mut:var(--mut);--ab-acc:#8b7cff}
-.tabbar{bottom:calc(44px + env(safe-area-inset-bottom))!important;padding:3px 4px!important}
-.tabbar button{padding:4px 0!important;font-size:10.5px!important}.tabbar button i svg{width:20px!important;height:20px!important}
-#dmain{padding-bottom:calc(140px + env(safe-area-inset-bottom))!important}body{padding-bottom:calc(132px + env(safe-area-inset-bottom))!important}
-@media (orientation:landscape) and (max-height:560px) and (max-width:999px){.appbar{display:none!important}}
+/* v82: ein Design für Finanzen · Aktien · Krypto – nur dunkel, Wischen über die Menüleiste */
+:root{--ab-bg:var(--hdr);--ab-line:var(--line);--ab-mut:var(--mut);--ab-acc:#8b7cff}
+.tabbar{padding:11px 2px calc(4px + env(safe-area-inset-bottom))!important;touch-action:pan-y}
+.tabbar button{padding:4px 0!important;font-size:10.5px!important;min-width:0}.tabbar button i svg{width:20px!important;height:20px!important}
+.tabbar button.on{color:#b3a8ff!important}
+[data-theme-tg]{display:none!important}
+.hrow h1{display:flex;align-items:center;gap:10px;flex-wrap:nowrap!important}
+.kbi{flex:none;width:36px;height:36px;border-radius:11px;background:rgba(139,124,255,.16);color:#8b7cff;display:grid;place-items:center}.kbi svg{width:21px;height:21px}
+.khn{display:flex;flex-direction:column;min-width:0}
+h1 .brand{background:none!important;-webkit-background-clip:initial!important;background-clip:initial!important;color:var(--txt)!important;font-size:22px;font-weight:800;letter-spacing:-.02em;line-height:1.15}
+.khn .hver{flex-basis:auto;margin:0}
+#hpos{display:none}
+#dmain>.sec:empty,.slotsum:empty,#posbox:empty,#depbox:empty{display:none!important}
+body[data-ktab=dep] #detail .dh,body[data-ktab=paper] #detail .dh{display:none!important}
+#depbox .ptot{font-size:28px;font-weight:800;margin:2px 0 8px;font-variant-numeric:tabular-nums}#depbox .ptot small{font-size:13px;font-weight:700}
+.depc{height:230px;margin-top:10px}.depalloc{display:flex;height:8px;border-radius:8px;overflow:hidden;gap:2px;margin:6px 0}.depalloc i{display:block}
+.depleg{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--mut);margin-top:6px}.depleg i,.dephd b i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.dephd{display:flex;justify-content:space-between;align-items:center;padding-bottom:6px}.dephd span{text-align:right;font-variant-numeric:tabular-nums}
+#depbox .sv{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}#depbox .sv small{display:block;color:var(--mut);font-size:11px}
+#dmain #depbox,#dmain #paperbox{grid-column:1/-1}
+@media (orientation:landscape) and (max-height:560px) and (max-width:999px){.navdots{display:none}}
+@media (min-width:1000px){
+  header .chips,header .mbar,#home .chips,body>.sec .chips{flex-wrap:wrap!important;overflow:visible!important}
+  .hrow .fresh{max-width:none!important;white-space:nowrap}
+  #home{width:376px;box-sizing:border-box}#home .pbar{flex-wrap:wrap;row-gap:6px}
+  body.dhome #detail{display:none!important}
+  body.dhome header,body.dhome .stats,body.dhome #list,body.dhome footer,body.dhome #home{width:auto!important;max-width:1180px;margin-left:auto!important;margin-right:auto!important}
+  body.dhome>.sec{width:auto!important;max-width:1160px;margin-left:auto!important;margin-right:auto!important}
+  body.dhome #list{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:10px;padding:0 10px}
+  body.dhome .tabbar{left:0!important}
+}
 </style>
 </head>
 <body>
-<div id="splash"><div class="lg"><svg viewBox="0 0 100 100" width="46" height="46"><path d="M14 72 L38 46 L54 60 L86 26" stroke="#fff" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div><b>Krypto Score</b><small>Daten werden geladen …</small><div class="ld"></div></div>
+<div id="splash"><div class="lg"><svg viewBox="0 0 100 100" width="46" height="46"><path d="M14 72 L38 46 L54 60 L86 26" stroke="#fff" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div><b>Krypto</b><small>Daten werden geladen …</small><div class="ld"></div></div>
 <header>
-  <div class="hrow"><h1><span class="brand">Krypto Score</span><span class="pro-badge">PRO</span><span class="hver">V81<span class="hvd"></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
+  <div class="hrow"><h1><span class="kbi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 8h4a2 2 0 0 1 0 4h-4zm0 4h4.5a2 2 0 0 1 0 4H9.5zM9.5 6.5v11M12 6.5V8M12 16v1.5"/></svg></span><span class="khn"><span class="brand">Krypto</span><span class="hver">Version 82<span class="hvd"></span></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
   <div class="mbar" id="mbar"></div>
   <input class="search" id="q" type="search" placeholder="Coin suchen (z. B. BTC, Solana)…" autocomplete="off">
   <div class="chips"><span class="lbl">Währung:</span><div class="seg cseg"><button data-c="USD">$</button><button data-c="EUR">€</button></div></div>
@@ -5345,18 +5370,17 @@ body{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
 </header>
 <div id="hpos"></div>
 <div id="home"></div>
-  <div class="sec hpaper" id="paperbox"><details data-k="paper" open><summary>Papierdepot – so laufen die Strategien live (Bitcoin, je 10.000, ohne Rückblick)</summary><div id="paper"><span class="mut">Öffnen zum Berechnen.</span></div></details></div>
 
 <div class="stats" id="stats"></div>
 <ul id="list"></ul>
 <div class="sec exp" style="margin:0 10px 14px"><details><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-<footer>Keine Anlageberatung.<div class="verline">Version 81 · 04.12.2026 21:23</div></footer>
+<footer>Keine Anlageberatung.<div class="verline">Version 82 · 04.12.2026 22:52</div></footer>
 
 <div id="detail">
   <div class="dh">
     <div class="top">
       <button class="back" id="back" aria-label="Zurück">‹</button>
-      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 81<span class="hvd"></span></div></div>
+      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 82<span class="hvd"></span></div></div>
       <button class="fresh" id="ref2"></button>
       <div class="sc" id="dsc"></div>
     </div>
@@ -5366,6 +5390,8 @@ body{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
   <div class="modebar" id="modebar"><span class="tabtitle" id="tabtitle">Übersicht</span><span style="display:flex;gap:8px;align-items:center"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><div class="seg" id="proseg"><button data-pro="0">Einfach</button><button data-pro="1">Profi</button></div></span></div>
   <div class="sumcard" id="sumcard"></div>
   <div class="sec" id="posbox"></div>
+  <div id="depbox"></div>
+  <div class="sec" id="paperbox"><details data-k="paper" open><summary>Papierdepot – so laufen die Strategien live (Bitcoin, je 10.000, ohne Rückblick)</summary><div id="paper"><span class="mut">Öffnen zum Berechnen.</span></div></details></div>
   <div class="slotsum" id="slotsum"></div>
   <div class="box"><h3><div class="seg sseg" id="sseg"><button data-s="L">Haupt</button><button data-s="T">Zeitrahmen</button></div>
     <span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="pic" id="tgPat" aria-label="Chartmuster und Trendlinien" title="Chartmuster und Trendlinien"><svg viewBox="0 0 24 24" width="18" height="18"><polyline points="2,17 7,9 11,14 16,5 22,11" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><line x1="2" y1="21" x2="22" y2="13" stroke="#c084fc" stroke-width="1.8" stroke-dasharray="3 2"/></svg></button><button class="pic" id="tgLine" aria-label="Kerzen oder Linie" title="Kerzen oder Linie"><svg viewBox="0 0 24 24" width="18" height="18" id="icLine"></svg></button><button class="pic" id="tgZov" aria-label="Score über den Kurs legen" title="Score über den Kurs legen"><svg viewBox="0 0 24 24" width="18" height="18"><polyline points="2,16 7,10 12,13 17,6 22,9" fill="none" stroke="#e2e8f0" stroke-width="1.6"/><polyline points="2,8 7,14 12,11 17,18 22,15" fill="none" stroke="#ef4444" stroke-width="1.6" stroke-dasharray="2 2"/></svg></button><button class="pic" id="tgMeas" aria-label="Messen" title="Messen"><svg viewBox="0 0 24 24" width="18" height="18"><rect x="2" y="8" width="20" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6 8v4M10 8v3M14 8v4M18 8v3" stroke="currentColor" stroke-width="1.4"/></svg></button><button class="pic" id="tgAuto" aria-label="Preisskala automatisch" title="Preisskala automatisch" style="display:none;width:auto;padding:0 6px;font-size:11px">↕ Auto</button><button class="pic" id="tgDraw" aria-label="Linien zeichnen" title="Linien zeichnen"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M4 20l4-1 11-11-3-3L5 16z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></button><button class="addb" id="addp">+ Indikator</button><button class="chip sm" id="now">Jetzt ⇥</button></span></h3>
@@ -5547,13 +5573,18 @@ body{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
     <div class="exbar" id="exbar"></div>
     <div class="tw"><table id="all"></table></div><p class="note" style="margin:6px 0 0" id="allnote"></p></details></div>
   <div class="sec exp" id="expbox"><details data-k="exp"><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-  <p class="verline" id="verline2">Krypto-Dashboard Version 81 · erstellt 04.12.2026 21:23 · Daten: <span id="verdata"></span></p>
+  <p class="verline" id="verline2">Krypto-Dashboard Version 82 · erstellt 04.12.2026 22:52 · Daten: <span id="verdata"></span></p>
   <p class="note" id="dnote">▲ K = Kauf, ▼ V = Verkauf (mit Nummer der Tranche) laut „Signale &amp; Tranchen“. Lila Linie im Kurs-Chart = Wert der Simulation, umgerechnet auf den Kurs am Startdatum. Grüne gestrichelte Linien = Kaufzone: geschätzter Preisbereich des Tiefs, sobald sich der Score der Kaufstufe nähert (nur aus früheren Fällen berechnet). Tippe in der Indikator-Liste auf einen Indikator oder eine Gruppe für Chart und Erklärung.
   Der Score nutzt nur Daten bis zur jeweiligen Kerze. Senkrechte gestrichelte Linien = echte Hochs (rot) und Tiefs (grün),
   die erst im Nachhinein feststehen. Datenquelle: <span id="src"></span>. Keine Anlageberatung.</p>
   </div>
   <nav class="tabbar" id="tabbar">
-    <button data-tab="home"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"/></svg></i>Start</button><button data-tab="chart"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 6-7"/><path d="M16 7h4v4"/></svg></i>Chart</button><button data-tab="cmp"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="12" width="4" height="8" rx="1"/><rect x="10" y="7" width="4" height="13" rx="1"/><rect x="16" y="3" width="4" height="17" rx="1"/></svg></i>Vergleich</button><button data-tab="ind"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 17a9 9 0 1 1 17 0"/><path d="M12 13l4-5"/><circle cx="12" cy="13" r="1.4"/></svg></i>Indikatoren</button><button data-tab="more"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg></i>Mehr</button>
+    <button data-tab="home"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"/></svg></i>Start</button>
+    <button data-tab="chart"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 6-7"/><path d="M16 7h4v4"/></svg></i>Chart</button>
+    <button data-tab="dep"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M8 7V5.5A1.5 1.5 0 0 1 9.5 4h5A1.5 1.5 0 0 1 16 5.5V7"/><path d="M3 12.5h18"/></svg></i>Depot</button>
+    <button data-tab="paper"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></svg></i>Papier</button>
+    <button data-tab="cmp"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="12" width="4" height="8" rx="1"/><rect x="10" y="7" width="4" height="13" rx="1"/><rect x="16" y="3" width="4" height="17" rx="1"/></svg></i>Vergleich</button>
+    <button data-tab="more"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg></i>Mehr</button>
   </nav>
   
 </div>
@@ -7496,7 +7527,7 @@ function reportText(full, part){
   const now = new Date();
   if (!part) {
   L.push(`# Krypto-Dashboard Bericht (${full ? 'vollständig' : 'kurz'})`);
-  L.push(`Seite: Version 81 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
+  L.push(`Seite: Version 82 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
   L.push(`Gerät: ${innerWidth}×${innerHeight} px · ${/Mobi|Android/.test(navigator.userAgent) ? 'Handy' : 'PC'} · Design ${document.documentElement.dataset.theme} · ${pro ? 'Profi' : 'Einfach'}-Modus · Reiter ${curTab}`);
   if (full) L.push(srcStatusTxt());
   // v71: Vorlauf zwischen Coins nicht mehr im Bericht
@@ -8413,8 +8444,8 @@ document.querySelectorAll('[data-theme-tg]').forEach(b => b.textContent = docume
 { const m = document.getElementById('mtheme'); if (m) m.content = document.documentElement.dataset.theme === 'light' ? '#f3f5fb' : '#07080d'; }
 setTimeout(() => { const sp = $('splash'); if (sp) { sp.classList.add('gone'); setTimeout(() => sp.remove(), 600); } }, 650);
 // ---------------- Aufbau: Reiter unten, Einfach-/Profi-Modus, Übersichtskarte
-const TABS = {chart: ['sumcard', 'posbox', 'slotsum', 'ibox', 'slotbox'], cmp: ['rankbox'], ind: ['allbox', 'pairbox', 'tpbox', 'statbox', 'fbox'], more: ['reportbox', 'livebox', 'simbox', 'trbox', 'patevbox', 'cdlbox', 'expbox', 'dnote', 'verline2']};
-const TABNM = {chart: 'Übersicht', cmp: 'Vergleich', ind: 'Indikatoren', more: 'Mehr'};
+const TABS = {chart: ['sumcard', 'posbox', 'slotsum', 'ibox', 'slotbox'], dep: ['depbox'], paper: ['paperbox'], cmp: ['rankbox', 'allbox', 'pairbox', 'tpbox', 'statbox', 'fbox'], more: ['reportbox', 'livebox', 'simbox', 'trbox', 'patevbox', 'cdlbox', 'expbox', 'dnote', 'verline2']};
+const TABNM = {chart: 'Übersicht', dep: 'Depot', paper: 'Papierdepot', cmp: 'Vergleich & Indikatoren', more: 'Mehr'};
 var curTab = 'chart', chartStale = false;
 function goTab(t){
   if (!TABS[t]) t = 'chart'; const changed = t !== curTab; curTab = t; store('tab', t);
@@ -8425,14 +8456,17 @@ function goTab(t){
   $('tabtitle').textContent = TABNM[t];
   if (changed) { $('dmain').scrollTop = 0; $('detail').scrollTop = 0; }
   if (t === 'chart' && chartStale && cur && cur.data) { chartStale = false; setTimeout(() => show(true), 0); }
-  if (t === 'ind') setTimeout(() => { try { tpRender(); } catch (e) {} }, 30);
+  document.body.dataset.ktab = t;
+  if (t === 'cmp') setTimeout(() => { try { tpRender(); } catch (e) {} }, 30);
+  if (t === 'dep') setTimeout(() => { try { depRender(); } catch (e) {} }, 0);
   if (t === 'more') verData();
 }
 // Leiste unten immer sichtbar (auch auf der Startseite), mit Start-Knopf
 document.body.appendChild($('tabbar'));
-function barSync(){ const home = !$('detail').classList.contains('open'); document.querySelectorAll('#tabbar button').forEach(b => b.classList.toggle('on', home ? b.dataset.tab === 'home' : b.dataset.tab === curTab)); }
+function barSync(){ const home = !$('detail').classList.contains('open') || document.body.classList.contains('dhome'); document.querySelectorAll('#tabbar button').forEach(b => b.classList.toggle('on', home ? b.dataset.tab === 'home' : b.dataset.tab === curTab)); }
 $('tabbar').addEventListener('click', async e => { const b = e.target.closest('[data-tab]'); if (!b) return; const t = b.dataset.tab;
-  if (t === 'home') { if ($('detail').classList.contains('open') && !desktop()) closeCoin(); window.scrollTo(0, 0); barSync(); return; }
+  if (t === 'home') { if (desktop()) { document.body.classList.add('dhome'); window.scrollTo(0, 0); barSync(); return; } if ($('detail').classList.contains('open')) closeCoin(); window.scrollTo(0, 0); barSync(); return; }
+  document.body.classList.remove('dhome');
   if (!$('detail').classList.contains('open') || !cur) { const sym = store('lastCoin') || 'BTC'; await openCoin(D.coins.find(x => x.s === sym) ? sym : D.coins[0].s); }
   goTab(t); barSync(); });
 let pro = store('pro') === '1';
@@ -8526,10 +8560,10 @@ var MEMJ = {};
 var getJ = k => { if (k in MEMJ) return MEMJ[k]; try { return JSON.parse(store(k) || 'null'); } catch (e) { return null; } };
 var putJ = (k, o) => { MEMJ[k] = o; try { localStorage.setItem(k, JSON.stringify(o)); } catch (e) { cleanOld(true); try { localStorage.setItem(k, JSON.stringify(o)); } catch (e2) {} } };
 function cleanOld(hard){ try { const ks = []; for (let q = 0; q < localStorage.length; q++) ks.push(localStorage.key(q));
-  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v81|')) localStorage.removeItem(k); });
-  if (hard) ks.filter(k => k && k.startsWith('rank4|v81|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
+  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v82|')) localStorage.removeItem(k); });
+  if (hard) ks.filter(k => k && k.startsWith('rank4|v82|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
 cleanOld(false);
-const rank1KeyFor = wm => cur ? `rank4|v81|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
+const rank1KeyFor = wm => cur ? `rank4|v82|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
 let rankBusy = null, rankChart = null, rankHide = new Set();
 try { rankHide = new Set(JSON.parse(store('rankHide') || '[]')); } catch (e) {}
 let rankPending = false, rankSeen = false;
@@ -9734,7 +9768,7 @@ function header(){
   $('ds').innerHTML = price(toC(meta.p)) + ' <span class="' + (meta.ch >= 0 ? 'up' : 'dn') + '">' + pct(meta.ch) + '</span> · ' + (meta.idx ? 'Index (Marktkap.)' : '#' + meta.r);
 }
 async function openCoin(sym, f){
-  focus = f || null;
+  focus = f || null; document.body.classList.remove('dhome');
   const meta = D.coins.find(x => x.s === sym); if (!meta) return closeCoin();
   destroy(); view = null; M = null; prOv = null; try { picSync(); } catch (e) {}
   $('detail').classList.add('open'); store('lastCoin', sym); goTab('chart'); setTimeout(() => { try { posRender(); } catch (e) {} }, 0); $('dmain').scrollTop = 0; $('detail').scrollTop = 0;
@@ -11439,12 +11473,13 @@ setLtf();
 explain();
 const h0 = parseHash();
 if (h0.sym) openCoin(h0.sym, h0.kind ? {kind: h0.kind, name: h0.name} : null); else if (desktop() && D.coins.length) openCoin(D.coins[0].s);
-})();
+// v82: Positionen und Depot gehören mit in denselben Block (vorher außerhalb – „Meine Position“ blieb leer)
 // ---------------- v75: Meine Positionen (Tranchen, Spot / ETP / Futures) mit Einschätzung Kaufen–Halten–Verkaufen
 let POS = {}; try { POS = JSON.parse(store('pos') || '{}') || {}; } catch (e) { POS = {}; }
 let KSIG = {}; try { KSIG = JSON.parse(store('ksig') || '{}') || {}; } catch (e) { KSIG = {}; }
 const posSave = () => store('pos', JSON.stringify(POS));
-const PTY = {spot: 'Coins (eigene Wallet/Börse)', etp: 'ETP (z. B. Scalable)', fut: 'Futures (z. B. Bitget)'};
+const PTY = {spot: 'Coins (Spot)', etp: 'ETP (Börse/Depot)', fut: 'Futures'};
+const PVN = ['Bitvavo', 'Scalable', 'Bitget', 'Trade Republic', 'Andere'], PVD = {spot: 'Bitvavo', etp: 'Scalable', fut: 'Bitget'}, pvOf = e => e.pv || PVD[e.ty] || 'Andere';
 const fxRate = () => { const f = fxNow(); return f || 1; };                 // USD je EUR
 const inCcy = (v, cc) => v == null ? null : cc === ccy ? v : (ccy === 'EUR' ? v / fxRate() : v * fxRate());
 const pxNowOf = sym => { const m = D.coins.find(x => x.s === sym); return m ? toC(m.p) : null; };
@@ -11488,35 +11523,35 @@ function posRender(){ const el = $('posbox'); if (!el || !cur || !cur.meta) retu
     <div class="psig">${sg ? sigPill(sg.s) : '<span class="pspill">–</span>'}<span class="note" style="margin:0">${sg ? `Allgemein laut ${esc(sg.why)} · jetzt ${sg.share} % investiert` : 'Einschätzung erscheint, sobald die Simulation gerechnet hat.'}</span></div>
     ${L.length ? `<div class="sv"><div><small>Wert</small><b>${money(tot.c + tot.g)}</b></div><div><small>Gewinn</small><b class="${tot.g >= 0 ? 'up' : 'dn'}">${money(tot.g)}${tot.c > 0 ? ` <small>${pcS(tot.g / tot.c * 100)}</small>` : ''}</b></div><div><small>Ø Kaufkurs</small><b>${avg ? price(avg) : '–'}</b></div><div><small>Steuer bei Verkauf ca.</small><b>${money(tot.t)}</b></div></div>
     <div class="tradew stl"><table class="mem"><tr class="ih"><th>#</th><th>Art</th><th>Kauf</th><th class="v">Menge</th><th class="v">Gewinn</th><th class="v">Steuer</th><th>Einschätzung</th><th></th></tr>
-    ${R.map(([e, i, r], k) => `<tr><td>${k + 1}</td><td>${e.ty === 'fut' ? `Futures ${e.side === 'short' ? 'Short' : 'Long'} ${e.lev || 1}×` : e.ty === 'etp' ? 'ETP' : 'Coins'}</td><td>${price(r.p0)}<br><small class="mut">${e.d ? dDE(new Date(e.d + 'T12:00:00')) : 'ohne Datum'}</small></td>
+    ${R.map(([e, i, r], k) => `<tr><td>${k + 1}</td><td>${e.ty === 'fut' ? `Futures ${e.side === 'short' ? 'Short' : 'Long'} ${e.lev || 1}×` : e.ty === 'etp' ? 'ETP' : 'Coins'}<br><small class="mut">${esc(pvOf(e))}</small></td><td>${price(r.p0)}<br><small class="mut">${e.d ? dDE(new Date(e.d + 'T12:00:00')) : 'ohne Datum'}</small></td>
       <td class="v">${q8(r.qty)}</td><td class="v ${r.gain >= 0 ? 'up' : 'dn'}">${money(r.gain)}<br><small>${r.gp == null ? '' : pcS(r.gp)}</small></td><td class="v">${e.ty === 'fut' ? '–' : r.free === 'frei' ? 'frei' : money(r.tax)}</td>
       <td class="${r.cls}" style="white-space:normal;min-width:130px">${esc(r.tip)}${e.ty === 'fut' ? `<br><small class="mut">Liquidation ${price(r.liq)}${e.liq ? '' : ' (geschätzt)'}</small>` : ''}</td><td style="white-space:nowrap"><button class="chip sm" data-pedit="${i}">✎</button><button class="chip sm" data-pdel="${i}">×</button></td></tr>`).join('')}</table></div>
     <p class="note">Reihenfolge nach Kaufdatum (zuerst gekauft = zuerst verkauft). Steuer grob: Coins mit deinem Steuersatz ${+SIM.taxP || 35} %, nach 1 Jahr steuerfrei; ETPs 26,375 % Abgeltungsteuer; Futures ohne Steuer-Schätzung. Keine Steuer- oder Anlageberatung.</p>` : '<p class="note">Trag deine Käufe ein, dann siehst du Gewinn, Steuer und eine Einschätzung je Tranche. Gespeichert wird nur auf diesem Gerät.</p>'}
-    <div class="pform"><select id="pTy">${Object.entries(PTY).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>
+    <div class="pform"><select id="pTy">${Object.entries(PTY).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select><select id="pPv" aria-label="Anbieter">${PVN.map(p => `<option>${p}</option>`).join('')}</select>
       <span class="pfut"><select id="pSide"><option value="long">Long</option><option value="short">Short</option></select><input id="pLev" type="number" inputmode="decimal" placeholder="Hebel" min="1" step="0.5"></span>
       <input id="pP" type="number" inputmode="decimal" placeholder="Kurs beim Kauf (${ccy === 'EUR' ? '€' : '$'})"><input id="pQ" type="number" inputmode="decimal" placeholder="Menge in ${esc(sym)}"><input id="pA" type="number" inputmode="decimal" placeholder="oder Betrag (${ccy === 'EUR' ? '€' : '$'})">
       <input id="pLiq" class="pfut" type="number" inputmode="decimal" placeholder="Liquidationspreis (optional)"><input id="pD" type="date" title="Kaufdatum (optional)" max="${new Date().toISOString().slice(0, 10)}"><input type="hidden" id="pE" value="">
       <button class="chip sm on" id="pAdd">+ Tranche</button></div>
     <div class="pbk"><button class="chip sm" data-kbk="save">Sichern</button><button class="chip sm" data-kbk="load">Wiederherstellen</button><input type="file" id="kfBk" accept=".json,application/json" hidden></div>
     <p class="note">Sichern speichert deine Positionen (Krypto und Aktien) als Datei, z. B. für Google Drive oder ein neues Handy.</p></details>`;
-  const ty = $('pTy'), sync = () => el.querySelectorAll('.pfut').forEach(x => x.style.display = ty.value === 'fut' ? '' : 'none'); ty.onchange = () => { sync(); $('pA').placeholder = ty.value === 'fut' ? `oder Einsatz/Margin (${ccy === 'EUR' ? '€' : '$'})` : `oder Betrag (${ccy === 'EUR' ? '€' : '$'})`; }; sync(); }
+  const ty = $('pTy'), sync = () => el.querySelectorAll('.pfut').forEach(x => x.style.display = ty.value === 'fut' ? '' : 'none'); $('pPv').value = PVD[ty.value] || 'Bitvavo'; ty.onchange = () => { sync(); $('pPv').value = PVD[ty.value] || 'Andere'; $('pA').placeholder = ty.value === 'fut' ? `oder Einsatz/Margin (${ccy === 'EUR' ? '€' : '$'})` : `oder Betrag (${ccy === 'EUR' ? '€' : '$'})`; }; sync(); }
 document.addEventListener('click', e => { const sym = cur && cur.meta && cur.meta.s; if (!sym) return;
   if (e.target.closest('#pAdd')) { const v = id => { const x = $(id); return x && x.value !== '' ? x.value : null; }, p = +v('pP'), q = +v('pQ'), a = +v('pA');
     if (!(p > 0) || !(q > 0 || a > 0)) { hint('Bitte Kurs und Menge oder Betrag eintragen', 2200); return; }
     if (v('pD') && v('pD') > new Date().toISOString().slice(0, 10)) { hint('Das Kaufdatum liegt in der Zukunft', 2200); return; }
-    const t = {ty: v('pTy') || 'spot', p, cc: ccy}; if (q > 0) t.q = q; else t.a = a; if (v('pD')) t.d = v('pD');
+    const t = {ty: v('pTy') || 'spot', p, cc: ccy, pv: v('pPv') || pvOf({ty: v('pTy') || 'spot'})}; if (q > 0) t.q = q; else t.a = a; if (v('pD')) t.d = v('pD');
     if (t.ty === 'fut') { t.side = v('pSide') || 'long'; t.lev = +v('pLev') || 1; if (+v('pLiq') > 0) t.liq = +v('pLiq'); }
     POS[sym] = POS[sym] || []; const ed = v('pE'); if (ed != null && POS[sym][+ed]) POS[sym][+ed] = t; else POS[sym].push(t);
     posSave(); posRender(); posHome(); hint(ed != null ? 'Tranche geändert' : 'Tranche gespeichert (nur auf diesem Gerät)', 1800); return; }
   const pe = e.target.closest('[data-pedit]'); if (pe) { const t = (POS[sym] || [])[+pe.dataset.pedit]; if (!t) return; const set = (id, val) => { const x = $(id); if (x) x.value = val ?? ''; };
-    set('pTy', t.ty); $('pTy').onchange && $('pTy').onchange(); set('pSide', t.side || 'long'); set('pLev', t.lev || ''); set('pP', t.p); set('pQ', t.q || ''); set('pA', t.a || ''); set('pLiq', t.liq || ''); set('pD', t.d || ''); set('pE', pe.dataset.pedit);
+    set('pTy', t.ty); $('pTy').onchange && $('pTy').onchange(); set('pPv', pvOf(t)); set('pSide', t.side || 'long'); set('pLev', t.lev || ''); set('pP', t.p); set('pQ', t.q || ''); set('pA', t.a || ''); set('pLiq', t.liq || ''); set('pD', t.d || ''); set('pE', pe.dataset.pedit);
     $('pAdd').textContent = '✓ Änderung speichern'; $('pP').scrollIntoView({block: 'center', behavior: 'smooth'}); return; }
   const kb = e.target.closest('[data-kbk]'); if (kb) { if (kb.dataset.kbk === 'load') { $('kfBk').click(); return; }
-    const o = {app: 'Krypto Score', at: new Date().toISOString(), data: {}}; ['pos', 'ksig', 'ak_pos', 'ak_imp', 'ak_favs'].forEach(k => { const x = localStorage.getItem(k); if (x != null) o.data[k] = x; });
+    const o = {app: 'Krypto Score', at: new Date().toISOString(), data: {}}; ['pos', 'ksig', 'ak_pos', 'ak_imp', 'ak_tx', 'ak_favs'].forEach(k => { const x = localStorage.getItem(k); if (x != null) o.data[k] = x; });
     const a2 = document.createElement('a'); a2.href = URL.createObjectURL(new Blob([JSON.stringify(o, null, 1)], {type: 'application/json'})); a2.download = `depot-sicherung-${new Date().toISOString().slice(0, 10)}.json`; document.body.append(a2); a2.click(); setTimeout(() => { URL.revokeObjectURL(a2.href); a2.remove(); }, 2000); hint('Sicherung gespeichert', 1800); return; }
   const d = e.target.closest('[data-pdel]'); if (d) { if (!confirmDel(d)) return; (POS[sym] || []).splice(+d.dataset.pdel, 1); if (!POS[sym].length) delete POS[sym]; posSave(); posRender(); posHome(); } });
 document.addEventListener('change', e => { if (e.target.id !== 'kfBk' || !e.target.files[0]) return; const fr = new FileReader();
-  fr.onload = () => { try { const o = JSON.parse(fr.result); Object.entries(o.data || {}).forEach(([k, v]) => { if (['pos', 'ksig', 'ak_pos', 'ak_imp', 'ak_favs'].includes(k)) localStorage.setItem(k, v); });
+  fr.onload = () => { try { const o = JSON.parse(fr.result); Object.entries(o.data || {}).forEach(([k, v]) => { if (['pos', 'ksig', 'ak_pos', 'ak_imp', 'ak_tx', 'ak_favs'].includes(k)) localStorage.setItem(k, v); });
     POS = JSON.parse(localStorage.getItem('pos') || '{}'); KSIG = JSON.parse(localStorage.getItem('ksig') || '{}'); posRender(); posHome(); hint('Wiederhergestellt', 1800); } catch (x) { hint('Datei nicht erkannt', 2000); } };
   fr.readAsText(e.target.files[0]); e.target.value = ''; });
 function confirmDel(b){ if (b.dataset.sure) return true; b.dataset.sure = '1'; b.textContent = 'löschen?'; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = '×'; } }, 2500); return false; }
@@ -11525,47 +11560,87 @@ function posHome(){ const el = $('hpos'); if (!el) return; const syms = Object.k
     (POS[s] || []).forEach(e => { const r = trEval(e, px, sg && sg.s, 0, false); c += r.cost; g += r.gain; if (r.ldist != null && r.ldist < 15) warn = true; }); T.c += c; T.g += g;
     return `<div class="prow" data-popen="${esc(s)}"><b>${esc(s)}</b><span>${money(c + g)}<br><small class="${g >= 0 ? 'up' : 'dn'}">${money(g)} ${c > 0 ? pcS(g / c * 100) : ''}</small></span>${warn ? '<span class="pspill dn">⚠ Liq.</span>' : sg ? sigPill(sg.s) : '<span class="pspill">–</span>'}</div>`; }).join('');
   el.innerHTML = `<div class="sec hpos"><b>Meine Positionen</b><div class="ptot">${money(T.c + T.g)} <small class="${T.g >= 0 ? 'up' : 'dn'}">${money(T.g)}${T.c > 0 ? ' · ' + pcS(T.g / T.c * 100) : ''}</small></div>${rows}<p class="note">Einschätzung je Coin aus dem letzten Öffnen des Coins. Nur auf diesem Gerät gespeichert.</p></div>`; }
-document.addEventListener('click', e => { const r = e.target.closest('[data-popen]'); if (r) openCoin(r.dataset.popen); });
+document.addEventListener('click', e => { const r = e.target.closest('[data-popen]'); if (r) openCoin(r.dataset.popen).then(() => { goTab('chart'); barSync(); }); });
 try { posHome(); } catch (e) {}
+
+// ---------------- Depot: alle Positionen nach Anbieter, Verlauf gegen „gleiches Geld in Bitcoin“
+const _posHome0 = posHome; posHome = function(){ _posHome0(); try { if (curTab === 'dep' && $('detail').classList.contains('open')) depRender(); } catch (e) {} };
+function depRender(){ const el = $('depbox'); if (!el) return; const syms = Object.keys(POS).filter(s => POS[s] && POS[s].length);
+  if (!syms.length) { el.innerHTML = `<div class="sec"><b>Depot</b><p class="note">Noch keine Positionen. Öffne einen Coin, dann im Reiter „Chart“ unter „Meine Position“ deine Käufe eintragen – mit Anbieter (Bitvavo, Scalable, Bitget).</p></div>`; return; }
+  const G = {}, T = {c: 0, g: 0}, tyN = x => x.ty === 'fut' ? `Futures ${x.side === 'short' ? 'Short' : 'Long'} ${x.lev || 1}×` : x.ty === 'etp' ? 'ETP' : 'Coins';
+  syms.forEach(s => { const px = pxNowOf(s), sg = KSIG[s]; (POS[s] || []).forEach(e => { const r = trEval(e, px, sg && sg.s, 0, false), pv = pvOf(e), g = G[pv] = G[pv] || {c: 0, g: 0, rows: {}}, k = s + '|' + e.ty + '|' + (e.side || '') + '|' + (e.lev || '');
+    const x = g.rows[k] = g.rows[k] || {s, ty: e.ty, side: e.side, lev: e.lev, c: 0, g: 0, warn: false}; x.c += r.cost; x.g += r.gain; if (r.ldist != null && r.ldist < 15) x.warn = true; g.c += r.cost; g.g += r.gain; T.c += r.cost; T.g += r.gain; }); });
+  const gl = (g, c) => `<small class="${g >= 0 ? 'up' : 'dn'}">${money(g)}${c > 0 ? ' · ' + pcS(g / c * 100) : ''}</small>`;
+  const order = PVN.filter(p => G[p]).concat(Object.keys(G).filter(p => !PVN.includes(p)));
+  el.innerHTML = `<div class="sec depsec"><small class="mut">Gesamtwert</small><div class="ptot">${money(T.c + T.g)} ${gl(T.g, T.c)}</div>
+      <div class="depalloc">${order.map((p, i) => `<i style="width:${T.c + T.g > 0 ? Math.max(0, (G[p].c + G[p].g) / (T.c + T.g) * 100) : 0}%;background:${DPC[i % DPC.length]}"></i>`).join('')}</div>
+      <div class="depleg">${order.map((p, i) => `<span><i style="background:${DPC[i % DPC.length]}"></i>${esc(p)}</span>`).join('')}</div>
+      <div id="depc" class="depc"></div><div class="depleg" id="depleg"><span class="mut">Verlauf wird berechnet …</span></div><div id="depsum"></div></div>
+    ${order.map((p, i) => { const g = G[p]; return `<div class="sec"><div class="dephd"><b><i style="background:${DPC[i % DPC.length]}"></i>${esc(p)}</b><span>${money(g.c + g.g)}<br>${gl(g.g, g.c)}</span></div>
+      ${Object.values(g.rows).sort((a, b) => (b.c + b.g) - (a.c + a.g)).map(x => `<div class="prow" data-popen="${esc(x.s)}"><b>${esc(x.s)}</b><span>${money(x.c + x.g)}<br>${gl(x.g, x.c)}</span><span class="pspill${x.warn ? ' dn' : ''}">${x.warn ? '⚠ Liq.' : tyN(x)}</span></div>`).join('')}</div>`; }).join('')}
+    <p class="note">Werte in ${ccy === 'EUR' ? 'Euro' : 'US-Dollar'} mit aktuellen Kursen. Verkäufe werden nicht mitgezählt – eine verkaufte Tranche einfach löschen. Nur auf deinen Geräten gespeichert (verschlüsselter Abgleich über „Finanzen“).</p>`;
+  depChart(); }
+const DPC = ['#8b7cff', '#22d3ee', '#f59e0b', '#34d399', '#f472b6'];
+let depSeq = 0, depCh = null;
+async function depChart(){ const el = $('depc'); if (!el) return; const my = ++depSeq; if (depCh) { try { depCh.remove(); } catch (e) {} depCh = null; }
+  const fxA = (D.fx || []).filter(x => x && x[1] > 0), fxAt = day => { if (!fxA.length) return 1; let lo = 0, hi = fxA.length - 1; if (day <= fxA[0][0]) return fxA[0][1]; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (fxA[m][0] <= day) lo = m; else hi = m - 1; } return fxA[lo][1]; };
+  const dn = s => Math.floor(Date.parse(s + 'T12:00:00Z') / 864e5), ev = []; let undated = 0;
+  for (const [s, L] of Object.entries(POS)) for (const e of L || []) { if (!e.d) { undated++; continue; } ev.push({s, e, d: dn(e.d)}); }
+  if (!ev.length) { $('depleg').innerHTML = '<span class="mut">Für den Verlauf brauchen die Käufe ein Datum.</span>'; return; }
+  const syms = [...new Set(ev.map(x => x.s).concat(['BTC']))], ser = {};
+  await Promise.all(syms.map(async s => { const m = D.coins.find(c => c.s === s); if (!m) return; try { const j = await (await fetch('data/' + m.f + '.json')).json(), K = (j.tf && j.tf['1d'] && j.tf['1d'].c) || [];
+    ser[s] = K.map(k => [Math.floor((k[0] > 1e11 ? k[0] / 1000 : k[0]) / 86400), k[4]]); } catch (e) {} }));
+  if (my !== depSeq || !$('depc')) return;
+  const end = Math.floor(Date.now() / 864e5), start = Math.min(...ev.map(x => x.d)), N = end - start + 1; if (N < 2) { $('depleg').innerHTML = ''; return; }
+  const ff = a => { const o = new Float64Array(N).fill(NaN); if (!a) return o; let k = 0, last = NaN; for (let d = 0; d < N; d++) { while (k < a.length && a[k][0] <= start + d) { last = a[k][1]; k++; } o[d] = last; } return o; };
+  const PX = {}; syms.forEach(s => PX[s] = ff(ser[s])); const btc = PX.BTC, val = new Float64Array(N), inv = new Float64Array(N), bq = new Float64Array(N);
+  for (const {s, e, d} of ev) { const i0 = Math.max(0, d - start), fx0 = fxAt(d), p0 = e.cc === 'EUR' ? e.p * fx0 : e.p, lev = e.ty === 'fut' ? (+e.lev || 1) : 1, dir = e.ty === 'fut' && e.side === 'short' ? -1 : 1;
+    const qty = e.q ? +e.q : (e.a ? (e.cc === 'EUR' ? e.a * fx0 : +e.a) * lev / p0 : 0), cost = e.ty === 'fut' ? qty * p0 / lev : qty * p0; if (!(qty > 0 && p0 > 0)) continue;
+    let ib = i0; while (ib < N && !(btc[ib] > 0)) ib++; const bp = ib < N ? btc[ib] : NaN, bqty = bp > 0 ? cost / bp : 0; let dead = false;
+    for (let k = i0; k < N; k++) { const px = PX[s][k] > 0 ? PX[s][k] : p0; let v = e.ty === 'fut' ? cost + dir * qty * (px - p0) : qty * px; if (e.ty === 'fut' && (dead || v <= 0)) { dead = true; v = 0; } val[k] += v; inv[k] += cost; bq[k] += bqty; } }
+  const conv = (v, k) => ccy === 'EUR' ? v / fxAt(start + k) : v, cs = getComputedStyle(document.documentElement), A = cs.getPropertyValue('--acc').trim() || '#8b5cf6';
+  const mk = a => Array.from(a, (v, k) => ({time: (start + k) * 86400, value: Math.round(conv(v, k) * 100) / 100})), bv = Float64Array.from(bq, (q, k) => q * (btc[k] > 0 ? btc[k] : 0));
+  const L = window.LightweightCharts; if (!L) return;
+  depCh = L.createChart(el, {autoSize: true, layout: {background: {type: 'solid', color: 'transparent'}, textColor: cs.getPropertyValue('--mut').trim(), fontSize: 11}, grid: {vertLines: {visible: false}, horzLines: {color: cs.getPropertyValue('--line').trim()}},
+    rightPriceScale: {borderVisible: false}, timeScale: {borderVisible: false, fixLeftEdge: true, fixRightEdge: true}, handleScroll: false, handleScale: false, crosshair: {mode: 0}});
+  const s1 = depCh.addAreaSeries({lineColor: A, topColor: A + '44', bottomColor: A + '00', lineWidth: 2, priceLineVisible: false}); s1.setData(mk(val));
+  depCh.addLineSeries({color: '#f7931a', lineWidth: 1.6, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false}).setData(mk(bv));
+  depCh.addLineSeries({color: '#8a93a8', lineWidth: 1.2, lineStyle: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false}).setData(mk(inv));
+  depCh.timeScale().fitContent();
+  const v1 = conv(val[N - 1], N - 1), b1 = conv(bv[N - 1], N - 1), i1 = conv(inv[N - 1], N - 1);
+  $('depleg').innerHTML = `<span><i style="background:${A}"></i>Dein Depot</span><span><i style="background:#f7931a"></i>Gleiches Geld in Bitcoin</span><span><i style="background:#8a93a8"></i>Eingesetzt</span>`;
+  $('depsum').innerHTML = `<div class="sv" style="margin-top:10px"><div><small>Dein Depot</small><b>${money(v1)}</b></div><div><small>Stattdessen Bitcoin</small><b>${money(b1)}</b></div><div><small>Unterschied</small><b class="${v1 - b1 >= 0 ? 'up' : 'dn'}">${money(v1 - b1)}</b></div><div><small>Eingesetzt</small><b>${money(i1)}</b></div></div>
+    <p class="note">Jeder Kauf ist am selben Tag mit demselben Betrag auch in Bitcoin geflossen. So siehst du, ob deine Auswahl besser war als einfach Bitcoin.${undated ? ` ${undated} Kauf/Käufe ohne Datum fehlen im Verlauf.` : ''}</p>`; }
+})();
 </script>
 <!--APPBAR-->
 <style>
-.appbar{position:fixed;left:0;right:0;bottom:0;z-index:60;display:flex;align-items:center;justify-content:space-between;height:calc(44px + env(safe-area-inset-bottom));box-sizing:border-box;background:var(--ab-bg,rgba(255,255,255,.96));backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-top:1px solid var(--ab-line,rgba(16,24,40,.08));padding:0 6px env(safe-area-inset-bottom);font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;touch-action:pan-y;user-select:none;-webkit-user-select:none;overflow:hidden}
-.appbar .abx{flex:0 0 44px;height:40px;border:0;background:none;color:var(--ab-mut,#6b7280);opacity:.55;font-size:22px;line-height:1;cursor:pointer;padding:0}
-.appbar .abc{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px}
-.appbar .abt{display:flex;align-items:center;gap:6px;font-size:13.5px;font-weight:750;color:var(--ab-acc,#0f9d8a);transition:transform .18s ease,opacity .18s ease;will-change:transform}
-.appbar .abt svg{width:18px;height:18px}
-.appbar .abd{display:flex;gap:6px}.appbar .abd a{display:block;width:6px;height:6px;border-radius:6px;background:var(--ab-mut,#6b7280);opacity:.35;transition:width .2s}
-.appbar .abd a.on{width:16px;background:var(--ab-acc,#0f9d8a);opacity:1}
+.navdots{position:absolute;top:3px;left:50%;transform:translateX(-50%);display:flex;gap:5px;z-index:2;pointer-events:auto}
+.navdots a{display:block;width:5px;height:5px;border-radius:5px;background:var(--ab-mut,#8b919c);opacity:.4;transition:width .2s}
+.navdots a.on{width:14px;background:var(--ab-acc,#34d399);opacity:1}
+.navswipe{transition:transform .15s ease,opacity .15s ease}
 </style>
-<nav class="appbar" id="appbar" aria-label="Seiten – zum Wechseln wischen">
- <button class="abx" data-d="-1" aria-label="vorherige Seite">‹</button>
- <div class="abc"><div class="abt" id="abt"></div><div class="abd"><a data-app="hub" href="/" aria-label="Vermögen"></a><a data-app="ak" href="/Aktien-Dashboard/" aria-label="Aktien"></a><a data-app="kr" href="/Krypto-Dashboard/" aria-label="Krypto"></a></div></div>
- <button class="abx" data-d="1" aria-label="nächste Seite">›</button>
-</nav>
 <script>
+/* Wechsel Finanzen · Aktien · Krypto: über die Menüleiste wischen (im Kreis), Punkte zeigen den Bereich */
 (function(){ try {
-  const IC = {hub: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h13a1 1 0 0 1 1 1v3"/><path d="M3 7v11a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1H5a2 2 0 0 1-2-2z"/><circle cx="16.5" cy="14.5" r="1.3"/></svg>',
-    ak: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>',
-    kr: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 8h4a2 2 0 0 1 0 4h-4zm0 4h4.5a2 2 0 0 1 0 4H9.5zM9.5 6.5v11M12 6.5V8M12 16v1.5"/></svg>'};
-  const NM = {hub: 'Vermögen', ak: 'Aktien', kr: 'Krypto'}, ORD = ['hub', 'ak', 'kr'];
+  const ORD = ['hub', 'ak', 'kr'], NM = {hub: 'Finanzen', ak: 'Aktien', kr: 'Krypto'};
   const me = document.documentElement.dataset.app || 'hub', P = JSON.parse(localStorage.getItem('hub_paths') || '{}');
   if (me !== 'hub') { const here = location.pathname.replace(/[^/]*$/, ''); if (P[me] !== here) { P[me] = here; localStorage.setItem('hub_paths', JSON.stringify(P)); } }
   const href = k => k === 'hub' ? '/' : (P[k] || (k === 'ak' ? '/Aktien-Dashboard/' : '/Krypto-Dashboard/'));
-  const bar = document.getElementById('appbar'), t = document.getElementById('abt');
-  t.innerHTML = IC[me] + NM[me];
-  bar.querySelectorAll('.abd a').forEach(a => { const k = a.dataset.app; a.href = href(k); if (k === me) a.classList.add('on'); });
-  const go = d => { const k = ORD[(ORD.indexOf(me) + d + 3) % 3]; t.style.transform = `translateX(${-d * 60}%)`; t.style.opacity = '0'; setTimeout(() => { location.href = href(k); }, 150); };
-  bar.querySelectorAll('.abx').forEach(b => b.onclick = () => go(+b.dataset.d));
-  let x0 = null, y0 = 0, dx = 0;
-  bar.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; t.style.transition = 'none'; }, {passive: true});
-  bar.addEventListener('touchmove', e => { if (x0 == null) return; dx = e.touches[0].clientX - x0; if (Math.abs(dx) > Math.abs(e.touches[0].clientY - y0)) t.style.transform = `translateX(${dx * .6}px)`; }, {passive: true});
-  bar.addEventListener('touchend', () => { if (x0 == null) return; x0 = null; t.style.transition = ''; if (Math.abs(dx) > 45) go(dx < 0 ? 1 : -1); else t.style.transform = ''; });
-  addEventListener('pageshow', () => { t.style.transform = ''; t.style.opacity = ''; });
+  const nav = document.querySelector(document.documentElement.dataset.nav || '#nav'); if (!nav) return;
+  const dots = document.createElement('div'); dots.className = 'navdots';
+  dots.innerHTML = ORD.map(k => `<a href="${href(k)}" data-app="${k}" title="${NM[k]}" aria-label="${NM[k]}"${k === me ? ' class="on"' : ''}></a>`).join(''); nav.appendChild(dots);
+  const go = d => { const k = ORD[(ORD.indexOf(me) + d + 3) % 3]; nav.style.transform = `translateX(${-d * 30}%)`; nav.style.opacity = '0'; setTimeout(() => { location.href = href(k); }, 140); };
+  let x0 = null, y0 = 0, dx = 0, sw = false;
+  nav.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; sw = false; nav.classList.remove('navswipe'); }, {passive: true});
+  nav.addEventListener('touchmove', e => { if (x0 == null) return; dx = e.touches[0].clientX - x0; const dy = e.touches[0].clientY - y0; if (sw || (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.4)) { sw = true; nav.style.transform = `translateX(${dx * .35}px)`; nav.style.opacity = String(Math.max(.4, 1 - Math.abs(dx) / 400)); } }, {passive: true});
+  nav.addEventListener('touchend', () => { if (x0 == null) return; x0 = null; nav.classList.add('navswipe'); if (sw && Math.abs(dx) > 55) go(dx < 0 ? 1 : -1); else { nav.style.transform = ''; nav.style.opacity = ''; } });
+  nav.addEventListener('click', e => { if (sw) { e.preventDefault(); e.stopPropagation(); sw = false; } }, true);
+  addEventListener('pageshow', () => { nav.style.transform = ''; nav.style.opacity = ''; });
 } catch (e) {} })();
 /* Abgleich Handy ↔ PC: verschlüsselt (AES-GCM, Schlüssel aus deinem Passwort) in einem geheimen GitHub-Gist */
 (function(){
-  const SK = ['ak_pos', 'ak_imp', 'ak_favs', 'pos', 'ksig', 'hub_acc', 'hub_hist'], FN = 'vermoegen-sync.json', API = 'https://api.github.com', LS = localStorage;
+  const SK = ['ak_pos', 'ak_imp', 'ak_tx', 'ak_favs', 'pos', 'ksig', 'hub_acc', 'hub_hist'], FN = 'vermoegen-sync.json', API = 'https://api.github.com', LS = localStorage;
   const h = s => { s = s == null ? '∅' : s; let x = 5381, y = 52711; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); x = Math.imul(x, 33) ^ c; y = Math.imul(y, 31) ^ c; } return (x >>> 0).toString(36) + (y >>> 0).toString(36) + s.length; };
   const cfg = () => { try { return JSON.parse(LS.getItem('sync_cfg') || 'null'); } catch (e) { return null; } };
   const st = (m, ok) => { LS.setItem('sync_st', JSON.stringify({m, ok, at: Date.now()})); dispatchEvent(new CustomEvent('hubsync', {detail: {m, ok}})); };
