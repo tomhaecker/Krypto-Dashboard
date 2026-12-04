@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Krypto-Dashboard – Version 69 – 04.12.2026 02:25
-APP_VERSION = "69 (04.12.2026 02:25)"
+# Krypto-Dashboard – Version 70 – 04.12.2026 03:00
+APP_VERSION = "70 (04.12.2026 03:00)"
 """
 Krypto-Dashboard v4 – läuft automatisch über GitHub Actions (stündlich).
 
@@ -4965,7 +4965,7 @@ summary{font-weight:700;font-size:16px}
 .tabbar button.on{color:var(--acc)!important}
 .tabbar button.on i{transform:translateY(-1px) scale(1.08)}
 h1 .brand{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
-.bestall{display:none!important}
+#bestAll{display:none!important}
 #opts.gearhide{display:none!important}
 .h2{font-size:17px;margin:4px 2px 10px;font-weight:800;letter-spacing:-.01em}
 /* schlanke Leiste über dem Chart */
@@ -5041,12 +5041,30 @@ h1 .brand{background:var(--grad);-webkit-background-clip:text;background-clip:te
 .hr1 b{text-align:right;font-variant-numeric:tabular-nums}
 .hbest{font-size:11.5px;color:var(--mut);margin:2px 0 3px}
 .hbest i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px}
+.gone{display:none!important}
+.bigrep{display:block;width:100%;margin:10px 0 6px;border:0;border-radius:16px;padding:14px;font-weight:800;font-size:15px;color:#fff;background:var(--grad);box-shadow:var(--glow);cursor:pointer}
+.zbtn{top:auto!important;bottom:8px}
+.hpaper{margin:4px 12px 12px!important}
+.arch{margin-top:12px}.arch summary{font-size:14px;color:var(--mut)}
+select.tosim{background:var(--card2);color:var(--txt);border:1px solid var(--line2);border-radius:10px;padding:5px 6px;font:inherit;font-size:12px}
+.slw summary{font-size:17px;font-weight:800}
+.slist{display:grid;gap:8px;margin-top:6px}
+.srow{background:var(--card2);border-radius:16px;border-left:4px solid var(--c);overflow:hidden}
+.srow.off{opacity:.55}
+.shd{display:grid;grid-template-columns:10px 1fr auto auto 16px;gap:10px;align-items:center;padding:12px;cursor:pointer}
+.shd i{width:10px;height:10px;border-radius:50%;background:var(--c)}
+.shd .nm{font-weight:700}.shd b{font-variant-numeric:tabular-nums;font-size:16px}.shd small{color:var(--mut);font-size:12px}.chev{color:var(--mut)}
+.arrtag{font-size:11px;color:var(--acc);font-weight:700;margin-left:4px}
+.sbody{padding:0 12px 12px}
+.sctl{display:flex;gap:10px;align-items:center}.sctl select{flex:1;background:var(--card);color:var(--txt);border:1px solid var(--line2);border-radius:12px;padding:9px 10px;font:inherit;font-weight:700}
+.sbody .sv{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0}.sbody .sv small{display:block;color:var(--mut);font-size:11px}.sbody .sv b{font-size:15px}
+.stl{max-height:360px;overflow:auto}
 </style>
 </head>
 <body>
 <div id="splash"><div class="lg"><svg viewBox="0 0 100 100" width="46" height="46"><path d="M14 72 L38 46 L54 60 L86 26" stroke="#fff" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div><b>Krypto Score</b><small>Daten werden geladen …</small><div class="ld"></div></div>
 <header>
-  <div class="hrow"><h1><span class="brand">Krypto Score</span><span class="pro-badge">PRO</span><span class="hver">V69<span class="hvd"></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
+  <div class="hrow"><h1><span class="brand">Krypto Score</span><span class="pro-badge">PRO</span><span class="hver">V70<span class="hvd"></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
   <div class="mbar" id="mbar"></div>
   <input class="search" id="q" type="search" placeholder="Coin suchen (z. B. BTC, Solana)…" autocomplete="off">
   <div class="chips"><span class="lbl">Währung:</span><div class="seg cseg"><button data-c="USD">$</button><button data-c="EUR">€</button></div></div>
@@ -5066,23 +5084,25 @@ h1 .brand{background:var(--grad);-webkit-background-clip:text;background-clip:te
   </div>
 </header>
 <div id="home"></div>
+  <div class="sec hpaper" id="paperbox"><details data-k="paper" open><summary>Papierdepot – so laufen die Strategien live (Bitcoin, je 10.000, ohne Rückblick)</summary><div id="paper"><span class="mut">Öffnen zum Berechnen.</span></div></details></div>
+
 <div class="stats" id="stats"></div>
 <ul id="list"></ul>
 <div class="sec exp" style="margin:0 10px 14px"><details><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-<footer>Keine Anlageberatung.<div class="verline">Version 69 · 04.12.2026 02:25</div></footer>
+<footer>Keine Anlageberatung.<div class="verline">Version 70 · 04.12.2026 03:00</div></footer>
 
 <div id="detail">
   <div class="dh">
     <div class="top">
       <button class="back" id="back" aria-label="Zurück">‹</button>
-      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 69<span class="hvd"></span></div></div>
+      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 70<span class="hvd"></span></div></div>
       <button class="fresh" id="ref2"></button>
       <div class="sc" id="dsc"></div>
     </div>
     <div class="chips" id="tfc"></div>
   </div>
   <div id="dmain">
-  <div class="modebar" id="modebar"><span class="tabtitle" id="tabtitle">Übersicht</span><span style="display:flex;gap:8px;align-items:center"><button class="thbtn" data-rep="short" aria-label="Bericht für Claude kopieren" title="Bericht für Claude kopieren">📋</button><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><div class="seg" id="proseg"><button data-pro="0">Einfach</button><button data-pro="1">Profi</button></div></span></div>
+  <div class="modebar" id="modebar"><span class="tabtitle" id="tabtitle">Übersicht</span><span style="display:flex;gap:8px;align-items:center"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><div class="seg" id="proseg"><button data-pro="0">Einfach</button><button data-pro="1">Profi</button></div></span></div>
   <div class="sumcard" id="sumcard"></div>
   <div class="slotsum" id="slotsum"></div>
   <div class="box"><h3><div class="seg sseg" id="sseg"><button data-s="L">Haupt</button><button data-s="T">Zeitrahmen</button></div>
@@ -5111,7 +5131,7 @@ h1 .brand{background:var(--grad);-webkit-background-clip:text;background-clip:te
     <div class="cwrap" id="cwrap"></div>
     <div class="msg" id="noz" style="display:none">Für diesen Zeitrahmen gibt es zu wenige Kerzen für einen Score.</div>
   </div>
-  <div class="sec" id="tfsbox"><details data-k="tfs"><summary>Scores je Zeitrahmen</summary><div id="tfs"></div>
+  <div class="sec gone" id="tfsbox"><details data-k="tfs"><summary>Scores je Zeitrahmen</summary><div id="tfs"></div>
     <p class="note">Das Score-Fenster zeigt immer den Gesamt-Score des gewählten Modus. Jeder Zeitrahmen hat zusätzlich einen eigenen Score – mit dem Schalter legst du seine Kurve ins Score-Fenster.</p></details></div>
   <div class="sec" id="ibox" style="display:none"><div id="ibody"></div></div>
   <div class="sec" id="slotbox"></div>
@@ -5207,7 +5227,7 @@ h1 .brand{background:var(--grad);-webkit-background-clip:text;background-clip:te
     <p class="note" id="simnote" style="margin:8px 0 0"></p>
     <details style="margin-top:8px" data-k="trades"><summary>Trade-Übersicht</summary><div class="tradew"><table id="trades"></table></div></details>
   </details></div>
-  <div class="sec" id="trbox"><details data-k="tr"><summary>Signale &amp; Tranchen</summary>
+  <div class="sec" id="trbox"><details data-k="tr"><summary>Archiv: Signale &amp; Tranchen (frühere Score-Strategien)</summary>
     <div class="trkey" id="trkey"></div>
     <div class="optbox" id="optbox"></div>
     <div class="trg">
@@ -5240,7 +5260,7 @@ h1 .brand{background:var(--grad);-webkit-background-clip:text;background-clip:te
     <div class="mut" style="margin:4px 0 8px;font-size:12.5px">Legt alle Einstellungen, Ergebnisse, Rangliste und Indikatoren dieses Coins als Text in die Zwischenablage – einfach im Chat einfügen. Für das Aussehen der Seite zusätzlich lange Screenshots schicken.</div>
     <div class="chips"><button class="chip sm" data-rep="short">📋 Kurz kopieren</button><button class="chip sm" data-rep="full">📋 Vollständig kopieren</button><button class="chip sm" data-rep="file">💾 Als Datei speichern</button></div>
     <div id="repoptbox"></div>
-    <button class="bestall" data-rep="all" style="margin-top:6px">⬇ Alle Daten abrufen (alle Zeitrahmen, als Datei)</button>
+    <button class="bigrep" data-rep="all">⬇ Großer Bericht für Claude (alle Zeitrahmen, als Datei)</button>
     <div class="mut" style="font-size:12px">Rechnet alles selbst und liest jeden Zeitrahmen dieses Coins aus: Indikatoren mit Trefferquoten, Simulation, Wendepunkte, Rangliste und rollierende Analyse (je nach Häkchen), Chartmuster-Auswertung, Vorlauf zwischen Coins, alle Coins und den Status der Datenquellen. Das kann 10–20 Minuten dauern – Seite dabei offen lassen. Die Datei dann hier im Chat anhängen.</div>
     <div class="mut" id="repinfo" style="font-size:12px;margin-top:6px"></div></div>
   <div class="sec" id="cdlbox"><details data-k="cdl"><summary>Lange Kerzen &amp; Dochte (was passiert danach?)</summary><div id="cdl"><span class="mut">Öffnen zum Berechnen.</span></div></details></div>
@@ -5249,9 +5269,8 @@ h1 .brand{background:var(--grad);-webkit-background-clip:text;background-clip:te
     <div class="chips" id="patevSel" style="margin:6px 0"><button class="chip sm" data-pe="BTC">Bitcoin</button><button class="chip sm" data-pe="cur">geöffneter Coin</button><button class="chip sm" data-pe="all">alle Coins</button></div>
     <div id="patev"><span class="mut">Auswahl antippen.</span></div>
   </details></div>
-  <div class="sec" id="llbox"><details data-k="ll"><summary>Vorlauf zwischen Coins (läuft ein Coin einem anderen voraus?)</summary><div id="llsel" class="chips" style="margin:6px 0"></div><div id="ll"><span class="mut">Öffnen zum Anzeigen.</span></div></details></div>
-  <div class="sec" id="poolbox"><details data-k="pool"><summary>Muster über alle Coins (Langzeit-Auswertung: was zählt, was fliegt raus)</summary><div id="pool"><span class="mut">Öffnen zum Anzeigen.</span></div></details></div>
-  <div class="sec" id="paperbox"><details data-k="paper"><summary>Papierdepot (11 feste Strategien, je 10.000 – seit Start ohne Rückblick)</summary><div id="paper"><span class="mut">Öffnen zum Berechnen.</span></div></details></div>
+  <div class="sec gone" id="llbox"><details data-k="ll"><summary>Vorlauf zwischen Coins (läuft ein Coin einem anderen voraus?)</summary><div id="llsel" class="chips" style="margin:6px 0"></div><div id="ll"><span class="mut">Öffnen zum Anzeigen.</span></div></details></div>
+  <div class="sec gone" id="poolbox"><details data-k="pool"><summary>Muster über alle Coins (Langzeit-Auswertung: was zählt, was fliegt raus)</summary><div id="pool"><span class="mut">Öffnen zum Anzeigen.</span></div></details></div>
   <div class="sec" id="livebox"><details data-k="live"><summary>Live-Protokoll (Score so gespeichert, wie er damals berechnet wurde – ohne Rückblick)</summary><div id="live"><span class="mut">Öffnen zum Berechnen.</span></div></details></div>
   <div class="sec" id="pairbox"><details data-k="pair"><summary>Indikator-Kombinationen (treffen zwei zusammen besser?)</summary><div id="pairs"><span class="mut">Öffnen zum Berechnen.</span></div></details></div>
   <div class="sec" id="tpbox"><details data-k="tp"><summary>Wendepunkt-Analyse (Score an großen Hochs und Tiefs)</summary><div id="tpa"><span class="mut">Öffnen zum Berechnen.</span></div></details></div>
@@ -5259,13 +5278,13 @@ h1 .brand{background:var(--grad);-webkit-background-clip:text;background-clip:te
   <div class="sec" id="fbox"><details data-k="filt" open><summary>Filter &amp; Zyklen</summary><div class="grid2" id="filt"></div></details></div>
   <div class="sec" id="allbox"><details data-k="all" open><summary id="allsum">Alle Indikatoren</summary>
     <div class="chips" id="wmodes" style="margin:8px 0 4px"></div><div id="wmextra" class="wmextra"></div>
-    <div class="chips" id="isort" style="margin:8px 0 4px"><span class="lbl">Sortieren:</span>
+    <div class="chips" id="isort" style="margin:8px 0 4px"><span class="lbl">Sortieren:</span><button class="chip sm" data-s="imp">Wichtigkeit</button>
       <button class="chip sm" data-s="group">Gruppe</button><button class="chip sm" data-s="weight">Gewichtung</button><button class="chip sm" data-s="score">Score</button><button class="chip sm" data-s="lead">Vorlauf</button><button class="chip sm" data-s="hit">Treffer</button></div>
     <input class="search isearch" id="isq" type="search" placeholder="Indikator suchen (Name oder Beschreibung, z. B. MVRV, Zins, Liquidität) …" autocomplete="off">
     <div class="exbar" id="exbar"></div>
     <div class="tw"><table id="all"></table></div><p class="note" style="margin:6px 0 0" id="allnote"></p></details></div>
   <div class="sec exp" id="expbox"><details data-k="exp"><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-  <p class="verline" id="verline2">Krypto-Dashboard Version 69 · erstellt 04.12.2026 02:25 · Daten: <span id="verdata"></span></p>
+  <p class="verline" id="verline2">Krypto-Dashboard Version 70 · erstellt 04.12.2026 03:00 · Daten: <span id="verdata"></span></p>
   <p class="note" id="dnote">▲ K = Kauf, ▼ V = Verkauf (mit Nummer der Tranche) laut „Signale &amp; Tranchen“. Lila Linie im Kurs-Chart = Wert der Simulation, umgerechnet auf den Kurs am Startdatum. Grüne gestrichelte Linien = Kaufzone: geschätzter Preisbereich des Tiefs, sobald sich der Score der Kaufstufe nähert (nur aus früheren Fällen berechnet). Tippe in der Indikator-Liste auf einen Indikator oder eine Gruppe für Chart und Erklärung.
   Der Score nutzt nur Daten bis zur jeweiligen Kerze. Senkrechte gestrichelte Linien = echte Hochs (rot) und Tiefs (grün),
   die erst im Nachhinein feststehen. Datenquelle: <span id="src"></span>. Keine Anlageberatung.</p>
@@ -7214,7 +7233,7 @@ function reportText(full, part){
   const now = new Date();
   if (!part) {
   L.push(`# Krypto-Dashboard Bericht (${full ? 'vollständig' : 'kurz'})`);
-  L.push(`Seite: Version 69 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
+  L.push(`Seite: Version 70 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
   L.push(`Gerät: ${innerWidth}×${innerHeight} px · ${/Mobi|Android/.test(navigator.userAgent) ? 'Handy' : 'PC'} · Design ${document.documentElement.dataset.theme} · ${pro ? 'Profi' : 'Einfach'}-Modus · Reiter ${curTab}`);
   if (full) L.push(srcStatusTxt());
   if (full) { const ll = llReport(); if (ll) L.push('\n## Vorlauf zwischen Coins\n' + ll); }
@@ -7434,15 +7453,21 @@ const comboTxt = p => `aufwärts ${p.kU === 'pyr' ? 'halten + Nachkauf' : 'halte
 // kurze Zahlen für Achsen: 1.200 → 1,2 Tsd., 3.400.000 → 3,4 Mio.
 const shortNum = v => { const a = Math.abs(v), f = (x, u) => (x >= 100 ? Math.round(x) : x.toFixed(1).replace('.', ',')) + u;
   return a >= 1e12 ? f(v / 1e12, ' Bio.') : a >= 1e9 ? f(v / 1e9, ' Mrd.') : a >= 1e6 ? f(v / 1e6, ' Mio.') : a >= 1e4 ? f(v / 1e3, ' Tsd.') : String(Math.round(v)); };
-function rankTable(rows, many){
+const RANK_IN = new Set(['hold', 'cashrf', 'r200t', 'tilt', 'r200', 'sma200', 'trendx', 'trendxn', 'trend', 'mix', 'kiss']);
+const toSlotKey = st => { const b = sBase(st); return {r200t: 'fav1', tilt: 'tilt', r200: 'r200', hold: 'hold'}[b] || (EXTRA.has(b) ? null : 'S:' + b); };
+document.addEventListener('change', e => { const s = e.target.closest('[data-tosim]'); if (!s || s.value === '') return; const q = +s.value, k = toSlotKey(s.dataset.tosim); if (!k) return;
+  SLOTS[q] = {k, on: true}; slotSave(); slotOpen = q; s.value = ''; try { simulate(); } catch (x) {} try { homeCalcSoon(); } catch (x) {} hint(`✓ ${slotName(k)} liegt jetzt auf Platz ${q + 1}`, 2200); });
+function rankTable(rows, many){ const all = rows.filter(r => RANK_IN.has(sBase(r.st))), arch = rows.filter(r => !RANK_IN.has(sBase(r.st)));
+  return rankTable0(all, many) + (arch.length ? `<details class="arch"><summary>Archiv: weitere und durchgefallene Strategien (${arch.length})</summary>${rankTable0(arch, many)}</details>` : ''); }
+function rankTable0(rows, many){
   rows = rows.slice().sort((a, b) => rankSort === 'steady' ? ((b.st2 ?? -99) - (a.st2 ?? -99)) : b.oos - a.oos);
   const best = rows.find(r => !BASES.has(sBase(r.st)));
-  return `<div class="tradew"><table class="rank rk1"><tr><th>Strategie</th><th>${goalBTC() ? 'mehr BTC als Halten (Prüfung)' : 'Prüfung gesamt'}</th><th title="Monate vor dem Kurs im Prüfzeitraum · Gleichmäßigkeit = mittlerer Vorsprung / Schwankung des Vorsprungs">Monate vorn</th><th>max. Rückgang</th><th>Ertrag je Risiko</th><th>Gewinn : Verlust</th><th>Treffer</th><th>investiert</th><th>Trades</th><th>Kosten</th><th>schlägt Halten</th></tr>` +
+  return `<div class="tradew"><table class="rank rk1"><tr><th>Strategie</th><th>${goalBTC() ? 'mehr BTC als Halten (Prüfung)' : 'Prüfung gesamt'}</th><th title="Monate vor dem Kurs im Prüfzeitraum · Gleichmäßigkeit = mittlerer Vorsprung / Schwankung des Vorsprungs">Monate vorn</th><th>max. Rückgang</th><th>Ertrag je Risiko</th><th>Gewinn : Verlust</th><th>Treffer</th><th>investiert</th><th>Trades</th><th>Kosten</th><th>schlägt Halten</th><th></th></tr>` +
     rows.map((r, k) => `<tr class="${BASES.has(sBase(r.st)) ? 'base' : ''}${r === best ? ' best' : ''}">
       <td class="rnm"><i class="rdot" style="background:${sCol(r.st)}${sFlt(r.st) ? ';outline:2px dotted ' + sCol(r.st) + ';outline-offset:1px' : ''}"></i>${k + 1}. ${esc(sName(r.st))}${r.note ? `<br><small class="mut">${esc(r.note)}</small>` : ''}${rowFlag(r) ? `<br><small class="mut">⚠ ${esc(rowFlag(r))}</small>` : ''}${sBase(r.st) === 'combo' && r.cfg ? `<br><small class="mut">${esc(comboTxt(Object.assign({}, SIM, r.cfg.sp || {})))}</small>` : ''}${r.cfg && r.cfg.sp && +r.cfg.sp.sTp ? '<br><small class="mut">Verkauf an der Wendepunkt-Schwelle (mit Bestätigung)</small>' : ''}${sBase(r.st) === 'dual' && r.cfg && r.cfg.sp ? `<br><small class="mut">${(r.cfg.sp.dsF || SIM.dsF) === 'good' ? 'nur bewährte Muster' : 'alle Muster'} · Einsatz ${r.cfg.sp.dsS || SIM.dsS} % · ${+(r.cfg.sp.dsRt ?? SIM.dsRt) ? 'mit' : 'ohne'} Retest · Hebel ${r.cfg.sp.dsL || SIM.dsL}</small>` : ''}${sBase(r.st) === 'cyc' && r.cfg && r.cfg.sp ? `<br><small class="mut">${{trend: 'Trend fortgeschrieben', avg: 'Durchschnitt', last: 'letzter Zyklus'}[r.cfg.sp.cyM || SIM.cyM]} · Stufen ×${String(r.cfg.sp.cyG || SIM.cyG).replace('.', ',')} · Start ${r.cfg.sp.cyS != null ? r.cfg.sp.cyS : SIM.cyS} % BTC</small>` : ''}${sBase(r.st) === 'grid' && r.cfg && r.cfg.sp ? `<br><small class="mut">Abstand ${String(r.cfg.sp.gStep || SIM.gStep).replace('.', ',')} % · ${r.cfg.sp.gN || SIM.gN} Stufen · ${(r.cfg.sp.gRe || SIM.gRe) === 'no' ? 'bleibt stehen' : 'wandert mit'}</small>` : ''}${sBase(r.st) === 'trendf' && r.cfg && r.cfg.sp ? `<br><small class="mut">Filter: ${esc(r.cfg.sp.fInd || SIM.fInd)} · ${r.cfg.sp.trN || SIM.trN}er-Ø · ${(r.cfg.sp.fMode || SIM.fMode) === 'both' ? 'Ein- und Ausstieg' : 'nur Einstieg'}</small>` : ''}${many ? '' : (r.cfg || /^(hold|dca|rand)$/.test(sBase(r.st)) ? `<br><button class="chip sm rapply" data-st="${r.st}">Anwenden</button>` : '')}${r.cfg && r.cfg.sp && r.cfg.sp.re > 0 ? `<br><small class="mut">mit Wiedereinstieg ab +${r.cfg.sp.re} %</small>` : ''}${r.cfg && r.cfg.sp && (r.cfg.sp.bBase && r.cfg.sp.bBase !== 'start' || r.cfg.sp.bGrow > 1) ? `<br><small class="mut">Tranchen ${{equity: 'vom Vermögen', cash: 'vom Bargeld', start: 'vom Start'}[r.cfg.sp.bBase || 'start']}${r.cfg.sp.bGrow > 1 ? ', ×' + String(r.cfg.sp.bGrow).replace('.', ',') + ' tiefer' : ''}</small>` : ''}${r.cfg && r.cfg.sp && r.cfg.sp.cn ? `<br><small class="mut">mit Crash-Netz (${r.cfg.sp.cnX === 'h' ? 'Halten' : 'Rückprall'}${r.cn != null ? ', griff ' + Math.round(r.cn) + '×' : ''})</small>` : ''}</td>
       <td>${r.trades === 0 && !BASES.has(sBase(r.st)) ? '<span class="mut">keine Signale</span>' : pc1(r.oos)}</td><td>${r.st1 == null ? '–' : `<b class="${r.st1 >= 50 ? 'up' : 'dn'}">${Math.round(r.st1)} %</b><br><small class="mut">${f1(r.st2)}</small>`}</td><td>−${Math.round(r.dd)} %</td><td>${ratio(r)}</td><td>${r.pay == null ? '–' : f1(r.pay) + ' : 1'}</td><td>${r.hit == null ? '–' : Math.round(r.hit) + ' %'}</td>
       <td>${r.inv == null ? '–' : Math.round(r.inv) + ' %'}</td><td>${Math.round(r.trades)}</td><td>${f1(r.cost)} %</td>
-      <td>${r.win}/${r.nf}${many ? '' : ' Fenster'}</td></tr>`).join('') + '</table></div>';
+      <td>${r.win}/${r.nf}${many ? '' : ' Fenster'}</td><td>${toSlotKey(r.st) ? `<select class="tosim" data-tosim="${esc(r.st)}"><option value="">→ Simulation</option>${[0, 1, 2, 3, 4].map(q => `<option value="${q}">Platz ${q + 1}</option>`).join('')}</select>` : ''}</td></tr>`).join('') + '</table></div>';
 }
 // ---------------- Großer Knopf: alles auf die beste Einstellung (persönliche Angaben wie Budget, Startdatum und Steuern bleiben)
 async function bestAll(){
@@ -8122,7 +8147,7 @@ document.querySelectorAll('[data-theme-tg]').forEach(b => b.textContent = docume
 { const m = document.getElementById('mtheme'); if (m) m.content = document.documentElement.dataset.theme === 'light' ? '#f3f5fb' : '#07080d'; }
 setTimeout(() => { const sp = $('splash'); if (sp) { sp.classList.add('gone'); setTimeout(() => sp.remove(), 600); } }, 650);
 // ---------------- Aufbau: Reiter unten, Einfach-/Profi-Modus, Übersichtskarte
-const TABS = {chart: ['sumcard', 'slotsum', 'tfsbox', 'ibox'], strat: ['slotbox', 'simbox', 'trbox'], cmp: ['rankbox'], ind: ['allbox', 'pairbox', 'tpbox', 'statbox', 'fbox'], more: ['reportbox', 'patevbox', 'cdlbox', 'expbox', 'dnote', 'verline2']};
+const TABS = {chart: ['sumcard', 'slotsum', 'ibox'], strat: ['slotbox', 'simbox'], cmp: ['rankbox'], ind: ['allbox', 'pairbox', 'tpbox', 'statbox', 'fbox'], more: ['reportbox', 'livebox', 'trbox', 'patevbox', 'cdlbox', 'expbox', 'dnote', 'verline2']};
 const TABNM = {chart: 'Übersicht', strat: 'Simulation', cmp: 'Vergleich', ind: 'Indikatoren', more: 'Mehr'};
 var curTab = 'chart', chartStale = false;
 function goTab(t){
@@ -8228,10 +8253,10 @@ var MEMJ = {};
 var getJ = k => { if (k in MEMJ) return MEMJ[k]; try { return JSON.parse(store(k) || 'null'); } catch (e) { return null; } };
 var putJ = (k, o) => { MEMJ[k] = o; try { localStorage.setItem(k, JSON.stringify(o)); } catch (e) { cleanOld(true); try { localStorage.setItem(k, JSON.stringify(o)); } catch (e2) {} } };
 function cleanOld(hard){ try { const ks = []; for (let q = 0; q < localStorage.length; q++) ks.push(localStorage.key(q));
-  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v69|')) localStorage.removeItem(k); });
-  if (hard) ks.filter(k => k && k.startsWith('rank4|v69|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
+  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v70|')) localStorage.removeItem(k); });
+  if (hard) ks.filter(k => k && k.startsWith('rank4|v70|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
 cleanOld(false);
-const rank1KeyFor = wm => cur ? `rank4|v69|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
+const rank1KeyFor = wm => cur ? `rank4|v70|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
 let rankBusy = null, rankChart = null, rankHide = new Set();
 try { rankHide = new Set(JSON.parse(store('rankHide') || '[]')); } catch (e) {}
 let rankPending = false, rankSeen = false;
@@ -9934,7 +9959,7 @@ function weightShares(list, m, side){
   Object.keys(out).forEach(k => out[k] = tot ? out[k] / tot * 100 : 0);
   return out;
 }
-let isort = store('isort') || 'group', idir = store('idir') || 'desc';
+let isort = store('isort2') || 'imp', idir = store('idir') || 'desc';
 // v62: Indikatorliste – Suche und zugeklappte Einträge (auf dem Handy nur Name + Teil-Score, Antippen klappt den Kasten auf)
 var isq = '', iopen = new Set();
 $('isq').addEventListener('input', e => { isq = e.target.value; if (cur && cur.data) indTable(cur.data.tf[ctf]); });
@@ -9956,7 +9981,7 @@ const LEG = '<span class="leg"><i class="ldot lv">V</i>vorlaufend <i class="ldot
 function srcOf(k){ const s = D.srcs && D.srcs[k]; if (s) return s;
   const src = cur && cur.data ? String(cur.data.src || cur.meta.src).split(' ')[0] : 'Börse';
   return k.startsWith('Zyklus') || k === 'Abstand zum Allzeithoch' || k === 'Log-Trendkanal' || k === 'Wochen-RSI' ? `Tageskurs (${src})` : `Kurs & Volumen (${src})`; }
-$('isort').addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b) return; isort = b.dataset.s; store('isort', isort); if (cur && cur.data) indTable(cur.data.tf[ctf]); });
+$('isort').addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b) return; isort = b.dataset.s; store('isort2', isort); if (cur && cur.data) indTable(cur.data.tf[ctf]); });
 // Trefferquote-Zellen: Prüfzeitraum-Quote der im Lernzeitraum gewählten Einstellung; darunter Einstellung und Marktphasen
 function curInd(){ return (G && G.ind) || (cur && indCache[cur.meta.f + '_' + ctf]) || null; }
 function hitTab(){ const ind = curInd(); return ind && ind._hit ? ind._hit.tab : null; }
@@ -10038,6 +10063,10 @@ function weedTag(ind, k){
   if (q.b > 1 || q.s > 1) return {out: false, txt: 'verstärkt', tip};
   return null;
 }
+// v70: Wichtigkeit der Indikatoren für die heutigen Strategien
+const IMP = {'Realized Price': 1, 'BTC 200-Wochen-Ø': 2, 'BTC Mayer-Multiple': 3, 'Kreuz naht': 11, 'MVRV Z-Score': 12, 'STH-MVRV': 13, 'LTH-MVRV': 14, 'Halving-Phase': 15, 'Zyklus 4 Jahre': 16,
+  'Fear & Greed': 91, 'US-Zinsen 10J': 92, 'Netto-Liquidität': 93};
+const impTier = n => { const v = IMP[n]; return v == null ? (/200/.test(n) ? 1 : 3) : v < 10 ? 1 : v < 90 ? 2 : 4; };
 function indTable(T){
   if (!T || !T.b) return;
   wmodeBar();
@@ -10066,7 +10095,9 @@ function indTable(T){
   const Q = (isq || '').trim().toLowerCase(), hitQ = x => !Q || [x[0], GNAMES[x[1]] || '', x[4] || '', D.info[x[0]] || '', ...((DOC[x[0]] || []).map(String))].join(' ').toLowerCase().includes(Q);
   const T0 = T; T = Object.assign({}, T, {b: T.b.filter(hitQ)});
   if (Q && !T.b.length) html += `<tr><td colspan="12" class="full mut">Kein Indikator passt zu „${esc(isq)}“.</td></tr>`;
-  if (isort === 'group') html += G4.filter(cnt).map(g => `<tr class="grow" data-g="${g}"><td colspan="12" class="gh"><span class="lnk">${GNAMES[g]} (${cnt(g)}) ›</span>
+  if (isort === 'imp') { const tiers = [[1, 'Nutzen unsere Favoriten'], [2, 'In Tests brauchbar'], [3, 'Übrige'], [4, 'In Tests durchgefallen']];
+    html += tiers.map(([k, nm]) => { const L = T.b.filter(x => impTier(x[0]) === k).sort((a, b) => (IMP[a[0]] || 50) - (IMP[b[0]] || 50) || a[0].localeCompare(b[0])); return L.length ? `<tr class="grow"><td colspan="12" class="gh"><b>${nm}</b> <span class="gs">(${L.length})</span></td></tr>` + L.map(row).join('') : ''; }).join(''); }
+  else if (isort === 'group') html += G4.filter(cnt).map(g => `<tr class="grow" data-g="${g}"><td colspan="12" class="gh"><span class="lnk">${GNAMES[g]} (${cnt(g)}) ›</span>
       <span class="gs">&nbsp; ${(T.b.filter(x => x[1] === g).reduce((a, x) => a + (ws[x[0]] || 0), 0)).toFixed(0)} % · Score <b style="color:${color(K[g])}">${sn(K[g])}</b></span></td></tr>` + T.b.filter(x => x[1] === g).map(row).join('')).join('');
   else { const key = x => isort === 'weight' ? (ws[x[0]] || 0) : isort === 'lead' ? (D.lead[x[0]] ?? 0) : isort === 'hit' ? hitKey(x)
       : isort === 'hb' ? hitVal(x, 'b') : isort === 'hs' ? hitVal(x, 's') : isort === 'nb' ? hitN(x, 'b') : isort === 'ns' ? hitN(x, 's') : isort === 'name' ? x[0].toLowerCase() : 100 - x[2];
@@ -10330,7 +10361,7 @@ const SLOT_TXT = {fav1: 'Über der 200-Tage-Linie investiert. Darunter wird nur 
   tilt: 'Nie ganz raus: über der 200-Tage-Linie oder unter dem Realized Price 100 % Bitcoin, sonst 60 %. Gewinne erst nach 1 Jahr.',
   hold: 'Zum Start kaufen und liegen lassen – die Messlatte.', r200: 'Über der 200-Tage-Linie investiert, darunter Bargeld mit Zins. Gewinne erst nach 1 Jahr.', own: 'Die Strategie aus den Feineinstellungen unten.'};
 let SLOTS = (() => { try { const a = JSON.parse(store('slots') || 'null'); if (Array.isArray(a) && a.length === 5 && a.every(x => x && x.k)) return a; } catch (e) {} return SLOT_DEF.map(k => ({k, on: true})); })();
-let showArr = store('arr') !== '0', gearOpen = false;
+let showArr = store('arr') !== '0', gearOpen = false, slotOpen = -1;
 const slotSave = () => store('slots', JSON.stringify(SLOTS));
 const slotName = k => SLOT_NM[k] || (String(k).startsWith('S:') ? (STRATS[k.slice(2)] || k.slice(2)) : k);
 const slotShort = k => SLOT_SH[k] || (String(k).startsWith('S:') ? (STRATS[k.slice(2)] || k.slice(2)).split(' (')[0].slice(0, 16) : k);
@@ -10364,7 +10395,7 @@ function slotsPaint(R0, i0){ if (!G || !G.T) return; slotsClear(); G.slotS = [];
   const T = G.T, c = T.c, n = c.length, budget = +SIM.budget || 10000, ind = G.ind || (cur && indCache[cur.meta.f + '_' + ctf]); i0 = slotStartIdx(c); const p0 = c[i0][4];
   const res = SLOTS.map((s, q) => { if (!s.on && q !== 0) return null; try { return slotRun(s.k, T, ind, ctf, i0, budget, s.k === 'own' ? R0 : null); } catch (e) { console.log('slot', s.k, e); return null; } });
   G.slotRes = res; G.slotI0 = i0;
-  const mi0 = SLOTS.findIndex((s, q) => s.on && res[q] && s.k !== 'hold');
+  const okS = q => q >= 0 && SLOTS[q] && SLOTS[q].on && res[q] && SLOTS[q].k !== 'hold', mi0 = okS(slotOpen) ? slotOpen : SLOTS.findIndex((s, q) => okS(q));
   SLOTS.forEach((s, q) => { const r = res[q]; if (!s.on || !r) return;
     const ls = G.pc.addLineSeries({color: SLOT_COL[q], lineWidth: q === 0 ? 2 : 1.5, priceLineVisible: false, lastValueVisible: true, title: slotShort(s.k), crosshairMarkerVisible: false});
     // Platz 1 wie bisher abschnittsweise eingefärbt: grün = schlägt den Kurs (letzte 20 Kerzen ≥ 2 % besser), rot = fällt zurück, grau = läuft gleich
@@ -10378,7 +10409,7 @@ function slotsPaint(R0, i0){ if (!G || !G.T) return; slotsClear(); G.slotS = [];
       ls.setData(G.tx.map((t, j) => j < n && v[j] != null ? {time: t, value: v[j]} : {time: t})); G.slotS.push([vp.chart, ls]); });
     try { labels(G.n - 1); } catch (e) {} }
   // Pfeile und Schilder für Platz 1 (erster eingeschalteter Platz)
-  const mi = SLOTS.findIndex((s, q) => s.on && res[q]), mk = [], info = new Map(), sym = cur && cur.meta ? cur.meta.s : '';
+  const mi = mi0, mk = [], info = new Map(), sym = cur && cur.meta ? cur.meta.s : '';
   if (mi >= 0 && SLOTS[mi].k !== 'hold') { const r = res[mi], ci = new Map(c.map((k, j) => [k[0], j])), gi = new Map(G.T.c.map((k, j) => [k[0], j])), amt = (v, t) => Math.round(toC(v, t)).toLocaleString('de-DE') + (ccy === 'EUR' ? ' €' : ' $');
     let lastSell = null;
     r.tl.forEach(([t, buy, a, px, ret, why]) => { const j = ci.get(t); if (j == null) return; const sn = r.snap && r.snap.get(j), tot = sn ? sn[0] + sn[1] : 0, sh = sn && tot > 0 ? Math.round(sn[0] / tot * 100) : null;
@@ -10389,7 +10420,7 @@ function slotsPaint(R0, i0){ if (!G || !G.T) return; slotsClear(); G.slotS = [];
       const gj = gi.get(t); if (gj == null) return;
       const dep = sn ? ` · danach ${(sn[0] / c[j][4]).toLocaleString('de-DE', {maximumFractionDigits: 4})} ${sym} (${amt(sn[0], t)}) + ${amt(sn[1], t)} Bargeld = ${sh} % investiert` : '';
       info.set(gj, `<b class="${buy ? 'up' : 'dn'}">${buy ? 'Kauf' : 'Verkauf'} ${amt(a, t)} @ ${price(toC(px, t))}</b>${!buy && ret != null ? ` · Ergebnis <b class="${ret >= 0 ? 'up' : 'dn'}">${pcS(ret)}</b>` : ''} · ${esc(why || '')}${dep}`); }); }
-  G.simInfo = info; G.arrMk = mk;
+  G.simInfo = info; G.arrMk = mk; G.arrSlot = mi;
   try { G.cs.setMarkers((G.mk0 || []).concat(showArr ? mk : []).sort((a, b) => a.time - b.time)); } catch (e) {}
   slotBar(); try { slotCards(res, i0); } catch (e) { console.log('cards', e); } try { sumCardSlots(res, i0); } catch (e) {} requestAnimationFrame(() => { try { arrRender(); } catch (e) {} }); }
 // Schilder an den Pfeilen: Zeile 1 „K −18 %“ (Abstand zum letzten Verkauf) bzw. „V +34 %“ (Ergebnis), Zeile 2 Anteil in BTC – ohne Überlappung
@@ -10420,18 +10451,22 @@ function slotOpts(sel){ const base = ['fav1', 'fav2', 'tilt', 'hold', 'r200', 'o
   return base.map(k => `<option value="${k}"${k === sel ? ' selected' : ''}>${esc(slotName(k))}</option>`).join('') + `<optgroup label="Weitere Strategien (Grundeinstellung)">` +
     more.map(k => `<option value="S:${k}"${'S:' + k === sel ? ' selected' : ''}>${esc(STRATS[k])}</option>`).join('') + '</optgroup>'; }
 function slotCards(res, i0){ const el = $('slotbox'); if (!el || !G) return; const c = G.T.c, n = c.length, budget = +SIM.budget || 10000, holdV = budget * c[n - 1][4] / c[i0][4];
-  const f = v => Math.round(toC(v, c[n - 1][0])).toLocaleString('de-DE') + (ccy === 'EUR' ? ' €' : ' $'), sym = cur && cur.meta ? cur.meta.s : '';
-  const cards = SLOTS.map((s, q) => { const r = res[q], vs = r ? (r.net / holdV - 1) * 100 : null, tr = r ? r.tl.length : 0;
-    return `<div class="slot${s.on ? '' : ' off'}" style="--c:${SLOT_COL[q]}"><div class="sh"><i></i><b>Platz ${q + 1}${q === 0 ? ' · mit Pfeilen' : ''}</b><label class="sw"><input type="checkbox" data-son="${q}"${s.on ? ' checked' : ''}><span></span></label></div>
-      <select data-ssel="${q}">${slotOpts(s.k)}</select>
-      ${r ? `<div class="sv"><div><small>Wert heute</small><b>${f(r.net)}</b></div><div><small>gegen Halten</small><b class="${vs >= 0 ? 'up' : 'dn'}">${s.k === 'hold' ? '–' : pcS(vs)}</b></div><div><small>jetzt in ${esc(sym)}</small><b>${Math.round((r.share || 0) * 100)} %</b></div><div><small>Trades</small><b>${tr}</b></div></div>` : '<p class="note">nicht berechnet (ausgeschaltet)</p>'}
-      <p class="note">${esc(SLOT_TXT[s.k] || STRATS[String(s.k).slice(2)] || '')}</p></div>`; }).join('');
-  const mi = SLOTS.findIndex((s, q) => s.on && res[q]), r = mi >= 0 ? res[mi] : null;
-  const trs = r ? r.tl.slice(-25).reverse().map(([t, buy, a, px, ret, why]) => { const j = c.findIndex(k => k[0] === t), sn = r.snap && r.snap.get(j), tot = sn ? sn[0] + sn[1] : 0;
-    return `<tr><td>${esc(fmtDate(t))}</td><td class="${buy ? 'up' : 'dn'}">${buy ? 'Kauf' : 'Verkauf'}</td><td class="v">${f(a)}</td><td class="v">${price(toC(px, t))}</td><td class="v ${ret == null ? '' : ret >= 0 ? 'up' : 'dn'}">${ret == null ? '–' : pcS(ret)}</td><td class="v">${sn && tot > 0 ? Math.round(sn[0] / tot * 100) + ' %' : '–'}</td><td class="mut">${esc(why || '')}</td></tr>`; }).join('') : '';
-  el.innerHTML = `<h3 class="h2">So laufen deine Simulationen</h3>${periodBar()}<p class="note">Start ${fmtDate(c[i0][0])} mit ${f(budget)} · nach Steuern · gilt für alle Coins. Ein Platz lässt sich über dem Chart ein- und ausblenden.</p>
-    <div class="slots">${cards}</div><div class="slact"><button class="chip sm" data-sdef="1">↺ Standard</button></div>
-    ${r ? `<h3 class="h2">Trades von Platz ${mi + 1}: ${esc(slotShort(SLOTS[mi].k))}</h3><div class="tradew"><table class="mem"><tr class="ih"><th>Datum</th><th></th><th class="v">Betrag</th><th class="v">Kurs</th><th class="v">Ergebnis</th><th class="v">danach investiert</th><th>Grund</th></tr>${trs || '<tr><td colspan="7">keine Trades</td></tr>'}</table></div>` : ''}`; }
+  const f = v => Math.round(toC(v, c[n - 1][0])).toLocaleString('de-DE') + (ccy === 'EUR' ? ' €' : ' $'), sym = cur && cur.meta ? cur.meta.s : '', ci = new Map(c.map((k, j) => [k[0], j]));
+  const arrQ = G.arrSlot;
+  const rows = SLOTS.map((s, q) => { const r = res[q], vs = r ? (r.net / holdV - 1) * 100 : null, open = q === slotOpen;
+    const trs = open && r ? r.tl.slice().reverse().map(([t, buy, a, px, ret, why]) => { const sn = r.snap && r.snap.get(ci.get(t)), tot = sn ? sn[0] + sn[1] : 0;
+      return `<tr><td>${esc(fmtDate(t))}</td><td class="${buy ? 'up' : 'dn'}">${buy ? 'Kauf' : 'Verkauf'}</td><td class="v">${f(a)}</td><td class="v">${price(toC(px, t))}</td><td class="v ${ret == null ? '' : ret >= 0 ? 'up' : 'dn'}">${ret == null ? '–' : pcS(ret)}</td><td class="v">${sn && tot > 0 ? Math.round(sn[0] / tot * 100) + ' %' : '–'}</td><td class="mut">${esc(why || '')}</td></tr>`; }).join('') : '';
+    return `<div class="srow${open ? ' open' : ''}${s.on ? '' : ' off'}" style="--c:${SLOT_COL[q]}">
+      <div class="shd" data-sopen="${q}"><i></i><span class="nm">${esc(slotShort(s.k))}${q === arrQ ? ' <small class="arrtag">⇅ Pfeile</small>' : ''}</span>
+        <b class="${vs == null ? '' : vs >= 0 ? 'up' : 'dn'}">${s.k === 'hold' || vs == null ? '–' : pcS(vs)}</b><small>${r ? Math.round((r.share || 0) * 100) + ' % inv.' : 'aus'}</small><span class="chev">${open ? '▴' : '▾'}</span></div>
+      ${open ? `<div class="sbody"><div class="sctl"><select data-ssel="${q}">${slotOpts(s.k)}</select><label class="sw" title="ein/aus"><input type="checkbox" data-son="${q}"${s.on ? ' checked' : ''}><span></span></label></div>
+        <p class="note">${esc(SLOT_TXT[s.k] || STRATS[String(s.k).slice(2)] || '')}</p>
+        ${r ? `<div class="sv"><div><small>Wert heute</small><b>${f(r.net)}</b></div><div><small>gegen Halten</small><b class="${vs >= 0 ? 'up' : 'dn'}">${s.k === 'hold' ? '–' : pcS(vs)}</b></div><div><small>jetzt in ${esc(sym)}</small><b>${Math.round((r.share || 0) * 100)} %</b></div><div><small>Trades</small><b>${r.tl.length}</b></div></div>
+        <div class="tradew stl"><table class="mem"><tr class="ih"><th>Datum</th><th></th><th class="v">Betrag</th><th class="v">Kurs</th><th class="v">Ergebnis</th><th class="v">danach inv.</th><th>Grund</th></tr>${trs || '<tr><td colspan="7">keine Trades</td></tr>'}</table></div>` : '<p class="note">Platz ist ausgeschaltet – oben rechts einschalten.</p>'}</div>` : ''}</div>`; }).join('');
+  const wasOpen = !el.querySelector('details') || el.querySelector('details').open;
+  el.innerHTML = `<details class="slw"${wasOpen ? ' open' : ''}><summary>So laufen deine Simulationen</summary>${periodBar()}<p class="note">Start ${fmtDate(c[i0][0])} mit ${f(budget)} · nach Steuern · gilt für alle Coins. Platz antippen = Trades und Einstellungen, seine Pfeile erscheinen im Chart.</p>
+    <div class="slist">${rows}</div><div class="slact"><button class="chip sm" data-sdef="1">↺ Standard</button></div></details>`; }
+document.addEventListener('click', e => { const h = e.target.closest('[data-sopen]'); if (!h) return; const q = +h.dataset.sopen; slotOpen = slotOpen === q ? -1 : q; if (!SLOTS[q].on && slotOpen === q) { SLOTS[q].on = true; slotSave(); } simulate(); });
 document.addEventListener('change', e => { const s = e.target.closest('[data-ssel]'); if (s) { SLOTS[+s.dataset.ssel].k = s.value; SLOTS[+s.dataset.ssel].on = true; slotSave(); simulate(); homeCalcSoon(); return; }
   const o = e.target.closest('[data-son]'); if (o) { SLOTS[+o.dataset.son].on = o.checked; slotSave(); simulate(); } });
 document.addEventListener('click', e => { if (!e.target.closest('[data-sdef]')) return; SLOTS = SLOT_DEF.map(k => ({k, on: true})); slotSave(); simulate(); homeCalcSoon(); });
@@ -10466,7 +10501,8 @@ function homeRender(){ const el = $('home'); if (!el) return; const ok = HR && H
     rank = `<div class="hrank"><div class="hh"><b>Welche Strategie läuft am besten?</b><small>${syms.length} größte Coins · gegen Halten</small></div>` + R.map((r, i) => `<div class="hr1" style="--c:${SLOT_COL[r.q]}"><span class="pos">${i + 1}</span><i></i><span class="nm">${esc(slotShort(SLOTS[r.q].k))}</span><span class="bar"><em style="width:${Math.round(r.w / r.k * 100)}%"></em></span><span class="w">${r.w}/${r.k}</span><b class="${r.med >= 0 ? 'up' : 'dn'}">${pcS(r.med)}</b></div>`).join('') +
       `<small class="mut">Balken = bei wie vielen Coins die Strategie Halten geschlagen hat · Zahl = typischer Vorsprung (Median). Nur heutige Top-Coins – abgestürzte frühere Coins fehlen, das schönt etwas.</small></div>`; }
   el.innerHTML = `${periodBar()}${hero || ''}${rank || `<div class="hrank"><b>Welche Strategie läuft am besten?</b><p class="note" id="hrprog">${hrBusy ? 'rechnet …' : 'wird berechnet …'}</p></div>`}`;
-  if (!ok) homeCalcSoon(); }
+  if (!ok) homeCalcSoon();
+  if (!window._pp) { window._pp = 1; setTimeout(() => { try { const d = document.querySelector('#paperbox details'); if (d && d.open) paperRender(); } catch (e) {} }, 400); } }
 const hrBest = s => { if (!HR || HR.key !== hrKey() || !HR.coins[s]) return ''; const r = HR.coins[s].r.map((x, q) => x ? [q, x[0]] : null).filter(Boolean).sort((a, b) => b[1] - a[1])[0];
   return r ? `<div class="hbest"><i style="background:${SLOT_COL[r[0]]}"></i>${esc(slotShort(SLOTS[r[0]].k))} <b class="${r[1] >= 0 ? 'up' : 'dn'}">${pcS(r[1])}</b> gegen Halten</div>` : ''; };
 
