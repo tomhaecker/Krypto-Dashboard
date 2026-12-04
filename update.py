@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Krypto-Dashboard – Version 83 – 04.12.2026 23:37
-APP_VERSION = "83 (04.12.2026 23:37)"
+# Krypto-Dashboard – Version 84 – 05.12.2026 00:17
+APP_VERSION = "84 (05.12.2026 00:17)"
 """
 Krypto-Dashboard v4 – läuft automatisch über GitHub Actions (stündlich).
 
@@ -5334,6 +5334,7 @@ body[data-ktab=dep] #detail .dh,body[data-ktab=paper] #detail .dh{display:none!i
 .dephd{display:flex;justify-content:space-between;align-items:center;padding-bottom:6px}.dephd span{text-align:right;font-variant-numeric:tabular-nums}
 #depbox .sv{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}#depbox .sv small{display:block;color:var(--mut);font-size:11px}
 #dmain #depbox,#dmain #paperbox{grid-column:1/-1}
+.pvl{position:relative;display:inline-grid;place-items:center;width:28px;height:28px;border-radius:9px;background:var(--card2);border:1px solid var(--line);margin-right:10px;vertical-align:middle;overflow:hidden}.pvl b{font-size:12px;color:var(--mut)}.pvl img{position:absolute;inset:4px;width:20px;height:20px}.dephd b{display:flex;align-items:center}
 @media (orientation:landscape) and (max-height:560px) and (max-width:999px){.navdots{display:none}}
 @media (min-width:1000px){
   header .chips,header .mbar,#home .chips,body>.sec .chips{flex-wrap:wrap!important;overflow:visible!important}
@@ -5350,7 +5351,7 @@ body[data-ktab=dep] #detail .dh,body[data-ktab=paper] #detail .dh{display:none!i
 <body>
 <div id="splash"><div class="lg"><svg viewBox="0 0 100 100" width="46" height="46"><path d="M14 72 L38 46 L54 60 L86 26" stroke="#fff" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div><b>Krypto</b><small>Daten werden geladen …</small><div class="ld"></div></div>
 <header>
-  <div class="hrow"><h1><span class="kbi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 8h4a2 2 0 0 1 0 4h-4zm0 4h4.5a2 2 0 0 1 0 4H9.5zM9.5 6.5v11M12 6.5V8M12 16v1.5"/></svg></span><span class="khn"><span class="brand">Krypto</span><span class="hver">Version 83<span class="hvd"></span></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
+  <div class="hrow"><h1><span class="kbi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 8h4a2 2 0 0 1 0 4h-4zm0 4h4.5a2 2 0 0 1 0 4H9.5zM9.5 6.5v11M12 6.5V8M12 16v1.5"/></svg></span><span class="khn"><span class="brand">Krypto</span><span class="hver">Version 84<span class="hvd"></span></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
   <div class="mbar" id="mbar"></div>
   <input class="search" id="q" type="search" placeholder="Coin suchen (z. B. BTC, Solana)…" autocomplete="off">
   <div class="chips"><span class="lbl">Währung:</span><div class="seg cseg"><button data-c="USD">$</button><button data-c="EUR">€</button></div></div>
@@ -5375,13 +5376,13 @@ body[data-ktab=dep] #detail .dh,body[data-ktab=paper] #detail .dh{display:none!i
 <div class="stats" id="stats"></div>
 <ul id="list"></ul>
 <div class="sec exp" style="margin:0 10px 14px"><details><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-<footer>Keine Anlageberatung.<div class="verline">Version 83 · 04.12.2026 23:37</div></footer>
+<footer>Keine Anlageberatung.<div class="verline">Version 84 · 05.12.2026 00:17</div></footer>
 
 <div id="detail">
   <div class="dh">
     <div class="top">
       <button class="back" id="back" aria-label="Zurück">‹</button>
-      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 83<span class="hvd"></span></div></div>
+      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 84<span class="hvd"></span></div></div>
       <button class="fresh" id="ref2"></button>
       <div class="sc" id="dsc"></div>
     </div>
@@ -5574,7 +5575,7 @@ body[data-ktab=dep] #detail .dh,body[data-ktab=paper] #detail .dh{display:none!i
     <div class="exbar" id="exbar"></div>
     <div class="tw"><table id="all"></table></div><p class="note" style="margin:6px 0 0" id="allnote"></p></details></div>
   <div class="sec exp" id="expbox"><details data-k="exp"><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-  <p class="verline" id="verline2">Krypto-Dashboard Version 83 · erstellt 04.12.2026 23:37 · Daten: <span id="verdata"></span></p>
+  <p class="verline" id="verline2">Krypto-Dashboard Version 84 · erstellt 05.12.2026 00:17 · Daten: <span id="verdata"></span></p>
   <p class="note" id="dnote">▲ K = Kauf, ▼ V = Verkauf (mit Nummer der Tranche) laut „Signale &amp; Tranchen“. Lila Linie im Kurs-Chart = Wert der Simulation, umgerechnet auf den Kurs am Startdatum. Grüne gestrichelte Linien = Kaufzone: geschätzter Preisbereich des Tiefs, sobald sich der Score der Kaufstufe nähert (nur aus früheren Fällen berechnet). Tippe in der Indikator-Liste auf einen Indikator oder eine Gruppe für Chart und Erklärung.
   Der Score nutzt nur Daten bis zur jeweiligen Kerze. Senkrechte gestrichelte Linien = echte Hochs (rot) und Tiefs (grün),
   die erst im Nachhinein feststehen. Datenquelle: <span id="src"></span>. Keine Anlageberatung.</p>
@@ -7528,7 +7529,7 @@ function reportText(full, part){
   const now = new Date();
   if (!part) {
   L.push(`# Krypto-Dashboard Bericht (${full ? 'vollständig' : 'kurz'})`);
-  L.push(`Seite: Version 83 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
+  L.push(`Seite: Version 84 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
   L.push(`Gerät: ${innerWidth}×${innerHeight} px · ${/Mobi|Android/.test(navigator.userAgent) ? 'Handy' : 'PC'} · Design ${document.documentElement.dataset.theme} · ${pro ? 'Profi' : 'Einfach'}-Modus · Reiter ${curTab}`);
   if (full) L.push(srcStatusTxt());
   // v71: Vorlauf zwischen Coins nicht mehr im Bericht
@@ -8561,10 +8562,10 @@ var MEMJ = {};
 var getJ = k => { if (k in MEMJ) return MEMJ[k]; try { return JSON.parse(store(k) || 'null'); } catch (e) { return null; } };
 var putJ = (k, o) => { MEMJ[k] = o; try { localStorage.setItem(k, JSON.stringify(o)); } catch (e) { cleanOld(true); try { localStorage.setItem(k, JSON.stringify(o)); } catch (e2) {} } };
 function cleanOld(hard){ try { const ks = []; for (let q = 0; q < localStorage.length; q++) ks.push(localStorage.key(q));
-  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v83|')) localStorage.removeItem(k); });
-  if (hard) ks.filter(k => k && k.startsWith('rank4|v83|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
+  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v84|')) localStorage.removeItem(k); });
+  if (hard) ks.filter(k => k && k.startsWith('rank4|v84|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
 cleanOld(false);
-const rank1KeyFor = wm => cur ? `rank4|v83|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
+const rank1KeyFor = wm => cur ? `rank4|v84|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
 let rankBusy = null, rankChart = null, rankHide = new Set();
 try { rankHide = new Set(JSON.parse(store('rankHide') || '[]')); } catch (e) {}
 let rankPending = false, rankSeen = false;
@@ -11577,7 +11578,7 @@ function depRender(){ const el = $('depbox'); if (!el) return; const okC = s => 
       <div class="depalloc">${order.map((p, i) => `<i style="width:${T.c + T.g > 0 ? Math.max(0, (G[p].c + G[p].g) / (T.c + T.g) * 100) : 0}%;background:${DPC[i % DPC.length]}"></i>`).join('')}</div>
       <div class="depleg">${order.map((p, i) => `<span><i style="background:${DPC[i % DPC.length]}"></i>${esc(p)}</span>`).join('')}</div>
       <div id="depc" class="depc"></div><div class="depleg" id="depleg"><span class="mut">Verlauf wird berechnet …</span></div><div id="depsum"></div></div>
-    ${order.map((p, i) => { const g = G[p]; return `<div class="sec"><div class="dephd"><b><i style="background:${DPC[i % DPC.length]}"></i>${esc(p)}</b><span>${money(g.c + g.g)}<br>${gl(g.g, g.c)}</span></div>
+    ${order.map((p, i) => { const g = G[p]; return `<div class="sec"><div class="dephd"><b>${pvLogo(p)}${esc(p)}</b><span>${money(g.c + g.g)}<br>${gl(g.g, g.c)}</span></div>
       ${Object.values(g.rows).sort((a, b) => (b.c + b.g) - (a.c + a.g)).map(x => `<div class="prow" data-popen="${esc(x.s)}"><b>${esc(x.s)}</b><span>${money(x.c + x.g)}<br>${gl(x.g, x.c)}</span><span class="pspill${x.warn ? ' dn' : ''}">${x.warn ? '⚠ Liq.' : tyN(x)}</span></div>`).join('')}</div>`; }).join('')}
     ${skip.length ? `<p class="note">Noch nicht eingerechnet: ${esc(skip.join(', '))} – Coin nicht in der Liste dieser Seite oder Kurs am Kaufdatum fehlt.</p>` : ''}<p class="note">Werte in ${ccy === 'EUR' ? 'Euro' : 'US-Dollar'} mit aktuellen Kursen. Verkäufe werden nicht mitgezählt – eine verkaufte Tranche einfach löschen. Nur auf deinen Geräten gespeichert (verschlüsselter Abgleich über „Finanzen“).</p>`;
   depChart(); }
@@ -11595,6 +11596,8 @@ async function etpFill(){ let ch = false;
       if (px) { t.p = +(px / fxAt(day)).toPrecision(8); t.cc = 'EUR'; delete t.needP; ch = true; } } }
   if (ch) { posSave(); try { posHome(); posRender(); if (curTab === 'dep') depRender(); } catch (e) {} } }
 setTimeout(() => { etpFill().catch(() => {}); }, 400);
+const PVDOM = {Bitvavo: 'bitvavo.com', Scalable: 'scalable.capital', Bitget: 'bitget.com', 'Trade Republic': 'traderepublic.com'};
+const pvLogo = p => `<span class="pvl"><b>${esc((p || '?')[0])}</b>${PVDOM[p] ? `<img src="https://www.google.com/s2/favicons?domain=${PVDOM[p]}&sz=64" alt="" loading="lazy" onerror="this.remove()">` : ''}</span>`;
 const DPC = ['#f7931a', '#22d3ee', '#a78bfa', '#34d399', '#f472b6'];
 let depSeq = 0, depCh = null;
 async function depChart(){ const el = $('depc'); if (!el) return; const my = ++depSeq; if (depCh) { try { depCh.remove(); } catch (e) {} depCh = null; }
@@ -11638,13 +11641,13 @@ async function depChart(){ const el = $('depc'); if (!el) return; const my = ++d
 .navswipe{transition:transform .15s ease,opacity .15s ease}
 /* Banking-Ansicht am PC (Finanzen und Aktien): Menü links, Inhalt breit in Spalten */
 @media (min-width:1000px){
-  html[data-app=hub] nav#nav,html[data-app=ak] nav#nav{top:0!important;bottom:0!important;right:auto!important;width:232px;flex-direction:column;justify-content:flex-start;align-items:stretch;gap:4px;padding:88px 14px 20px!important;border-top:0!important;border-right:1px solid var(--line);background:var(--card)!important}
-  html[data-app=hub] nav#nav button,html[data-app=ak] nav#nav button{flex:none!important;flex-direction:row;justify-content:flex-start;gap:12px;font-size:14px!important;padding:11px 14px!important;border-radius:12px;width:100%}
-  html[data-app=hub] nav#nav button svg,html[data-app=ak] nav#nav button svg{width:20px;height:20px}
-  html[data-app=hub] nav#nav button.on,html[data-app=ak] nav#nav button.on{background:var(--acc2);color:var(--acc)}
-  html[data-app=hub] header,html[data-app=ak] header{position:fixed!important;top:0;left:0;width:232px;z-index:12;background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
-  html[data-app=hub] header .hrow,html[data-app=ak] header .hrow{max-width:none!important;margin:0!important;padding:20px 18px!important}
-  html[data-app=hub] body>.wrap,html[data-app=ak] body>.wrap{max-width:1320px!important;margin:0 0 0 232px!important;padding:56px 40px 60px!important}
+  html[data-app=ak] nav#nav{top:0!important;bottom:0!important;right:auto!important;width:232px;flex-direction:column;justify-content:flex-start;align-items:stretch;gap:4px;padding:88px 14px 20px!important;border-top:0!important;border-right:1px solid var(--line);background:var(--card)!important}
+  html[data-app=ak] nav#nav button{flex:none!important;flex-direction:row;justify-content:flex-start;gap:12px;font-size:14px!important;padding:11px 14px!important;border-radius:12px;width:100%}
+  html[data-app=ak] nav#nav button svg{width:20px;height:20px}
+  html[data-app=ak] nav#nav button.on{background:var(--acc2);color:var(--acc)}
+  html[data-app=ak] header{position:fixed!important;top:0;left:0;width:232px;z-index:12;background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+  html[data-app=ak] header .hrow{max-width:none!important;margin:0!important;padding:20px 18px!important}
+  html[data-app=ak] body>.wrap{max-width:1320px!important;margin:0 0 0 232px!important;padding:56px 40px 60px!important}
   .dgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 26px;align-items:start}
   .dblk{min-width:0}.dblk.wide{grid-column:1/-1}.dblk>h2:first-child{margin-top:20px}
   html[data-app=ak] .ov{left:232px!important}
@@ -11682,7 +11685,7 @@ window.deskGroup = function(el){ try { if (!el || !matchMedia('(min-width:1000px
 (function(){ const mq = matchMedia('(min-width:1000px)'); let was = mq.matches; mq.addEventListener && mq.addEventListener('change', () => { if (mq.matches !== was) location.reload(); }); })();
 /* Abgleich Handy ↔ PC: verschlüsselt (AES-GCM, Schlüssel aus deinem Passwort) in einem geheimen GitHub-Gist */
 (function(){
-  const SK = ['ak_pos', 'ak_imp', 'ak_tx', 'ak_favs', 'pos', 'ksig', 'hub_acc', 'hub_hist'], FN = 'vermoegen-sync.json', API = 'https://api.github.com', LS = localStorage;
+  const SK = ['ak_pos', 'ak_imp', 'ak_tx', 'ak_favs', 'pos', 'ksig', 'hub_acc', 'hub_set', 'hub_hist'], FN = 'vermoegen-sync.json', API = 'https://api.github.com', LS = localStorage;
   const h = s => { s = s == null ? '∅' : s; let x = 5381, y = 52711; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); x = Math.imul(x, 33) ^ c; y = Math.imul(y, 31) ^ c; } return (x >>> 0).toString(36) + (y >>> 0).toString(36) + s.length; };
   const cfg = () => { try { return JSON.parse(LS.getItem('sync_cfg') || 'null'); } catch (e) { return null; } };
   const st = (m, ok) => { LS.setItem('sync_st', JSON.stringify({m, ok, at: Date.now()})); dispatchEvent(new CustomEvent('hubsync', {detail: {m, ok}})); };
