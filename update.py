@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Krypto-Dashboard – Version 74 – 04.12.2026 17:05
-APP_VERSION = "74 (04.12.2026 17:05)"
+# Krypto-Dashboard – Version 75 – 04.12.2026 17:40
+APP_VERSION = "75 (04.12.2026 17:40)"
 """
 Krypto-Dashboard v4 – läuft automatisch über GitHub Actions (stündlich).
 
@@ -5114,12 +5114,16 @@ select.tosim{background:var(--card2);color:var(--txt);border:1px solid var(--lin
 .tabbar button.on i{opacity:1}
 body{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
 
+.pspill{display:inline-block;font-size:12px;font-weight:800;border-radius:99px;padding:3px 10px;background:var(--card2);color:var(--txt);white-space:nowrap}.pspill.up{background:rgba(34,197,94,.16);color:#22c55e}.pspill.dn{background:rgba(239,68,68,.15);color:#ef4444}
+.psig{display:flex;gap:10px;align-items:center;margin:8px 0}
+.pform{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}.pform select,.pform input{width:100%;padding:8px;border-radius:10px;border:1px solid var(--line);background:var(--card2);color:var(--txt);font:inherit;font-size:13px}.pform #pTy,.pform #pAdd{grid-column:1/-1}.pform .pfut{display:contents}
+.hpos{margin:10px}.hpos .ptot{font-size:22px;font-weight:800;margin:4px 0 6px}.prow{display:grid;grid-template-columns:60px 1fr auto;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--line);cursor:pointer}.prow span{text-align:right;font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body>
 <div id="splash"><div class="lg"><svg viewBox="0 0 100 100" width="46" height="46"><path d="M14 72 L38 46 L54 60 L86 26" stroke="#fff" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div><b>Krypto Score</b><small>Daten werden geladen …</small><div class="ld"></div></div>
 <header>
-  <div class="hrow"><h1><span class="brand">Krypto Score</span><span class="pro-badge">PRO</span><span class="hver">V74<span class="hvd"></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
+  <div class="hrow"><h1><span class="brand">Krypto Score</span><span class="pro-badge">PRO</span><span class="hver">V75<span class="hvd"></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
   <div class="mbar" id="mbar"></div>
   <input class="search" id="q" type="search" placeholder="Coin suchen (z. B. BTC, Solana)…" autocomplete="off">
   <div class="chips"><span class="lbl">Währung:</span><div class="seg cseg"><button data-c="USD">$</button><button data-c="EUR">€</button></div></div>
@@ -5138,19 +5142,20 @@ body{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
     <button class="chip s" data-f="sell">Verkaufszone ≤30</button>
   </div>
 </header>
+<div id="hpos"></div>
 <div id="home"></div>
   <div class="sec hpaper" id="paperbox"><details data-k="paper" open><summary>Papierdepot – so laufen die Strategien live (Bitcoin, je 10.000, ohne Rückblick)</summary><div id="paper"><span class="mut">Öffnen zum Berechnen.</span></div></details></div>
 
 <div class="stats" id="stats"></div>
 <ul id="list"></ul>
 <div class="sec exp" style="margin:0 10px 14px"><details><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-<footer>Keine Anlageberatung.<div class="verline">Version 74 · 04.12.2026 17:05</div></footer>
+<footer>Keine Anlageberatung.<div class="verline">Version 75 · 04.12.2026 17:40</div></footer>
 
 <div id="detail">
   <div class="dh">
     <div class="top">
       <button class="back" id="back" aria-label="Zurück">‹</button>
-      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 74<span class="hvd"></span></div></div>
+      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 75<span class="hvd"></span></div></div>
       <button class="fresh" id="ref2"></button>
       <div class="sc" id="dsc"></div>
     </div>
@@ -5159,6 +5164,7 @@ body{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
   <div id="dmain">
   <div class="modebar" id="modebar"><span class="tabtitle" id="tabtitle">Übersicht</span><span style="display:flex;gap:8px;align-items:center"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><div class="seg" id="proseg"><button data-pro="0">Einfach</button><button data-pro="1">Profi</button></div></span></div>
   <div class="sumcard" id="sumcard"></div>
+  <div class="sec" id="posbox"></div>
   <div class="slotsum" id="slotsum"></div>
   <div class="box"><h3><div class="seg sseg" id="sseg"><button data-s="L">Haupt</button><button data-s="T">Zeitrahmen</button></div>
     <span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="pic" id="tgPat" aria-label="Chartmuster und Trendlinien" title="Chartmuster und Trendlinien"><svg viewBox="0 0 24 24" width="18" height="18"><polyline points="2,17 7,9 11,14 16,5 22,11" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><line x1="2" y1="21" x2="22" y2="13" stroke="#c084fc" stroke-width="1.8" stroke-dasharray="3 2"/></svg></button><button class="pic" id="tgLine" aria-label="Kerzen oder Linie" title="Kerzen oder Linie"><svg viewBox="0 0 24 24" width="18" height="18" id="icLine"></svg></button><button class="pic" id="tgZov" aria-label="Score über den Kurs legen" title="Score über den Kurs legen"><svg viewBox="0 0 24 24" width="18" height="18"><polyline points="2,16 7,10 12,13 17,6 22,9" fill="none" stroke="#e2e8f0" stroke-width="1.6"/><polyline points="2,8 7,14 12,11 17,18 22,15" fill="none" stroke="#ef4444" stroke-width="1.6" stroke-dasharray="2 2"/></svg></button><button class="pic" id="tgMeas" aria-label="Messen" title="Messen"><svg viewBox="0 0 24 24" width="18" height="18"><rect x="2" y="8" width="20" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6 8v4M10 8v3M14 8v4M18 8v3" stroke="currentColor" stroke-width="1.4"/></svg></button><button class="pic" id="tgAuto" aria-label="Preisskala automatisch" title="Preisskala automatisch" style="display:none;width:auto;padding:0 6px;font-size:11px">↕ Auto</button><button class="pic" id="tgDraw" aria-label="Linien zeichnen" title="Linien zeichnen"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M4 20l4-1 11-11-3-3L5 16z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></button><button class="addb" id="addp">+ Indikator</button><button class="chip sm" id="now">Jetzt ⇥</button></span></h3>
@@ -5340,7 +5346,7 @@ body{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
     <div class="exbar" id="exbar"></div>
     <div class="tw"><table id="all"></table></div><p class="note" style="margin:6px 0 0" id="allnote"></p></details></div>
   <div class="sec exp" id="expbox"><details data-k="exp"><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-  <p class="verline" id="verline2">Krypto-Dashboard Version 74 · erstellt 04.12.2026 17:05 · Daten: <span id="verdata"></span></p>
+  <p class="verline" id="verline2">Krypto-Dashboard Version 75 · erstellt 04.12.2026 17:40 · Daten: <span id="verdata"></span></p>
   <p class="note" id="dnote">▲ K = Kauf, ▼ V = Verkauf (mit Nummer der Tranche) laut „Signale &amp; Tranchen“. Lila Linie im Kurs-Chart = Wert der Simulation, umgerechnet auf den Kurs am Startdatum. Grüne gestrichelte Linien = Kaufzone: geschätzter Preisbereich des Tiefs, sobald sich der Score der Kaufstufe nähert (nur aus früheren Fällen berechnet). Tippe in der Indikator-Liste auf einen Indikator oder eine Gruppe für Chart und Erklärung.
   Der Score nutzt nur Daten bis zur jeweiligen Kerze. Senkrechte gestrichelte Linien = echte Hochs (rot) und Tiefs (grün),
   die erst im Nachhinein feststehen. Datenquelle: <span id="src"></span>. Keine Anlageberatung.</p>
@@ -7289,7 +7295,7 @@ function reportText(full, part){
   const now = new Date();
   if (!part) {
   L.push(`# Krypto-Dashboard Bericht (${full ? 'vollständig' : 'kurz'})`);
-  L.push(`Seite: Version 74 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
+  L.push(`Seite: Version 75 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
   L.push(`Gerät: ${innerWidth}×${innerHeight} px · ${/Mobi|Android/.test(navigator.userAgent) ? 'Handy' : 'PC'} · Design ${document.documentElement.dataset.theme} · ${pro ? 'Profi' : 'Einfach'}-Modus · Reiter ${curTab}`);
   if (full) L.push(srcStatusTxt());
   // v71: Vorlauf zwischen Coins nicht mehr im Bericht
@@ -8206,7 +8212,7 @@ document.querySelectorAll('[data-theme-tg]').forEach(b => b.textContent = docume
 { const m = document.getElementById('mtheme'); if (m) m.content = document.documentElement.dataset.theme === 'light' ? '#f3f5fb' : '#07080d'; }
 setTimeout(() => { const sp = $('splash'); if (sp) { sp.classList.add('gone'); setTimeout(() => sp.remove(), 600); } }, 650);
 // ---------------- Aufbau: Reiter unten, Einfach-/Profi-Modus, Übersichtskarte
-const TABS = {chart: ['sumcard', 'slotsum', 'ibox', 'slotbox'], cmp: ['rankbox'], ind: ['allbox', 'pairbox', 'tpbox', 'statbox', 'fbox'], more: ['reportbox', 'livebox', 'simbox', 'trbox', 'patevbox', 'cdlbox', 'expbox', 'dnote', 'verline2']};
+const TABS = {chart: ['sumcard', 'posbox', 'slotsum', 'ibox', 'slotbox'], cmp: ['rankbox'], ind: ['allbox', 'pairbox', 'tpbox', 'statbox', 'fbox'], more: ['reportbox', 'livebox', 'simbox', 'trbox', 'patevbox', 'cdlbox', 'expbox', 'dnote', 'verline2']};
 const TABNM = {chart: 'Übersicht', cmp: 'Vergleich', ind: 'Indikatoren', more: 'Mehr'};
 var curTab = 'chart', chartStale = false;
 function goTab(t){
@@ -8319,10 +8325,10 @@ var MEMJ = {};
 var getJ = k => { if (k in MEMJ) return MEMJ[k]; try { return JSON.parse(store(k) || 'null'); } catch (e) { return null; } };
 var putJ = (k, o) => { MEMJ[k] = o; try { localStorage.setItem(k, JSON.stringify(o)); } catch (e) { cleanOld(true); try { localStorage.setItem(k, JSON.stringify(o)); } catch (e2) {} } };
 function cleanOld(hard){ try { const ks = []; for (let q = 0; q < localStorage.length; q++) ks.push(localStorage.key(q));
-  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v74|')) localStorage.removeItem(k); });
-  if (hard) ks.filter(k => k && k.startsWith('rank4|v74|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
+  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v75|')) localStorage.removeItem(k); });
+  if (hard) ks.filter(k => k && k.startsWith('rank4|v75|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
 cleanOld(false);
-const rank1KeyFor = wm => cur ? `rank4|v74|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
+const rank1KeyFor = wm => cur ? `rank4|v75|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
 let rankBusy = null, rankChart = null, rankHide = new Set();
 try { rankHide = new Set(JSON.parse(store('rankHide') || '[]')); } catch (e) {}
 let rankPending = false, rankSeen = false;
@@ -9530,7 +9536,7 @@ async function openCoin(sym, f){
   focus = f || null;
   const meta = D.coins.find(x => x.s === sym); if (!meta) return closeCoin();
   destroy(); view = null; M = null; prOv = null; try { picSync(); } catch (e) {}
-  $('detail').classList.add('open'); store('lastCoin', sym); goTab('chart'); $('dmain').scrollTop = 0; $('detail').scrollTop = 0;
+  $('detail').classList.add('open'); store('lastCoin', sym); goTab('chart'); setTimeout(() => { try { posRender(); } catch (e) {} }, 0); $('dmain').scrollTop = 0; $('detail').scrollTop = 0;
   document.body.style.overflow = desktop() ? '' : 'hidden';
   document.querySelectorAll('li.row').forEach(li => li.classList.toggle('sel', li.dataset.s === sym));
   cur = {meta, data: null}; header(); $('src').textContent = meta.src; $('mres').textContent = 'Lade Daten…';
@@ -10572,7 +10578,7 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-sqr]
 // Reiter „Simulation“: fünf Plätze mit Ergebnis, Auswahl je Platz, Trades von Platz 1
 function slotOpts(sel){ const base = ['fav1', 'fav2', 'tilt', 'r200rp', 'r200'], extra = base.includes(sel) ? [] : [sel];
   return base.concat(extra).map(k => `<option value="${k}"${k === sel ? ' selected' : ''}>${esc(slotName(k))}${extra.includes(k) ? ' (aus dem Vergleich)' : ''}</option>`).join('') + `<option value="own"${sel === 'own' ? ' selected' : ''}>Eigene Einstellung (Archiv)</option>`; }
-function slotCards(res, i0){ const el = $('slotbox'); if (!el || !G) return; const c = G.T.c, n = c.length, budget = +SIM.budget || 10000, holdV = budget * c[n - 1][4] / c[i0][4];
+function slotCards(res, i0){ try { ksigFrom(res); } catch (e) {} const el = $('slotbox'); if (!el || !G) return; const c = G.T.c, n = c.length, budget = +SIM.budget || 10000, holdV = budget * c[n - 1][4] / c[i0][4];
   const f = v => Math.round(toC(v, c[n - 1][0])).toLocaleString('de-DE') + (ccy === 'EUR' ? ' €' : ' $'), sym = cur && cur.meta ? cur.meta.s : '', ci = new Map(c.map((k, j) => [k[0], j]));
   const arrQ = G.arrSlot;
   const rows = SLOTS.map((s, q) => { const r = res[q], vs = r ? (r.net / holdV - 1) * 100 : null, open = q === slotOpen;
@@ -11233,6 +11239,79 @@ explain();
 const h0 = parseHash();
 if (h0.sym) openCoin(h0.sym, h0.kind ? {kind: h0.kind, name: h0.name} : null); else if (desktop() && D.coins.length) openCoin(D.coins[0].s);
 })();
+// ---------------- v75: Meine Positionen (Tranchen, Spot / ETP / Futures) mit Einschätzung Kaufen–Halten–Verkaufen
+let POS = {}; try { POS = JSON.parse(store('pos') || '{}') || {}; } catch (e) { POS = {}; }
+let KSIG = {}; try { KSIG = JSON.parse(store('ksig') || '{}') || {}; } catch (e) { KSIG = {}; }
+const posSave = () => store('pos', JSON.stringify(POS));
+const PTY = {spot: 'Coins (eigene Wallet/Börse)', etp: 'ETP (z. B. Scalable)', fut: 'Futures (z. B. Bitget)'};
+const fxRate = () => { const f = fxNow(); return f || 1; };                 // USD je EUR
+const inCcy = (v, cc) => v == null ? null : cc === ccy ? v : (ccy === 'EUR' ? v / fxRate() : v * fxRate());
+const pxNowOf = sym => { const m = D.coins.find(x => x.s === sym); return m ? toC(m.p) : null; };
+const ddays = s => s ? Math.floor((Date.now() - new Date(s + 'T12:00:00')) / 864e5) : null;
+const addY = s => { const d = new Date(s + 'T12:00:00'); d.setFullYear(d.getFullYear() + 1); d.setDate(d.getDate() + 1); return d; };
+const dDE = d => d.toLocaleDateString('de-DE', {day: '2-digit', month: '2-digit', year: 'numeric'});
+// Einschätzung der Regel „200 Tage + Realized Price + Nachlauf-Stop“ (eingefrorene Haupt-Strategie)
+function ksigFrom(res){ try { if (!G || !G.T || !cur || !cur.meta) return; const q = SLOTS.findIndex(s => s.k === 'fav1'), c = G.T.c, n = c.length, sym = cur.meta.s;
+    let share, last = null, why = '';
+    if (q >= 0 && res && res[q]) { const r = res[q]; share = r.share || 0; last = r.tl && r.tl.length ? r.tl[r.tl.length - 1] : null; why = 'Regel 200 Tage + Realized Price + Stop'; }
+    else { const m = smaN(c, ctf === '1w' ? 29 : 200)[n - 1]; share = m && c[n - 1][4] > m ? 1 : 0; why = '200-Tage-Regel'; }
+    const recent = last && (c[n - 1][0] - last[0]) <= 3 * 86400 * (ctf === '1w' ? 7 : 1);
+    const s = share > 0.05 ? (recent && last[1] ? 'kaufen' : 'halten') : (recent && !last[1] ? 'verkaufen' : 'abwarten');
+    KSIG[sym] = {s, share: Math.round(share * 100), why: why + (ctf !== '1d' ? ` (${TFL[ctf] || ctf})` : ''), t: Date.now()}; store('ksig', JSON.stringify(KSIG)); posRender(); posHome(); } catch (e) {} }
+const SIGL = {kaufen: ['Kaufen', 'up'], halten: ['Halten', ''], verkaufen: ['Verkaufen', 'dn'], abwarten: ['Abwarten', 'dn']};
+const sigPill = k => { const x = SIGL[k] || ['–', '']; return `<span class="pspill ${x[1]}">${x[0]}</span>`; };
+function trEval(e, px, sig, idx, sellFirst){ const taxP = (+SIM.taxP || 35) / 100, p0 = inCcy(e.p, e.cc), lev = e.ty === 'fut' ? (+e.lev || 1) : 1, dir = e.ty === 'fut' && e.side === 'short' ? -1 : 1;
+  const qty = e.q ? +e.q : (e.a ? inCcy(+e.a, e.cc) * (e.ty === 'fut' ? lev : 1) / p0 : 0);
+  const cost = e.ty === 'fut' ? qty * p0 / lev : qty * p0, gain = dir * qty * (px - p0), val = cost + gain, gp = cost > 0 ? gain / cost * 100 : null;
+  let tax = 0, free = null, liq = null, ldist = null, tip = '', cls = '';
+  if (e.ty === 'spot') { if (e.d) { free = addY(e.d); if (free <= new Date()) free = 'frei'; } tax = gain > 0 && free !== 'frei' ? gain * taxP : 0; }
+  else if (e.ty === 'etp') tax = gain > 0 ? gain * 0.26375 : 0;
+  else { liq = e.liq ? inCcy(+e.liq, e.cc) : p0 * (1 - dir / lev * 0.95); ldist = (px - liq) / px * 100 * dir; }
+  const out = sig === 'verkaufen' || sig === 'abwarten';
+  if (e.ty === 'fut') { const against = dir > 0 ? out : !out;
+    if (ldist != null && ldist < 15) { tip = `⚠ nur ${ldist.toFixed(1).replace('.', ',')} % bis Liquidation`; cls = 'dn'; }
+    else if (against) { tip = dir > 0 ? 'Regel ist raus – Long schließen erwägen' : 'Trend spricht gegen Short – schließen erwägen'; cls = 'dn'; }
+    else { tip = dir > 0 ? 'halten' : 'Short passt zum Trend – halten'; } }
+  else if (out) { if (e.ty === 'spot' && gain > 0 && free && free !== 'frei') { tip = `halten bis steuerfrei (${dDE(free)}) – Regel verkauft mit Gewinn nur Teile über 1 Jahr`; }
+    else { tip = (sellFirst ? 'verkaufen – zuerst dran' : 'verkaufen') + (gain < 0 ? ' (Verlust mindert die Steuer)' : ''); cls = 'dn'; } }
+  else tip = sig === 'kaufen' ? 'halten · Nachkauf laut Regel' : 'halten';
+  if (!out && e.ty === 'spot' && free && free !== 'frei' && gain > 0) tip += ` · steuerfrei ab ${dDE(free)}`;
+  return {qty, cost, gain, val, gp, tax, free, liq, ldist, tip, cls, p0}; }
+function posRender(){ const el = $('posbox'); if (!el || !cur || !cur.meta) return; const sym = cur.meta.s, L = POS[sym] || [], px = pxNowOf(sym), sg = KSIG[sym];
+  const order = L.map((e, i) => [e, i]).sort((a, b) => (a[0].d || '9999') < (b[0].d || '9999') ? -1 : (a[0].d || '9999') > (b[0].d || '9999') ? 1 : a[1] - b[1]);
+  let firstSell = {etp: true, spot: true}; const R = order.map(([e, i]) => { const fs = e.ty !== 'fut' && firstSell[e.ty]; if (e.ty !== 'fut') firstSell[e.ty] = false; return [e, i, trEval(e, px, sg && sg.s, i, fs)]; });
+  const tot = R.reduce((a, [, , r]) => ({c: a.c + r.cost, g: a.g + r.gain, t: a.t + r.tax, q: a.q + (r.qty * (r.qty && 1))}), {c: 0, g: 0, t: 0, q: 0});
+  const sp = R.filter(([e]) => e.ty !== 'fut'), avg = sp.length ? sp.reduce((a, [, , r]) => a + r.qty * r.p0, 0) / Math.max(1e-12, sp.reduce((a, [, , r]) => a + r.qty, 0)) : null;
+  const q8 = v => v.toLocaleString('de-DE', {maximumFractionDigits: v >= 100 ? 2 : 6});
+  el.innerHTML = `<details class="slw" open><summary>Meine Position${L.length ? ` · ${L.length} Tranche${L.length > 1 ? 'n' : ''}` : ''}</summary>
+    <div class="psig">${sg ? sigPill(sg.s) : '<span class="pspill">–</span>'}<span class="note" style="margin:0">${sg ? `Allgemein laut ${esc(sg.why)} · jetzt ${sg.share} % investiert` : 'Einschätzung erscheint, sobald die Simulation gerechnet hat.'}</span></div>
+    ${L.length ? `<div class="sv"><div><small>Wert</small><b>${money(tot.c + tot.g)}</b></div><div><small>Gewinn</small><b class="${tot.g >= 0 ? 'up' : 'dn'}">${money(tot.g)}${tot.c > 0 ? ` <small>${pcS(tot.g / tot.c * 100)}</small>` : ''}</b></div><div><small>Ø Kaufkurs</small><b>${avg ? price(avg) : '–'}</b></div><div><small>Steuer bei Verkauf ca.</small><b>${money(tot.t)}</b></div></div>
+    <div class="tradew stl"><table class="mem"><tr class="ih"><th>#</th><th>Art</th><th>Kauf</th><th class="v">Menge</th><th class="v">Gewinn</th><th class="v">Steuer</th><th>Einschätzung</th><th></th></tr>
+    ${R.map(([e, i, r], k) => `<tr><td>${k + 1}</td><td>${e.ty === 'fut' ? `Futures ${e.side === 'short' ? 'Short' : 'Long'} ${e.lev || 1}×` : e.ty === 'etp' ? 'ETP' : 'Coins'}</td><td>${price(r.p0)}<br><small class="mut">${e.d ? dDE(new Date(e.d + 'T12:00:00')) : 'ohne Datum'}</small></td>
+      <td class="v">${q8(r.qty)}</td><td class="v ${r.gain >= 0 ? 'up' : 'dn'}">${money(r.gain)}<br><small>${r.gp == null ? '' : pcS(r.gp)}</small></td><td class="v">${e.ty === 'fut' ? '–' : r.free === 'frei' ? 'frei' : money(r.tax)}</td>
+      <td class="${r.cls}" style="white-space:normal;min-width:130px">${esc(r.tip)}${e.ty === 'fut' ? `<br><small class="mut">Liquidation ${price(r.liq)}${e.liq ? '' : ' (geschätzt)'}</small>` : ''}</td><td><button class="chip sm" data-pdel="${i}">×</button></td></tr>`).join('')}</table></div>
+    <p class="note">Reihenfolge nach Kaufdatum (zuerst gekauft = zuerst verkauft). Steuer grob: Coins mit deinem Steuersatz ${+SIM.taxP || 35} %, nach 1 Jahr steuerfrei; ETPs 26,375 % Abgeltungsteuer; Futures ohne Steuer-Schätzung. Keine Steuer- oder Anlageberatung.</p>` : '<p class="note">Trag deine Käufe ein, dann siehst du Gewinn, Steuer und eine Einschätzung je Tranche. Gespeichert wird nur auf diesem Gerät.</p>'}
+    <div class="pform"><select id="pTy">${Object.entries(PTY).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>
+      <span class="pfut"><select id="pSide"><option value="long">Long</option><option value="short">Short</option></select><input id="pLev" type="number" inputmode="decimal" placeholder="Hebel" min="1" step="0.5"></span>
+      <input id="pP" type="number" inputmode="decimal" placeholder="Kurs beim Kauf (${ccy === 'EUR' ? '€' : '$'})"><input id="pQ" type="number" inputmode="decimal" placeholder="Menge in ${esc(sym)}"><input id="pA" type="number" inputmode="decimal" placeholder="oder Betrag (${ccy === 'EUR' ? '€' : '$'})">
+      <input id="pLiq" class="pfut" type="number" inputmode="decimal" placeholder="Liquidationspreis (optional)"><input id="pD" type="date" title="Kaufdatum (optional)">
+      <button class="chip sm on" id="pAdd">+ Tranche</button></div></details>`;
+  const ty = $('pTy'), sync = () => el.querySelectorAll('.pfut').forEach(x => x.style.display = ty.value === 'fut' ? '' : 'none'); ty.onchange = () => { sync(); $('pA').placeholder = ty.value === 'fut' ? `oder Einsatz/Margin (${ccy === 'EUR' ? '€' : '$'})` : `oder Betrag (${ccy === 'EUR' ? '€' : '$'})`; }; sync(); }
+document.addEventListener('click', e => { const sym = cur && cur.meta && cur.meta.s; if (!sym) return;
+  if (e.target.closest('#pAdd')) { const v = id => { const x = $(id); return x && x.value !== '' ? x.value : null; }, p = +v('pP'), q = +v('pQ'), a = +v('pA');
+    if (!(p > 0) || !(q > 0 || a > 0)) { hint('Bitte Kurs und Menge oder Betrag eintragen', 2200); return; }
+    const t = {ty: v('pTy') || 'spot', p, cc: ccy}; if (q > 0) t.q = q; else t.a = a; if (v('pD')) t.d = v('pD');
+    if (t.ty === 'fut') { t.side = v('pSide') || 'long'; t.lev = +v('pLev') || 1; if (+v('pLiq') > 0) t.liq = +v('pLiq'); }
+    (POS[sym] = POS[sym] || []).push(t); posSave(); posRender(); posHome(); hint('Tranche gespeichert (nur auf diesem Gerät)', 1800); return; }
+  const d = e.target.closest('[data-pdel]'); if (d) { if (!confirmDel(d)) return; (POS[sym] || []).splice(+d.dataset.pdel, 1); if (!POS[sym].length) delete POS[sym]; posSave(); posRender(); posHome(); } });
+function confirmDel(b){ if (b.dataset.sure) return true; b.dataset.sure = '1'; b.textContent = 'löschen?'; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = '×'; } }, 2500); return false; }
+function posHome(){ const el = $('hpos'); if (!el) return; const syms = Object.keys(POS).filter(s => POS[s] && POS[s].length); if (!syms.length) { el.innerHTML = ''; return; }
+  let T = {c: 0, g: 0}; const rows = syms.map(s => { const px = pxNowOf(s), sg = KSIG[s]; let c = 0, g = 0, warn = false;
+    (POS[s] || []).forEach(e => { const r = trEval(e, px, sg && sg.s, 0, false); c += r.cost; g += r.gain; if (r.ldist != null && r.ldist < 15) warn = true; }); T.c += c; T.g += g;
+    return `<div class="prow" data-popen="${esc(s)}"><b>${esc(s)}</b><span>${money(c + g)}<br><small class="${g >= 0 ? 'up' : 'dn'}">${money(g)} ${c > 0 ? pcS(g / c * 100) : ''}</small></span>${warn ? '<span class="pspill dn">⚠ Liq.</span>' : sg ? sigPill(sg.s) : '<span class="pspill">–</span>'}</div>`; }).join('');
+  el.innerHTML = `<div class="sec hpos"><b>Meine Positionen</b><div class="ptot">${money(T.c + T.g)} <small class="${T.g >= 0 ? 'up' : 'dn'}">${money(T.g)}${T.c > 0 ? ' · ' + pcS(T.g / T.c * 100) : ''}</small></div>${rows}<p class="note">Einschätzung je Coin aus dem letzten Öffnen des Coins. Nur auf diesem Gerät gespeichert.</p></div>`; }
+document.addEventListener('click', e => { const r = e.target.closest('[data-popen]'); if (r) openCoin(r.dataset.popen); });
+try { posHome(); } catch (e) {}
 </script>
 </body>
 </html>
