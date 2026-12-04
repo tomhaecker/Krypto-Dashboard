@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Krypto-Dashboard – Version 73 – 04.12.2026 16:12
-APP_VERSION = "73 (04.12.2026 16:12)"
+# Krypto-Dashboard – Version 74 – 04.12.2026 17:05
+APP_VERSION = "74 (04.12.2026 17:05)"
 """
 Krypto-Dashboard v4 – läuft automatisch über GitHub Actions (stündlich).
 
@@ -5107,12 +5107,19 @@ select.tosim{background:var(--card2);color:var(--txt);border:1px solid var(--lin
 .rec{background:var(--acc);color:#fff;border-radius:99px;padding:1px 7px;font-size:10.5px;font-weight:800;margin-left:4px}
 .hr1{grid-template-columns:18px 8px 1fr 70px 34px!important}
 .hr1 .nm{white-space:normal!important}
+/* ---- v74: Leiste unten immer sichtbar, Linien-Symbole */
+.tabbar{z-index:30}
+.tabbar button i{filter:none!important;opacity:.85;height:24px;display:flex;align-items:center;justify-content:center}
+.tabbar button i svg{width:23px;height:23px;display:block}
+.tabbar button.on i{opacity:1}
+body{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
+
 </style>
 </head>
 <body>
 <div id="splash"><div class="lg"><svg viewBox="0 0 100 100" width="46" height="46"><path d="M14 72 L38 46 L54 60 L86 26" stroke="#fff" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div><b>Krypto Score</b><small>Daten werden geladen …</small><div class="ld"></div></div>
 <header>
-  <div class="hrow"><h1><span class="brand">Krypto Score</span><span class="pro-badge">PRO</span><span class="hver">V73<span class="hvd"></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
+  <div class="hrow"><h1><span class="brand">Krypto Score</span><span class="pro-badge">PRO</span><span class="hver">V74<span class="hvd"></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
   <div class="mbar" id="mbar"></div>
   <input class="search" id="q" type="search" placeholder="Coin suchen (z. B. BTC, Solana)…" autocomplete="off">
   <div class="chips"><span class="lbl">Währung:</span><div class="seg cseg"><button data-c="USD">$</button><button data-c="EUR">€</button></div></div>
@@ -5137,13 +5144,13 @@ select.tosim{background:var(--card2);color:var(--txt);border:1px solid var(--lin
 <div class="stats" id="stats"></div>
 <ul id="list"></ul>
 <div class="sec exp" style="margin:0 10px 14px"><details><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-<footer>Keine Anlageberatung.<div class="verline">Version 73 · 04.12.2026 16:12</div></footer>
+<footer>Keine Anlageberatung.<div class="verline">Version 74 · 04.12.2026 17:05</div></footer>
 
 <div id="detail">
   <div class="dh">
     <div class="top">
       <button class="back" id="back" aria-label="Zurück">‹</button>
-      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 73<span class="hvd"></span></div></div>
+      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 74<span class="hvd"></span></div></div>
       <button class="fresh" id="ref2"></button>
       <div class="sc" id="dsc"></div>
     </div>
@@ -5333,13 +5340,13 @@ select.tosim{background:var(--card2);color:var(--txt);border:1px solid var(--lin
     <div class="exbar" id="exbar"></div>
     <div class="tw"><table id="all"></table></div><p class="note" style="margin:6px 0 0" id="allnote"></p></details></div>
   <div class="sec exp" id="expbox"><details data-k="exp"><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-  <p class="verline" id="verline2">Krypto-Dashboard Version 73 · erstellt 04.12.2026 16:12 · Daten: <span id="verdata"></span></p>
+  <p class="verline" id="verline2">Krypto-Dashboard Version 74 · erstellt 04.12.2026 17:05 · Daten: <span id="verdata"></span></p>
   <p class="note" id="dnote">▲ K = Kauf, ▼ V = Verkauf (mit Nummer der Tranche) laut „Signale &amp; Tranchen“. Lila Linie im Kurs-Chart = Wert der Simulation, umgerechnet auf den Kurs am Startdatum. Grüne gestrichelte Linien = Kaufzone: geschätzter Preisbereich des Tiefs, sobald sich der Score der Kaufstufe nähert (nur aus früheren Fällen berechnet). Tippe in der Indikator-Liste auf einen Indikator oder eine Gruppe für Chart und Erklärung.
   Der Score nutzt nur Daten bis zur jeweiligen Kerze. Senkrechte gestrichelte Linien = echte Hochs (rot) und Tiefs (grün),
   die erst im Nachhinein feststehen. Datenquelle: <span id="src"></span>. Keine Anlageberatung.</p>
   </div>
   <nav class="tabbar" id="tabbar">
-    <button data-tab="chart"><i>📈</i>Chart</button><button data-tab="strat"><i>🎯</i>Simulation</button><button data-tab="cmp"><i>🏆</i>Vergleich</button><button data-tab="ind"><i>🧮</i>Indikatoren</button><button data-tab="more"><i>⋯</i>Mehr</button>
+    <button data-tab="home"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"/></svg></i>Start</button><button data-tab="chart"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 6-7"/><path d="M16 7h4v4"/></svg></i>Chart</button><button data-tab="cmp"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="12" width="4" height="8" rx="1"/><rect x="10" y="7" width="4" height="13" rx="1"/><rect x="16" y="3" width="4" height="17" rx="1"/></svg></i>Vergleich</button><button data-tab="ind"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 17a9 9 0 1 1 17 0"/><path d="M12 13l4-5"/><circle cx="12" cy="13" r="1.4"/></svg></i>Indikatoren</button><button data-tab="more"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg></i>Mehr</button>
   </nav>
   
 </div>
@@ -6201,7 +6208,7 @@ function stBadge(){ const b = $('stbadge'); if (!b) return; if (!simOn) { b.styl
   if (SIM.goal === 'btc') x.push('Ziel BTC'); if (SIM.tf && !BASES.has(st)) x.push('Trendfilter'); if (st === 'combo') x.push('Top-Indikatoren', 'Wendepunkt-Schwellen', 'Crash-Netz'); else if (SIM.cn) x.push('Crash-Netz'); if (SIM.re > 0) x.push('Wiedereinstieg');
   if (SIM.crv > 0) x.push('Chance/Risiko ≥ ' + SIM.crv); if (SIM.fr > 0) x.push('Fixrisiko ' + SIM.fr + ' %'); if (wmode !== 'std') x.push('Gewichtung ' + WMODES[wmode]);
   b.style.display = ''; b.innerHTML = `<span>▶ Pfeile, Linie „Sim.“ und Vorsprung zeigen:</span><b>${esc(STRATS[st] || st)}</b>${x.map(t => `<span class="chip sm on" style="--c:#e879f9">${esc(t)}</span>`).join('')}<span class="mut">› Einstellungen</span>`; }
-$('stbadge').addEventListener('click', () => { goTab('strat'); const d = $('simbox').querySelector('details'); if (d) d.open = true; $('simbox').scrollIntoView({behavior: 'smooth', block: 'start'}); });
+$('stbadge').addEventListener('click', () => { goTab('more'); const d = $('simbox').querySelector('details'); if (d) d.open = true; $('simbox').scrollIntoView({behavior: 'smooth', block: 'start'}); });
 let simOn = store('simOn') !== '0';
 // v68: Score-Fenster unter dem Kurs nur auf Wunsch – sonst zeigt das untere Fenster den Vorsprung der Simulation gegen Halten
 let zWin = store('zWin') === '1';
@@ -7282,7 +7289,7 @@ function reportText(full, part){
   const now = new Date();
   if (!part) {
   L.push(`# Krypto-Dashboard Bericht (${full ? 'vollständig' : 'kurz'})`);
-  L.push(`Seite: Version 73 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
+  L.push(`Seite: Version 74 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
   L.push(`Gerät: ${innerWidth}×${innerHeight} px · ${/Mobi|Android/.test(navigator.userAgent) ? 'Handy' : 'PC'} · Design ${document.documentElement.dataset.theme} · ${pro ? 'Profi' : 'Einfach'}-Modus · Reiter ${curTab}`);
   if (full) L.push(srcStatusTxt());
   // v71: Vorlauf zwischen Coins nicht mehr im Bericht
@@ -8199,21 +8206,28 @@ document.querySelectorAll('[data-theme-tg]').forEach(b => b.textContent = docume
 { const m = document.getElementById('mtheme'); if (m) m.content = document.documentElement.dataset.theme === 'light' ? '#f3f5fb' : '#07080d'; }
 setTimeout(() => { const sp = $('splash'); if (sp) { sp.classList.add('gone'); setTimeout(() => sp.remove(), 600); } }, 650);
 // ---------------- Aufbau: Reiter unten, Einfach-/Profi-Modus, Übersichtskarte
-const TABS = {chart: ['sumcard', 'slotsum', 'ibox'], strat: ['slotbox'], cmp: ['rankbox'], ind: ['allbox', 'pairbox', 'tpbox', 'statbox', 'fbox'], more: ['reportbox', 'livebox', 'simbox', 'trbox', 'patevbox', 'cdlbox', 'expbox', 'dnote', 'verline2']};
-const TABNM = {chart: 'Übersicht', strat: 'Simulation', cmp: 'Vergleich', ind: 'Indikatoren', more: 'Mehr'};
+const TABS = {chart: ['sumcard', 'slotsum', 'ibox', 'slotbox'], cmp: ['rankbox'], ind: ['allbox', 'pairbox', 'tpbox', 'statbox', 'fbox'], more: ['reportbox', 'livebox', 'simbox', 'trbox', 'patevbox', 'cdlbox', 'expbox', 'dnote', 'verline2']};
+const TABNM = {chart: 'Übersicht', cmp: 'Vergleich', ind: 'Indikatoren', more: 'Mehr'};
 var curTab = 'chart', chartStale = false;
 function goTab(t){
   if (!TABS[t]) t = 'chart'; const changed = t !== curTab; curTab = t; store('tab', t);
   Object.entries(TABS).forEach(([k, ids]) => ids.forEach(id => { const e = $(id); if (e) e.classList.toggle('tabhide', k !== t); }));
   const bx = document.querySelector('#dmain > .box'); if (bx) bx.classList.toggle('tabhide', t !== 'chart');
   document.querySelectorAll('#tabbar button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+  try { if (!$('detail').classList.contains('open')) barSync(); } catch (e) {}
   $('tabtitle').textContent = TABNM[t];
   if (changed) { $('dmain').scrollTop = 0; $('detail').scrollTop = 0; }
   if (t === 'chart' && chartStale && cur && cur.data) { chartStale = false; setTimeout(() => show(true), 0); }
   if (t === 'ind') setTimeout(() => { try { tpRender(); } catch (e) {} }, 30);
   if (t === 'more') verData();
 }
-$('tabbar').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) goTab(b.dataset.tab); });
+// Leiste unten immer sichtbar (auch auf der Startseite), mit Start-Knopf
+document.body.appendChild($('tabbar'));
+function barSync(){ const home = !$('detail').classList.contains('open'); document.querySelectorAll('#tabbar button').forEach(b => b.classList.toggle('on', home ? b.dataset.tab === 'home' : b.dataset.tab === curTab)); }
+$('tabbar').addEventListener('click', async e => { const b = e.target.closest('[data-tab]'); if (!b) return; const t = b.dataset.tab;
+  if (t === 'home') { if ($('detail').classList.contains('open') && !desktop()) closeCoin(); window.scrollTo(0, 0); barSync(); return; }
+  if (!$('detail').classList.contains('open') || !cur) { const sym = store('lastCoin') || 'BTC'; await openCoin(D.coins.find(x => x.s === sym) ? sym : D.coins[0].s); }
+  goTab(t); barSync(); });
 let pro = store('pro') === '1';
 function setPro(v){ pro = v; store('pro', v ? '1' : '0'); document.body.classList.toggle('simple', !v);
   document.querySelectorAll('#proseg button').forEach(b => b.classList.toggle('on', (b.dataset.pro === '1') === v)); }
@@ -8241,7 +8255,7 @@ function sumCard(o){
       ${o.ph ? `<div class="scl">Marktphase: <b style="color:${{u: 'var(--buy)', s: 'var(--mut)', d: 'var(--sell)'}[o.ph]}">${{u: 'aufwärts', s: 'seitwärts', d: 'abwärts'}[o.ph]}</b></div>` : ''}
       <div class="scl">${o.last ? `Letzte Aktion: <b class="${/^(Kauf|Nachkauf|Tief|Eindecken)/.test(o.last[1]) ? 'up' : 'dn'}">${esc(o.last[1])}</b> am ${fmtDate(o.last[0])} zu ${price(o.last[2])}` : 'Noch keine Aktion im Zeitraum.'} <span class="mut">› Strategie</span></div>` : '<div class="scl mut">Simulation einschalten, um Strategie und Ergebnis hier zu sehen.</div>'}`;
 }
-$('sumcard').addEventListener('click', () => goTab('strat'));
+$('sumcard').addEventListener('click', () => { const x = $('slotbox'); if (x) x.scrollIntoView({behavior: 'smooth', block: 'start'}); });
 // ---- Indikator-Kombinationen: Signal nur, wenn ZWEI Indikatoren gleichzeitig in der Kauf- bzw. Verkaufszone sind.
 // Ereignis = Eintritt in die gemeinsame Zone; Treffer = Kurs H Kerzen später in der richtigen Richtung.
 // Auswahl nur im Lernzeitraum (erste 70 %), die Prüfquote (letzte 30 %) zeigt, ob es auf neuen Daten hält.
@@ -8305,10 +8319,10 @@ var MEMJ = {};
 var getJ = k => { if (k in MEMJ) return MEMJ[k]; try { return JSON.parse(store(k) || 'null'); } catch (e) { return null; } };
 var putJ = (k, o) => { MEMJ[k] = o; try { localStorage.setItem(k, JSON.stringify(o)); } catch (e) { cleanOld(true); try { localStorage.setItem(k, JSON.stringify(o)); } catch (e2) {} } };
 function cleanOld(hard){ try { const ks = []; for (let q = 0; q < localStorage.length; q++) ks.push(localStorage.key(q));
-  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v73|')) localStorage.removeItem(k); });
-  if (hard) ks.filter(k => k && k.startsWith('rank4|v73|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
+  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v74|')) localStorage.removeItem(k); });
+  if (hard) ks.filter(k => k && k.startsWith('rank4|v74|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
 cleanOld(false);
-const rank1KeyFor = wm => cur ? `rank4|v73|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
+const rank1KeyFor = wm => cur ? `rank4|v74|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
 let rankBusy = null, rankChart = null, rankHide = new Set();
 try { rankHide = new Set(JSON.parse(store('rankHide') || '[]')); } catch (e) {}
 let rankPending = false, rankSeen = false;
@@ -9504,7 +9518,7 @@ function renderFocus(T){
 // ---------------- Detail
 function destroy(){ if (G) G.charts.forEach(c => c.chart.remove()); G = null; }
 function closeCoin(){ if (desktop() && D.coins.length) { openCoin(D.coins[0].s); return; }
-  destroy(); cur = null; $('detail').classList.remove('open'); document.body.style.overflow = ''; }
+  destroy(); cur = null; $('detail').classList.remove('open'); document.body.style.overflow = ''; try { barSync(); } catch (e) {} }
 $('tfc').innerHTML = D.tfs.map(([k, l]) => `<button class="chip" data-t="${k}">${l}</button>`).join('');
 $('tfc').addEventListener('click', e => { const b = e.target.closest('.chip'); if (b && !b.disabled) { ctf = b.dataset.t; store('ctf', ctf); view = null; M = null; prOv = null; picSync(); show(); } });
 function header(){
@@ -9516,7 +9530,7 @@ async function openCoin(sym, f){
   focus = f || null;
   const meta = D.coins.find(x => x.s === sym); if (!meta) return closeCoin();
   destroy(); view = null; M = null; prOv = null; try { picSync(); } catch (e) {}
-  $('detail').classList.add('open'); goTab('chart'); $('dmain').scrollTop = 0; $('detail').scrollTop = 0;
+  $('detail').classList.add('open'); store('lastCoin', sym); goTab('chart'); $('dmain').scrollTop = 0; $('detail').scrollTop = 0;
   document.body.style.overflow = desktop() ? '' : 'hidden';
   document.querySelectorAll('li.row').forEach(li => li.classList.toggle('sel', li.dataset.s === sym));
   cur = {meta, data: null}; header(); $('src').textContent = meta.src; $('mres').textContent = 'Lade Daten…';
