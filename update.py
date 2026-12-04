@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Krypto-Dashboard – Version 76 – 04.12.2026 18:04
-APP_VERSION = "76 (04.12.2026 18:04)"
+# Krypto-Dashboard – Version 77 – 04.12.2026 19:07
+APP_VERSION = "77 (04.12.2026 19:07)"
 """
 Krypto-Dashboard v4 – läuft automatisch über GitHub Actions (stündlich).
 
@@ -669,14 +669,14 @@ class TG:
             return
         seen.append(key); del seen[:-300]; self.msgs.append(text)
 
-    def flush(self, title):
+    def flush(self, title, samples=()):
         if not self.tok:
             return self.info
         if not self.find_chat():
             return self.info
-        if not self.st.get("hello"):
-            self.msgs.insert(0, f"✅ {title} ist verbunden. Ab jetzt kommen hier die Signale.")
-            self.st["hello"] = 1
+        if self.st.get("ver") != APP_VERSION:          # neue Version online → Testnachricht mit Mustern
+            self.msgs.insert(0, f"🧪 TEST · {title} Version {APP_VERSION} ist online.\nSo sehen die Meldungen aus (Beispiele, keine echten Signale):\n\n" + "\n\n".join(samples))
+            self.st["ver"] = APP_VERSION; self.st["hello"] = 1
         sent = 0
         for m in self.msgs[:8]:
             try:
@@ -695,11 +695,18 @@ class TG:
         return self.info or f"{sent} Meldung(en) gesendet"
 
 
+KSAMPLES = ("🟢 Bitcoin KAUF-Signal (TT.MM.JJJJ): Tagesschluss 98.000 $ über dem 200-Tage-Ø (95.000 $).\nRegel: 200 Tage + Realized Price + Stop. Gehandelt wird zum Tagesschluss.",
+            "🔴 Bitcoin VERKAUF-Signal (TT.MM.JJJJ): Tagesschluss 90.000 $ unter dem 200-Tage-Ø (93.000 $).\nMit Gewinn nur Teile verkaufen, die über 1 Jahr gehalten wurden.",
+            "🟠 Bitcoin Nachlauf-Stop: Kurs liegt über 25 % unter dem Hoch seit dem Einstieg.",
+            "🟢 Bitcoin fällt unter den Realized Price – laut Regel Nachkauf eines Drittels.",
+            "📊 Wochenbericht Bitcoin (sonntags): Kurs, 200-Tage-Ø, Realized Price und Status der Haupt-Strategie.")
+
+
 def tg_krypto(d1, mv):
     """Signale der Haupt-Strategie (Bitcoin, Tageschart, nur abgeschlossene Kerzen) + Wochenbericht am Sonntag."""
     tg = TG(OUT_DIR)
     if not tg.on() or d1 is None or len(d1) < 260:
-        return tg.flush("Krypto-Dashboard") if tg.on() else tg.info
+        return tg.flush("Krypto-Dashboard", KSAMPLES) if tg.on() else tg.info
     try:
         t = (d1["t"].values // 86400) * 86400; c = d1["c"].values.astype(float)
         now = time.time(); done = t + 86400 <= now            # nur abgeschlossene Tageskerzen
@@ -738,7 +745,7 @@ def tg_krypto(d1, mv):
                     + (f"Realized Price {f(rp)} ({(c[-1] / rp - 1) * 100:+.0f} %)\n" if rp else "") + f"Haupt-Strategie: {st}.\nDetails und Papierdepot auf der Seite.")
     except Exception as e:
         log("Telegram-Signale:", e)
-    return tg.flush("Krypto-Dashboard")
+    return tg.flush("Krypto-Dashboard", KSAMPLES)
 
 
 
@@ -5248,7 +5255,7 @@ body{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
 <body>
 <div id="splash"><div class="lg"><svg viewBox="0 0 100 100" width="46" height="46"><path d="M14 72 L38 46 L54 60 L86 26" stroke="#fff" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div><b>Krypto Score</b><small>Daten werden geladen …</small><div class="ld"></div></div>
 <header>
-  <div class="hrow"><h1><span class="brand">Krypto Score</span><span class="pro-badge">PRO</span><span class="hver">V76<span class="hvd"></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
+  <div class="hrow"><h1><span class="brand">Krypto Score</span><span class="pro-badge">PRO</span><span class="hver">V77<span class="hvd"></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
   <div class="mbar" id="mbar"></div>
   <input class="search" id="q" type="search" placeholder="Coin suchen (z. B. BTC, Solana)…" autocomplete="off">
   <div class="chips"><span class="lbl">Währung:</span><div class="seg cseg"><button data-c="USD">$</button><button data-c="EUR">€</button></div></div>
@@ -5274,13 +5281,13 @@ body{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
 <div class="stats" id="stats"></div>
 <ul id="list"></ul>
 <div class="sec exp" style="margin:0 10px 14px"><details><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-<footer>Keine Anlageberatung.<div class="verline">Version 76 · 04.12.2026 18:04</div></footer>
+<footer>Keine Anlageberatung.<div class="verline">Version 77 · 04.12.2026 19:07</div></footer>
 
 <div id="detail">
   <div class="dh">
     <div class="top">
       <button class="back" id="back" aria-label="Zurück">‹</button>
-      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 76<span class="hvd"></span></div></div>
+      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 77<span class="hvd"></span></div></div>
       <button class="fresh" id="ref2"></button>
       <div class="sc" id="dsc"></div>
     </div>
@@ -5471,7 +5478,7 @@ body{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
     <div class="exbar" id="exbar"></div>
     <div class="tw"><table id="all"></table></div><p class="note" style="margin:6px 0 0" id="allnote"></p></details></div>
   <div class="sec exp" id="expbox"><details data-k="exp"><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-  <p class="verline" id="verline2">Krypto-Dashboard Version 76 · erstellt 04.12.2026 18:04 · Daten: <span id="verdata"></span></p>
+  <p class="verline" id="verline2">Krypto-Dashboard Version 77 · erstellt 04.12.2026 19:07 · Daten: <span id="verdata"></span></p>
   <p class="note" id="dnote">▲ K = Kauf, ▼ V = Verkauf (mit Nummer der Tranche) laut „Signale &amp; Tranchen“. Lila Linie im Kurs-Chart = Wert der Simulation, umgerechnet auf den Kurs am Startdatum. Grüne gestrichelte Linien = Kaufzone: geschätzter Preisbereich des Tiefs, sobald sich der Score der Kaufstufe nähert (nur aus früheren Fällen berechnet). Tippe in der Indikator-Liste auf einen Indikator oder eine Gruppe für Chart und Erklärung.
   Der Score nutzt nur Daten bis zur jeweiligen Kerze. Senkrechte gestrichelte Linien = echte Hochs (rot) und Tiefs (grün),
   die erst im Nachhinein feststehen. Datenquelle: <span id="src"></span>. Keine Anlageberatung.</p>
@@ -7420,7 +7427,7 @@ function reportText(full, part){
   const now = new Date();
   if (!part) {
   L.push(`# Krypto-Dashboard Bericht (${full ? 'vollständig' : 'kurz'})`);
-  L.push(`Seite: Version 76 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
+  L.push(`Seite: Version 77 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
   L.push(`Gerät: ${innerWidth}×${innerHeight} px · ${/Mobi|Android/.test(navigator.userAgent) ? 'Handy' : 'PC'} · Design ${document.documentElement.dataset.theme} · ${pro ? 'Profi' : 'Einfach'}-Modus · Reiter ${curTab}`);
   if (full) L.push(srcStatusTxt());
   // v71: Vorlauf zwischen Coins nicht mehr im Bericht
@@ -8450,10 +8457,10 @@ var MEMJ = {};
 var getJ = k => { if (k in MEMJ) return MEMJ[k]; try { return JSON.parse(store(k) || 'null'); } catch (e) { return null; } };
 var putJ = (k, o) => { MEMJ[k] = o; try { localStorage.setItem(k, JSON.stringify(o)); } catch (e) { cleanOld(true); try { localStorage.setItem(k, JSON.stringify(o)); } catch (e2) {} } };
 function cleanOld(hard){ try { const ks = []; for (let q = 0; q < localStorage.length; q++) ks.push(localStorage.key(q));
-  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v76|')) localStorage.removeItem(k); });
-  if (hard) ks.filter(k => k && k.startsWith('rank4|v76|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
+  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v77|')) localStorage.removeItem(k); });
+  if (hard) ks.filter(k => k && k.startsWith('rank4|v77|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
 cleanOld(false);
-const rank1KeyFor = wm => cur ? `rank4|v76|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
+const rank1KeyFor = wm => cur ? `rank4|v77|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
 let rankBusy = null, rankChart = null, rankHide = new Set();
 try { rankHide = new Set(JSON.parse(store('rankHide') || '[]')); } catch (e) {}
 let rankPending = false, rankSeen = false;
