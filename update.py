@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Krypto-Dashboard – Version 77 – 04.12.2026 19:07
-APP_VERSION = "77 (04.12.2026 19:07)"
+# Krypto-Dashboard – Version 78 – 04.12.2026 19:48
+APP_VERSION = "78 (04.12.2026 19:48)"
 """
 Krypto-Dashboard v4 – läuft automatisch über GitHub Actions (stündlich).
 
@@ -5250,12 +5250,13 @@ body{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
 .psig{display:flex;gap:10px;align-items:center;margin:8px 0}
 .pform{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}.pform select,.pform input{width:100%;padding:8px;border-radius:10px;border:1px solid var(--line);background:var(--card2);color:var(--txt);font:inherit;font-size:13px}.pform #pTy,.pform #pAdd{grid-column:1/-1}.pform .pfut{display:contents}
 .hpos{margin:10px}.hpos .ptot{font-size:22px;font-weight:800;margin:4px 0 6px}.prow{display:grid;grid-template-columns:60px 1fr auto;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--line);cursor:pointer}.prow span{text-align:right;font-variant-numeric:tabular-nums}
+.pbk{display:flex;gap:8px;margin-top:10px}
 </style>
 </head>
 <body>
 <div id="splash"><div class="lg"><svg viewBox="0 0 100 100" width="46" height="46"><path d="M14 72 L38 46 L54 60 L86 26" stroke="#fff" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div><b>Krypto Score</b><small>Daten werden geladen …</small><div class="ld"></div></div>
 <header>
-  <div class="hrow"><h1><span class="brand">Krypto Score</span><span class="pro-badge">PRO</span><span class="hver">V77<span class="hvd"></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
+  <div class="hrow"><h1><span class="brand">Krypto Score</span><span class="pro-badge">PRO</span><span class="hver">V78<span class="hvd"></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
   <div class="mbar" id="mbar"></div>
   <input class="search" id="q" type="search" placeholder="Coin suchen (z. B. BTC, Solana)…" autocomplete="off">
   <div class="chips"><span class="lbl">Währung:</span><div class="seg cseg"><button data-c="USD">$</button><button data-c="EUR">€</button></div></div>
@@ -5281,13 +5282,13 @@ body{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
 <div class="stats" id="stats"></div>
 <ul id="list"></ul>
 <div class="sec exp" style="margin:0 10px 14px"><details><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-<footer>Keine Anlageberatung.<div class="verline">Version 77 · 04.12.2026 19:07</div></footer>
+<footer>Keine Anlageberatung.<div class="verline">Version 78 · 04.12.2026 19:48</div></footer>
 
 <div id="detail">
   <div class="dh">
     <div class="top">
       <button class="back" id="back" aria-label="Zurück">‹</button>
-      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 77<span class="hvd"></span></div></div>
+      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 78<span class="hvd"></span></div></div>
       <button class="fresh" id="ref2"></button>
       <div class="sc" id="dsc"></div>
     </div>
@@ -5478,7 +5479,7 @@ body{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
     <div class="exbar" id="exbar"></div>
     <div class="tw"><table id="all"></table></div><p class="note" style="margin:6px 0 0" id="allnote"></p></details></div>
   <div class="sec exp" id="expbox"><details data-k="exp"><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-  <p class="verline" id="verline2">Krypto-Dashboard Version 77 · erstellt 04.12.2026 19:07 · Daten: <span id="verdata"></span></p>
+  <p class="verline" id="verline2">Krypto-Dashboard Version 78 · erstellt 04.12.2026 19:48 · Daten: <span id="verdata"></span></p>
   <p class="note" id="dnote">▲ K = Kauf, ▼ V = Verkauf (mit Nummer der Tranche) laut „Signale &amp; Tranchen“. Lila Linie im Kurs-Chart = Wert der Simulation, umgerechnet auf den Kurs am Startdatum. Grüne gestrichelte Linien = Kaufzone: geschätzter Preisbereich des Tiefs, sobald sich der Score der Kaufstufe nähert (nur aus früheren Fällen berechnet). Tippe in der Indikator-Liste auf einen Indikator oder eine Gruppe für Chart und Erklärung.
   Der Score nutzt nur Daten bis zur jeweiligen Kerze. Senkrechte gestrichelte Linien = echte Hochs (rot) und Tiefs (grün),
   die erst im Nachhinein feststehen. Datenquelle: <span id="src"></span>. Keine Anlageberatung.</p>
@@ -7427,7 +7428,7 @@ function reportText(full, part){
   const now = new Date();
   if (!part) {
   L.push(`# Krypto-Dashboard Bericht (${full ? 'vollständig' : 'kurz'})`);
-  L.push(`Seite: Version 77 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
+  L.push(`Seite: Version 78 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
   L.push(`Gerät: ${innerWidth}×${innerHeight} px · ${/Mobi|Android/.test(navigator.userAgent) ? 'Handy' : 'PC'} · Design ${document.documentElement.dataset.theme} · ${pro ? 'Profi' : 'Einfach'}-Modus · Reiter ${curTab}`);
   if (full) L.push(srcStatusTxt());
   // v71: Vorlauf zwischen Coins nicht mehr im Bericht
@@ -8457,10 +8458,10 @@ var MEMJ = {};
 var getJ = k => { if (k in MEMJ) return MEMJ[k]; try { return JSON.parse(store(k) || 'null'); } catch (e) { return null; } };
 var putJ = (k, o) => { MEMJ[k] = o; try { localStorage.setItem(k, JSON.stringify(o)); } catch (e) { cleanOld(true); try { localStorage.setItem(k, JSON.stringify(o)); } catch (e2) {} } };
 function cleanOld(hard){ try { const ks = []; for (let q = 0; q < localStorage.length; q++) ks.push(localStorage.key(q));
-  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v77|')) localStorage.removeItem(k); });
-  if (hard) ks.filter(k => k && k.startsWith('rank4|v77|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
+  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v78|')) localStorage.removeItem(k); });
+  if (hard) ks.filter(k => k && k.startsWith('rank4|v78|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
 cleanOld(false);
-const rank1KeyFor = wm => cur ? `rank4|v77|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
+const rank1KeyFor = wm => cur ? `rank4|v78|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
 let rankBusy = null, rankChart = null, rankHide = new Set();
 try { rankHide = new Set(JSON.parse(store('rankHide') || '[]')); } catch (e) {}
 let rankPending = false, rankSeen = false;
@@ -11421,21 +11422,35 @@ function posRender(){ const el = $('posbox'); if (!el || !cur || !cur.meta) retu
     <div class="tradew stl"><table class="mem"><tr class="ih"><th>#</th><th>Art</th><th>Kauf</th><th class="v">Menge</th><th class="v">Gewinn</th><th class="v">Steuer</th><th>Einschätzung</th><th></th></tr>
     ${R.map(([e, i, r], k) => `<tr><td>${k + 1}</td><td>${e.ty === 'fut' ? `Futures ${e.side === 'short' ? 'Short' : 'Long'} ${e.lev || 1}×` : e.ty === 'etp' ? 'ETP' : 'Coins'}</td><td>${price(r.p0)}<br><small class="mut">${e.d ? dDE(new Date(e.d + 'T12:00:00')) : 'ohne Datum'}</small></td>
       <td class="v">${q8(r.qty)}</td><td class="v ${r.gain >= 0 ? 'up' : 'dn'}">${money(r.gain)}<br><small>${r.gp == null ? '' : pcS(r.gp)}</small></td><td class="v">${e.ty === 'fut' ? '–' : r.free === 'frei' ? 'frei' : money(r.tax)}</td>
-      <td class="${r.cls}" style="white-space:normal;min-width:130px">${esc(r.tip)}${e.ty === 'fut' ? `<br><small class="mut">Liquidation ${price(r.liq)}${e.liq ? '' : ' (geschätzt)'}</small>` : ''}</td><td><button class="chip sm" data-pdel="${i}">×</button></td></tr>`).join('')}</table></div>
+      <td class="${r.cls}" style="white-space:normal;min-width:130px">${esc(r.tip)}${e.ty === 'fut' ? `<br><small class="mut">Liquidation ${price(r.liq)}${e.liq ? '' : ' (geschätzt)'}</small>` : ''}</td><td style="white-space:nowrap"><button class="chip sm" data-pedit="${i}">✎</button><button class="chip sm" data-pdel="${i}">×</button></td></tr>`).join('')}</table></div>
     <p class="note">Reihenfolge nach Kaufdatum (zuerst gekauft = zuerst verkauft). Steuer grob: Coins mit deinem Steuersatz ${+SIM.taxP || 35} %, nach 1 Jahr steuerfrei; ETPs 26,375 % Abgeltungsteuer; Futures ohne Steuer-Schätzung. Keine Steuer- oder Anlageberatung.</p>` : '<p class="note">Trag deine Käufe ein, dann siehst du Gewinn, Steuer und eine Einschätzung je Tranche. Gespeichert wird nur auf diesem Gerät.</p>'}
     <div class="pform"><select id="pTy">${Object.entries(PTY).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>
       <span class="pfut"><select id="pSide"><option value="long">Long</option><option value="short">Short</option></select><input id="pLev" type="number" inputmode="decimal" placeholder="Hebel" min="1" step="0.5"></span>
       <input id="pP" type="number" inputmode="decimal" placeholder="Kurs beim Kauf (${ccy === 'EUR' ? '€' : '$'})"><input id="pQ" type="number" inputmode="decimal" placeholder="Menge in ${esc(sym)}"><input id="pA" type="number" inputmode="decimal" placeholder="oder Betrag (${ccy === 'EUR' ? '€' : '$'})">
-      <input id="pLiq" class="pfut" type="number" inputmode="decimal" placeholder="Liquidationspreis (optional)"><input id="pD" type="date" title="Kaufdatum (optional)">
-      <button class="chip sm on" id="pAdd">+ Tranche</button></div></details>`;
+      <input id="pLiq" class="pfut" type="number" inputmode="decimal" placeholder="Liquidationspreis (optional)"><input id="pD" type="date" title="Kaufdatum (optional)" max="${new Date().toISOString().slice(0, 10)}"><input type="hidden" id="pE" value="">
+      <button class="chip sm on" id="pAdd">+ Tranche</button></div>
+    <div class="pbk"><button class="chip sm" data-kbk="save">Sichern</button><button class="chip sm" data-kbk="load">Wiederherstellen</button><input type="file" id="kfBk" accept=".json,application/json" hidden></div>
+    <p class="note">Sichern speichert deine Positionen (Krypto und Aktien) als Datei, z. B. für Google Drive oder ein neues Handy.</p></details>`;
   const ty = $('pTy'), sync = () => el.querySelectorAll('.pfut').forEach(x => x.style.display = ty.value === 'fut' ? '' : 'none'); ty.onchange = () => { sync(); $('pA').placeholder = ty.value === 'fut' ? `oder Einsatz/Margin (${ccy === 'EUR' ? '€' : '$'})` : `oder Betrag (${ccy === 'EUR' ? '€' : '$'})`; }; sync(); }
 document.addEventListener('click', e => { const sym = cur && cur.meta && cur.meta.s; if (!sym) return;
   if (e.target.closest('#pAdd')) { const v = id => { const x = $(id); return x && x.value !== '' ? x.value : null; }, p = +v('pP'), q = +v('pQ'), a = +v('pA');
     if (!(p > 0) || !(q > 0 || a > 0)) { hint('Bitte Kurs und Menge oder Betrag eintragen', 2200); return; }
+    if (v('pD') && v('pD') > new Date().toISOString().slice(0, 10)) { hint('Das Kaufdatum liegt in der Zukunft', 2200); return; }
     const t = {ty: v('pTy') || 'spot', p, cc: ccy}; if (q > 0) t.q = q; else t.a = a; if (v('pD')) t.d = v('pD');
     if (t.ty === 'fut') { t.side = v('pSide') || 'long'; t.lev = +v('pLev') || 1; if (+v('pLiq') > 0) t.liq = +v('pLiq'); }
-    (POS[sym] = POS[sym] || []).push(t); posSave(); posRender(); posHome(); hint('Tranche gespeichert (nur auf diesem Gerät)', 1800); return; }
+    POS[sym] = POS[sym] || []; const ed = v('pE'); if (ed != null && POS[sym][+ed]) POS[sym][+ed] = t; else POS[sym].push(t);
+    posSave(); posRender(); posHome(); hint(ed != null ? 'Tranche geändert' : 'Tranche gespeichert (nur auf diesem Gerät)', 1800); return; }
+  const pe = e.target.closest('[data-pedit]'); if (pe) { const t = (POS[sym] || [])[+pe.dataset.pedit]; if (!t) return; const set = (id, val) => { const x = $(id); if (x) x.value = val ?? ''; };
+    set('pTy', t.ty); $('pTy').onchange && $('pTy').onchange(); set('pSide', t.side || 'long'); set('pLev', t.lev || ''); set('pP', t.p); set('pQ', t.q || ''); set('pA', t.a || ''); set('pLiq', t.liq || ''); set('pD', t.d || ''); set('pE', pe.dataset.pedit);
+    $('pAdd').textContent = '✓ Änderung speichern'; $('pP').scrollIntoView({block: 'center', behavior: 'smooth'}); return; }
+  const kb = e.target.closest('[data-kbk]'); if (kb) { if (kb.dataset.kbk === 'load') { $('kfBk').click(); return; }
+    const o = {app: 'Krypto Score', at: new Date().toISOString(), data: {}}; ['pos', 'ksig', 'ak_pos', 'ak_imp', 'ak_favs'].forEach(k => { const x = localStorage.getItem(k); if (x != null) o.data[k] = x; });
+    const a2 = document.createElement('a'); a2.href = URL.createObjectURL(new Blob([JSON.stringify(o, null, 1)], {type: 'application/json'})); a2.download = `depot-sicherung-${new Date().toISOString().slice(0, 10)}.json`; document.body.append(a2); a2.click(); setTimeout(() => { URL.revokeObjectURL(a2.href); a2.remove(); }, 2000); hint('Sicherung gespeichert', 1800); return; }
   const d = e.target.closest('[data-pdel]'); if (d) { if (!confirmDel(d)) return; (POS[sym] || []).splice(+d.dataset.pdel, 1); if (!POS[sym].length) delete POS[sym]; posSave(); posRender(); posHome(); } });
+document.addEventListener('change', e => { if (e.target.id !== 'kfBk' || !e.target.files[0]) return; const fr = new FileReader();
+  fr.onload = () => { try { const o = JSON.parse(fr.result); Object.entries(o.data || {}).forEach(([k, v]) => { if (['pos', 'ksig', 'ak_pos', 'ak_imp', 'ak_favs'].includes(k)) localStorage.setItem(k, v); });
+    POS = JSON.parse(localStorage.getItem('pos') || '{}'); KSIG = JSON.parse(localStorage.getItem('ksig') || '{}'); posRender(); posHome(); hint('Wiederhergestellt', 1800); } catch (x) { hint('Datei nicht erkannt', 2000); } };
+  fr.readAsText(e.target.files[0]); e.target.value = ''; });
 function confirmDel(b){ if (b.dataset.sure) return true; b.dataset.sure = '1'; b.textContent = 'löschen?'; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = '×'; } }, 2500); return false; }
 function posHome(){ const el = $('hpos'); if (!el) return; const syms = Object.keys(POS).filter(s => POS[s] && POS[s].length); if (!syms.length) { el.innerHTML = ''; return; }
   let T = {c: 0, g: 0}; const rows = syms.map(s => { const px = pxNowOf(s), sg = KSIG[s]; let c = 0, g = 0, warn = false;
