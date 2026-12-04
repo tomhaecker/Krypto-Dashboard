@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Krypto-Dashboard – Version 78 – 04.12.2026 19:48
-APP_VERSION = "78 (04.12.2026 19:48)"
+# Krypto-Dashboard – Version 79 – 04.12.2026 20:20
+APP_VERSION = "79 (04.12.2026 20:20)"
 """
 Krypto-Dashboard v4 – läuft automatisch über GitHub Actions (stündlich).
 
@@ -674,9 +674,22 @@ class TG:
             return self.info
         if not self.find_chat():
             return self.info
-        if self.st.get("ver") != APP_VERSION:          # neue Version online → Testnachricht mit Mustern
-            self.msgs.insert(0, f"🧪 TEST · {title} Version {APP_VERSION} ist online.\nSo sehen die Meldungen aus (Beispiele, keine echten Signale):\n\n" + "\n\n".join(samples))
+        if self.st.get("ver") != APP_VERSION:          # neue Version online → Bestätigung mit Mustern (wird erst nach dem Veröffentlichen gesendet)
+            self.msgs.insert(0, f"✅ Version online · {title} Version {APP_VERSION}\nSo sehen die Meldungen aus (Beispiele, keine echten Signale):\n\n" + "\n\n".join(samples))
             self.st["ver"] = APP_VERSION; self.st["hello"] = 1
+        try:
+            with open("tg_out.json", "w", encoding="utf-8") as f:
+                json.dump({"chat": self.chat, "msgs": self.msgs[:8]}, f, ensure_ascii=False)
+        except Exception:
+            pass
+        try:
+            os.makedirs(os.path.join(self.outdir, "data"), exist_ok=True)
+            with open(os.path.join(self.outdir, "data", "tg.json"), "w") as f:
+                json.dump(self.st, f)
+        except Exception:
+            pass
+        return f"{len(self.msgs)} Meldung(en) vorbereitet – Versand nach dem Veröffentlichen"
+        self.msgs = []
         sent = 0
         for m in self.msgs[:8]:
             try:
@@ -4529,6 +4542,55 @@ def run(coins_loader=load_coins, macro_loader=load_macro, html=None):
     log(f"Fertig: {len(listing)} Coins in {time.time() - started:.0f}s")
 
 
+def tg_send(title):
+    """Letzter Schritt der Steuerdatei (läuft immer): bei Erfolg die gesammelten Meldungen senden, bei Fehler eine ❌ FEHLERMELDUNG."""
+    tok = os.environ.get("TELEGRAM_TOKEN", "").strip()
+    if not tok:
+        print("Telegram: kein Token"); return
+    try:
+        q = json.load(open("tg_out.json", encoding="utf-8"))
+    except Exception:
+        q = {}
+    chat = os.environ.get("TELEGRAM_CHAT", "").strip() or q.get("chat")
+    api = lambda m, **p: requests.post(f"https://api.telegram.org/bot{tok}/{m}", data=p, timeout=20).json()
+    if not chat:
+        try:
+            for u in reversed(api("getUpdates").get("result") or []):
+                c = ((u.get("message") or u.get("my_chat_member") or {}).get("chat") or {}).get("id")
+                if c: chat = str(c); break
+        except Exception:
+            pass
+    if not chat:
+        print("Telegram: Chat unbekannt"); return
+    steps = [("Daten laden und Seite bauen", os.environ.get("S_BUILD", "")), ("Seite hochladen", os.environ.get("S_UPLOAD", "")), ("Auf GitHub Pages veröffentlichen", os.environ.get("S_DEPLOY", ""))]
+    bad = [n for n, o in steps if o and o != "success"]
+    run_url = os.environ.get("RUN_URL", "")
+    if bad:
+        tail = ""
+        try:
+            lines = [l.rstrip() for l in open("build.log", encoding="utf-8", errors="replace").read().splitlines() if l.strip()]
+            tail = "\n".join(lines[-15:])[-1500:]
+        except Exception:
+            tail = "(kein Protokoll – Fehler vermutlich beim Hochladen/Veröffentlichen)"
+        msg = (f"❌ FEHLERMELDUNG\n{title} · Version {APP_VERSION}\nFehlgeschlagen: {bad[0]}" + (f" (danach übersprungen: {', '.join(bad[1:])})" if len(bad) > 1 else "")
+               + f"\n\nLetzte Zeilen:\n{tail}\n\nLauf: {run_url}\n→ Diese Nachricht einfach an Claude weiterleiten.")
+        r = api("sendMessage", chat_id=chat, text=msg[:4000], disable_web_page_preview="true")
+        print("Telegram Fehlermeldung:", r.get("ok"))
+        return
+    sent = 0
+    for m in (q.get("msgs") or [])[:8]:
+        try:
+            sent += 1 if api("sendMessage", chat_id=chat, text=m[:4000], disable_web_page_preview="true").get("ok") else 0
+        except Exception as e:
+            print("Telegram:", e)
+    print(f"Telegram: {sent} Meldung(en) gesendet")
+
+
+if len(sys.argv) > 1 and sys.argv[1] == "--telegram":
+    tg_send(sys.argv[2] if len(sys.argv) > 2 else "Dashboard")
+    sys.exit(0)
+
+
 HTML = r"""<!DOCTYPE html>
 <html lang="de">
 <head>
@@ -5256,7 +5318,7 @@ body{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
 <body>
 <div id="splash"><div class="lg"><svg viewBox="0 0 100 100" width="46" height="46"><path d="M14 72 L38 46 L54 60 L86 26" stroke="#fff" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div><b>Krypto Score</b><small>Daten werden geladen …</small><div class="ld"></div></div>
 <header>
-  <div class="hrow"><h1><span class="brand">Krypto Score</span><span class="pro-badge">PRO</span><span class="hver">V78<span class="hvd"></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
+  <div class="hrow"><h1><span class="brand">Krypto Score</span><span class="pro-badge">PRO</span><span class="hver">V79<span class="hvd"></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
   <div class="mbar" id="mbar"></div>
   <input class="search" id="q" type="search" placeholder="Coin suchen (z. B. BTC, Solana)…" autocomplete="off">
   <div class="chips"><span class="lbl">Währung:</span><div class="seg cseg"><button data-c="USD">$</button><button data-c="EUR">€</button></div></div>
@@ -5282,13 +5344,13 @@ body{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
 <div class="stats" id="stats"></div>
 <ul id="list"></ul>
 <div class="sec exp" style="margin:0 10px 14px"><details><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-<footer>Keine Anlageberatung.<div class="verline">Version 78 · 04.12.2026 19:48</div></footer>
+<footer>Keine Anlageberatung.<div class="verline">Version 79 · 04.12.2026 20:20</div></footer>
 
 <div id="detail">
   <div class="dh">
     <div class="top">
       <button class="back" id="back" aria-label="Zurück">‹</button>
-      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 78<span class="hvd"></span></div></div>
+      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 79<span class="hvd"></span></div></div>
       <button class="fresh" id="ref2"></button>
       <div class="sc" id="dsc"></div>
     </div>
@@ -5479,7 +5541,7 @@ body{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
     <div class="exbar" id="exbar"></div>
     <div class="tw"><table id="all"></table></div><p class="note" style="margin:6px 0 0" id="allnote"></p></details></div>
   <div class="sec exp" id="expbox"><details data-k="exp"><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-  <p class="verline" id="verline2">Krypto-Dashboard Version 78 · erstellt 04.12.2026 19:48 · Daten: <span id="verdata"></span></p>
+  <p class="verline" id="verline2">Krypto-Dashboard Version 79 · erstellt 04.12.2026 20:20 · Daten: <span id="verdata"></span></p>
   <p class="note" id="dnote">▲ K = Kauf, ▼ V = Verkauf (mit Nummer der Tranche) laut „Signale &amp; Tranchen“. Lila Linie im Kurs-Chart = Wert der Simulation, umgerechnet auf den Kurs am Startdatum. Grüne gestrichelte Linien = Kaufzone: geschätzter Preisbereich des Tiefs, sobald sich der Score der Kaufstufe nähert (nur aus früheren Fällen berechnet). Tippe in der Indikator-Liste auf einen Indikator oder eine Gruppe für Chart und Erklärung.
   Der Score nutzt nur Daten bis zur jeweiligen Kerze. Senkrechte gestrichelte Linien = echte Hochs (rot) und Tiefs (grün),
   die erst im Nachhinein feststehen. Datenquelle: <span id="src"></span>. Keine Anlageberatung.</p>
@@ -7428,7 +7490,7 @@ function reportText(full, part){
   const now = new Date();
   if (!part) {
   L.push(`# Krypto-Dashboard Bericht (${full ? 'vollständig' : 'kurz'})`);
-  L.push(`Seite: Version 78 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
+  L.push(`Seite: Version 79 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
   L.push(`Gerät: ${innerWidth}×${innerHeight} px · ${/Mobi|Android/.test(navigator.userAgent) ? 'Handy' : 'PC'} · Design ${document.documentElement.dataset.theme} · ${pro ? 'Profi' : 'Einfach'}-Modus · Reiter ${curTab}`);
   if (full) L.push(srcStatusTxt());
   // v71: Vorlauf zwischen Coins nicht mehr im Bericht
@@ -8458,10 +8520,10 @@ var MEMJ = {};
 var getJ = k => { if (k in MEMJ) return MEMJ[k]; try { return JSON.parse(store(k) || 'null'); } catch (e) { return null; } };
 var putJ = (k, o) => { MEMJ[k] = o; try { localStorage.setItem(k, JSON.stringify(o)); } catch (e) { cleanOld(true); try { localStorage.setItem(k, JSON.stringify(o)); } catch (e2) {} } };
 function cleanOld(hard){ try { const ks = []; for (let q = 0; q < localStorage.length; q++) ks.push(localStorage.key(q));
-  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v78|')) localStorage.removeItem(k); });
-  if (hard) ks.filter(k => k && k.startsWith('rank4|v78|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
+  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v79|')) localStorage.removeItem(k); });
+  if (hard) ks.filter(k => k && k.startsWith('rank4|v79|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
 cleanOld(false);
-const rank1KeyFor = wm => cur ? `rank4|v78|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
+const rank1KeyFor = wm => cur ? `rank4|v79|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
 let rankBusy = null, rankChart = null, rankHide = new Set();
 try { rankHide = new Set(JSON.parse(store('rankHide') || '[]')); } catch (e) {}
 let rankPending = false, rankSeen = false;
