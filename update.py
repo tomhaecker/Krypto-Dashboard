@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Krypto-Dashboard – Version 75 – 04.12.2026 17:40
-APP_VERSION = "75 (04.12.2026 17:40)"
+# Krypto-Dashboard – Version 76 – 04.12.2026 18:04
+APP_VERSION = "76 (04.12.2026 18:04)"
 """
 Krypto-Dashboard v4 – läuft automatisch über GitHub Actions (stündlich).
 
@@ -619,6 +619,127 @@ def extend_history(sym, rank, frames):
         else:
             frames[tf] = pd.concat([agg[agg["t"] < int(cur["t"].iloc[0])], cur], ignore_index=True)
     return used
+
+
+# ------------------------------------------------------------------ Telegram-Meldungen (Secret TELEGRAM_TOKEN; Chat-Nummer wird selbst ermittelt)
+def _tg_prev(name):
+    repo = os.environ.get("GITHUB_REPOSITORY", "")
+    if "/" not in repo:
+        return None
+    own, rp = repo.split("/", 1)
+    try:
+        r = requests.get(f"https://{own.lower()}.github.io/{rp}/data/{name}", timeout=20)
+        return r.json() if r.status_code == 200 else None
+    except Exception:
+        return None
+
+
+class TG:
+    def __init__(self, outdir):
+        self.tok = os.environ.get("TELEGRAM_TOKEN", "").strip(); self.outdir = outdir
+        self.st = (_tg_prev("tg.json") or {}) if self.tok else {}
+        self.chat = os.environ.get("TELEGRAM_CHAT", "").strip() or self.st.get("chat")
+        self.msgs = []; self.info = "aus (kein Secret TELEGRAM_TOKEN)" if not self.tok else ""
+
+    def on(self):
+        return bool(self.tok)
+
+    def _api(self, m, **p):
+        r = requests.post(f"https://api.telegram.org/bot{self.tok}/{m}", data=p, timeout=20)
+        return r.json()
+
+    def find_chat(self):
+        if self.chat:
+            return True
+        try:
+            j = self._api("getUpdates")
+            for u in reversed(j.get("result") or []):
+                c = ((u.get("message") or u.get("my_chat_member") or {}).get("chat") or {}).get("id")
+                if c:
+                    self.chat = str(c); self.st["chat"] = self.chat; return True
+            self.info = "Chat unbekannt – im Telegram-Bot einmal „Start“ tippen oder ihm „hallo“ schreiben"
+        except Exception as e:
+            self.info = f"getUpdates: {str(e)[:80]}"
+        return False
+
+    def once(self, key, text):
+        """Meldung nur einmal je Schlüssel (z. B. Signal + Datum) senden."""
+        seen = self.st.setdefault("seen", [])
+        if key in seen:
+            return
+        seen.append(key); del seen[:-300]; self.msgs.append(text)
+
+    def flush(self, title):
+        if not self.tok:
+            return self.info
+        if not self.find_chat():
+            return self.info
+        if not self.st.get("hello"):
+            self.msgs.insert(0, f"✅ {title} ist verbunden. Ab jetzt kommen hier die Signale.")
+            self.st["hello"] = 1
+        sent = 0
+        for m in self.msgs[:8]:
+            try:
+                j = self._api("sendMessage", chat_id=self.chat, text=m, disable_web_page_preview="true")
+                sent += 1 if j.get("ok") else 0
+                if not j.get("ok"):
+                    self.info = f"Telegram: {str(j.get('description'))[:80]}"
+            except Exception as e:
+                self.info = f"Telegram: {str(e)[:80]}"
+        try:
+            os.makedirs(os.path.join(self.outdir, "data"), exist_ok=True)
+            with open(os.path.join(self.outdir, "data", "tg.json"), "w") as f:
+                json.dump(self.st, f)
+        except Exception:
+            pass
+        return self.info or f"{sent} Meldung(en) gesendet"
+
+
+def tg_krypto(d1, mv):
+    """Signale der Haupt-Strategie (Bitcoin, Tageschart, nur abgeschlossene Kerzen) + Wochenbericht am Sonntag."""
+    tg = TG(OUT_DIR)
+    if not tg.on() or d1 is None or len(d1) < 260:
+        return tg.flush("Krypto-Dashboard") if tg.on() else tg.info
+    try:
+        t = (d1["t"].values // 86400) * 86400; c = d1["c"].values.astype(float)
+        now = time.time(); done = t + 86400 <= now            # nur abgeschlossene Tageskerzen
+        t, c = t[done], c[done]; n = len(c)
+        ma = pd.Series(c).rolling(200).mean().values
+        rp = None
+        if mv is not None:
+            s, lag = mv; ms = pd.Series(s.values, index=s.index.values + lag)
+            ms = ms[~ms.index.duplicated(keep="last")].sort_index()
+            m_now = ms[ms.index <= t[-1]]
+            if len(m_now) and m_now.iloc[-1] > 0:
+                rp = c[-1] / float(m_now.iloc[-1])
+        day = datetime.utcfromtimestamp(int(t[-1])).strftime("%d.%m.%Y")
+        f = lambda v: f"{v:,.0f} $".replace(",", ".")
+        above, was = c[-1] > ma[-1], c[-2] > ma[-2]
+        if above and not was:
+            tg.once(f"in-{t[-1]}", f"🟢 Bitcoin KAUF-Signal ({day}): Tagesschluss {f(c[-1])} über dem 200-Tage-Ø ({f(ma[-1])}).\nRegel: 200 Tage + Realized Price + Stop. Gehandelt wird zum Tagesschluss.")
+        if was and not above:
+            tg.once(f"out-{t[-1]}", f"🔴 Bitcoin VERKAUF-Signal ({day}): Tagesschluss {f(c[-1])} unter dem 200-Tage-Ø ({f(ma[-1])}).\nMit Gewinn nur Teile verkaufen, die über 1 Jahr gehalten wurden.")
+        if above:                                              # Nachlauf-Stop 25 % unter dem Hoch seit dem Einstieg
+            j = n - 1
+            while j > 0 and c[j - 1] > ma[j - 1]:
+                j -= 1
+            pk = c[j:].max()
+            if c[-1] < 0.75 * pk and c[-2] >= 0.75 * pk:
+                tg.once(f"stop-{t[-1]}", f"🟠 Bitcoin Nachlauf-Stop ({day}): {f(c[-1])} liegt über 25 % unter dem Hoch seit dem Einstieg ({f(pk)}).")
+        if rp:
+            for lvl, nm in ((1.0, "unter den Realized Price"), (0.7, "30 % unter den Realized Price")):
+                if c[-1] < lvl * rp and c[-2] >= lvl * rp:
+                    tg.once(f"rp{lvl}-{t[-1]}", f"🟢 Bitcoin fällt {nm} ({f(lvl * rp)}) – laut Regel Nachkauf eines Drittels ({day}).")
+        wd = datetime.utcnow()
+        wk = wd.strftime("%G-%V")
+        if wd.weekday() == 6 and wd.hour >= 16:
+            st = "investiert" if above else "draußen (Bargeld)"
+            tg.once(f"week-{wk}", f"📊 Wochenbericht Bitcoin ({day})\nKurs {f(c[-1])} · 200-Tage-Ø {f(ma[-1])} ({(c[-1] / ma[-1] - 1) * 100:+.0f} %)\n"
+                    + (f"Realized Price {f(rp)} ({(c[-1] / rp - 1) * 100:+.0f} %)\n" if rp else "") + f"Haupt-Strategie: {st}.\nDetails und Papierdepot auf der Seite.")
+    except Exception as e:
+        log("Telegram-Signale:", e)
+    return tg.flush("Krypto-Dashboard")
+
 
 
 def load_all(sym, rank=9999):
@@ -4031,6 +4152,10 @@ def run(coins_loader=load_coins, macro_loader=load_macro, html=None):
     btc_fits = bl.pop("_fits", [])
     btc_ov = bl.pop("_ov", {})
     btc_ov.update(mscores.pop("_ovbtc", {}))
+    try:
+        log("Telegram:", tg_krypto(btc.get("1d") if btc else None, macro.get("mvrv")))
+    except Exception as _e:
+        log("Telegram:", _e)
     mscores.update(bl)
     top = loaded[:INDEX_COINS]
     idx_df, alt_df = {}, {}
@@ -5123,7 +5248,7 @@ body{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
 <body>
 <div id="splash"><div class="lg"><svg viewBox="0 0 100 100" width="46" height="46"><path d="M14 72 L38 46 L54 60 L86 26" stroke="#fff" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div><b>Krypto Score</b><small>Daten werden geladen …</small><div class="ld"></div></div>
 <header>
-  <div class="hrow"><h1><span class="brand">Krypto Score</span><span class="pro-badge">PRO</span><span class="hver">V75<span class="hvd"></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
+  <div class="hrow"><h1><span class="brand">Krypto Score</span><span class="pro-badge">PRO</span><span class="hver">V76<span class="hvd"></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
   <div class="mbar" id="mbar"></div>
   <input class="search" id="q" type="search" placeholder="Coin suchen (z. B. BTC, Solana)…" autocomplete="off">
   <div class="chips"><span class="lbl">Währung:</span><div class="seg cseg"><button data-c="USD">$</button><button data-c="EUR">€</button></div></div>
@@ -5149,13 +5274,13 @@ body{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
 <div class="stats" id="stats"></div>
 <ul id="list"></ul>
 <div class="sec exp" style="margin:0 10px 14px"><details><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-<footer>Keine Anlageberatung.<div class="verline">Version 75 · 04.12.2026 17:40</div></footer>
+<footer>Keine Anlageberatung.<div class="verline">Version 76 · 04.12.2026 18:04</div></footer>
 
 <div id="detail">
   <div class="dh">
     <div class="top">
       <button class="back" id="back" aria-label="Zurück">‹</button>
-      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 75<span class="hvd"></span></div></div>
+      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 76<span class="hvd"></span></div></div>
       <button class="fresh" id="ref2"></button>
       <div class="sc" id="dsc"></div>
     </div>
@@ -5346,7 +5471,7 @@ body{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
     <div class="exbar" id="exbar"></div>
     <div class="tw"><table id="all"></table></div><p class="note" style="margin:6px 0 0" id="allnote"></p></details></div>
   <div class="sec exp" id="expbox"><details data-k="exp"><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-  <p class="verline" id="verline2">Krypto-Dashboard Version 75 · erstellt 04.12.2026 17:40 · Daten: <span id="verdata"></span></p>
+  <p class="verline" id="verline2">Krypto-Dashboard Version 76 · erstellt 04.12.2026 18:04 · Daten: <span id="verdata"></span></p>
   <p class="note" id="dnote">▲ K = Kauf, ▼ V = Verkauf (mit Nummer der Tranche) laut „Signale &amp; Tranchen“. Lila Linie im Kurs-Chart = Wert der Simulation, umgerechnet auf den Kurs am Startdatum. Grüne gestrichelte Linien = Kaufzone: geschätzter Preisbereich des Tiefs, sobald sich der Score der Kaufstufe nähert (nur aus früheren Fällen berechnet). Tippe in der Indikator-Liste auf einen Indikator oder eine Gruppe für Chart und Erklärung.
   Der Score nutzt nur Daten bis zur jeweiligen Kerze. Senkrechte gestrichelte Linien = echte Hochs (rot) und Tiefs (grün),
   die erst im Nachhinein feststehen. Datenquelle: <span id="src"></span>. Keine Anlageberatung.</p>
@@ -7295,7 +7420,7 @@ function reportText(full, part){
   const now = new Date();
   if (!part) {
   L.push(`# Krypto-Dashboard Bericht (${full ? 'vollständig' : 'kurz'})`);
-  L.push(`Seite: Version 75 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
+  L.push(`Seite: Version 76 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
   L.push(`Gerät: ${innerWidth}×${innerHeight} px · ${/Mobi|Android/.test(navigator.userAgent) ? 'Handy' : 'PC'} · Design ${document.documentElement.dataset.theme} · ${pro ? 'Profi' : 'Einfach'}-Modus · Reiter ${curTab}`);
   if (full) L.push(srcStatusTxt());
   // v71: Vorlauf zwischen Coins nicht mehr im Bericht
@@ -8325,10 +8450,10 @@ var MEMJ = {};
 var getJ = k => { if (k in MEMJ) return MEMJ[k]; try { return JSON.parse(store(k) || 'null'); } catch (e) { return null; } };
 var putJ = (k, o) => { MEMJ[k] = o; try { localStorage.setItem(k, JSON.stringify(o)); } catch (e) { cleanOld(true); try { localStorage.setItem(k, JSON.stringify(o)); } catch (e2) {} } };
 function cleanOld(hard){ try { const ks = []; for (let q = 0; q < localStorage.length; q++) ks.push(localStorage.key(q));
-  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v75|')) localStorage.removeItem(k); });
-  if (hard) ks.filter(k => k && k.startsWith('rank4|v75|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
+  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v76|')) localStorage.removeItem(k); });
+  if (hard) ks.filter(k => k && k.startsWith('rank4|v76|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
 cleanOld(false);
-const rank1KeyFor = wm => cur ? `rank4|v75|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
+const rank1KeyFor = wm => cur ? `rank4|v76|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
 let rankBusy = null, rankChart = null, rankHide = new Set();
 try { rankHide = new Set(JSON.parse(store('rankHide') || '[]')); } catch (e) {}
 let rankPending = false, rankSeen = false;
