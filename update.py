@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Krypto-Dashboard – Version 70 – 04.12.2026 03:00
-APP_VERSION = "70 (04.12.2026 03:00)"
+# Krypto-Dashboard – Version 71 – 04.12.2026 15:55
+APP_VERSION = "71 (04.12.2026 15:55)"
 """
 Krypto-Dashboard v4 – läuft automatisch über GitHub Actions (stündlich).
 
@@ -4334,7 +4334,7 @@ def run(coins_loader=load_coins, macro_loader=load_macro, html=None):
     # v68: Realized Price der großen Coins (Coin Metrics), höchstens einmal am Tag neu holen
     try:
         old = prev_json("data/rpx.json") or {}
-        if not old.get("at") or time.time() - old["at"] > 86400:
+        if False:   # v71: Coin Metrics liefert für andere Coins keinen freien Realized Price – Abruf aus
             syms = [c["s"] for c in listing if not c.get("idx") and c["s"] != "BTC"][:10]
             rx = realized_others(syms); rx["at"] = int(time.time())
             save_json("data/rpx.json", rx); log(f"Realized Price andere Coins: {rx['info']}")
@@ -5059,12 +5059,48 @@ select.tosim{background:var(--card2);color:var(--txt);border:1px solid var(--lin
 .sctl{display:flex;gap:10px;align-items:center}.sctl select{flex:1;background:var(--card);color:var(--txt);border:1px solid var(--line2);border-radius:12px;padding:9px 10px;font:inherit;font-weight:700}
 .sbody .sv{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0}.sbody .sv small{display:block;color:var(--mut);font-size:11px}.sbody .sv b{font-size:15px}
 .stl{max-height:360px;overflow:auto}
+.box>h3{display:none!important}
+.srcline,.zbtn{display:none!important}
+.slotbar{align-items:center}
+.slotbar .sbsp{flex:1}
+.slotbar .ib,#gsheet .ib{flex:none;width:36px;height:34px;border:0;border-radius:12px;background:var(--card2);color:var(--txt);display:grid;place-items:center;font-size:15px;cursor:pointer}
+.slotbar .ib.on{background:var(--acc);color:#fff}
+.arrb .ua{color:var(--buy)}.arrb .da{color:var(--sell);margin-right:3px}
+.arrb.on{background:var(--card2)!important;color:var(--txt)!important;box-shadow:none;border-color:var(--line2)!important}
+.arrb:not(.on){opacity:.5}
+.arl i{display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:3px;vertical-align:1px}
+.slmenu{background:var(--card);border:1px solid var(--line2);border-radius:18px;padding:10px 12px;margin:0 0 8px;box-shadow:var(--shadow)}
+.smh{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.smr{display:grid;grid-template-columns:10px 1fr auto auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.smr i{width:10px;height:10px;border-radius:50%;background:var(--c)}.smr.off .nm{opacity:.5}.smr .nm{font-weight:650;font-size:14px}
+.pfb{border:1px solid var(--line2);background:none;color:var(--mut);border-radius:10px;padding:4px 8px;cursor:pointer}.pfb.on{background:var(--c);color:#111;border-color:var(--c)}
+#gsheet{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,0);pointer-events:none;transition:background .2s}
+#gsheet.open{background:rgba(0,0,0,.45);pointer-events:auto}
+#gsheet .gs{position:absolute;left:0;right:0;bottom:0;max-height:82vh;overflow-y:auto;background:var(--card);border-radius:24px 24px 0 0;padding:14px 16px 28px;transform:translateY(100%);transition:transform .25s ease}
+#gsheet.open .gs{transform:none}
+.gsh{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}.gsh b{font-size:18px}
+.gsg{margin:12px 0}.gsg>small{color:var(--mut);font-weight:700;text-transform:uppercase;font-size:11px;letter-spacing:.05em}
+.gsr{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.gsr b{display:block;font-size:15px}.gsr span:not(.tsw):not(.seg2){display:block;color:var(--mut);font-size:12px;margin-top:2px}
+.tsw{flex:none;width:44px;height:26px;border-radius:99px;background:var(--line2);position:relative;transition:.2s}
+.tsw i{position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:.2s}
+.tsw.on{background:var(--acc)}.tsw.on i{transform:translateX(18px)}
+.seg2{display:flex;background:var(--card2);border-radius:99px;padding:3px}.seg2 button{border:0;background:none;color:var(--txt);padding:5px 14px;border-radius:99px;font-weight:700}.seg2 button.on{background:var(--acc);color:#fff}
+.sq{display:grid;gap:8px;margin:6px 0 10px}
+.sq label{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:14px;color:var(--mut)}
+.sq input{width:110px;background:var(--card2);color:var(--txt);border:1px solid var(--line2);border-radius:10px;padding:7px 9px;font:inherit;text-align:right}
+.sqr{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.srule{font-size:13px;line-height:1.45;margin:8px 0}.srule p{margin:6px 0}.srule ul{margin:4px 0 6px;padding-left:2px;list-style:none}
+.srule li{padding:2px 0}.srule li.y{color:var(--buy)}.srule li.n{color:var(--mut)}.srule .trig li::before{content:'→ ';color:var(--acc)}
+.rec{background:var(--acc);color:#fff;border-radius:99px;padding:1px 7px;font-size:10.5px;font-weight:800;margin-left:4px}
+.hr1{grid-template-columns:18px 8px 1fr 70px 34px!important}
+.hr1 .nm{white-space:normal!important}
 </style>
 </head>
 <body>
 <div id="splash"><div class="lg"><svg viewBox="0 0 100 100" width="46" height="46"><path d="M14 72 L38 46 L54 60 L86 26" stroke="#fff" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div><b>Krypto Score</b><small>Daten werden geladen …</small><div class="ld"></div></div>
 <header>
-  <div class="hrow"><h1><span class="brand">Krypto Score</span><span class="pro-badge">PRO</span><span class="hver">V70<span class="hvd"></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
+  <div class="hrow"><h1><span class="brand">Krypto Score</span><span class="pro-badge">PRO</span><span class="hver">V71<span class="hvd"></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
   <div class="mbar" id="mbar"></div>
   <input class="search" id="q" type="search" placeholder="Coin suchen (z. B. BTC, Solana)…" autocomplete="off">
   <div class="chips"><span class="lbl">Währung:</span><div class="seg cseg"><button data-c="USD">$</button><button data-c="EUR">€</button></div></div>
@@ -5089,13 +5125,13 @@ select.tosim{background:var(--card2);color:var(--txt);border:1px solid var(--lin
 <div class="stats" id="stats"></div>
 <ul id="list"></ul>
 <div class="sec exp" style="margin:0 10px 14px"><details><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-<footer>Keine Anlageberatung.<div class="verline">Version 70 · 04.12.2026 03:00</div></footer>
+<footer>Keine Anlageberatung.<div class="verline">Version 71 · 04.12.2026 15:55</div></footer>
 
 <div id="detail">
   <div class="dh">
     <div class="top">
       <button class="back" id="back" aria-label="Zurück">‹</button>
-      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 70<span class="hvd"></span></div></div>
+      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 71<span class="hvd"></span></div></div>
       <button class="fresh" id="ref2"></button>
       <div class="sc" id="dsc"></div>
     </div>
@@ -5125,6 +5161,7 @@ select.tosim{background:var(--card2);color:var(--txt);border:1px solid var(--lin
     <div class="srcline" id="srcline"></div>
     <div class="stbadge" id="stbadge" style="display:none!important"></div>
     <div class="slotbar" id="slotbar"></div>
+    <div class="slmenu" id="slmenu" style="display:none"></div>
     <div class="drwbar" id="drwbar" style="display:none"></div>
     <div class="axtop" id="axtop"><span>◀ ziehen = schieben ▶</span><b id="axrng"></b></div>
     <div class="ohlc" id="ohlc"></div>
@@ -5135,7 +5172,7 @@ select.tosim{background:var(--card2);color:var(--txt);border:1px solid var(--lin
     <p class="note">Das Score-Fenster zeigt immer den Gesamt-Score des gewählten Modus. Jeder Zeitrahmen hat zusätzlich einen eigenen Score – mit dem Schalter legst du seine Kurve ins Score-Fenster.</p></details></div>
   <div class="sec" id="ibox" style="display:none"><div id="ibody"></div></div>
   <div class="sec" id="slotbox"></div>
-  <div class="sec" id="simbox"><details data-k="sim"><summary>Feineinstellungen (für Platz „Eigene Einstellung“, Steuern, Budget)</summary>
+  <div class="sec" id="simbox"><details data-k="sim"><summary>Archiv: alle Einstellungen der eigenen Simulation</summary>
     <div class="simplehint">Einfach-Modus: nur Strategie, Ziel, Start und Budget. Alle Feineinstellungen (Tranchen, Steuern, Hebel, Crash-Netz …) im <button class="chip sm" data-pro="1">Profi-Modus</button></div>
     <div class="simf">
       <label>Strategie<select id="simStrat"><option value="hhhl">Higher Lows (Kauf am höheren Tief, Stop darunter)</option><option value="trendxn">Trendfolge Plus ohne Zyklus-Verstärker</option><option value="lgap">Liquiditätslücke (Hebel in dünne Zonen, Dollar-Konto)</option><option value="lgapm">Liquiditätslücke mit Musterausbruch · mit Hebel</option><option value="lgapb">Bitcoin halten + Lücken-Trades (Sicherheit: BTC) · mit Hebel</option><option value="lgapu">Bitcoin halten + Lücken-Trades (Short gegen BTC, Long gegen Dollar) · mit Hebel</option><option value="trendx">Trendfolge Plus (Wochentrend, Stufen, Schwankung, Zyklus)</option><option value="trendxs">Trendfolge Plus Long + Short (Futures)</option><option value="anti">Antizyklisch (vom großen Tief abbauen, oben Bargeld)</option><option value="antis">Antizyklisch mit 5×-Tranchen (nach Liquidation neu) · mit Hebel</option><option value="antil">Antizyklisch mit 5×-Tranchen (höchstens 3 Versuche) · mit Hebel</option><option value="lline">Lange Trendlinien (Kauf an Mehrjahres-Unterstützung)</option><option value="tlr">Trendlinien-Retest (Futures, Fixrisiko, gleich voll) · mit Hebel</option><option value="tlrs">Trendlinien-Retest (Futures, Fixrisiko, hochskalieren) · mit Hebel</option><option value="trendf">Trendfolge + Filter (Bestätigung durch einen Indikator)</option><option value="combo">Kombi (Phasen + Top-Indikatoren + Wendepunkte + Crash-Netz)</option><option value="tranche">Tranchen (feste Beträge je Stufe)</option><option value="pyra">Pyramide (Futures, Retest + Nachkauf aus Gewinn) · mit Hebel</option><option value="tpyra">Trend-Pyramide (Futures, Hebel 1, Gewinne hochskalieren)</option><option value="short">Short-Tranchen (Futures) · mit Hebel</option><option value="trends">Trendfolge + Score (ohne Hebel)</option><option value="cross">Kreuzung zweier Durchschnitte</option><option value="trend">Trendfolge (Durchschnitt, mit Puffer)</option><option value="sbtx">Score kaufen, Trend verkaufen</option><option value="dcaw">Sparplan nach Score (wöchentlich, Betrag je nach Score)</option><option value="dual">Doppel-Szenario (Chartmuster: Long + Short, falsche Seite beim Ausbruch schließen)</option><option value="cyc">Zyklus-Stufen (je tiefer unter dem Hoch, desto mehr kaufen)</option><option value="grid">Grid-Trading (Kauf- und Verkaufsstufen in festen Abständen)</option><option value="rebal">Rebalancing (feste Aufteilung BTC/Bargeld)</option><option value="volt">Schwankungs-Steuerung (weniger investiert, wenn es wild wird)</option><option value="rand">Zufallssignale (Messlatte)</option><option value="dca">Sparplan wöchentlich (Messlatte)</option><option value="dpyra">Tief-Pyramide (Kauf weit unter dem Hoch, Nachkauf aus Gewinn) · mit Hebel</option><option value="hedge">Absicherung (BTC halten, Short bei Verkaufssignal)</option><option value="phase">Phasen (Verhalten je Marktphase)</option></select></label>
@@ -5284,7 +5321,7 @@ select.tosim{background:var(--card2);color:var(--txt);border:1px solid var(--lin
     <div class="exbar" id="exbar"></div>
     <div class="tw"><table id="all"></table></div><p class="note" style="margin:6px 0 0" id="allnote"></p></details></div>
   <div class="sec exp" id="expbox"><details data-k="exp"><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-  <p class="verline" id="verline2">Krypto-Dashboard Version 70 · erstellt 04.12.2026 03:00 · Daten: <span id="verdata"></span></p>
+  <p class="verline" id="verline2">Krypto-Dashboard Version 71 · erstellt 04.12.2026 15:55 · Daten: <span id="verdata"></span></p>
   <p class="note" id="dnote">▲ K = Kauf, ▼ V = Verkauf (mit Nummer der Tranche) laut „Signale &amp; Tranchen“. Lila Linie im Kurs-Chart = Wert der Simulation, umgerechnet auf den Kurs am Startdatum. Grüne gestrichelte Linien = Kaufzone: geschätzter Preisbereich des Tiefs, sobald sich der Score der Kaufstufe nähert (nur aus früheren Fällen berechnet). Tippe in der Indikator-Liste auf einen Indikator oder eine Gruppe für Chart und Erklärung.
   Der Score nutzt nur Daten bis zur jeweiligen Kerze. Senkrechte gestrichelte Linien = echte Hochs (rot) und Tiefs (grün),
   die erst im Nachhinein feststehen. Datenquelle: <span id="src"></span>. Keine Anlageberatung.</p>
@@ -6109,7 +6146,7 @@ const SIMDEF = {rpB: 0, txH: 0, hhN: 5, hhB: 1, hhH: 0, cyS: 0, gpW: 150, gpT: 0
   rule: 'now', kist: '0', mar: false,
   strat: 'tranche', dPct: 5, pStake: 50, pStop: 3, pAdd: 10, pMax: 3, pRet: 20, slip: 0.05, lsL: 35, lsS: 35, lsT: 5, lsC: 50, trN: 200, tf: false, crv: 0, trB: 2, trF: 50, tsInit: 50, tsAdd: 25, tsPart: 25, re: 0, reAmt: 25, cn: 0, cnBud: 15, cnK: 3, cnF: 1.5, cnR: 50, cnX: 'b', bBase: 'start', bGrow: 1, rbW: 50, rbB: 10, vtT: 60, vtN: 30, fInd: 'Coinbase-Prämie', fTh: 60, fMode: 'in', kCn: 1, kTop: 1, gStep: 3, gN: 10, gRe: 'yes', cyM: 'trend', cyG: 2, cyS: 0, dsS: 50, dsF: 'all', dsRt: 1, dsL: 1, dwK: 15, dwMax: 3, sTp: false,
   goal: 'usd', fr: 0, dEnt: 50, dStep: 20, dGrow: 1.5, dT: 10, dRb: 8, dLev: 3, hPct: 100, hTrig: 'sig', phU: 'hold', phS: 'sig', phD: 'cash', kU: 'hold', kD: 'hedge', kTp: 1};
-const STRATS = {r200t: '200-Tage + RP + Nachlauf-Stop + Warteregel (Favorit 1)', tilt: 'Neigung 60–100 % (200-Tage + RP)', r200: '200-Tage + Realized Price, Gewinne nach 1 Jahr', sma200: 'Messlatte 200-Tage-Ø (über = investiert)', kiss: 'Einfach-Regel (Treppe)', rtest: 'Ausbruch + Retest (halber Ausstieg)', mrat: 'Muster-Rating (früh ab 70, sonst Retest)', mrat20: 'Muster-Rating, nur Top 20 %', cfm2: 'Bestätigung Tag + Woche', cfm3: 'Bestätigung Tag + Woche + Gesamtmarkt', cashrf: 'Bargeld mit Zins (Messlatte)', trancheV: 'Tranchen (Score mit Zyklus-Verstärker)', comboV: 'Kombi (Score mit Zyklus-Verstärker)', mix: 'Mix der Besten (monatlich)', mixd: 'Mix der Besten (ab 10 % Abweichung)', mixk: 'Mix mit Kombi (monatlich)', hhhl: 'Higher Lows (Marktstruktur)', trendxn: 'Trendfolge Plus ohne Zyklus', lgap: 'Liquiditätslücke', lgapm: 'Liquiditätslücke + Musterausbruch', lgapb: 'BTC halten + Lücken (BTC-Sicherheit)', lgapu: 'BTC halten + Lücken (Short BTC / Long Dollar)', trendx: 'Trendfolge Plus', trendxs: 'Trendfolge Plus Long + Short', anti: 'Antizyklisch (oben Bargeld)', antis: 'Antizyklisch 5× (unbegrenzt neu)', antil: 'Antizyklisch 5× (max. 3 Versuche)', lline: 'Lange Trendlinien', tlr: 'Trendlinien-Retest (voll)', tlrs: 'Trendlinien-Retest (hochskalieren)', rot: 'Rotation Top 10 (geschönt)', carry: 'Funding-Carry (Spot long + Perp short)', phw: 'Phasen-Sieger', tranche: 'Tranchen', dauer: 'Dauer-Tranchen', pyra: 'Pyramide (Futures)', tpyra: 'Trend-Pyramide (Futures)', short: 'Short-Tranchen (Futures)', ls: 'Long + Short (Futures)', hedge: 'Absicherung', dpyra: 'Tief-Pyramide', phase: 'Phasen', combo: 'Kombi',
+const STRATS = {r200t: '200-Tage + RP + Nachlauf-Stop + Warteregel', tilt: 'Neigung 60–100 % (200-Tage + RP)', r200: '200-Tage + Realized Price, Gewinne nach 1 Jahr', sma200: 'Messlatte 200-Tage-Ø (über = investiert)', kiss: 'Einfach-Regel (Treppe)', rtest: 'Ausbruch + Retest (halber Ausstieg)', mrat: 'Muster-Rating (früh ab 70, sonst Retest)', mrat20: 'Muster-Rating, nur Top 20 %', cfm2: 'Bestätigung Tag + Woche', cfm3: 'Bestätigung Tag + Woche + Gesamtmarkt', cashrf: 'Bargeld mit Zins (Messlatte)', trancheV: 'Tranchen (Score mit Zyklus-Verstärker)', comboV: 'Kombi (Score mit Zyklus-Verstärker)', mix: 'Mix der Besten (monatlich)', mixd: 'Mix der Besten (ab 10 % Abweichung)', mixk: 'Mix mit Kombi (monatlich)', hhhl: 'Higher Lows (Marktstruktur)', trendxn: 'Trendfolge Plus ohne Zyklus', lgap: 'Liquiditätslücke', lgapm: 'Liquiditätslücke + Musterausbruch', lgapb: 'BTC halten + Lücken (BTC-Sicherheit)', lgapu: 'BTC halten + Lücken (Short BTC / Long Dollar)', trendx: 'Trendfolge Plus', trendxs: 'Trendfolge Plus Long + Short', anti: 'Antizyklisch (oben Bargeld)', antis: 'Antizyklisch 5× (unbegrenzt neu)', antil: 'Antizyklisch 5× (max. 3 Versuche)', lline: 'Lange Trendlinien', tlr: 'Trendlinien-Retest (voll)', tlrs: 'Trendlinien-Retest (hochskalieren)', rot: 'Rotation Top 10 (geschönt)', carry: 'Funding-Carry (Spot long + Perp short)', phw: 'Phasen-Sieger', tranche: 'Tranchen', dauer: 'Dauer-Tranchen', pyra: 'Pyramide (Futures)', tpyra: 'Trend-Pyramide (Futures)', short: 'Short-Tranchen (Futures)', ls: 'Long + Short (Futures)', hedge: 'Absicherung', dpyra: 'Tief-Pyramide', phase: 'Phasen', combo: 'Kombi',
   trend: 'Trendfolge (Durchschnitt)', trendf: 'Trendfolge + Filter', rebal: 'Rebalancing', grid: 'Grid-Trading', cyc: 'Zyklus-Stufen', dual: 'Doppel-Szenario', sbtx: 'Score kaufen, Trend verkaufen', dcaw: 'Sparplan nach Score', volt: 'Schwankungs-Steuerung', trendb: 'Trendfolge mit Puffer', trends: 'Trendfolge + Score', cross: 'Kreuzung zweier Durchschnitte', rand: 'Zufallssignale', dca: 'Sparplan wöchentlich', hold: 'Kaufen & Halten'};
 const BASES = new Set(['trend', 'rand', 'dca', 'hold', 'cashrf']);   // Messlatten
 const EXTRA = new Set(['rot', 'carry', 'phw', 'mix', 'mixd', 'mixk', 'cfm2', 'cfm3', 'mrat', 'mrat20', 'sma200', 'kiss', 'rtest', 'r200', 'r200t', 'tilt']);              // eigene Rechnung außerhalb der Simulation (nicht „Anwenden“-fähig)
@@ -7233,10 +7270,10 @@ function reportText(full, part){
   const now = new Date();
   if (!part) {
   L.push(`# Krypto-Dashboard Bericht (${full ? 'vollständig' : 'kurz'})`);
-  L.push(`Seite: Version 70 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
+  L.push(`Seite: Version 71 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
   L.push(`Gerät: ${innerWidth}×${innerHeight} px · ${/Mobi|Android/.test(navigator.userAgent) ? 'Handy' : 'PC'} · Design ${document.documentElement.dataset.theme} · ${pro ? 'Profi' : 'Einfach'}-Modus · Reiter ${curTab}`);
   if (full) L.push(srcStatusTxt());
-  if (full) { const ll = llReport(); if (ll) L.push('\n## Vorlauf zwischen Coins\n' + ll); }
+  // v71: Vorlauf zwischen Coins nicht mehr im Bericht
   }
   if (!cur || !cur.data) { L.push('Kein Coin geöffnet.'); return L.join('\n'); }
   const T = cur.data.tf[ctf], m = cur.meta;
@@ -7385,7 +7422,6 @@ async function reportAll(){
       doneW += wOf(tf); await new Promise(r => setTimeout(r, 30));
     }
     // Chartmuster-Auswertung dieses Coins über alle Zeitrahmen (Trefferquote, Ausgänge, Fehlfälle)
-    try { const pt = poolText(); out.push('\n\n## Muster über alle Coins (Langzeit-Auswertung)\n' + (pt || 'noch nicht verfügbar (läuft in den stündlichen Läufen an)')); } catch (e) {}
     say('Prüfung über die großen Coins …');
     try { out.push('\n\n## Prüfung über die großen Coins (Tageschart)\n' + await crossText(m => say(m))); } catch (e) { out.push('\nPrüfung über die großen Coins fehlgeschlagen: ' + e); }
     say('Papierdepot …');
@@ -7733,7 +7769,7 @@ document.addEventListener('toggle', e => { if (e.target && e.target.dataset && e
 const PAPER = [['hold', 'Halten (Messlatte)', {}], ['cashrf', 'Bargeld mit Zins', {}], ['trendx', 'Trendfolge Plus mit Zyklus (Tag)', {trN: 100, wF: 1, stg: 3, vtT: 0, cyA: 1, rpB: 1}],
   ['trendxn', 'Trendfolge Plus ohne Zyklus (Tag)', {trN: 100, wF: 1, stg: 3, vtT: 0, rpB: 1}], ['trendxw', 'Trendfolge Plus ohne Zyklus (Woche)', {trN: 30, wF: 0, stg: 3, vtT: 0, rpB: 1}],
   ['mix', 'Mix der Besten (monatlich)', {}], ['combo', 'Kombi (Live-Score)', {trN: 100}], ['r200', '200-Tage + Realized Price, Gewinne nach 1 Jahr (ab v66)', {}],
-  ['r200t', 'Favorit 1: 200-Tage + RP + Nachlauf-Stop 25 % + Warteregel (ab v67)', {rp: 1, trail: 1, txH: 1, rate: 0}], ['tfpv', 'Favorit 2: Trendfolge Plus ohne Zyklus + Warteregel + RP + Schwankung (ab v67)', {trN: 100, wF: 1, stg: 3, vtT: 60, rpB: 1, txH: 1}],
+  ['r200t', '200-Tage + RP + Nachlauf-Stop 25 % + Warteregel (ab v67)', {rp: 1, trail: 1, txH: 1, rate: 0}], ['tfpv', 'Trendfolge Plus ohne Zyklus + Warteregel + RP + Schwankung (ab v67)', {trN: 100, wF: 1, stg: 3, vtT: 60, rpB: 1, txH: 1}],
   ['tilt', 'Neigung 60–100 % (200-Tage + RP, Warteregel, ab v67)', {tilt: 0.6, rp: 1, txH: 1, rate: 0}]];
 async function paperCalc(){
   const m = D.coins.find(x => x.s === 'BTC'); if (!m) return null;
@@ -8147,7 +8183,7 @@ document.querySelectorAll('[data-theme-tg]').forEach(b => b.textContent = docume
 { const m = document.getElementById('mtheme'); if (m) m.content = document.documentElement.dataset.theme === 'light' ? '#f3f5fb' : '#07080d'; }
 setTimeout(() => { const sp = $('splash'); if (sp) { sp.classList.add('gone'); setTimeout(() => sp.remove(), 600); } }, 650);
 // ---------------- Aufbau: Reiter unten, Einfach-/Profi-Modus, Übersichtskarte
-const TABS = {chart: ['sumcard', 'slotsum', 'ibox'], strat: ['slotbox', 'simbox'], cmp: ['rankbox'], ind: ['allbox', 'pairbox', 'tpbox', 'statbox', 'fbox'], more: ['reportbox', 'livebox', 'trbox', 'patevbox', 'cdlbox', 'expbox', 'dnote', 'verline2']};
+const TABS = {chart: ['sumcard', 'slotsum', 'ibox'], strat: ['slotbox'], cmp: ['rankbox'], ind: ['allbox', 'pairbox', 'tpbox', 'statbox', 'fbox'], more: ['reportbox', 'livebox', 'simbox', 'trbox', 'patevbox', 'cdlbox', 'expbox', 'dnote', 'verline2']};
 const TABNM = {chart: 'Übersicht', strat: 'Simulation', cmp: 'Vergleich', ind: 'Indikatoren', more: 'Mehr'};
 var curTab = 'chart', chartStale = false;
 function goTab(t){
@@ -8253,10 +8289,10 @@ var MEMJ = {};
 var getJ = k => { if (k in MEMJ) return MEMJ[k]; try { return JSON.parse(store(k) || 'null'); } catch (e) { return null; } };
 var putJ = (k, o) => { MEMJ[k] = o; try { localStorage.setItem(k, JSON.stringify(o)); } catch (e) { cleanOld(true); try { localStorage.setItem(k, JSON.stringify(o)); } catch (e2) {} } };
 function cleanOld(hard){ try { const ks = []; for (let q = 0; q < localStorage.length; q++) ks.push(localStorage.key(q));
-  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v70|')) localStorage.removeItem(k); });
-  if (hard) ks.filter(k => k && k.startsWith('rank4|v70|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
+  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v71|')) localStorage.removeItem(k); });
+  if (hard) ks.filter(k => k && k.startsWith('rank4|v71|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
 cleanOld(false);
-const rank1KeyFor = wm => cur ? `rank4|v70|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
+const rank1KeyFor = wm => cur ? `rank4|v71|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
 let rankBusy = null, rankChart = null, rankHide = new Set();
 try { rankHide = new Set(JSON.parse(store('rankHide') || '[]')); } catch (e) {}
 let rankPending = false, rankSeen = false;
@@ -8612,8 +8648,8 @@ function steady(eq, c, j0, spd){ const n = c.length, pc = v => (v >= 0 ? '+' : '
   d.sort((a, b) => a - b);
   return {q: per(q), y: per(y), roll: d.length ? `${Math.round(d.filter(x => x > 0.001).length / d.length * 100)} % · Median ${pc(d[d.length >> 1])} · schlechtestes ${pc(d[0])}` : '–'}; }
 const HARD_C = [
-  {k: 'A', nm: 'Favorit 1: 200-Tage + RP-Käufe + Nachlauf-Stop 25 % + Warteregel', rs: {rp: 1, trail: 1, txH: 1}},
-  {k: 'B', nm: 'Favorit 2: Trendfolge Plus ohne Zyklus + Warteregel + RP + Schwankung 60', tf: {trN: 100, wF: 1, stg: 3, vtT: 60, rpB: 1, txH: 1}, tfW: {trN: 30, wF: 0}},
+  {k: 'A', nm: '200-Tage + RP-Käufe + Nachlauf-Stop 25 % + Warteregel', rs: {rp: 1, trail: 1, txH: 1}},
+  {k: 'B', nm: 'Trendfolge Plus ohne Zyklus + Warteregel + RP + Schwankung 60', tf: {trN: 100, wF: 1, stg: 3, vtT: 60, rpB: 1, txH: 1}, tfW: {trN: 30, wF: 0}},
   {k: 'C', nm: 'Neigung 60–100 % (200-Tage + RP, Warteregel)', rs: {tilt: 0.6, rp: 1, txH: 1}},
   {k: 'D', nm: 'Neigung mit bis 1,5× Hebel über dem 200-Tage-Ø (nur Vergleich)', rs: {tilt: 0.6, rp: 1, txH: 1, lev: 1.5}},
   {k: 'R', nm: 'Messlatte: 200-Tage-Regel allein + Warteregel', rs: {txH: 1}}];
@@ -8661,8 +8697,8 @@ function rpFor(sym, TT){ const c = TT.c, n = c.length, P = RPX && RPX.rp && RPX.
 async function extraTests(msg){ const m = D.coins.find(x => x.s === 'BTC'); if (!m) return 'kein Bitcoin';
   const rate = (+SIM.taxP || 35) / 100, free = +SIM.freeP || 1000, pc = v => v == null || !isFinite(v) ? '–' : (v >= 0 ? '+' : '') + Math.round(v) + ' %', f0 = v => Math.round(v).toLocaleString('de-DE');
   const X = await loadCoinInd(m, '1d'); if (!X) return 'kein Tageschart'; const T = X.T, c = T.c, n = c.length, j0 = Math.max(0, n - Math.round(9 * 365.25)), hold = a => 10000 * c[n - 1][4] / c[a][4];
-  const CS = [['Favorit 1', {rp: 1, trail: 1, txH: 1}], ['Neigung', {tilt: 0.6, rp: 1, txH: 1}]], sim = (a, o, TT, ind) => ruleSim(TT || T, ind === undefined ? X.ind : ind, '1d', a, 10000, Object.assign({rate, free}, o));
-  const out = ['Nur Favorit 1 und Neigung (eigene Rechnung mit Steuer-Losen). Trendfolge Plus läuft im Simulationskern, dort sind diese Bausteine noch nicht eingebaut. Alles nach Steuern.'];
+  const CS = [['200T + RP + Stop', {rp: 1, trail: 1, txH: 1}], ['Neigung', {tilt: 0.6, rp: 1, txH: 1}]], sim = (a, o, TT, ind) => ruleSim(TT || T, ind === undefined ? X.ind : ind, '1d', a, 10000, Object.assign({rate, free}, o));
+  const out = ['Nur „200T + RP + Stop“ und Neigung (eigene Rechnung mit Steuer-Losen). Trendfolge Plus läuft im Simulationskern, dort sind diese Bausteine noch nicht eingebaut. Alles nach Steuern.'];
   // a) Start mit einem Jahr Halten
   msg && msg('Zusatz-Tests: 1 Jahr halten …'); out.push('\na) Erst 1 Jahr nur halten, dann Strategie mit Warteregel – gegen sofortigen Start. Je ein Start alle 3 Monate (bis vor 2 Jahren), jeweils bis heute gerechnet.');
   out.push('Strategie | Starts | 1 Jahr halten besser | Median Unterschied | schlechtester | bester | schlägt Halten: sofort / mit Haltejahr');
@@ -8683,20 +8719,6 @@ async function extraTests(msg){ const m = D.coins.find(x => x.s === 'BTC'); if (
         if (dd > 0.5) help++; else if (dd < -0.5) hurt++; cells.push(Math.abs(dd) <= 0.5 ? '±0' : pc(dd)); }
       const F0 = sim(j0, o), F1 = sim(j0, Object.assign({buyK: [k]}, o));
       out.push(`${k} → ${nm}: ${cells.join(' / ')} · hilft ${help}/4, schadet ${hurt}/4 · 9 Jahre ${pc((F1.net / F0.net - 1) * 100)} · ${help >= 3 ? '✓ bleibt' : '✗ fällt durch'}`); } }
-  // d) Realized Price auch für andere Coins
-  msg && msg('Zusatz-Tests: Realized Price andere Coins …'); await rpxLoad();
-  out.push(`\nd) Große Coins mit Realized Price (Coin Metrics, wo frei verfügbar – sonst Ersatz: 2-Jahres-Durchschnitt des Kurses). Tageschart bis 9 Jahre, nach Steuern, gegen Halten. Abruf beim Server: ${Object.entries((RPX && RPX.info) || {}).map(([k, v]) => k + ' ' + v).join(', ') || 'noch kein Abruf (kommt mit dem nächsten Lauf)'}.`);
-  try { const big = D.coins.filter(x => !x.idx && x.s !== 'BTC').sort((a, b) => (a.r || 999) - (b.r || 999)).slice(0, 8), rows = {};
-    const tfr = (Y, a, rpa) => { const keepM = MCTX, ind = {ov: {'Realized Price': {'Realized Price': rpa ? rpa.slice(Y.T.pre || 0) : []}}};
-      MCTX = {ind, pre: Y.T.pre || 0, lv: (j, v) => v}; try { return runCfg(Y.T.c, new Array(Y.T.c.length).fill(50), a, Y.T.c.length - 1, 'trendxn', {tr: {}, sp: {prod: 'spot', rule: 'now', budget: 10000, start: new Date(Y.T.c[a][0] * 1000).toISOString().slice(0, 10), trN: 100, wF: 1, stg: 3, vtT: 60, rpB: rpa ? 1 : 0, txH: 1, cyA: 0, topB: 0}}, 1).after; } finally { MCTX = keepM; } };
-    const V = [['Favorit 1', o => o], ['Favorit 2', null], ['Neigung', o => o]], cnt = {};
-    for (const cm of big) { const Y = await loadCoinInd(cm, '1d', true); if (!Y) continue; const nn = Y.T.c.length, a = Math.max(0, nn - Math.round(9 * 365.25)); if (nn - a < 400) continue;
-      const R = rpFor(cm.s, Y.T), h = 10000 * Y.T.c[nn - 1][4] / Y.T.c[a][4];
-      for (const [nm] of V) { let without, withRp; if (nm === 'Favorit 2') { without = tfr(Y, a, null); withRp = tfr(Y, a, R.a); }
-        else { const o = nm === 'Favorit 1' ? {rp: 1, trail: 1, txH: 1} : {tilt: 0.6, rp: 1, txH: 1}; without = ruleSim(Y.T, null, '1d', a, 10000, Object.assign({rate, free}, o)).net; withRp = ruleSim(Y.T, null, '1d', a, 10000, Object.assign({rate, free, rpArr: R.a}, o)).net; }
-        (rows[nm] = rows[nm] || []).push(`${cm.s} ${pc((without / h - 1) * 100)} → ${pc((withRp / h - 1) * 100)}${R.src === 'Coin Metrics' ? ' (CM)' : ''}`); cnt[nm] = cnt[nm] || [0, 0, 0]; cnt[nm][2]++; if (without > h) cnt[nm][0]++; if (withRp > h) cnt[nm][1]++; } }
-    for (const [nm] of V) if (rows[nm]) out.push(`${nm}: schlägt Halten ohne RP ${cnt[nm][0]}/${cnt[nm][2]}, mit RP ${cnt[nm][1]}/${cnt[nm][2]} (${rows[nm].join(', ')})`);
-    out.push('(CM) = echter Realized Price von Coin Metrics, sonst Ersatz.'); } catch (e) { out.push('Andere Coins: ' + e); }
   out.push('Keine Steuerberatung – vor echten Entscheidungen mit einem Steuerberater klären.');
   return out.join('\n'); }
 // Trendfolge Plus: Grundform und Verbesserungen nach Steuern (Bitcoin) und über die großen Coins
@@ -8796,7 +8818,7 @@ async function extraStrats(T, res, msg){
   // --- v64: Messlatte 200-Tage-Ø, Einfach-Regel (Treppe, Regeln aus dem Bericht-Lauf bzw. alle Kandidaten der Treppe, die für Bitcoin bestanden) und Retest-Trade
   try { if ((SEC[ctf] || 0) >= 86400) { const ind = cur && indCache[cur.meta.f + '_' + ctf];
       const R0 = kissRun(T, ind, ctf, j0, base, []); curves.sma200 = R0.eq; extraInfo.sma200 = {trades: R0.trades, fees: R0.trades * 0.0015, inv: R0.inv, txt: 'über dem 200-Tage-Durchschnitt investiert, darunter Bargeld mit Zins – nichts optimiert (Robins „so simpel wie möglich“)'};
-      { const R4 = ruleSim(T, ind, ctf, j0, base, {rp: 1, trail: 1, txH: 1, rate: 0}); curves.r200t = R4.eq; extraInfo.r200t = {trades: R4.trades, fees: R4.trades * 0.0015, inv: null, txt: 'Favorit 1: 200-Tage-Ø + Realized-Price-Käufe + Nachlauf-Stop 25 % + Gewinne erst nach 1 Jahr (vor Steuern gerechnet)'};
+      { const R4 = ruleSim(T, ind, ctf, j0, base, {rp: 1, trail: 1, txH: 1, rate: 0}); curves.r200t = R4.eq; extraInfo.r200t = {trades: R4.trades, fees: R4.trades * 0.0015, inv: null, txt: '200-Tage-Ø + Realized-Price-Käufe + Nachlauf-Stop 25 % + Gewinne erst nach 1 Jahr (vor Steuern gerechnet)'};
         const R5 = ruleSim(T, ind, ctf, j0, base, {tilt: 0.6, rp: 1, txH: 1, rate: 0}); curves.tilt = R5.eq; extraInfo.tilt = {trades: R5.trades, fees: R5.trades * 0.0015, inv: null, txt: 'Neigung: über dem 200-Tage-Ø oder unter Realized Price 100 % Bitcoin, sonst 60 % – nie ganz raus; Gewinne erst nach 1 Jahr (vor Steuern gerechnet)'}; }
       { const R3 = ruleSim(T, ind, ctf, j0, base, {rp: 1, txH: 1, rate: 0}); curves.r200 = R3.eq; extraInfo.r200 = {trades: R3.trades, fees: R3.trades * 0.0015, inv: null, txt: 'über dem 200-Tage-Ø investiert; darunter Drittel-Käufe unter Realized Price, 200-Wochen-Ø und Realized −30 %; Gewinne erst nach 1 Jahr verkaufen (hier vor Steuern gerechnet)'}; }
       if (!KISS_OK[ctf] && (ctf === '1d' || ctf === '1w')) { try { const K = await kissStair(ctf); if (K) KISS_OK[ctf] = K.rules; } catch (e) {} }
@@ -10184,13 +10206,14 @@ function draw(T, ind){
       : `<div class="ph"><div class="plab" id="plab${i}">${esc(p.name || '')}</div>${note}${p.name === 'Zyklen' ? cycBar() : ''}${p.kind === 'score' ? zlBar() + '<button class="cyb" data-zw="1">Score ausblenden</button>' : p.kind === 'vs' ? '<button class="cyb" data-zw="1">Score statt Vorsprung</button>' : ''}${btns}</div>`;
     const bot = i === list.length - 1 ? AXH() : 0;
     return head + `<div class="cw${p.kind === 'price' ? ' cwp' : ''}" style="height:${h}px">${p.kind === 'price' ? '<svg class="usv" id="usv"></svg>' : ''}<div class="ch" id="ch${i}" style="height:${h}px"></div>
-      ${p.kind === 'price' ? '<div class="layer" id="ml"></div><div class="layer arlay" id="arl"></div><div class="zbtn"><button data-z="v+" aria-label="Kerzen länger">↕＋</button><button data-z="v-" aria-label="Kerzen kürzer">↕－</button><button data-z="h+" aria-label="weniger Kerzen">↔＋</button><button data-z="h-" aria-label="mehr Kerzen">↔－</button></div>' : ''}
+      ${p.kind === 'price' ? '<div class="layer" id="ml"></div><div class="layer arlay" id="arl"></div>' : ''}
       <div class="touch${i ? ' pany' : ''}" data-i="${i}" style="bottom:${bot}px;right:78px"></div>
       <div class="pscroll" style="bottom:${bot}px"></div></div>`;
   }).join('') + `<div class="vln" id="vln" style="display:none;bottom:${AXH()}px"></div><div class="layer" id="pvl" style="bottom:${AXH()}px"></div><svg class="layer dsv" id="dsv" style="width:100%;height:calc(100% - ${AXH()}px)"></svg>
     <div class="axt" id="axt" style="height:${AXH()}px"><span>${desktop() ? 'Zeitachse: ziehen = schieben · Mausrad = zoomen' : 'Zeitachse: ziehen = schieben · 2 Finger = zoomen'}</span></div>`;
   const opt = last => ({
     autoSize: true, handleScroll: false, handleScale: false,
+    localization: {locale: 'de-DE', priceFormatter: v => { const a = Math.abs(v); return a >= 1000 ? Math.round(v).toLocaleString('de-DE') : v.toLocaleString('de-DE', {maximumFractionDigits: a >= 10 ? 2 : a >= 1 ? 3 : 6}); }},
     layout: {background: {type: 'solid', color: CHC().bg}, textColor: CHC().txt, fontSize: 11, fontFamily: 'Inter, -apple-system, sans-serif'},
     grid: {vertLines: {color: CHC().grid}, horzLines: {color: CHC().grid}},
     rightPriceScale: {borderColor: CHC().border, minimumWidth: 78},
@@ -10253,7 +10276,7 @@ function draw(T, ind){
       const cfgTxt = buy => strat === 'dauer' ? `${String(SIM.dPct).replace('.', ',')} %` : buy ? (TR.bMode === 'pct' ? `${String(TR.bSize).replace('.', ',')} %` : mkAmt(TR.bSize))
         : (TR.sMode === 'pct' ? `${String(TR.sSize).replace('.', ',')} %` : mkAmt(TR.sSize));
       const groups = new Map();
-      if (simOn) {}   // v68: Pfeile = Trades der Simulation (setzt simulate())
+      if (true) {}   // v71: keine Score-Pfeile mehr – Pfeile gibt es nur von den Simulationen (setzt simulate())
       else (hasZ ? sigTrail(signalsJS(Z), T.c) : []).forEach(([j, code]) => { if (j < 0 || j >= n) return;
         const buy = code[0] === 'B', key = j + (buy ? 'B' : 'S'); if (groups.has(key)) return;
         const g = byBar.get(key); groups.set(key, {j, buy, txt: (buy ? 'K ' : 'V ') + (g ? mkAmt(g.amt) : cfgTxt(buy))}); });
@@ -10353,14 +10376,14 @@ let mk0Tmp = [];
 const pcS = v => v == null || !isFinite(v) ? '–' : (v >= 0 ? '+' : '−') + Math.abs(Math.round(v)).toLocaleString('de-DE') + ' %';
 // ---------------- v69: fünf Simulationsplätze (Standard: die drei Favoriten + Halten + 200-Tage-Regel), gemeinsamer Zeitraum für alle Coins
 const SLOT_COL = ['#e879f9', '#22d3ee', '#4ade80', '#94a3b8', '#f472b6'];
-const SLOT_DEF = ['fav1', 'fav2', 'tilt', 'hold', 'r200'];
-const SLOT_NM = {fav1: 'Favorit 1 · 200-Tage + Realized Price + Stop', fav2: 'Favorit 2 · Trendfolge Plus', tilt: 'Favorit 3 · Neigung 60–100 %', hold: 'Halten', r200: '200-Tage-Regel', own: 'Eigene Einstellung (Feineinstellungen)'};
-const SLOT_SH = {fav1: 'Favorit 1', fav2: 'Favorit 2', tilt: 'Neigung', hold: 'Halten', r200: '200-Tage', own: 'Eigene'};
+const SLOT_DEF = ['fav1', 'fav2', 'tilt', 'r200rp', 'r200'];
+const SLOT_NM = {fav1: '200-Tage + Realized Price + Nachlauf-Stop', fav2: 'Trendfolge Plus (ohne Zyklus)', tilt: 'Neigung 60–100 %', r200rp: '200-Tage + Realized Price', hold: 'Halten', r200: '200-Tage-Regel', own: 'Eigene Einstellung (Archiv)'};
+const SLOT_SH = {fav1: '200T + RP + Stop', fav2: 'Trendfolge Plus', tilt: 'Neigung', r200rp: '200T + RP', hold: 'Halten', r200: '200-Tage', own: 'Eigene'};
 const SLOT_TXT = {fav1: 'Über der 200-Tage-Linie investiert. Darunter wird nur in Dritteln gekauft, wenn der Kurs unter dem Realized Price (Einstandspreis aller Bitcoin) liegt. Fällt der Kurs 25 % vom Hoch, wird verkauft. Gewinne erst nach 1 Jahr (steuerfrei).',
   fav2: 'Folgt dem Trend in drei Stufen (100-Tage-Ø, Steigung, Wochentrend), weniger investiert, wenn der Markt hektisch ist, und unter dem Realized Price mindestens halb. Gewinne erst nach 1 Jahr.',
   tilt: 'Nie ganz raus: über der 200-Tage-Linie oder unter dem Realized Price 100 % Bitcoin, sonst 60 %. Gewinne erst nach 1 Jahr.',
-  hold: 'Zum Start kaufen und liegen lassen – die Messlatte.', r200: 'Über der 200-Tage-Linie investiert, darunter Bargeld mit Zins. Gewinne erst nach 1 Jahr.', own: 'Die Strategie aus den Feineinstellungen unten.'};
-let SLOTS = (() => { try { const a = JSON.parse(store('slots') || 'null'); if (Array.isArray(a) && a.length === 5 && a.every(x => x && x.k)) return a; } catch (e) {} return SLOT_DEF.map(k => ({k, on: true})); })();
+  hold: 'Zum Start kaufen und liegen lassen – die Messlatte.', r200rp: 'Wie die 200-Tage-Regel, dazu Käufe in Dritteln unter dem Realized Price – ohne Nachlauf-Stop. Gewinne erst nach 1 Jahr.', r200: 'Über der 200-Tage-Linie investiert, darunter Bargeld mit Zins. Gewinne erst nach 1 Jahr.', own: 'Die Strategie aus den Feineinstellungen unten.'};
+let SLOTS = (() => { try { const a = JSON.parse(store('slots') || 'null'); if (Array.isArray(a) && a.length === 5 && a.every(x => x && x.k)) return a.map(x => x.k === 'hold' ? {k: 'r200rp', on: true} : x); } catch (e) {} return SLOT_DEF.map(k => ({k, on: true})); })();
 let showArr = store('arr') !== '0', gearOpen = false, slotOpen = -1;
 const slotSave = () => store('slots', JSON.stringify(SLOTS));
 const slotName = k => SLOT_NM[k] || (String(k).startsWith('S:') ? (STRATS[k.slice(2)] || k.slice(2)) : k);
@@ -10372,15 +10395,17 @@ function rowsToTl(rows){ const m = new Map();
   return [...m.values()].sort((a, b) => a.t - b.t).map(g => [g.t, g.buy ? 1 : 0, g.amt, g.px, g.buy ? null : g.basis > 0 ? (g.amt / g.basis - 1) * 100 : null, [...g.why].join(', ')]); }
 function slotRun(k, T, ind, tf, i0, budget, R0){ const c = T.c, n = c.length, rate = (+SIM.taxP || 35) / 100, free = +SIM.freeP || 1000;
   if (k === 'hold') { const eq = c.map((x, j) => j < i0 ? null : budget * x[4] / c[i0][4]); return {eq, tl: [[c[i0][0], 1, budget, c[i0][4], null, 'Kauf zum Start']], snap: new Map([[i0, [budget, 0]]]), share: 1, net: eq[n - 1]}; }
-  if (k === 'fav1' || k === 'tilt' || k === 'r200') { const o = {fav1: {rp: 1, trail: 1, txH: 1}, tilt: {tilt: 0.6, rp: 1, txH: 1}, r200: {txH: 1}}[k];
-    const R = ruleSim(T, ind, tf, i0, budget, Object.assign({rate, free, log: 1}, o)); return {eq: R.eq, tl: R.tl, snap: R.snap, share: R.share, net: R.net}; }
+  const refm = SIM.rule === 'reform', rateC = (+SIM.taxC || 26.375) / 100, freeC = +SIM.freeC || 1000;
+  if (k === 'fav1' || k === 'tilt' || k === 'r200' || k === 'r200rp') { const o = {fav1: {rp: 1, trail: 1, txH: 1}, tilt: {tilt: 0.6, rp: 1, txH: 1}, r200: {txH: 1}, r200rp: {rp: 1, txH: 1}}[k];
+    const R = ruleSim(T, ind, tf, i0, budget, Object.assign({rate, free, log: 1}, o, refm ? {reform: 1, rate: rateC, free: freeC, txH: 0} : {})); return {eq: R.eq, tl: R.tl, snap: R.snap, share: R.share, net: R.net, mdd: R.mdd}; }
   let R = R0;
   if (k !== 'own' || !R) { const st = k === 'fav2' ? 'trendxn' : k === 'own' ? SIM.strat : k.slice(2); if (!SIMDEF || !st) return null;
-    const P = k === 'fav2' ? Object.assign({}, SIM, {strat: 'trendxn', tf: false, crv: 0, re: 0, cn: 0, trN: tf === '1w' ? 30 : 100, wF: tf === '1w' ? 0 : 1, stg: 3, vtT: 60, rpB: 1, txH: 1, cyA: 0, cyS: 0, topB: 0, prod: 'spot', budget, start: new Date(c[i0][0] * 1000).toISOString().slice(0, 10)})
+    const P = k === 'fav2' ? Object.assign({}, SIM, {strat: 'trendxn', tf: false, crv: 0, re: 0, cn: 0, trN: tf === '1w' ? 30 : 100, wF: tf === '1w' ? 0 : 1, stg: 3, vtT: 60, rpB: 1, txH: refm ? 0 : 1, cyA: 0, cyS: 0, topB: 0, prod: 'spot', rule: refm ? 'reform' : 'now', budget, start: new Date(c[i0][0] * 1000).toISOString().slice(0, 10)})
       : Object.assign({}, k === 'own' ? SIM : SIMDEF, {strat: st, budget, start: new Date(c[i0][0] * 1000).toISOString().slice(0, 10), taxP: SIM.taxP, freeP: SIM.freeP, taxC: SIM.taxC, freeC: SIM.freeC, rule: SIM.rule});
     const Z = (k === 'fav2' ? null : zArr(T)) || new Array(n).fill(50), keepM = MCTX; if (ind && MCTX.ind !== ind) MCTX = {ind, pre: T.pre || 0, lv: (j, v) => v};
     try { R = simCore(c, Z, i0, n - 1, P); } finally { MCTX = keepM; } }
-  const last = R.eq[n - 1] || 1; return {eq: R.eq, tl: rowsToTl(R.rows), snap: R.snap || new Map(), share: Math.max(0, Math.min(1.5, (R.open || 0) / last)), net: R.after != null ? R.after : last}; }
+  const last = R.eq[n - 1] || 1; let pk = 0, dd = 0; for (let j = i0; j < n; j++) { const v = R.eq[j]; if (v == null) continue; pk = Math.max(pk, v); dd = Math.min(dd, v / pk - 1); }
+  return {eq: R.eq, tl: rowsToTl(R.rows), snap: R.snap || new Map(), share: Math.max(0, Math.min(1.5, (R.open || 0) / last)), net: R.after != null ? R.after : last, mdd: dd * 100}; }
 const slotStartIdx = c => { const t0 = Date.parse((SIM.start || '2022-01-01') + 'T00:00:00Z') / 1000; let a = c.findIndex(k => k[0] >= t0); return a < 0 ? c.length - 1 : a; };
 // Zeitraum für alle Simulationen und alle Coins
 function periodBar(){ const s = SIM.start || '2022-01-01', now = Date.now(), ago = y => new Date(now - y * 365.25 * 864e5).toISOString().slice(0, 10);
@@ -10433,23 +10458,90 @@ function arrRender(){ const L = $('arl'); if (!L) return; L.innerHTML = ''; if (
     for (let lv = 0; lv < 4 && !ok; lv++) { const off = 16 + lv * (a.h + 4), y1 = a.buy ? a.y + off : a.y - off - a.h, x1 = Math.max(0, Math.min(W - a.w, a.x - a.w / 2)), b = {x1, x2: x1 + a.w, y1, y2: y1 + a.h};
       if (b.y1 < 0 || b.y2 > H) continue; if (!hit(b)) ok = b; }
     if (!ok) continue; placed.push(ok);
-    out.push(`<div class="arl ${a.buy ? 'b' : a.up ? 's up' : 's'}" style="left:${ok.x1.toFixed(0)}px;top:${ok.y1.toFixed(0)}px;width:${a.w.toFixed(0)}px"><b>${esc(a.l1)}</b>${a.l2 ? `<span>${esc(a.l2)}</span>` : ''}</div>`); }
+    out.push(`<div class="arl ${a.buy ? 'b' : a.up ? 's up' : 's'}" style="left:${ok.x1.toFixed(0)}px;top:${ok.y1.toFixed(0)}px;width:${(a.w + 8).toFixed(0)}px"><b><i style="background:${SLOT_COL[G.arrSlot] || '#e879f9'}"></i>${esc(a.l1)}</b>${a.l2 ? `<span>${esc(a.l2)}</span>` : ''}</div>`); }
   L.innerHTML = out.join(''); }
 // schlanke Leiste über dem Chart: Pfeile · Plätze · Zahnrad
-function slotBar(){ const el = $('slotbar'); if (!el) return;
-  el.innerHTML = `<button class="chip sm tg${showArr ? ' on' : ''}" data-arr="1" title="Pfeile ein/aus">⇅ Pfeile</button><button class="chip sm tg${simOn ? ' on' : ''}" data-simtg="1">Simulation</button>` +
-    (simOn ? SLOTS.map((s, q) => `<button class="chip sm slotc${s.on ? ' on' : ''}" data-slot="${q}" style="--c:${SLOT_COL[q]}"><i style="background:${SLOT_COL[q]}"></i>${esc(slotShort(s.k))}</button>`).join('') : '') +
-    `<button class="chip sm gear${gearOpen ? ' on' : ''}" data-gear="1" aria-label="Weitere Chart-Einstellungen">⚙</button>`;
-  const o = $('opts'); if (o) o.classList.toggle('gearhide', !gearOpen); const bo = $('bestAll'); if (bo) bo.style.display = 'none'; }
-document.addEventListener('click', e => { const t = e.target.closest('[data-arr],[data-slot],[data-gear],[data-simtg]'); if (!t || !t.closest('#slotbar')) return;
+// v71: eine einzige schmale Leiste über dem Chart – Pfeile · Simulationen ▾ · Messen · Zeichnen · Indikator · (Auto) · Zahnrad
+let slMenu = false;
+function slotBar(){ const el = $('slotbar'); if (!el) return; const nOn = SLOTS.filter(s => s.on).length;
+  const ic = {meas: '<svg viewBox="0 0 24 24" width="17" height="17"><rect x="2" y="8" width="20" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6 8v4M10 8v3M14 8v4M18 8v3" stroke="currentColor" stroke-width="1.4"/></svg>',
+    draw: '<svg viewBox="0 0 24 24" width="17" height="17"><path d="M4 20l4-1 11-11-3-3L5 16z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>'};
+  el.innerHTML = `<button class="chip sm tg arrb${showArr ? ' on' : ''}" data-arr="1" aria-label="Pfeile ein/aus"><span class="ua">▲</span><span class="da">▼</span> Pfeile</button>` +
+    `<button class="chip sm tg${slMenu ? ' on' : ''}" data-slm="1">${simOn ? `Simulationen ${nOn}/5` : 'Simulation aus'} ▾</button>` +
+    `<span class="sbsp"></span><button class="ib${typeof measOn !== 'undefined' && measOn ? ' on' : ''}" data-px="tgMeas" aria-label="Messen">${ic.meas}</button><button class="ib${DRW && DRW.on ? ' on' : ''}" data-px="tgDraw" aria-label="Zeichnen">${ic.draw}</button>` +
+    (prOv ? `<button class="ib" data-px="tgAuto" aria-label="Preisskala wieder automatisch">↕A</button>` : '') +
+    `<button class="ib" data-px="addp" aria-label="Indikator hinzufügen">＋</button><button class="ib" data-gear="1" aria-label="Chart-Einstellungen">⚙</button>`;
+  const m = $('slmenu'); if (m) { m.style.display = slMenu ? '' : 'none'; if (slMenu) m.innerHTML = slMenuHtml(); }
+  const o = $('opts'); if (o) o.classList.add('gearhide'); const bo = $('bestAll'); if (bo) bo.style.display = 'none'; }
+function slMenuHtml(){ const arrQ = G && G.arrSlot;
+  return `<div class="smh"><b>Simulationen im Chart</b><label class="sw" title="Simulation ein/aus"><input type="checkbox" data-simsw="1"${simOn ? ' checked' : ''}><span></span></label></div>` +
+    SLOTS.map((s, q) => `<div class="smr${s.on ? '' : ' off'}" style="--c:${SLOT_COL[q]}"><i></i><span class="nm">${esc(slotName(s.k))}</span>` +
+      `<button class="pfb${q === arrQ ? ' on' : ''}" data-arrq="${q}" title="Pfeile für diese Simulation">⇅</button><label class="sw"><input type="checkbox" data-slon="${q}"${s.on ? ' checked' : ''}><span></span></label></div>`).join('') +
+    `<p class="note">⇅ = diese Simulation bekommt die Pfeile. Strategie wechseln im Reiter „Simulation“.</p>`; }
+document.addEventListener('click', e => { const t = e.target.closest('[data-arr],[data-slm],[data-gear],[data-px],[data-arrq]'); if (!t || !t.closest('#slotbar,#slmenu')) return;
   if (t.dataset.arr) { showArr = !showArr; store('arr', showArr ? '1' : '0'); if (G && G.cs) try { G.cs.setMarkers((G.mk0 || []).concat(showArr ? G.arrMk || [] : []).sort((a, b) => a.time - b.time)); } catch (x) {} slotBar(); arrRender(); return; }
-  if (t.dataset.gear) { gearOpen = !gearOpen; slotBar(); return; }
-  if (t.dataset.simtg) { $('tgSim').click(); setTimeout(slotBar, 50); return; }
-  const q = +t.dataset.slot; SLOTS[q].on = !SLOTS[q].on; slotSave(); simulate(); });
+  if (t.dataset.slm) { slMenu = !slMenu; slotBar(); return; }
+  if (t.dataset.gear) { gSheet(true); return; }
+  if (t.dataset.px) { const b = $(t.dataset.px); if (b) b.click(); setTimeout(slotBar, 60); return; }
+  if (t.dataset.arrq) { const q = +t.dataset.arrq; if (!SLOTS[q].on) { SLOTS[q].on = true; slotSave(); } slotOpen = q; simulate(); } });
+document.addEventListener('change', e => { const a = e.target.closest('[data-slon]'); if (a) { SLOTS[+a.dataset.slon].on = a.checked; slotSave(); simulate(); return; }
+  if (e.target.closest('[data-simsw]')) { $('tgSim').click(); setTimeout(slotBar, 60); } });
+// Zahnrad: Einstellungen als Blatt von unten
+const GS_ITEMS = [['Ansicht', [['tgLine', 'Linie statt Kerzen', 'Nur der Schlusskurs als Linie – ruhiger auf dem Handy.']]],
+  ['Im Chart zeigen', [['tgCyc', '₿-Zyklus', 'Hochs und Tiefs der 4-Jahres-Zyklen samt vorläufigem nächsten Tief.'], ['tgPiv', 'Hochs und Tiefs', 'Wichtige Wendepunkte im sichtbaren Bereich.'],
+    ['tgZw', 'Score-Fenster', 'Den Hauptscore unter dem Kurs zeigen (statt des Vorsprungs der Simulationen).'], ['tgZov', 'Score über dem Kurs', 'Score als Linie direkt über die Kerzen legen.'],
+    ['tgPat', 'Chartmuster und Trendlinien', 'Automatisch erkannte Linien und Muster.']]],
+  ['Archiv (in Tests durchgefallen)', [['tgBZ', 'Kaufzone (Score)', ''], ['tgSZ', 'Verkaufszone (Score)', ''], ['tgTZ', 'Zielzonen aus Mustern', ''], ['tgFC', 'Prognose', '']]]];
+function gSheet(open){ let el = $('gsheet'); if (!el) { el = document.createElement('div'); el.id = 'gsheet'; document.body.appendChild(el);
+    el.addEventListener('click', e => { if (e.target === el || e.target.closest('[data-gclose]')) { gSheet(false); return; } const r = e.target.closest('[data-gid]'); if (r) { const b = $(r.dataset.gid); if (b) b.click(); setTimeout(() => gSheet(true), 80); return; }
+      const c = e.target.closest('[data-gcur]'); if (c) { const b = document.querySelector(`.cseg [data-c="${c.dataset.gcur}"]`); if (b) b.click(); setTimeout(() => gSheet(true), 80); } }); }
+  if (!open) { el.classList.remove('open'); return; }
+  const on = id => { const b = $(id); return !!(b && b.classList.contains('on')); }, cur$ = typeof ccy !== 'undefined' ? ccy : 'USD';
+  el.innerHTML = `<div class="gs"><div class="gsh"><b>Chart-Einstellungen</b><button class="ib" data-gclose="1" aria-label="Schließen">✕</button></div>` +
+    GS_ITEMS.map(([h, L]) => `<div class="gsg"><small>${h}</small>${L.map(([id, nm, d]) => `<div class="gsr" data-gid="${id}"><div><b>${nm}</b>${d ? `<span>${d}</span>` : ''}</div><span class="tsw${on(id) ? ' on' : ''}"><i></i></span></div>`).join('')}` +
+      (h === 'Ansicht' ? `<div class="gsr"><div><b>Währung</b></div><span class="seg2"><button data-gcur="USD" class="${cur$ === 'USD' ? 'on' : ''}">$</button><button data-gcur="EUR" class="${cur$ === 'EUR' ? 'on' : ''}">€</button></span></div>` : '') + '</div>').join('') +
+    `<p class="note">Kerzenlänge: im Chart zwei Finger senkrecht auseinander- oder zusammenziehen. Doppeltipp in den Chart = Preisskala wieder automatisch bzw. zurück zu „Jetzt“.</p><p class="note">${$('srcline') ? $('srcline').innerHTML : ''}</p></div>`;
+  requestAnimationFrame(() => el.classList.add('open')); }
+// Doppeltipp in den Kurs-Chart: erst Preisskala automatisch, sonst zur aktuellen Kerze
+(() => { let lt = 0, lx = 0, ly = 0, dn = null;
+  document.addEventListener('pointerdown', e => { if (e.target.closest && e.target.closest('#cwrap .touch[data-i="0"]')) dn = {x: e.clientX, y: e.clientY, t: Date.now()}; }, true);
+  document.addEventListener('pointerup', e => { if (!dn || !(e.target.closest && e.target.closest('#cwrap'))) { dn = null; return; } const mv = Math.hypot(e.clientX - dn.x, e.clientY - dn.y), tap = mv < 12 && Date.now() - dn.t < 300; dn = null;
+    if (!tap || (typeof DRW !== 'undefined' && DRW.on) || (typeof measOn !== 'undefined' && measOn)) return; const now = Date.now();
+    if (now - lt < 350 && Math.hypot(e.clientX - lx, e.clientY - ly) < 30) { lt = 0; if (prOv) { const b = $('tgAuto'); if (b) b.click(); } else { const b = $('now'); if (b) b.click(); } setTimeout(slotBar, 80); return; }
+    lt = now; lx = e.clientX; ly = e.clientY; }, true); })();
+// Regeln in Worten, aktuell erfüllte Bedingungen und Auslöse-Preise
+const SLOT_RULE = {fav1: ['Kauf: Tagesschluss über dem 200-Tage-Ø. Zusätzlich je ein Drittel, wenn der Kurs unter dem Realized Price, unter dem 200-Wochen-Ø oder 30 % unter dem Realized Price liegt.', 'Verkauf: Tagesschluss unter dem 200-Tage-Ø oder 25 % unter dem Hoch seit dem Einstieg (Nachlauf-Stop). Mit Gewinn nur Teile, die über 1 Jahr gehalten wurden.'],
+  fav2: ['Je erfüllter Bedingung ein Drittel investiert: Kurs über dem 100-Tage-Ø · 100-Tage-Ø höher als vor 20 Tagen · Kurs über dem 30-Wochen-Ø. Bei Schwankung über 60 % im Jahr entsprechend weniger. Unter dem Realized Price mindestens 50 %, 30 % darunter 100 %.', 'Verkauf, wenn Bedingungen wegfallen – mit Gewinn nur Teile über 1 Jahr.'],
+  tilt: ['100 % Bitcoin, wenn der Kurs über dem 200-Tage-Ø oder unter dem Realized Price liegt.', 'Sonst auf 60 % reduzieren – nie ganz raus. Mit Gewinn nur Teile über 1 Jahr.'],
+  r200rp: ['Kauf: Tagesschluss über dem 200-Tage-Ø, zusätzlich in Dritteln unter Realized Price, 200-Wochen-Ø und Realized Price −30 %.', 'Verkauf: Tagesschluss unter dem 200-Tage-Ø (mit Gewinn nur Teile über 1 Jahr).'],
+  r200: ['Kauf: Tagesschluss über dem 200-Tage-Ø.', 'Verkauf: Tagesschluss unter dem 200-Tage-Ø (mit Gewinn nur Teile über 1 Jahr).']};
+function slotNow(k){ if (!G || !G.T || !SLOT_RULE[k]) return ''; const c = G.T.c, n = c.length, px = c[n - 1][4], ind = G.ind || (cur && indCache[cur.meta.f + '_' + ctf]), pre = G.T.pre || 0, f = v => v == null ? '–' : price(toC(v, c[n - 1][0]));
+  const ovv = (g, l) => { try { const a = ind.ov[g][l], v = a[n - 1 - pre]; return v > 0 ? v : null; } catch (e) { return null; } };
+  const tfN = {'1d': 1, '1w': 7}[ctf] ? (ctf === '1w' ? 1 / 7 : 1) : null; if (!tfN) return '<p class="note">Bedingungen und Auslöse-Preise werden im Tages- oder Wochenchart angezeigt.</p>';
+  const N = x => Math.max(2, Math.round(x * tfN)), m200 = smaN(c, N(200))[n - 1], m100 = smaN(c, N(100)), m210 = smaN(c, N(210))[n - 1], rp = ovv('Realized Price', 'Realized Price'), w200 = ovv('BTC 200-Wochen-Ø', 'BTC 200-Wochen-Ø');
+  const ok = (b, t) => `<li class="${b ? 'y' : 'n'}">${b ? '✓' : '✗'} ${t}</li>`, L = [], trig = [];
+  if (k === 'fav2') { const a = m100[n - 1], a20 = m100[n - 1 - N(20)];
+    L.push(ok(px > a, `Kurs über 100-Tage-Ø (${f(a)})`), ok(a > a20, '100-Tage-Ø steigt (gegenüber vor 20 Tagen)'), ok(m210 && px > m210, `Kurs über 30-Wochen-Ø (${f(m210)})`));
+    if (rp) L.push(ok(px < rp, `unter Realized Price (${f(rp)}) → mindestens 50 %`));
+    trig.push(px > a ? `Ein Drittel raus unter ${f(a)}` : `Ein Drittel rein über ${f(a)}`); if (m210) trig.push(px > m210 ? `Ein Drittel raus unter ${f(m210)}` : `Ein Drittel rein über ${f(m210)}`); }
+  else { L.push(ok(m200 && px > m200, `Kurs über 200-Tage-Ø (${f(m200)})`));
+    if (k !== 'r200' && rp) { L.push(ok(px < rp, `unter Realized Price (${f(rp)})`)); if (k !== 'tilt') { if (w200) L.push(ok(px < w200, `unter 200-Wochen-Ø (${f(w200)})`)); L.push(ok(px < 0.7 * rp, `30 % unter Realized Price (${f(0.7 * rp)})`)); } }
+    if (m200) trig.push(px > m200 ? `${k === 'tilt' ? 'Auf 60 % runter' : 'Verkauf'} unter ${f(m200)} (Tagesschluss)` : `${k === 'tilt' ? 'Auf 100 % rauf' : 'Kauf'} über ${f(m200)} (Tagesschluss)`);
+    if (k === 'fav1' && m200 && px > m200) { let j = n - 1; const ma = smaN(c, N(200)); while (j > 0 && ma[j - 1] != null && c[j - 1][4] > ma[j - 1]) j--; let pk = 0; for (let q = j; q < n; q++) pk = Math.max(pk, c[q][4]); trig.push(`Nachlauf-Stop unter ${f(0.75 * pk)} (25 % unter dem Hoch ${f(pk)})`); }
+    if (k !== 'r200' && k !== 'tilt' && rp && px >= rp) trig.push(`Nachkauf (ein Drittel) unter ${f(rp)}`); }
+  return `<div class="srule"><p><b>Wann wird gehandelt?</b><br>${esc(SLOT_RULE[k][0])}<br>${esc(SLOT_RULE[k][1])}</p><p><b>Jetzt (${esc(fmtDate(c[n - 1][0]))}, Kurs ${f(px)})</b></p><ul>${L.join('')}</ul>` +
+    (trig.length ? `<p><b>Auslöse-Preise</b></p><ul class="trig">${trig.map(x => `<li>${x}</li>`).join('')}</ul><p class="note">Gehandelt wird zum Tagesschluss. Eine Order beim Broker kann schon bei einem kurzen Docht auslösen – lieber Preisalarm setzen und kurz vor Tagesschluss entscheiden.</p>` : '') + '</div>'; }
+// Kurz-Einstellungen der Simulation: Startbetrag, Steuerregel, Steuersatz
+function simQuick(){ const ref = SIM.rule === 'reform';
+  return `<div class="sq"><label>Startbetrag<input type="number" inputmode="decimal" data-sq="budget" value="${+SIM.budget || 10000}" min="100" step="100"></label>
+    <div class="sqr"><span class="lbl">Steuerregel</span><button class="chip sm${ref ? '' : ' on'}" data-sqr="now">Heute: nach 1 Jahr steuerfrei</button><button class="chip sm${ref ? ' on' : ''}" data-sqr="reform">Reform: ~26 % ohne Haltefrist</button></div>
+    <label>Dein Steuersatz %<input type="number" inputmode="decimal" data-sq="taxP" value="${+SIM.taxP || 35}" min="0" max="50" step="0.5"></label></div>`; }
+const simSave = () => { store('sim', JSON.stringify(SIM)); ['simBudget', 'simTaxP', 'simRule'].forEach(id => { try { const el = $(id), k = {simBudget: 'budget', simTaxP: 'taxP', simRule: 'rule'}[id]; if (el) el.value = SIM[k]; } catch (e) {} }); };
+document.addEventListener('change', e => { const i = e.target.closest('[data-sq]'); if (!i) return; const v = +i.value; if (!(v >= 0)) return; SIM[i.dataset.sq] = v; simSave(); simulate(); homeCalcSoon(); });
+document.addEventListener('click', e => { const b = e.target.closest('[data-sqr]'); if (!b) return; SIM.rule = b.dataset.sqr; simSave(); simulate(); homeCalcSoon(); hint(SIM.rule === 'reform' ? 'Reform-Szenario: Abgeltungsteuer ohne Haltefrist' : 'Heutige Regel: Gewinne nach 1 Jahr steuerfrei', 1800); });
 // Reiter „Simulation“: fünf Plätze mit Ergebnis, Auswahl je Platz, Trades von Platz 1
-function slotOpts(sel){ const base = ['fav1', 'fav2', 'tilt', 'hold', 'r200', 'own'], more = Object.keys(STRATS).filter(k => !EXTRA.has(k) && !base.includes(k) && !/^(cashrf|trancheV|comboV)$/.test(k));
-  return base.map(k => `<option value="${k}"${k === sel ? ' selected' : ''}>${esc(slotName(k))}</option>`).join('') + `<optgroup label="Weitere Strategien (Grundeinstellung)">` +
-    more.map(k => `<option value="S:${k}"${'S:' + k === sel ? ' selected' : ''}>${esc(STRATS[k])}</option>`).join('') + '</optgroup>'; }
+function slotOpts(sel){ const base = ['fav1', 'fav2', 'tilt', 'r200rp', 'r200'], extra = base.includes(sel) ? [] : [sel];
+  return base.concat(extra).map(k => `<option value="${k}"${k === sel ? ' selected' : ''}>${esc(slotName(k))}${extra.includes(k) ? ' (aus dem Vergleich)' : ''}</option>`).join('') + `<option value="own"${sel === 'own' ? ' selected' : ''}>Eigene Einstellung (Archiv)</option>`; }
 function slotCards(res, i0){ const el = $('slotbox'); if (!el || !G) return; const c = G.T.c, n = c.length, budget = +SIM.budget || 10000, holdV = budget * c[n - 1][4] / c[i0][4];
   const f = v => Math.round(toC(v, c[n - 1][0])).toLocaleString('de-DE') + (ccy === 'EUR' ? ' €' : ' $'), sym = cur && cur.meta ? cur.meta.s : '', ci = new Map(c.map((k, j) => [k[0], j]));
   const arrQ = G.arrSlot;
@@ -10460,11 +10552,11 @@ function slotCards(res, i0){ const el = $('slotbox'); if (!el || !G) return; con
       <div class="shd" data-sopen="${q}"><i></i><span class="nm">${esc(slotShort(s.k))}${q === arrQ ? ' <small class="arrtag">⇅ Pfeile</small>' : ''}</span>
         <b class="${vs == null ? '' : vs >= 0 ? 'up' : 'dn'}">${s.k === 'hold' || vs == null ? '–' : pcS(vs)}</b><small>${r ? Math.round((r.share || 0) * 100) + ' % inv.' : 'aus'}</small><span class="chev">${open ? '▴' : '▾'}</span></div>
       ${open ? `<div class="sbody"><div class="sctl"><select data-ssel="${q}">${slotOpts(s.k)}</select><label class="sw" title="ein/aus"><input type="checkbox" data-son="${q}"${s.on ? ' checked' : ''}><span></span></label></div>
-        <p class="note">${esc(SLOT_TXT[s.k] || STRATS[String(s.k).slice(2)] || '')}</p>
+        ${SLOT_RULE[s.k] ? slotNow(s.k) : `<p class="note">${esc(SLOT_TXT[s.k] || STRATS[String(s.k).slice(2)] || '')}</p>`}
         ${r ? `<div class="sv"><div><small>Wert heute</small><b>${f(r.net)}</b></div><div><small>gegen Halten</small><b class="${vs >= 0 ? 'up' : 'dn'}">${s.k === 'hold' ? '–' : pcS(vs)}</b></div><div><small>jetzt in ${esc(sym)}</small><b>${Math.round((r.share || 0) * 100)} %</b></div><div><small>Trades</small><b>${r.tl.length}</b></div></div>
         <div class="tradew stl"><table class="mem"><tr class="ih"><th>Datum</th><th></th><th class="v">Betrag</th><th class="v">Kurs</th><th class="v">Ergebnis</th><th class="v">danach inv.</th><th>Grund</th></tr>${trs || '<tr><td colspan="7">keine Trades</td></tr>'}</table></div>` : '<p class="note">Platz ist ausgeschaltet – oben rechts einschalten.</p>'}</div>` : ''}</div>`; }).join('');
   const wasOpen = !el.querySelector('details') || el.querySelector('details').open;
-  el.innerHTML = `<details class="slw"${wasOpen ? ' open' : ''}><summary>So laufen deine Simulationen</summary>${periodBar()}<p class="note">Start ${fmtDate(c[i0][0])} mit ${f(budget)} · nach Steuern · gilt für alle Coins. Platz antippen = Trades und Einstellungen, seine Pfeile erscheinen im Chart.</p>
+  el.innerHTML = `<details class="slw"${wasOpen ? ' open' : ''}><summary>So laufen deine Simulationen</summary>${periodBar()}${simQuick()}<p class="note">Start ${fmtDate(c[i0][0])} mit ${f(budget)} · nach Steuern · gilt für alle Coins. Platz antippen = Trades und Einstellungen, seine Pfeile erscheinen im Chart.</p>
     <div class="slist">${rows}</div><div class="slact"><button class="chip sm" data-sdef="1">↺ Standard</button></div></details>`; }
 document.addEventListener('click', e => { const h = e.target.closest('[data-sopen]'); if (!h) return; const q = +h.dataset.sopen; slotOpen = slotOpen === q ? -1 : q; if (!SLOTS[q].on && slotOpen === q) { SLOTS[q].on = true; slotSave(); } simulate(); });
 document.addEventListener('change', e => { const s = e.target.closest('[data-ssel]'); if (s) { SLOTS[+s.dataset.ssel].k = s.value; SLOTS[+s.dataset.ssel].on = true; slotSave(); simulate(); homeCalcSoon(); return; }
@@ -10478,14 +10570,14 @@ function sumCardSlots(res, i0){ const el = $('slotsum'); if (!el || !G) return; 
 // ---------------- v69: Startseite – Kontostand-Karte und Rangliste über die größten 20 Coins (einmal am Tag je Zeitraum gerechnet)
 let HR = null, hrBusy = false, hrT = null;
 try { HR = JSON.parse(store('hrank') || 'null'); } catch (e) {}
-const hrKey = () => [SIM.start, SLOTS.map(s => s.k).join(','), String(D.updated || '').slice(0, 10), SIM.taxP].join('|');
+const hrKey = () => [SIM.start, SLOTS.map(s => s.k).join(','), String(D.updated || '').slice(0, 10), SIM.taxP, SIM.rule, SIM.budget, 'v71'].join('|');
 function homeCalcSoon(){ clearTimeout(hrT); hrT = setTimeout(() => { if (!cur) homeCalc(); }, 1500); }
 async function homeCalc(){ if (hrBusy) return; if (HR && HR.key === hrKey()) return; hrBusy = true; const key = hrKey();
   const big = D.coins.filter(x => !x.idx).sort((a, b) => (a.r || 999) - (b.r || 999)).slice(0, 20), out = {key, at: Date.now(), coins: {}}, budget = +SIM.budget || 10000;
   try { for (let q = 0; q < big.length; q++) { const cm = big[q]; const p = $('hrprog'); if (p) p.textContent = `rechnet ${q + 1}/${big.length}: ${cm.s} …`; await new Promise(r => setTimeout(r, 0));
       try { const X = cm.s === 'BTC' ? await loadCoinInd(cm, '1d') : await loadCoinInd(cm, '1d', true); if (!X || !X.T || X.T.c.length < 60) continue;
         const c = X.T.c, n = c.length, i0 = slotStartIdx(c), late = c[i0][0] > Date.parse(SIM.start + 'T00:00:00Z') / 1000 + 7 * 86400, holdV = budget * c[n - 1][4] / c[i0][4];
-        const row = SLOTS.map(s => { if (s.k === 'own' || s.k === 'hold') return null; try { const r = slotRun(s.k, X.T, X.ind, '1d', i0, budget); return r ? [Math.round((r.net / holdV - 1) * 1000) / 10, Math.round((r.share || 0) * 100), Math.round(r.net)] : null; } catch (e) { return null; } });
+        const row = SLOTS.map(s => { if (s.k === 'own' || s.k === 'hold') return null; try { const r = slotRun(s.k, X.T, X.ind, '1d', i0, budget); return r ? [Math.round((r.net / holdV - 1) * 1000) / 10, Math.round((r.share || 0) * 100), Math.round(r.net), Math.round(r.mdd || 0)] : null; } catch (e) { return null; } });
         out.coins[cm.s] = {r: row, late: late ? c[i0][0] : 0, hold: Math.round(holdV)};
         if (cm.s !== 'BTC') { const ik = cm.f + '_1d'; delete SLIM_T[ik]; delete SLIM_IND[ik]; } } catch (e) {} }
     HR = out; store('hrank', JSON.stringify(HR)); } finally { hrBusy = false; } if (!cur) { homeRender(); render(); } }
@@ -10496,10 +10588,14 @@ function homeRender(){ const el = $('home'); if (!el) return; const ok = HR && H
       <div class="hs"><span class="pill ${x[0] >= 0 ? 'up' : 'dn'}">${pcS(x[0])} gegen Halten</span><span class="pill">${esc(slotShort(SLOTS[q].k))}</span><span class="pill">jetzt ${x[1]} % investiert</span></div>
       <div class="hmini">${B.r.map((y, k) => y ? `<span style="--c:${SLOT_COL[k]}"><i></i>${esc(slotShort(SLOTS[k].k))} <b class="${y[0] >= 0 ? 'up' : 'dn'}">${pcS(y[0])}</b></span>` : '').join('')}</div>
       <small class="mut">Start mit ${budget.toLocaleString('de-DE')} · nach Steuern · Halten wäre heute ${B.hold.toLocaleString('de-DE')}</small></div>`; } }
-  if (ok) { const syms = Object.keys(HR.coins), R = SLOTS.map((s, q) => { const v = syms.map(sy => HR.coins[sy].r[q]).filter(Boolean).map(x => x[0]); if (!v.length) return null; const sv = v.slice().sort((a, b) => a - b);
-      return {q, w: v.filter(x => x > 0).length, k: v.length, med: sv[sv.length >> 1]}; }).filter(Boolean).sort((a, b) => b.w / b.k - a.w / a.k || b.med - a.med);
-    rank = `<div class="hrank"><div class="hh"><b>Welche Strategie läuft am besten?</b><small>${syms.length} größte Coins · gegen Halten</small></div>` + R.map((r, i) => `<div class="hr1" style="--c:${SLOT_COL[r.q]}"><span class="pos">${i + 1}</span><i></i><span class="nm">${esc(slotShort(SLOTS[r.q].k))}</span><span class="bar"><em style="width:${Math.round(r.w / r.k * 100)}%"></em></span><span class="w">${r.w}/${r.k}</span><b class="${r.med >= 0 ? 'up' : 'dn'}">${pcS(r.med)}</b></div>`).join('') +
-      `<small class="mut">Balken = bei wie vielen Coins die Strategie Halten geschlagen hat · Zahl = typischer Vorsprung (Median). Nur heutige Top-Coins – abgestürzte frühere Coins fehlen, das schönt etwas.</small></div>`; }
+  if (ok) { const syms = Object.keys(HR.coins), med = a => { const s = a.slice().sort((x, y) => x - y); return s.length ? s[s.length >> 1] : null; };
+    let R = SLOTS.map((s, q) => { const v = syms.map(sy => HR.coins[sy].r[q]).filter(Boolean); if (!v.length) return null;
+      return {q, w: v.filter(x => x[0] > 0).length, k: v.length, med: med(v.map(x => x[0])), dd: med(v.map(x => x[3] ?? 0))}; }).filter(Boolean);
+    // v71: Gesamtnote – zu gleichen Teilen: Trefferquote, typischer Vorsprung, typischer größter Rückgang (je zwischen schlechtester und bester Strategie eingeordnet)
+    const nz = (f, hi) => { const a = R.map(f), lo = Math.min(...a), mx = Math.max(...a); return r => mx > lo ? (f(r) - lo) / (mx - lo) : 0.5; };
+    const n1 = nz(r => r.w / r.k), n2 = nz(r => r.med), n3 = nz(r => r.dd); R.forEach(r => r.sc = (n1(r) + n2(r) + n3(r)) / 3); R.sort((a, b) => b.sc - a.sc);
+    rank = `<div class="hrank"><div class="hh"><b>Welche Strategie läuft am besten?</b><small>${syms.length} größte Coins · gegen Halten</small></div>` + R.map((r, i) => `<div class="hr1" style="--c:${SLOT_COL[r.q]}"><span class="pos">${i + 1}</span><i></i><span class="nm">${esc(slotShort(SLOTS[r.q].k))}${i === 0 ? ' <small class="rec">Empfehlung</small>' : ''}<br><small class="mut">${r.w}/${r.k} vorn · ${pcS(r.med)} · Rückgang ${pcS(r.dd)}</small></span><span class="bar"><em style="width:${Math.round(r.sc * 100)}%"></em></span><b>${Math.round(r.sc * 100)}</b></div>`).join('') +
+      `<small class="mut">Gesamtnote 0–100 aus drei gleich gewichteten Teilen: bei wie vielen Coins die Strategie Halten schlägt, typischer Vorsprung (Median) und typischer größter Rückgang. Nur heutige Top-Coins – abgestürzte frühere Coins fehlen, das schönt etwas.</small></div>`; }
   el.innerHTML = `${periodBar()}${hero || ''}${rank || `<div class="hrank"><b>Welche Strategie läuft am besten?</b><p class="note" id="hrprog">${hrBusy ? 'rechnet …' : 'wird berechnet …'}</p></div>`}`;
   if (!ok) homeCalcSoon();
   if (!window._pp) { window._pp = 1; setTimeout(() => { try { const d = document.querySelector('#paperbox details'); if (d && d.open) paperRender(); } catch (e) {} }, 400); } }
@@ -10541,6 +10637,10 @@ const GP = new Map(); let PZ = null, PAN = null;
 function curRange(){ const h = $('ch0').clientHeight - (G.charts.length === 1 ? AXH() : 0); const a = G.cs.coordinateToPrice(4), b = G.cs.coordinateToPrice(h - 4);
   return a != null && b != null && a > 0 && b > 0 ? [Math.min(a, b), Math.max(a, b), h] : null; }
 function setPr(lo, hi){ if (!(lo > 0) || !(hi > lo)) return; prOv = [lo, hi]; try { G.pc.priceScale('right').applyOptions({autoScale: true}); G.pc.applyOptions({}); } catch (e) {}
+  // v71: die Autoskala rechnet nur neu, wenn sich die sichtbaren Kerzen ändern – Hauptreihe anstoßen und notfalls kurz um eine Kerze verschieben
+  try { G.cs.applyOptions({autoscaleInfoProvider: base => prOv ? {priceRange: {minValue: prOv[0], maxValue: prOv[1]}} : base()}); } catch (e) {}
+  clearTimeout(setPr.t); setPr.t = setTimeout(() => { try { const R = curRange(); if (!prOv || !R || Math.abs(Math.log(R[0] / prOv[0])) + Math.abs(Math.log(R[1] / prOv[1])) < 0.02) return;
+    const ts = G.pc.timeScale(), r = ts.getVisibleLogicalRange(); if (!r) return; ts.setVisibleLogicalRange({from: r.from + 1, to: r.to + 1}); requestAnimationFrame(() => { try { ts.setVisibleLogicalRange(r); } catch (e) {} }); } catch (e) {} }, 60);
   // v62: Autoskalierung neu anstoßen – sonst übernimmt der Chart den neuen Preisbereich erst beim nächsten Verschieben (Knöpfe ↕＋/↕－ wirkten nicht)
   try { const ts = G.pc.timeScale(), r = ts.getVisibleLogicalRange(); if (r) ts.setVisibleLogicalRange({from: r.from + 1e-6, to: r.to}); } catch (e) {}
   picSync(); requestAnimationFrame(redraw); }
