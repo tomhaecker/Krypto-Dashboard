@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Krypto-Dashboard – Version 85 – 05.12.2026 00:46
-APP_VERSION = "85 (05.12.2026 00:46)"
+# Krypto-Dashboard – Version 86 – 05.12.2026 01:27
+APP_VERSION = "86 (05.12.2026 01:27)"
 """
 Krypto-Dashboard v4 – läuft automatisch über GitHub Actions (stündlich).
 
@@ -5316,7 +5316,7 @@ body{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
 /* v82: ein Design für Finanzen · Aktien · Krypto – nur dunkel, Wischen über die Menüleiste */
 :root{--ab-bg:var(--hdr);--ab-line:var(--line);--ab-mut:var(--mut);--ab-acc:#f7931a}
 .tabbar{padding:5px 2px calc(4px + env(safe-area-inset-bottom))!important;touch-action:pan-y}
-.hrow{padding-right:136px}@media (max-width:999px){.hrow .fresh{max-width:30vw!important}}#detail .dh .top{padding-right:136px}
+.hrow{padding-right:196px}@media (max-width:999px){.hrow .fresh{max-width:30vw!important}}#detail .dh .top{padding-right:196px}
 .tabbar button{padding:4px 0!important;font-size:10.5px!important;min-width:0}.tabbar button i svg{width:20px!important;height:20px!important}
 .tabbar button.on{color:#f7931a!important}
 [data-theme-tg]{display:none!important}
@@ -5326,6 +5326,7 @@ body{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
 h1 .brand{background:none!important;-webkit-background-clip:initial!important;background-clip:initial!important;color:var(--txt)!important;font-size:22px;font-weight:800;letter-spacing:-.02em;line-height:1.15}
 .khn .hver{flex-basis:auto;margin:0}
 #hpos{display:none}
+.navbrand{display:none}
 #dmain>.sec:empty,.slotsum:empty,#posbox:empty,#depbox:empty{display:none!important}
 body[data-ktab=dep] #detail .dh,body[data-ktab=paper] #detail .dh{display:none!important}
 #depbox .ptot{font-size:28px;font-weight:800;margin:2px 0 8px;font-variant-numeric:tabular-nums}#depbox .ptot small{font-size:13px;font-weight:700}
@@ -5337,6 +5338,14 @@ body[data-ktab=dep] #detail .dh,body[data-ktab=paper] #detail .dh{display:none!i
 .pvl{position:relative;display:inline-grid;place-items:center;width:28px;height:28px;border-radius:9px;background:var(--card2);border:1px solid var(--line);margin-right:10px;vertical-align:middle;overflow:hidden}.pvl b{font-size:12px;color:var(--mut)}.pvl img{position:absolute;inset:4px;width:20px;height:20px}.dephd b{display:flex;align-items:center}
 @media (orientation:landscape) and (max-height:560px) and (max-width:999px){.navdots{display:none}}
 @media (min-width:1000px){
+  .tabbar{top:0!important;bottom:0!important;left:0!important;right:auto!important;width:232px;flex-direction:column!important;justify-content:flex-start!important;align-items:stretch!important;gap:4px;padding:88px 14px 20px!important;border-top:0!important;border-right:1px solid var(--line)!important;background:var(--card)!important;z-index:30}
+  .tabbar button{flex:none!important;flex-direction:row!important;justify-content:flex-start!important;gap:12px!important;padding:11px 14px!important;font-size:14px!important;border-radius:12px!important;width:100%}
+  .tabbar button.on{background:rgba(247,147,26,.14)!important}
+  .navbrand{display:flex!important;position:absolute;top:18px;left:16px;right:10px;align-items:center;gap:10px;font-size:20px;font-weight:800}.navbrand .hver{font-size:10px;font-weight:500}
+  #detail{left:232px!important;border-left:0!important}
+  html body.dhome header,html body.dhome .stats,html body.dhome #list,html body.dhome footer,html body.dhome #home{margin-left:256px!important;margin-right:24px!important;max-width:none!important;width:auto!important}
+  html body.dhome>.sec{margin-left:256px!important;margin-right:24px!important;max-width:none!important;width:auto!important}
+  html body.dhome header .hrow h1{visibility:hidden}
   header .chips,header .mbar,#home .chips,body>.sec .chips{flex-wrap:wrap!important;overflow:visible!important}
   .hrow .fresh{max-width:none!important;white-space:nowrap}
   #home{width:376px;box-sizing:border-box}#home .pbar{flex-wrap:wrap;row-gap:6px}
@@ -5351,7 +5360,7 @@ body[data-ktab=dep] #detail .dh,body[data-ktab=paper] #detail .dh{display:none!i
 <body>
 <div id="splash"><div class="lg"><svg viewBox="0 0 100 100" width="46" height="46"><path d="M14 72 L38 46 L54 60 L86 26" stroke="#fff" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div><b>Krypto</b><small>Daten werden geladen …</small><div class="ld"></div></div>
 <header>
-  <div class="hrow"><h1><span class="kbi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 8h4a2 2 0 0 1 0 4h-4zm0 4h4.5a2 2 0 0 1 0 4H9.5zM9.5 6.5v11M12 6.5V8M12 16v1.5"/></svg></span><span class="khn"><span class="brand">Krypto</span><span class="hver">Version 85<span class="hvd"></span></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
+  <div class="hrow"><h1><span class="kbi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 8h4a2 2 0 0 1 0 4h-4zm0 4h4.5a2 2 0 0 1 0 4H9.5zM9.5 6.5v11M12 6.5V8M12 16v1.5"/></svg></span><span class="khn"><span class="brand">Krypto</span><span class="hver">Version 86<span class="hvd"></span></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
   <div class="mbar" id="mbar"></div>
   <input class="search" id="q" type="search" placeholder="Coin suchen (z. B. BTC, Solana)…" autocomplete="off">
   <div class="chips"><span class="lbl">Währung:</span><div class="seg cseg"><button data-c="USD">$</button><button data-c="EUR">€</button></div></div>
@@ -5376,13 +5385,13 @@ body[data-ktab=dep] #detail .dh,body[data-ktab=paper] #detail .dh{display:none!i
 <div class="stats" id="stats"></div>
 <ul id="list"></ul>
 <div class="sec exp" style="margin:0 10px 14px"><details><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-<footer>Keine Anlageberatung.<div class="verline">Version 85 · 05.12.2026 00:46</div></footer>
+<footer>Keine Anlageberatung.<div class="verline">Version 86 · 05.12.2026 01:27</div></footer>
 
 <div id="detail">
   <div class="dh">
     <div class="top">
       <button class="back" id="back" aria-label="Zurück">‹</button>
-      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 85<span class="hvd"></span></div></div>
+      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 86<span class="hvd"></span></div></div>
       <button class="fresh" id="ref2"></button>
       <div class="sc" id="dsc"></div>
     </div>
@@ -5575,7 +5584,7 @@ body[data-ktab=dep] #detail .dh,body[data-ktab=paper] #detail .dh{display:none!i
     <div class="exbar" id="exbar"></div>
     <div class="tw"><table id="all"></table></div><p class="note" style="margin:6px 0 0" id="allnote"></p></details></div>
   <div class="sec exp" id="expbox"><details data-k="exp"><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-  <p class="verline" id="verline2">Krypto-Dashboard Version 85 · erstellt 05.12.2026 00:46 · Daten: <span id="verdata"></span></p>
+  <p class="verline" id="verline2">Krypto-Dashboard Version 86 · erstellt 05.12.2026 01:27 · Daten: <span id="verdata"></span></p>
   <p class="note" id="dnote">▲ K = Kauf, ▼ V = Verkauf (mit Nummer der Tranche) laut „Signale &amp; Tranchen“. Lila Linie im Kurs-Chart = Wert der Simulation, umgerechnet auf den Kurs am Startdatum. Grüne gestrichelte Linien = Kaufzone: geschätzter Preisbereich des Tiefs, sobald sich der Score der Kaufstufe nähert (nur aus früheren Fällen berechnet). Tippe in der Indikator-Liste auf einen Indikator oder eine Gruppe für Chart und Erklärung.
   Der Score nutzt nur Daten bis zur jeweiligen Kerze. Senkrechte gestrichelte Linien = echte Hochs (rot) und Tiefs (grün),
   die erst im Nachhinein feststehen. Datenquelle: <span id="src"></span>. Keine Anlageberatung.</p>
@@ -5655,6 +5664,8 @@ function price(p){
   const s = p.toLocaleString('de-DE', {minimumFractionDigits: d, maximumFractionDigits: d});
   return ccy === 'EUR' ? s + ' €' : '$' + s;
 }
+const INC = (() => { try { return sessionStorage.getItem('incog') === '1'; } catch (e) { return false; } })();
+const moneyP = p => INC && p != null && isFinite(p) ? '•••• ' + (ccy === 'EUR' ? '€' : '$') : money(p);
 const money = p => p == null || !isFinite(p) ? '–' : (ccy === 'EUR' ? Math.round(p).toLocaleString('de-DE') + ' €' : '$' + Math.round(p).toLocaleString('de-DE'));
 const pct = x => x == null || !isFinite(x) ? '' : (x >= 0 ? '+' : '') + x.toFixed(2).replace('.', ',') + ' %';
 const num = x => x == null || !isFinite(x) ? '–' : Math.abs(x) >= 1000 ? Math.round(x).toLocaleString('de-DE') : String(+x.toPrecision(3)).replace('.', ',');
@@ -7529,7 +7540,7 @@ function reportText(full, part){
   const now = new Date();
   if (!part) {
   L.push(`# Krypto-Dashboard Bericht (${full ? 'vollständig' : 'kurz'})`);
-  L.push(`Seite: Version 85 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
+  L.push(`Seite: Version 86 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
   L.push(`Gerät: ${innerWidth}×${innerHeight} px · ${/Mobi|Android/.test(navigator.userAgent) ? 'Handy' : 'PC'} · Design ${document.documentElement.dataset.theme} · ${pro ? 'Profi' : 'Einfach'}-Modus · Reiter ${curTab}`);
   if (full) L.push(srcStatusTxt());
   // v71: Vorlauf zwischen Coins nicht mehr im Bericht
@@ -8562,10 +8573,10 @@ var MEMJ = {};
 var getJ = k => { if (k in MEMJ) return MEMJ[k]; try { return JSON.parse(store(k) || 'null'); } catch (e) { return null; } };
 var putJ = (k, o) => { MEMJ[k] = o; try { localStorage.setItem(k, JSON.stringify(o)); } catch (e) { cleanOld(true); try { localStorage.setItem(k, JSON.stringify(o)); } catch (e2) {} } };
 function cleanOld(hard){ try { const ks = []; for (let q = 0; q < localStorage.length; q++) ks.push(localStorage.key(q));
-  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v85|')) localStorage.removeItem(k); });
-  if (hard) ks.filter(k => k && k.startsWith('rank4|v85|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
+  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v86|')) localStorage.removeItem(k); });
+  if (hard) ks.filter(k => k && k.startsWith('rank4|v86|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
 cleanOld(false);
-const rank1KeyFor = wm => cur ? `rank4|v85|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
+const rank1KeyFor = wm => cur ? `rank4|v86|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
 let rankBusy = null, rankChart = null, rankHide = new Set();
 try { rankHide = new Set(JSON.parse(store('rankHide') || '[]')); } catch (e) {}
 let rankPending = false, rankSeen = false;
@@ -11474,7 +11485,8 @@ document.querySelectorAll('.mseg button').forEach(b => b.classList.toggle('on', 
 setLtf();
 explain();
 const h0 = parseHash();
-if (h0.sym) openCoin(h0.sym, h0.kind ? {kind: h0.kind, name: h0.name} : null); else if (desktop() && D.coins.length) openCoin(D.coins[0].s);
+if (h0.sym) openCoin(h0.sym, h0.kind ? {kind: h0.kind, name: h0.name} : null); else if (desktop() && D.coins.length) openCoin(D.coins[0].s).then(() => { document.body.classList.add('dhome'); try { barSync(); } catch (e) {} });
+{ const tb = $('tabbar'), nb = document.createElement('div'); nb.className = 'navbrand'; nb.innerHTML = document.querySelector('.hrow h1') ? document.querySelector('.hrow h1').innerHTML : ''; tb.prepend(nb); }
 // v82: Positionen und Depot gehören mit in denselben Block (vorher außerhalb – „Meine Position“ blieb leer)
 // ---------------- v75: Meine Positionen (Tranchen, Spot / ETP / Futures) mit Einschätzung Kaufen–Halten–Verkaufen
 let POS = {}; try { POS = JSON.parse(store('pos') || '{}') || {}; } catch (e) { POS = {}; }
@@ -11523,10 +11535,10 @@ function posRender(){ const el = $('posbox'); if (!el || !cur || !cur.meta) retu
   const q8 = v => v.toLocaleString('de-DE', {maximumFractionDigits: v >= 100 ? 2 : 6});
   el.innerHTML = `<details class="slw" open><summary>Meine Position${L.length ? ` · ${L.length} Tranche${L.length > 1 ? 'n' : ''}` : ''}</summary>
     <div class="psig">${sg ? sigPill(sg.s) : '<span class="pspill">–</span>'}<span class="note" style="margin:0">${sg ? `Allgemein laut ${esc(sg.why)} · jetzt ${sg.share} % investiert` : 'Einschätzung erscheint, sobald die Simulation gerechnet hat.'}</span></div>
-    ${L.length ? `<div class="sv"><div><small>Wert</small><b>${money(tot.c + tot.g)}</b></div><div><small>Gewinn</small><b class="${tot.g >= 0 ? 'up' : 'dn'}">${money(tot.g)}${tot.c > 0 ? ` <small>${pcS(tot.g / tot.c * 100)}</small>` : ''}</b></div><div><small>Ø Kaufkurs</small><b>${avg ? price(avg) : '–'}</b></div><div><small>Steuer bei Verkauf ca.</small><b>${money(tot.t)}</b></div></div>
+    ${L.length ? `<div class="sv"><div><small>Wert</small><b>${moneyP(tot.c + tot.g)}</b></div><div><small>Gewinn</small><b class="${tot.g >= 0 ? 'up' : 'dn'}">${moneyP(tot.g)}${tot.c > 0 ? ` <small>${pcS(tot.g / tot.c * 100)}</small>` : ''}</b></div><div><small>Ø Kaufkurs</small><b>${avg ? price(avg) : '–'}</b></div><div><small>Steuer bei Verkauf ca.</small><b>${moneyP(tot.t)}</b></div></div>
     <div class="tradew stl"><table class="mem"><tr class="ih"><th>#</th><th>Art</th><th>Kauf</th><th class="v">Menge</th><th class="v">Gewinn</th><th class="v">Steuer</th><th>Einschätzung</th><th></th></tr>
     ${R.map(([e, i, r], k) => `<tr><td>${k + 1}</td><td>${e.ty === 'fut' ? `Futures ${e.side === 'short' ? 'Short' : 'Long'} ${e.lev || 1}×` : e.ty === 'etp' ? 'ETP' : 'Coins'}<br><small class="mut">${esc(pvOf(e))}</small></td><td>${price(r.p0)}<br><small class="mut">${e.d ? dDE(new Date(e.d + 'T12:00:00')) : 'ohne Datum'}</small></td>
-      <td class="v">${q8(r.qty)}</td><td class="v ${r.gain >= 0 ? 'up' : 'dn'}">${money(r.gain)}<br><small>${r.gp == null ? '' : pcS(r.gp)}</small></td><td class="v">${e.ty === 'fut' ? '–' : r.free === 'frei' ? 'frei' : money(r.tax)}</td>
+      <td class="v">${q8(r.qty)}</td><td class="v ${r.gain >= 0 ? 'up' : 'dn'}">${moneyP(r.gain)}<br><small>${r.gp == null ? '' : pcS(r.gp)}</small></td><td class="v">${e.ty === 'fut' ? '–' : r.free === 'frei' ? 'frei' : moneyP(r.tax)}</td>
       <td class="${r.cls}" style="white-space:normal;min-width:130px">${esc(r.tip)}${e.ty === 'fut' ? `<br><small class="mut">Liquidation ${price(r.liq)}${e.liq ? '' : ' (geschätzt)'}</small>` : ''}</td><td style="white-space:nowrap"><button class="chip sm" data-pedit="${i}">✎</button><button class="chip sm" data-pdel="${i}">×</button></td></tr>`).join('')}</table></div>
     <p class="note">Reihenfolge nach Kaufdatum (zuerst gekauft = zuerst verkauft). Steuer grob: Coins mit deinem Steuersatz ${+SIM.taxP || 35} %, nach 1 Jahr steuerfrei; ETPs 26,375 % Abgeltungsteuer; Futures ohne Steuer-Schätzung. Keine Steuer- oder Anlageberatung.</p>` : '<p class="note">Trag deine Käufe ein, dann siehst du Gewinn, Steuer und eine Einschätzung je Tranche. Gespeichert wird nur auf diesem Gerät.</p>'}
     <div class="pform"><select id="pTy">${Object.entries(PTY).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select><select id="pPv" aria-label="Anbieter">${PVN.map(p => `<option>${p}</option>`).join('')}</select>
@@ -11560,8 +11572,8 @@ function confirmDel(b){ if (b.dataset.sure) return true; b.dataset.sure = '1'; b
 function posHome(){ const el = $('hpos'); if (!el) return; const syms = Object.keys(POS).filter(s => POS[s] && POS[s].some(e => e.p > 0) && D.coins.some(c => c.s === s)); if (!syms.length) { el.innerHTML = ''; return; }
   let T = {c: 0, g: 0}; const rows = syms.map(s => { const px = pxNowOf(s), sg = KSIG[s]; let c = 0, g = 0, warn = false;
     (POS[s] || []).filter(e => e.p > 0).forEach(e => { const r = trEval(e, px, sg && sg.s, 0, false); c += r.cost; g += r.gain; if (r.ldist != null && r.ldist < 15) warn = true; }); T.c += c; T.g += g;
-    return `<div class="prow" data-popen="${esc(s)}"><b>${esc(s)}</b><span>${money(c + g)}<br><small class="${g >= 0 ? 'up' : 'dn'}">${money(g)} ${c > 0 ? pcS(g / c * 100) : ''}</small></span>${warn ? '<span class="pspill dn">⚠ Liq.</span>' : sg ? sigPill(sg.s) : '<span class="pspill">–</span>'}</div>`; }).join('');
-  el.innerHTML = `<div class="sec hpos"><b>Meine Positionen</b><div class="ptot">${money(T.c + T.g)} <small class="${T.g >= 0 ? 'up' : 'dn'}">${money(T.g)}${T.c > 0 ? ' · ' + pcS(T.g / T.c * 100) : ''}</small></div>${rows}<p class="note">Einschätzung je Coin aus dem letzten Öffnen des Coins. Nur auf diesem Gerät gespeichert.</p></div>`; }
+    return `<div class="prow" data-popen="${esc(s)}"><b>${esc(s)}</b><span>${moneyP(c + g)}<br><small class="${g >= 0 ? 'up' : 'dn'}">${moneyP(g)} ${c > 0 ? pcS(g / c * 100) : ''}</small></span>${warn ? '<span class="pspill dn">⚠ Liq.</span>' : sg ? sigPill(sg.s) : '<span class="pspill">–</span>'}</div>`; }).join('');
+  el.innerHTML = `<div class="sec hpos"><b>Meine Positionen</b><div class="ptot">${moneyP(T.c + T.g)} <small class="${T.g >= 0 ? 'up' : 'dn'}">${moneyP(T.g)}${T.c > 0 ? ' · ' + pcS(T.g / T.c * 100) : ''}</small></div>${rows}<p class="note">Einschätzung je Coin aus dem letzten Öffnen des Coins. Nur auf diesem Gerät gespeichert.</p></div>`; }
 document.addEventListener('click', e => { const r = e.target.closest('[data-popen]'); if (r) openCoin(r.dataset.popen).then(() => { goTab('chart'); barSync(); }); });
 try { posHome(); } catch (e) {}
 
@@ -11572,14 +11584,14 @@ function depRender(){ const el = $('depbox'); if (!el) return; const okC = s => 
   const G = {}, T = {c: 0, g: 0}, tyN = x => x.ty === 'fut' ? `Futures ${x.side === 'short' ? 'Short' : 'Long'} ${x.lev || 1}×` : x.ty === 'etp' ? 'ETP' : 'Coins';
   syms.forEach(s => { const px = pxNowOf(s), sg = KSIG[s]; (POS[s] || []).filter(e => e.p > 0).forEach(e => { const r = trEval(e, px, sg && sg.s, 0, false), pv = pvOf(e), g = G[pv] = G[pv] || {c: 0, g: 0, rows: {}}, k = s + '|' + e.ty + '|' + (e.side || '') + '|' + (e.lev || '');
     const x = g.rows[k] = g.rows[k] || {s, ty: e.ty, side: e.side, lev: e.lev, c: 0, g: 0, warn: false}; x.c += r.cost; x.g += r.gain; if (r.ldist != null && r.ldist < 15) x.warn = true; g.c += r.cost; g.g += r.gain; T.c += r.cost; T.g += r.gain; }); });
-  const gl = (g, c) => `<small class="${g >= 0 ? 'up' : 'dn'}">${money(g)}${c > 0 ? ' · ' + pcS(g / c * 100) : ''}</small>`;
+  const gl = (g, c) => `<small class="${g >= 0 ? 'up' : 'dn'}">${moneyP(g)}${c > 0 ? ' · ' + pcS(g / c * 100) : ''}</small>`;
   const order = PVN.filter(p => G[p]).concat(Object.keys(G).filter(p => !PVN.includes(p)));
-  el.innerHTML = `<div class="sec depsec"><small class="mut">Gesamtwert</small><div class="ptot">${money(T.c + T.g)} ${gl(T.g, T.c)}</div>
+  el.innerHTML = `<div class="sec depsec"><small class="mut">Gesamtwert</small><div class="ptot">${moneyP(T.c + T.g)} ${gl(T.g, T.c)}</div>
       <div class="depalloc">${order.map((p, i) => `<i style="width:${T.c + T.g > 0 ? Math.max(0, (G[p].c + G[p].g) / (T.c + T.g) * 100) : 0}%;background:${DPC[i % DPC.length]}"></i>`).join('')}</div>
       <div class="depleg">${order.map((p, i) => `<span><i style="background:${DPC[i % DPC.length]}"></i>${esc(p)}</span>`).join('')}</div>
       <div id="depc" class="depc"></div><div class="depleg" id="depleg"><span class="mut">Verlauf wird berechnet …</span></div><div id="depsum"></div></div>
-    ${order.map((p, i) => { const g = G[p]; return `<div class="sec"><div class="dephd"><b>${pvLogo(p)}${esc(p)}</b><span>${money(g.c + g.g)}<br>${gl(g.g, g.c)}</span></div>
-      ${Object.values(g.rows).sort((a, b) => (b.c + b.g) - (a.c + a.g)).map(x => `<div class="prow" data-popen="${esc(x.s)}"><b>${esc(x.s)}</b><span>${money(x.c + x.g)}<br>${gl(x.g, x.c)}</span><span class="pspill${x.warn ? ' dn' : ''}">${x.warn ? '⚠ Liq.' : tyN(x)}</span></div>`).join('')}</div>`; }).join('')}
+    ${order.map((p, i) => { const g = G[p]; return `<div class="sec"><div class="dephd"><b>${pvLogo(p)}${esc(p)}</b><span>${moneyP(g.c + g.g)}<br>${gl(g.g, g.c)}</span></div>
+      ${Object.values(g.rows).sort((a, b) => (b.c + b.g) - (a.c + a.g)).map(x => `<div class="prow" data-popen="${esc(x.s)}"><b>${esc(x.s)}</b><span>${moneyP(x.c + x.g)}<br>${gl(x.g, x.c)}</span><span class="pspill${x.warn ? ' dn' : ''}">${x.warn ? '⚠ Liq.' : tyN(x)}</span></div>`).join('')}</div>`; }).join('')}
     ${skip.length ? `<p class="note">Noch nicht eingerechnet: ${esc(skip.join(', '))} – Coin nicht in der Liste dieser Seite oder Kurs am Kaufdatum fehlt.</p>` : ''}<p class="note">Werte in ${ccy === 'EUR' ? 'Euro' : 'US-Dollar'} mit aktuellen Kursen. Verkäufe werden nicht mitgezählt – eine verkaufte Tranche einfach löschen. Nur auf deinen Geräten gespeichert (verschlüsselter Abgleich über „Finanzen“).</p>` + bvBlock();
   depChart(); }
 
@@ -11665,14 +11677,14 @@ async function depChart(){ const el = $('depc'); if (!el) return; const my = ++d
   const mk = a => Array.from(a, (v, k) => ({time: (start + k) * 86400, value: Math.round(conv(v, k) * 100) / 100})), bv = Float64Array.from(bq, (q, k) => q * (btc[k] > 0 ? btc[k] : 0));
   const L = window.LightweightCharts; if (!L) return;
   depCh = L.createChart(el, {autoSize: true, layout: {background: {type: 'solid', color: 'transparent'}, textColor: cs.getPropertyValue('--mut').trim(), fontSize: 11}, grid: {vertLines: {visible: false}, horzLines: {color: cs.getPropertyValue('--line').trim()}},
-    rightPriceScale: {borderVisible: false}, timeScale: {borderVisible: false, fixLeftEdge: true, fixRightEdge: true}, handleScroll: false, handleScale: false, crosshair: {mode: 0}});
+    rightPriceScale: {borderVisible: false, visible: !INC}, timeScale: {borderVisible: false, fixLeftEdge: true, fixRightEdge: true}, handleScroll: false, handleScale: false, crosshair: {mode: 0}});
   const s1 = depCh.addAreaSeries({lineColor: A, topColor: A + '44', bottomColor: A + '00', lineWidth: 2, priceLineVisible: false}); s1.setData(mk(val));
   depCh.addLineSeries({color: '#e5e7eb', lineWidth: 1.6, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false}).setData(mk(bv));
   depCh.addLineSeries({color: '#8a93a8', lineWidth: 1.2, lineStyle: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false}).setData(mk(inv));
   depCh.timeScale().fitContent();
   const v1 = conv(val[N - 1], N - 1), b1 = conv(bv[N - 1], N - 1), i1 = conv(inv[N - 1], N - 1);
   $('depleg').innerHTML = `<span><i style="background:${A}"></i>Dein Depot</span><span><i style="background:#e5e7eb"></i>Gleiches Geld in Bitcoin</span><span><i style="background:#8a93a8"></i>Eingesetzt</span>`;
-  $('depsum').innerHTML = `<div class="sv" style="margin-top:10px"><div><small>Dein Depot</small><b>${money(v1)}</b></div><div><small>Stattdessen Bitcoin</small><b>${money(b1)}</b></div><div><small>Unterschied</small><b class="${v1 - b1 >= 0 ? 'up' : 'dn'}">${money(v1 - b1)}</b></div><div><small>Eingesetzt</small><b>${money(i1)}</b></div></div>
+  $('depsum').innerHTML = `<div class="sv" style="margin-top:10px"><div><small>Dein Depot</small><b>${moneyP(v1)}</b></div><div><small>Stattdessen Bitcoin</small><b>${moneyP(b1)}</b></div><div><small>Unterschied</small><b class="${v1 - b1 >= 0 ? 'up' : 'dn'}">${moneyP(v1 - b1)}</b></div><div><small>Eingesetzt</small><b>${moneyP(i1)}</b></div></div>
     <p class="note">Jeder Kauf ist am selben Tag mit demselben Betrag auch in Bitcoin geflossen. So siehst du, ob deine Auswahl besser war als einfach Bitcoin.${undated ? ` ${undated} Kauf/Käufe ohne Datum fehlen im Verlauf.` : ''}</p>`; }
 })();
 </script>
@@ -11682,6 +11694,8 @@ async function depChart(){ const el = $('depc'); if (!el) return; const my = ++d
 .appsw{position:fixed;top:calc(12px + env(safe-area-inset-top));right:12px;z-index:90;display:flex;gap:4px;padding:4px;border-radius:15px;background:rgba(18,20,26,.88);border:1px solid rgba(255,255,255,.08);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 6px 20px rgba(0,0,0,.35)}
 .appsw a{width:36px;height:34px;border-radius:11px;display:grid;place-items:center;color:var(--c);opacity:.6;transition:opacity .15s,background .15s}
 .appsw a svg{width:19px;height:19px}.appsw a:hover{opacity:1}
+.appsw .incg{width:36px;height:34px;border-radius:11px;display:grid;place-items:center;border:0;background:none;color:#9aa3af;cursor:pointer;margin-right:2px;border-right:1px solid rgba(255,255,255,.08);border-radius:11px 0 0 11px}.appsw .incg svg{width:19px;height:19px}
+.appsw .incg.on{color:#fbbf24;background:rgba(251,191,36,.14)}html.incog .appsw .incg svg path{stroke-dasharray:2 3}
 .appsw a.on{opacity:1;background:color-mix(in srgb,var(--c) 22%,transparent);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--c) 70%,transparent)}
 .navswipe{transition:transform .15s ease,opacity .15s ease}
 /* Banking-Ansicht am PC (Finanzen und Aktien): Menü links, Inhalt breit in Spalten */
@@ -11700,6 +11714,7 @@ async function depChart(){ const el = $('depc'); if (!el) return; const my = ++d
 }
 </style>
 <div class="appsw" id="appsw" role="navigation" aria-label="Bereich wechseln">
+ <button type="button" class="incg" id="incg" title="Inkognito: nur Prozente zeigen" aria-label="Inkognito"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
  <a data-app="hub" href="/" title="Finanzen" style="--c:#34d399"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h13a1 1 0 0 1 1 1v3"/><path d="M3 7v11a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1H5a2 2 0 0 1-2-2z"/><circle cx="16.5" cy="14.5" r="1.3"/></svg></a>
  <a data-app="ak" href="/Aktien-Dashboard/" title="Aktien" style="--c:#60a5fa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg></a>
  <a data-app="kr" href="/Krypto-Dashboard/" title="Krypto" style="--c:#f7931a"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 8h4a2 2 0 0 1 0 4h-4zm0 4h4.5a2 2 0 0 1 0 4H9.5zM9.5 6.5v11M12 6.5V8M12 16v1.5"/></svg></a>
@@ -11712,6 +11727,9 @@ async function depChart(){ const el = $('depc'); if (!el) return; const my = ++d
   if (me !== 'hub') { const here = location.pathname.replace(/[^/]*$/, ''); if (P[me] !== here) { P[me] = here; localStorage.setItem('hub_paths', JSON.stringify(P)); } }
   const href = k => k === 'hub' ? '/' : (P[k] || (k === 'ak' ? '/Aktien-Dashboard/' : '/Krypto-Dashboard/'));
   document.querySelectorAll('#appsw a').forEach(a => { const k = a.dataset.app; a.href = href(k); if (k === me) a.classList.add('on'); });
+  const ib = document.getElementById('incg'), inc = (() => { try { return sessionStorage.getItem('incog') === '1'; } catch (e) { return false; } })();
+  if (inc) { ib.classList.add('on'); document.documentElement.classList.add('incog'); ib.title = 'Inkognito an – tippen zum Ausschalten'; }
+  ib.onclick = () => { try { sessionStorage.setItem('incog', inc ? '0' : '1'); } catch (e) {} location.reload(); };
   const nav = document.querySelector(document.documentElement.dataset.nav || '#nav'); if (!nav) return;
   const go = d => { const k = ORD[(ORD.indexOf(me) + d + 3) % 3]; nav.style.transform = `translateX(${-d * 30}%)`; nav.style.opacity = '0'; setTimeout(() => { location.href = href(k); }, 140); };
   let x0 = null, y0 = 0, dx = 0, sw = false;
