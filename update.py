@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Krypto-Dashboard – Version 91 – 07.12.2026 19:47
-APP_VERSION = "91 (07.12.2026 19:47)"
+# Krypto-Dashboard – Version 92 – 07.12.2026 21:14
+APP_VERSION = "92 (07.12.2026 21:14)"
 """
 Krypto-Dashboard v4 – läuft automatisch über GitHub Actions (stündlich).
 
@@ -5418,7 +5418,7 @@ P.setItem=function(k,v){if(this===LS&&isV(k)){if(!unl)return;s.call(SS,'d:'+k,St
 P.removeItem=function(k){if(this===LS&&isV(k)){if(!unl)return;r.call(SS,'d:'+k);s.call(SS,'vdirty','1');if(window.__vseal)window.__vseal();return}return r.call(this,k)};}catch(e){}})();</script><style>html.locked body>*:not(#lockov){visibility:hidden!important}</style>
 <div id="splash"><div class="lg"><svg viewBox="0 0 100 100" width="46" height="46"><path d="M14 72 L38 46 L54 60 L86 26" stroke="#fff" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div><b>Krypto</b><small>Daten werden geladen …</small><div class="ld"></div></div>
 <header>
-  <div class="hrow"><h1><span class="kbi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 8h4a2 2 0 0 1 0 4h-4zm0 4h4.5a2 2 0 0 1 0 4H9.5zM9.5 6.5v11M12 6.5V8M12 16v1.5"/></svg></span><span class="khn"><span class="brand">Krypto</span><span class="hver">Version 91<span class="hvd"></span></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
+  <div class="hrow"><h1><span class="kbi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 8h4a2 2 0 0 1 0 4h-4zm0 4h4.5a2 2 0 0 1 0 4H9.5zM9.5 6.5v11M12 6.5V8M12 16v1.5"/></svg></span><span class="khn"><span class="brand">Krypto</span><span class="hver">Version 92<span class="hvd"></span></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
   <div class="mbar" id="mbar"></div>
   <input class="search" id="q" type="search" placeholder="Coin suchen (z. B. BTC, Solana)…" autocomplete="off">
   <div class="chips"><span class="lbl">Währung:</span><div class="seg cseg"><button data-c="USD">$</button><button data-c="EUR">€</button></div></div>
@@ -5444,13 +5444,13 @@ P.removeItem=function(k){if(this===LS&&isV(k)){if(!unl)return;r.call(SS,'d:'+k);
 <div class="stats" id="stats"></div>
 <ul id="list"></ul>
 <div class="sec exp" style="margin:0 10px 14px"><details><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-<footer>Keine Anlageberatung.<div class="verline">Version 91 · 07.12.2026 19:47</div></footer>
+<footer>Keine Anlageberatung.<div class="verline">Version 92 · 07.12.2026 21:14</div></footer>
 
 <div id="detail">
   <div class="dh">
     <div class="top">
       <button class="back" id="back" aria-label="Zurück">‹</button>
-      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 91<span class="hvd"></span></div></div>
+      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 92<span class="hvd"></span></div></div>
       <button class="fresh" id="ref2"></button>
       <div class="sc" id="dsc"></div>
     </div>
@@ -5643,7 +5643,7 @@ P.removeItem=function(k){if(this===LS&&isV(k)){if(!unl)return;r.call(SS,'d:'+k);
     <div class="exbar" id="exbar"></div>
     <div class="tw"><table id="all"></table></div><p class="note" style="margin:6px 0 0" id="allnote"></p></details></div>
   <div class="sec exp" id="expbox"><details data-k="exp"><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-  <p class="verline" id="verline2">Krypto-Dashboard Version 91 · erstellt 07.12.2026 19:47 · Daten: <span id="verdata"></span><br>Charts: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a> (Apache-2.0)</p>
+  <p class="verline" id="verline2">Krypto-Dashboard Version 92 · erstellt 07.12.2026 21:14 · Daten: <span id="verdata"></span><br>Charts: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a> (Apache-2.0)</p>
   <p class="note" id="dnote">▲ K = Kauf, ▼ V = Verkauf (mit Nummer der Tranche) laut „Signale &amp; Tranchen“. Lila Linie im Kurs-Chart = Wert der Simulation, umgerechnet auf den Kurs am Startdatum. Grüne gestrichelte Linien = Kaufzone: geschätzter Preisbereich des Tiefs, sobald sich der Score der Kaufstufe nähert (nur aus früheren Fällen berechnet). Tippe in der Indikator-Liste auf einen Indikator oder eine Gruppe für Chart und Erklärung.
   Der Score nutzt nur Daten bis zur jeweiligen Kerze. Senkrechte gestrichelte Linien = echte Hochs (rot) und Tiefs (grün),
   die erst im Nachhinein feststehen. Datenquelle: <span id="src"></span>. Keine Anlageberatung.</p>
@@ -7607,7 +7607,7 @@ function reportText(full, part){
   const now = new Date();
   if (!part) {
   L.push(`# Krypto-Dashboard Bericht (${full ? 'vollständig' : 'kurz'})`);
-  L.push(`Seite: Version 91 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
+  L.push(`Seite: Version 92 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
   L.push(`Gerät: ${innerWidth}×${innerHeight} px · ${/Mobi|Android/.test(navigator.userAgent) ? 'Handy' : 'PC'} · Design ${document.documentElement.dataset.theme} · ${pro ? 'Profi' : 'Einfach'}-Modus · Reiter ${curTab}`);
   if (full) L.push(srcStatusTxt());
   // v71: Vorlauf zwischen Coins nicht mehr im Bericht
@@ -8666,10 +8666,10 @@ var MEMJ = {};
 var getJ = k => { if (k in MEMJ) return MEMJ[k]; try { return JSON.parse(store(k) || 'null'); } catch (e) { return null; } };
 var putJ = (k, o) => { MEMJ[k] = o; try { localStorage.setItem(k, JSON.stringify(o)); } catch (e) { cleanOld(true); try { localStorage.setItem(k, JSON.stringify(o)); } catch (e2) {} } };
 function cleanOld(hard){ try { const ks = []; for (let q = 0; q < localStorage.length; q++) ks.push(localStorage.key(q));
-  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v91|')) localStorage.removeItem(k); });
-  if (hard) ks.filter(k => k && k.startsWith('rank4|v91|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
+  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v92|')) localStorage.removeItem(k); });
+  if (hard) ks.filter(k => k && k.startsWith('rank4|v92|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
 cleanOld(false);
-const rank1KeyFor = wm => cur ? `rank4|v91|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
+const rank1KeyFor = wm => cur ? `rank4|v92|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
 let rankBusy = null, rankChart = null, rankHide = new Set();
 try { rankHide = new Set(JSON.parse(store('rankHide') || '[]')); } catch (e) {}
 let rankPending = false, rankSeen = false;
@@ -11799,19 +11799,20 @@ function depTable(L, cu){ cu = cu || 'EUR'; const nm = s => (D.coins.find(c => c
 document.addEventListener('click', e => { const h = e.target.closest('[data-ds]'); if (h) { const k = h.dataset.ds; DSORT = DSORT.k === k ? {k, d: -DSORT.d} : {k, d: k === 's' ? 1 : -1}; localStorage.setItem('kdsort', JSON.stringify(DSORT)); depRender(); return; }
   if (e.target.closest('[data-popen]')) return; const r = e.target.closest('tr.drow'); if (r) { const m = document.querySelector(`tr.dmore[data-dm="${CSS.escape(r.dataset.dx)}"]`); if (m) m.hidden = !m.hidden; } });
 function depRender(){ const el = $('depbox'); if (!el) return; const okC = s => D.coins.some(c => c.s === s), skip = Object.keys(POS).filter(s => (POS[s] || []).some(e => !(e.p > 0) || !okC(s))); const syms = Object.keys(POS).filter(s => okC(s) && (POS[s] || []).some(e => e.p > 0));
-  if (!syms.length) { el.innerHTML = `<div class="sec"><b>Depot</b><p class="note">Noch keine Positionen. Lies unten deine Bitvavo-Datei ein, oder öffne einen Coin und trag im Reiter „Chart“ unter „Meine Position“ deine Käufe ein – mit Anbieter (Bitvavo, Scalable, Bitget). Krypto-ETPs von Scalable kommen über die Aktien-Seite (Scalable-Datei).</p></div>` + bgBlock() + bvBlock(); return; }
+  if (!syms.length) { el.innerHTML = `<div class="sec"><b>Depot</b><p class="note">Noch keine Positionen. Lies unten deine Bitvavo-Datei ein, oder öffne einen Coin und trag im Reiter „Chart“ unter „Meine Position“ deine Käufe ein – mit Anbieter (Bitvavo, Scalable, Bitget). Krypto-ETPs von Scalable kommen über die Aktien-Seite (Scalable-Datei).</p></div>` + bgxBlock() + bgBlock() + bvBlock(); return; }
   const G = {}, T = {c: 0, g: 0}, tyN = x => x.ty === 'fut' ? `Futures ${x.side === 'short' ? 'Short' : 'Long'} ${x.lev || 1}×` : x.ty === 'etp' ? 'ETP' : 'Coins';
   syms.forEach(s => { const px = pxNowOf(s), sg = KSIG[s]; (POS[s] || []).filter(e => e.p > 0).forEach(e => { const r = trEval(e, px, sg && sg.s, 0, false), pv = pvOf(e), g = G[pv] = G[pv] || {c: 0, g: 0, rows: {}}, k = s + '|' + e.ty + '|' + (e.side || '') + '|' + (e.lev || '');
     const x = g.rows[k] = g.rows[k] || {s, k, ty: e.ty, side: e.side, lev: e.lev, c: 0, g: 0, q: 0, warn: false}; x.c += r.cost; x.g += r.gain; x.q += r.qty || 0; if (r.ldist != null && r.ldist < 15) x.warn = true; g.c += r.cost; g.g += r.gain; T.c += r.cost; T.g += r.gain; }); });
+  const BR = bgrSum(), Rc = BR.n ? toC(BR.net) : 0; T.r = 0; if (Rc) { T.g += Rc; T.r = Rc; const g = G.Bitget = G.Bitget || {c: 0, g: 0, rows: {}}; g.g += Rc; g.r = Rc; }
   const gl = (g, c, cu) => `<small class="${g >= 0 ? 'up' : 'dn'}">${moneyC(g, cu || 'EUR')}${c > 0 ? ' · ' + pcS(g / c * 100) : ''}</small><small class="alt">${moneyC(g, altC(cu || 'EUR'))}</small>`;
   const order = PVN.filter(p => G[p]).concat(Object.keys(G).filter(p => !PVN.includes(p)));
-  el.innerHTML = `<div class="sec depsec"><small class="mut">Gesamtwert</small><div class="ptot">${moneyC(T.c + T.g, 'EUR')} <small class="${T.g >= 0 ? 'up' : 'dn'}">${moneyC(T.g, 'EUR')}${T.c > 0 ? ' · ' + pcS(T.g / T.c * 100) : ''}</small></div><div class="ptot2">${moneyC(T.c + T.g, 'USD')} · ${moneyC(T.g, 'USD')}</div>
-      <div class="depalloc">${order.map((p, i) => `<i style="width:${T.c + T.g > 0 ? Math.max(0, (G[p].c + G[p].g) / (T.c + T.g) * 100) : 0}%;background:${DPC[i % DPC.length]}"></i>`).join('')}</div>
+  el.innerHTML = `<div class="sec depsec"><small class="mut">Gesamtwert</small><div class="ptot">${moneyC(T.c + T.g - T.r, 'EUR')} <small class="${T.g >= 0 ? 'up' : 'dn'}">${moneyC(T.g, 'EUR')}${T.c > 0 ? ' · ' + pcS(T.g / (T.c - Math.min(0, T.r)) * 100) : ''}</small></div><div class="ptot2">${moneyC(T.c + T.g - T.r, 'USD')} · ${moneyC(T.g, 'USD')}${T.r ? ` · Gewinn inkl. ${moneyC(T.r, 'EUR')} realisiert (Bitget)` : ''}</div>
+      <div class="depalloc">${order.map((p, i) => `<i style="width:${T.c + T.g - T.r > 0 ? Math.max(0, (G[p].c + G[p].g - (G[p].r || 0)) / (T.c + T.g - T.r) * 100) : 0}%;background:${DPC[i % DPC.length]}"></i>`).join('')}</div>
       <div class="depleg">${order.map((p, i) => `<span><i style="background:${DPC[i % DPC.length]}"></i>${esc(p)}</span>`).join('')}</div>
       <div id="depc" class="depc"></div><div class="depleg" id="depleg"><span class="mut">Verlauf wird berechnet …</span></div><div id="depsum"></div></div>
-    ${order.map((p, i) => { const g = G[p]; return `<div class="sec"><div class="dephd"><b>${pvLogo(p)}${esc(p)}</b><span>${dual(g.c + g.g, ccyOf(p))}${gl(g.g, g.c, ccyOf(p))}</span></div>
-      ${depTable(Object.values(g.rows), ccyOf(p))}</div>`; }).join('')}
-    ${skip.length ? `<p class="note">Noch nicht eingerechnet: ${esc(skip.join(', '))} – Coin nicht in der Liste dieser Seite oder Kurs am Kaufdatum fehlt.</p>` : ''}<p class="note">Je Plattform oben in ihrer Währung (Bitget Dollar, sonst Euro), darunter umgerechnet mit dem Kurs von heute. Verkäufe werden nicht mitgezählt – eine verkaufte Tranche einfach löschen. Nur auf deinen Geräten gespeichert (verschlüsselter Abgleich über „Finanzen“).</p>` + bgBlock() + bvBlock();
+    ${order.map((p, i) => { const g = G[p]; return `<div class="sec"><div class="dephd"><b>${pvLogo(p)}${esc(p)}</b><span>${dual(g.c + g.g - (g.r || 0), ccyOf(p))}${gl(g.g, g.c - Math.min(0, g.r || 0), ccyOf(p))}</span></div>
+      ${g.r ? `<p class="note" style="margin:6px 0">Gewinn inkl. <b class="${g.r >= 0 ? 'up' : 'dn'}">${moneyC(g.r, 'USD')}</b> realisiert aus geschlossenen Trades (Bitget-Datei, Details unten).</p>` : ''}${Object.keys(g.rows).length ? depTable(Object.values(g.rows), ccyOf(p)) : '<p class="note">Keine offenen Positionen.</p>'}</div>`; }).join('')}
+    ${skip.length ? `<p class="note">Noch nicht eingerechnet: ${esc(skip.join(', '))} – Coin nicht in der Liste dieser Seite oder Kurs am Kaufdatum fehlt.</p>` : ''}<p class="note">Je Plattform oben in ihrer Währung (Bitget Dollar, sonst Euro), darunter umgerechnet mit dem Kurs von heute. Verkäufe werden nicht mitgezählt – eine verkaufte Tranche einfach löschen. Nur auf deinen Geräten gespeichert (verschlüsselter Abgleich über „Finanzen“).</p>` + bgxBlock() + bgBlock() + bvBlock();
   depChart(); }
 
 // v83: ETP-Käufe aus der Scalable-Datei (über die Aktien-Seite eingelesen) – Coin-Kurs am Kaufdatum nachtragen
@@ -11864,6 +11865,43 @@ document.addEventListener('click', async e => { const b = e.target.closest('[dat
   if (k === 'save') { const u = ($('bgU').value || '').trim(); BGDRAFT = u; const key = ($('bgK').value || '').trim(); if (!/^https:\/\/[^\s]+$/.test(u) || key.length < 16) { hint('Adresse (https://…) und Geheimwort (mind. 16 Zeichen) eintragen', 2500); return; }
     b.textContent = 'Prüfe …'; try { BGST = null; await bgFetch({u, k: key}); await HubLock.set('bg_cfg', {u, k: key}); BGEDIT = false; BGDRAFT = ''; hint('Bitget verbunden', 1800); } catch (x) { hint('Bitget: ' + x.message, 3000); } depRender(); } });
 { const go = () => { if (window.HubLock && HubLock.ready() && !HubLock.locked() && bgCfg()) bgFetch().catch(() => {}); }; addEventListener('load', () => setTimeout(go, 600)); addEventListener('hubunlock', () => { try { depRender(); } catch (e) {} setTimeout(go, 300); }); }
+// v92: Bitget-Futures-Verlauf einlesen (CSV: Date, Order ID, Direction, Coin, Futures, …, Realized P/L, NetProfits, Status)
+// Gespeichert werden nur die abgeschlossenen Ergebnisse (netto nach Gebühren, in USDT) – im verschlüsselten Speicher unter „kimp“ als 'bgr:ID|Datum|Coin|Netto|Brutto|L'
+function bgrList(){ const out = []; (JSON.parse(localStorage.getItem('kimp') || '[]') || []).forEach(x => { if (typeof x !== 'string' || !x.startsWith('bgr:')) return; const f = x.slice(4).split('|'); out.push({id: f[0], d: f[1], c: f[2], net: +f[3], gross: +f[4], liq: f[5] === 'L'}); }); return out; }
+function bgrSum(){ const L = bgrList(), Y = {}; let net = 0, gross = 0, liq = 0, nl = 0; L.forEach(x => { if (!isFinite(x.net)) return; net += x.net; gross += isFinite(x.gross) ? x.gross : x.net; if (x.liq) { liq += x.net; nl++; } const y = (x.d || '').slice(0, 4); Y[y] = (Y[y] || 0) + x.net; });
+  return {n: L.length, net, gross, fee: gross - net, liq, nl, Y, from: L.map(x => x.d).sort()[0], to: L.map(x => x.d).sort().slice(-1)[0]}; }
+let BGX = null;
+function bgxParse(txt){ const R = csvRows(txt); if (R.length < 2) return {err: 'leer'}; const H = R[0].map(h => h.trim().toLowerCase()), col = (...n) => { for (const x of n) { const i = H.indexOf(x); if (i >= 0) return i; } return -1; };
+  const c = {date: col('date'), id: col('order id'), dir: col('direction'), coin: col('coin'), fut: col('futures'), src: col('order source'), ty: col('transaction type'), rpl: col('realized p/l'), net: col('netprofits', 'net profits'), st: col('status')};
+  if (c.date < 0 || (c.net < 0 && c.rpl < 0)) return {err: 'Spalten nicht erkannt: ' + H.join(' · ')};
+  const done = new Set(JSON.parse(localStorage.getItem('kimp') || '[]').filter(x => String(x).startsWith('bgr:')).map(x => String(x).slice(4).split('|')[0])), out = []; let skip = 0, zero = 0;
+  R.slice(1).forEach((r, i) => { const st = c.st >= 0 ? String(r[c.st] || '').toLowerCase() : ''; if (/cancel|storn|abgebrochen|fail/.test(st)) { skip++; return; }
+    const d = bvDate(r[c.date]), net = c.net >= 0 ? bvNum(r[c.net]) : NaN, gross = c.rpl >= 0 ? bvNum(r[c.rpl]) : NaN, v = isFinite(net) ? net : gross; if (!d) { skip++; return; } if (!isFinite(v) || Math.abs(v) < 1e-9) { zero++; return; }
+    const sym = String((c.fut >= 0 && r[c.fut]) || (c.coin >= 0 && r[c.coin]) || '').toUpperCase().replace(/[_-]?(USDT|USDC|USD|PERP|UMCBL)+$/g, '').replace(/[^A-Z0-9]/g, '') || '?';
+    const liq = /liquid|liq\b|burst|bankrupt|adl|zwangs/i.test(String((c.src >= 0 && r[c.src]) || '') + ' ' + String((c.ty >= 0 && r[c.ty]) || '') + ' ' + String((c.dir >= 0 && r[c.dir]) || ''));
+    const id = (c.id >= 0 && String(r[c.id] || '').trim()) || `${d}-${sym}-${v}-${i}`; out.push({id, d, sym, net: v, gross: isFinite(gross) ? gross : v, liq, old: done.has(id)}); });
+  return {rows: out, skip, zero}; }
+function bgxBlock(){ const S = bgrSum();
+  return `<div class="sec"><b>${pvLogo('Bitget')}Bitget – geschlossene Trades</b><p class="note">Lies den Futures-Verlauf von Bitget ein (CSV mit „Date, Order ID, Direction, Coin, Futures … NetProfits, Status“). Gezählt wird das Ergebnis jeder geschlossenen Order nach Gebühren – auch Liquidationen. Offene Positionen bleiben wie bisher. Mehrfach einlesen zählt nichts doppelt. Die Datei bleibt auf deinem Gerät – danach im Download-Ordner löschen.</p>
+    ${S.n ? bgxSumHtml(S) : ''}
+    <div class="pbk"><button class="chip sm on" data-bgx="pick">Bitget-Datei einlesen</button>${S.n ? `<button class="chip sm" data-bgx="reset">Bitget-Einlesen zurücksetzen (${S.n})</button>` : ''}<input type="file" id="bgxF" accept=".csv,text/csv" hidden></div><div id="bgxBox"></div></div>`; }
+function bgxSumHtml(S){ const usd = v => moneyC(toC(v), 'USD'), eurv = v => moneyC(toC(v), 'EUR');
+  return `<div class="sv dfields" style="margin:8px 0"><div><small>Realisiert (netto)</small><b class="${S.net >= 0 ? 'up' : 'dn'}">${usd(S.net)}<small class="alt">${eurv(S.net)}</small></b></div><div><small>davon Liquidationen (${S.nl})</small><b class="${S.liq >= 0 ? 'up' : 'dn'}">${usd(S.liq)}<small class="alt">${eurv(S.liq)}</small></b></div>
+    <div><small>Gebühren & Finanzierung</small><b class="dn">${usd(-Math.abs(S.fee))}<small class="alt">${eurv(-Math.abs(S.fee))}</small></b></div><div><small>Trades</small><b>${S.n}</b><small class="alt">${S.from ? dDE(new Date(S.from)) + ' – ' + dDE(new Date(S.to)) : ''}</small></div></div>
+    <div class="tradew"><table class="mem"><tr class="ih"><th>Jahr</th><th class="v">realisiert</th></tr>${Object.entries(S.Y).sort().map(([y, v]) => `<tr><td>${y}</td><td class="v ${v >= 0 ? 'up' : 'dn'}">${usd(v)} <small class="mut">${eurv(v)}</small></td></tr>`).join('')}</table></div>
+    <p class="note">In Euro mit dem Kurs von heute umgerechnet. Zählt im Gesamt-Gewinn oben mit (Steuer: Futures-Verluste sind in Deutschland begrenzt verrechenbar – bitte mit dem Steuerberater klären).</p>`; }
+function bgxPreview(txt){ const box = $('bgxBox'), res = bgxParse(txt); if (res.err) { box.innerHTML = `<p class="note"><b>Datei nicht erkannt.</b> ${esc(res.err)}</p>`; return; }
+  const N = res.rows.filter(x => !x.old); BGX = N; const net = N.reduce((a, x) => a + x.net, 0), L = N.filter(x => x.liq), lq = L.reduce((a, x) => a + x.net, 0), ds = N.map(x => x.d).sort();
+  box.innerHTML = `<p class="note"><b>${N.length} neue Ergebnisse</b>${ds.length ? ` vom ${dDE(new Date(ds[0]))} bis ${dDE(new Date(ds[ds.length - 1]))}` : ''}: zusammen <b class="${net >= 0 ? 'up' : 'dn'}">${moneyC(toC(net), 'USD')}</b>${L.length ? `, davon ${L.length} Liquidation${L.length === 1 ? '' : 'en'} ${moneyC(toC(lq), 'USD')}` : ''}.
+    ${res.rows.length - N.length ? (res.rows.length - N.length) + ' waren schon übernommen. ' : ''}Ohne Ergebnis (Eröffnungen): ${res.zero}, übersprungen: ${res.skip}.</p>
+    ${N.length ? `<div class="pbk"><button class="chip sm on" data-bgx="ok">${N.length} übernehmen</button><button class="chip sm" data-bgx="no">Abbrechen</button></div>` : ''}`; }
+document.addEventListener('click', e => { const b = e.target.closest('[data-bgx]'); if (!b) return; const k = b.dataset.bgx;
+  if (k === 'pick') { $('bgxF').click(); return; } if (k === 'no') { BGX = null; $('bgxBox').innerHTML = ''; return; }
+  if (k === 'ok' && BGX) { const done = JSON.parse(localStorage.getItem('kimp') || '[]'); BGX.forEach(x => done.push(`bgr:${String(x.id).replace(/\|/g, '/')}|${x.d}|${x.sym}|${+x.net.toFixed(6)}|${+x.gross.toFixed(6)}|${x.liq ? 'L' : ''}`));
+    localStorage.setItem('kimp', JSON.stringify(done)); BGX = null; posSave(); hint('Bitget-Verlauf übernommen', 1800); depRender(); return; }
+  if (k === 'reset') { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Wirklich zurücksetzen?'; return; }
+    localStorage.setItem('kimp', JSON.stringify(JSON.parse(localStorage.getItem('kimp') || '[]').filter(r => !String(r).startsWith('bgr:')))); posSave(); hint('Bitget-Verlauf entfernt', 1800); depRender(); } });
+document.addEventListener('change', e => { if (e.target.id !== 'bgxF' || !e.target.files[0]) return; const fr = new FileReader(); fr.onload = () => bgxPreview(String(fr.result)); fr.readAsText(e.target.files[0]); e.target.value = ''; });
 // v85: Bitvavo-Datei einlesen (Transaktionshistorie als CSV) → Spot-Tranchen im Depot unter „Bitvavo“
 function bvBlock(){ const n = Object.values(POS).reduce((a, L) => a + (L || []).filter(t => String(t.ref || '').startsWith('bv:')).length, 0);
   return `<div class="sec"><b>Bitvavo</b><p class="note">Deine Bitvavo-Käufe und -Verkäufe aus der Export-Datei (erste Zeile: Timezone, Date, Time, Type …). Bei Bitvavo am PC: Profil → Transaktionsverlauf → Exportieren → Transaktionen → vollständige Historie als CSV. Die Datei bleibt auf deinem Gerät.</p>
