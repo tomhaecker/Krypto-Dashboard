@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Krypto-Dashboard – Version 93 – 07.12.2026 23:41
-APP_VERSION = "93 (07.12.2026 23:41)"
+# Krypto-Dashboard – Version 94 – 08.12.2026 00:55
+APP_VERSION = "94 (08.12.2026 00:55)"
 """
 Krypto-Dashboard v4 – läuft automatisch über GitHub Actions (stündlich).
 
@@ -5418,7 +5418,7 @@ P.setItem=function(k,v){if(this===LS&&isV(k)){if(!unl)return;s.call(SS,'d:'+k,St
 P.removeItem=function(k){if(this===LS&&isV(k)){if(!unl)return;r.call(SS,'d:'+k);s.call(SS,'vdirty','1');if(window.__vseal)window.__vseal();return}return r.call(this,k)};}catch(e){}})();</script><style>html.locked body>*:not(#lockov){visibility:hidden!important}</style>
 <div id="splash"><div class="lg"><svg viewBox="0 0 100 100" width="46" height="46"><path d="M14 72 L38 46 L54 60 L86 26" stroke="#fff" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div><b>Krypto</b><small>Daten werden geladen …</small><div class="ld"></div></div>
 <header>
-  <div class="hrow"><h1><span class="kbi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 8h4a2 2 0 0 1 0 4h-4zm0 4h4.5a2 2 0 0 1 0 4H9.5zM9.5 6.5v11M12 6.5V8M12 16v1.5"/></svg></span><span class="khn"><span class="brand">Krypto</span><span class="hver">Version 93<span class="hvd"></span></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
+  <div class="hrow"><h1><span class="kbi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 8h4a2 2 0 0 1 0 4h-4zm0 4h4.5a2 2 0 0 1 0 4H9.5zM9.5 6.5v11M12 6.5V8M12 16v1.5"/></svg></span><span class="khn"><span class="brand">Krypto</span><span class="hver">Version 94<span class="hvd"></span></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
   <div class="mbar" id="mbar"></div>
   <input class="search" id="q" type="search" placeholder="Coin suchen (z. B. BTC, Solana)…" autocomplete="off">
   <div class="chips"><span class="lbl">Währung:</span><div class="seg cseg"><button data-c="USD">$</button><button data-c="EUR">€</button></div></div>
@@ -5444,13 +5444,13 @@ P.removeItem=function(k){if(this===LS&&isV(k)){if(!unl)return;r.call(SS,'d:'+k);
 <div class="stats" id="stats"></div>
 <ul id="list"></ul>
 <div class="sec exp" style="margin:0 10px 14px"><details><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-<footer>Keine Anlageberatung.<div class="verline">Version 93 · 07.12.2026 23:41</div></footer>
+<footer>Keine Anlageberatung.<div class="verline">Version 94 · 08.12.2026 00:55</div></footer>
 
 <div id="detail">
   <div class="dh">
     <div class="top">
       <button class="back" id="back" aria-label="Zurück">‹</button>
-      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 93<span class="hvd"></span></div></div>
+      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 94<span class="hvd"></span></div></div>
       <button class="fresh" id="ref2"></button>
       <div class="sc" id="dsc"></div>
     </div>
@@ -5643,7 +5643,7 @@ P.removeItem=function(k){if(this===LS&&isV(k)){if(!unl)return;r.call(SS,'d:'+k);
     <div class="exbar" id="exbar"></div>
     <div class="tw"><table id="all"></table></div><p class="note" style="margin:6px 0 0" id="allnote"></p></details></div>
   <div class="sec exp" id="expbox"><details data-k="exp"><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-  <p class="verline" id="verline2">Krypto-Dashboard Version 93 · erstellt 07.12.2026 23:41 · Daten: <span id="verdata"></span><br>Charts: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a> (Apache-2.0)</p>
+  <p class="verline" id="verline2">Krypto-Dashboard Version 94 · erstellt 08.12.2026 00:55 · Daten: <span id="verdata"></span><br>Charts: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a> (Apache-2.0)</p>
   <p class="note" id="dnote">▲ K = Kauf, ▼ V = Verkauf (mit Nummer der Tranche) laut „Signale &amp; Tranchen“. Lila Linie im Kurs-Chart = Wert der Simulation, umgerechnet auf den Kurs am Startdatum. Grüne gestrichelte Linien = Kaufzone: geschätzter Preisbereich des Tiefs, sobald sich der Score der Kaufstufe nähert (nur aus früheren Fällen berechnet). Tippe in der Indikator-Liste auf einen Indikator oder eine Gruppe für Chart und Erklärung.
   Der Score nutzt nur Daten bis zur jeweiligen Kerze. Senkrechte gestrichelte Linien = echte Hochs (rot) und Tiefs (grün),
   die erst im Nachhinein feststehen. Datenquelle: <span id="src"></span>. Keine Anlageberatung.</p>
@@ -7607,7 +7607,7 @@ function reportText(full, part){
   const now = new Date();
   if (!part) {
   L.push(`# Krypto-Dashboard Bericht (${full ? 'vollständig' : 'kurz'})`);
-  L.push(`Seite: Version 93 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
+  L.push(`Seite: Version 94 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
   L.push(`Gerät: ${innerWidth}×${innerHeight} px · ${/Mobi|Android/.test(navigator.userAgent) ? 'Handy' : 'PC'} · Design ${document.documentElement.dataset.theme} · ${pro ? 'Profi' : 'Einfach'}-Modus · Reiter ${curTab}`);
   if (full) L.push(srcStatusTxt());
   // v71: Vorlauf zwischen Coins nicht mehr im Bericht
@@ -8666,10 +8666,10 @@ var MEMJ = {};
 var getJ = k => { if (k in MEMJ) return MEMJ[k]; try { return JSON.parse(store(k) || 'null'); } catch (e) { return null; } };
 var putJ = (k, o) => { MEMJ[k] = o; try { localStorage.setItem(k, JSON.stringify(o)); } catch (e) { cleanOld(true); try { localStorage.setItem(k, JSON.stringify(o)); } catch (e2) {} } };
 function cleanOld(hard){ try { const ks = []; for (let q = 0; q < localStorage.length; q++) ks.push(localStorage.key(q));
-  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v93|')) localStorage.removeItem(k); });
-  if (hard) ks.filter(k => k && k.startsWith('rank4|v93|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
+  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v94|')) localStorage.removeItem(k); });
+  if (hard) ks.filter(k => k && k.startsWith('rank4|v94|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
 cleanOld(false);
-const rank1KeyFor = wm => cur ? `rank4|v93|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
+const rank1KeyFor = wm => cur ? `rank4|v94|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
 let rankBusy = null, rankChart = null, rankHide = new Set();
 try { rankHide = new Set(JSON.parse(store('rankHide') || '[]')); } catch (e) {}
 let rankPending = false, rankSeen = false;
@@ -11870,16 +11870,18 @@ document.addEventListener('click', async e => { const b = e.target.closest('[dat
 function bgrList(){ const out = []; (JSON.parse(localStorage.getItem('kimp') || '[]') || []).forEach(x => { if (typeof x !== 'string' || !x.startsWith('bgr:')) return; const f = x.slice(4).split('|'); out.push({id: f[0], d: f[1], c: f[2], net: +f[3], gross: +f[4], liq: f[5] === 'L', bill: f[6] === 'b', kind: f[7] || '', cnt: +f[8] || 1}); }); return out; }
 function bgrSum(){ const L = bgrList(), Y = {}, bill = L.some(x => x.bill); let net = 0, gross = 0, liq = 0, nl = 0, fund = 0, n = 0;
   L.forEach(x => { if (!isFinite(x.net)) return; net += x.net; if (x.kind === 'f') { fund += x.net; } else gross += isFinite(x.gross) ? x.gross : x.net; if (x.liq) { liq += x.net; nl += bill ? (+x.cnt || 1) : 1; } if (x.kind !== 'f') n++; const y = (x.d || '').slice(0, 4); Y[y] = (Y[y] || 0) + x.net; });
-  return {n: bill ? L.filter(x => x.kind !== 'f').length : L.length, bill, net, gross, fee: gross + fund - net, fund, liq, nl, Y, from: L.map(x => x.d).sort()[0], to: L.map(x => x.d).sort().slice(-1)[0]}; }
+  return {n: bill ? L.reduce((a, x) => a + (x.cnt || 1), 0) : L.length, bill, net, gross, fee: gross + fund - net, fund, liq, nl, Y, from: L.map(x => x.d).sort()[0], to: L.map(x => x.d).sort().slice(-1)[0]}; }
 let BGX = null;
 function bgxParse(txt){ const R = csvRows(txt); if (R.length < 2) return {err: 'leer'}; const H = R[0].map(h => h.trim().toLowerCase()), col = (...n) => { for (const x of n) { const i = H.indexOf(x); if (i >= 0) return i; } return -1; };
   // v93: Kontobewegung der Futures („Transactions“) – enthält auch Liquidationen (burst), Gebühren und Finanzierung
   if (col('type') >= 0 && col('amount') >= 0 && (col('wallet balance') >= 0 || col('fee') >= 0)) { const c = {date: col('date'), fut: col('futures'), coin: col('coin'), ty: col('type'), amt: col('amount'), fee: col('fee')};
     const A = {}, types = {}; let skipT = 0, rows = 0;
     R.slice(1).forEach(r => { if (String(r[c.date] || '').trim().toLowerCase() === 'date') return; const d = bvDate(r[c.date]), ty = String(r[c.ty] || '').trim(), tl = ty.toLowerCase(); if (!d || !ty) return;
-      if (/transfer|deposit|withdraw|einzahl|auszahl|übertrag|convert|exchange in|exchange out/.test(tl)) { skipT++; types['↔ ' + ty] = (types['↔ ' + ty] || 0) + 1; return; }
-      const amt = bvNum(r[c.amt]), fee = c.fee >= 0 ? bvNum(r[c.fee]) : 0, a = isFinite(amt) ? amt : 0, f = isFinite(fee) ? fee : 0; if (!a && !f) return; rows++;
-      const kind = /burst|liquid|bankrupt/.test(tl) ? 'l' : /settle fee|funding|finanzier/.test(tl) ? 'f' : /open|close|reduce|adl|deliver/.test(tl) ? 't' : 'o'; types[ty] = (types[ty] || 0) + 1;
+      // v94: nur echte Ergebnisse zählen – Schließen, Liquidation, Finanzierung und Gebühren. Alles andere (Trans …, Transfer, Adjust Margin/Leverage, Risk Capital …) ist nur Geldverschiebung
+      const kind = /burst|liquid|bankrupt/.test(tl) ? 'l' : /settle fee|funding|finanzier/.test(tl) ? 'f' : /^(open|close|reduce|adl|deliver)|\b(open|close) (long|short)\b/.test(tl) && !/trans|adjust/.test(tl) ? 't' : '';
+      if (!kind) { skipT++; types['↔ ' + ty + ' (zählt nicht)'] = (types['↔ ' + ty + ' (zählt nicht)'] || 0) + 1; return; }
+      const amt = bvNum(r[c.amt]), fee = c.fee >= 0 ? bvNum(r[c.fee]) : 0, f = isFinite(fee) ? fee : 0, a = isFinite(amt) && !/^open/.test(tl) ? amt : 0; if (!a && !f) return; rows++;   // Eröffnung: nur die Gebühr
+      types[ty] = (types[ty] || 0) + 1;
       const sym = String((c.fut >= 0 && r[c.fut]) || (c.coin >= 0 && r[c.coin]) || '').toUpperCase().replace(/[_-]?(USDT|USDC|USD|PERP|UMCBL)+$/g, '').replace(/[^A-Z0-9]/g, '') || 'USDT';
       const k = d + '|' + sym + '|' + kind, x = A[k] = A[k] || {d, sym, kind, net: 0, gross: 0, cnt: 0}; x.net += a + f; x.gross += a; x.cnt++; });
     const out = Object.values(A).map(x => ({id: `B${x.d}-${x.sym}-${x.kind}`, d: x.d, sym: x.sym, net: x.net, gross: x.gross, liq: x.kind === 'l', kind: x.kind, cnt: x.cnt, bill: true}));
@@ -11899,12 +11901,12 @@ function bgxBlock(){ const S = bgrSum();
     <div class="pbk"><button class="chip sm on" data-bgx="pick">Bitget-Datei einlesen</button>${S.n ? `<button class="chip sm" data-bgx="reset">Bitget-Einlesen zurücksetzen (${S.n})</button>` : ''}<input type="file" id="bgxF" accept=".csv,text/csv" hidden></div><div id="bgxBox"></div></div>`; }
 function bgxSumHtml(S){ const usd = v => moneyC(toC(v), 'USD'), eurv = v => moneyC(toC(v), 'EUR');
   return `<div class="sv dfields" style="margin:8px 0"><div><small>Realisiert (netto)</small><b class="${S.net >= 0 ? 'up' : 'dn'}">${usd(S.net)}<small class="alt">${eurv(S.net)}</small></b></div><div><small>davon Liquidationen (${S.nl})</small><b class="${S.liq >= 0 ? 'up' : 'dn'}">${usd(S.liq)}<small class="alt">${eurv(S.liq)}</small></b></div>
-    <div><small>Gebühren & Finanzierung</small><b class="${S.fund - S.fee >= 0 ? 'up' : 'dn'}">${usd(S.fund - S.fee)}<small class="alt">${S.bill ? 'davon Finanzierung ' + usd(S.fund) : eurv(-S.fee)}</small></b></div><div><small>${S.bill ? 'Handelstage' : 'Trades'}</small><b>${S.n}</b><small class="alt">${S.from ? dDE(new Date(S.from)) + ' – ' + dDE(new Date(S.to)) : ''}</small></div></div>
+    <div><small>Gebühren & Finanzierung</small><b class="${S.fund - S.fee >= 0 ? 'up' : 'dn'}">${usd(S.fund - S.fee)}<small class="alt">${S.bill ? 'davon Finanzierung ' + usd(S.fund) : eurv(-S.fee)}</small></b></div><div><small>${S.bill ? 'Buchungen' : 'Trades'}</small><b>${S.n}</b><small class="alt">${S.from ? dDE(new Date(S.from)) + ' – ' + dDE(new Date(S.to)) : ''}</small></div></div>
     <div class="tradew"><table class="mem"><tr class="ih"><th>Jahr</th><th class="v">realisiert</th></tr>${Object.entries(S.Y).sort().map(([y, v]) => `<tr><td>${y}</td><td class="v ${v >= 0 ? 'up' : 'dn'}">${usd(v)} <small class="mut">${eurv(v)}</small></td></tr>`).join('')}</table></div>
     <p class="note">In Euro mit dem Kurs von heute umgerechnet. Zählt im Gesamt-Gewinn oben mit (Steuer: Futures-Verluste sind in Deutschland begrenzt verrechenbar – bitte mit dem Steuerberater klären).</p>`; }
 function bgxPreview(txt){ const box = $('bgxBox'), res = bgxParse(txt); if (res.err) { box.innerHTML = `<p class="note"><b>Datei nicht erkannt.</b> ${esc(res.err)}</p>`; return; }
   if (res.bill) { BGX = res; const net = res.rows.reduce((a, x) => a + x.net, 0), lq = res.rows.filter(x => x.kind === 'l'), fu = res.rows.filter(x => x.kind === 'f').reduce((a, x) => a + x.net, 0), ds = res.rows.map(x => x.d).sort();
-    box.innerHTML = `<p class="note"><b>Kontobewegung erkannt</b> – ${res.n} Buchungen${ds.length ? ` vom ${dDE(new Date(ds[0]))} bis ${dDE(new Date(ds[ds.length - 1]))}` : ''}: zusammen <b class="${net >= 0 ? 'up' : 'dn'}">${moneyC(toC(net), 'USD')}</b>, davon Liquidationen <b class="dn">${moneyC(toC(lq.reduce((a, x) => a + x.net, 0)), 'USD')}</b> (${lq.reduce((a, x) => a + x.cnt, 0)} Buchungen) und Finanzierung ${moneyC(toC(fu), 'USD')}. Ein- und Auszahlungen (${res.skipT}) zählen nicht.</p>
+    box.innerHTML = `<p class="note"><b>Kontobewegung erkannt</b> – ${res.n} Buchungen${ds.length ? ` vom ${dDE(new Date(ds[0]))} bis ${dDE(new Date(ds[ds.length - 1]))}` : ''}: zusammen <b class="${net >= 0 ? 'up' : 'dn'}">${moneyC(toC(net), 'USD')}</b>, davon Liquidationen <b class="dn">${moneyC(toC(lq.reduce((a, x) => a + x.net, 0)), 'USD')}</b> (${lq.reduce((a, x) => a + x.cnt, 0)} Buchungen) und Finanzierung ${moneyC(toC(fu), 'USD')}. Nicht gezählt: ${res.skipT} Verschiebungen (Überträge, Margin- und Hebel-Anpassungen).</p>
       <details class="note"><summary>Welche Buchungsarten erkannt wurden</summary>${Object.entries(res.types).sort((a, b) => b[1] - a[1]).map(([t, n]) => `${esc(t)}: ${n}`).join('<br>')}</details>
       <p class="note">Ersetzt die Ergebnisse aus dem Order-Export im selben Zeitraum, damit nichts doppelt zählt.</p>
       ${res.rows.length ? `<div class="pbk"><button class="chip sm on" data-bgx="okb">übernehmen</button><button class="chip sm" data-bgx="no">Abbrechen</button></div>` : ''}`; return; }
