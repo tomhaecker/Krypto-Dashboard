@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Krypto-Dashboard – Version 94 – 08.12.2026 00:55
-APP_VERSION = "94 (08.12.2026 00:55)"
+# Krypto-Dashboard – Version 95 – 08.12.2026 01:37
+APP_VERSION = "95 (08.12.2026 01:37)"
 """
 Krypto-Dashboard v4 – läuft automatisch über GitHub Actions (stündlich).
 
@@ -5342,12 +5342,13 @@ body[data-ktab=dep] #detail .dh,body[data-ktab=paper] #detail .dh{display:none!i
 .pvl{position:relative;display:inline-grid;place-items:center;width:28px;height:28px;border-radius:9px;background:var(--card2);border:1px solid var(--line);margin-right:10px;vertical-align:middle;overflow:hidden}.pvl b{font-size:12px;color:var(--mut)}.pvl img{position:absolute;inset:4px;width:20px;height:20px}.dephd b{display:flex;align-items:center}
 @media (orientation:landscape) and (max-height:560px) and (max-width:999px){.navdots{display:none}}
 @media (min-width:1000px){
-  .tabbar{top:0!important;bottom:0!important;left:0!important;right:auto!important;width:232px;flex-direction:column!important;justify-content:flex-start!important;align-items:stretch!important;gap:4px;padding:88px 14px 20px!important;border-top:0!important;border-right:1px solid var(--line)!important;background:var(--card)!important;z-index:30}
+  .tabbar{top:0!important;bottom:0!important;left:0!important;right:auto!important;width:232px;flex-direction:column!important;justify-content:flex-start!important;align-items:stretch!important;gap:4px;padding:128px 14px 70px!important;border-top:0!important;border-right:1px solid var(--line)!important;background:var(--card)!important;z-index:30}
   .tabbar button{flex:none!important;flex-direction:row!important;justify-content:flex-start!important;gap:12px!important;padding:11px 14px!important;font-size:14px!important;border-radius:12px!important;width:100%}
   .tabbar button.on{background:rgba(247,147,26,.14)!important}
   .navbrand{display:flex!important;position:absolute;top:18px;left:16px;right:10px;align-items:center;gap:10px;font-size:20px;font-weight:800}.navbrand .hver{font-size:10px;font-weight:500}
   #detail{left:232px!important;border-left:0!important}
   html body.dhome header,html body.dhome .stats,html body.dhome #list,html body.dhome footer,html body.dhome #home{margin-left:256px!important;margin-right:24px!important;max-width:none!important;width:auto!important}
+  html body.dhome #kcards,html body.dhome #hpos{margin-left:256px!important;margin-right:24px!important;max-width:none!important;width:auto!important}
   html body.dhome>.sec{margin-left:256px!important;margin-right:24px!important;max-width:none!important;width:auto!important}
   html body.dhome header .hrow h1{visibility:hidden}
   header .chips,header .mbar,#home .chips,body>.sec .chips{flex-wrap:wrap!important;overflow:visible!important}
@@ -5418,7 +5419,7 @@ P.setItem=function(k,v){if(this===LS&&isV(k)){if(!unl)return;s.call(SS,'d:'+k,St
 P.removeItem=function(k){if(this===LS&&isV(k)){if(!unl)return;r.call(SS,'d:'+k);s.call(SS,'vdirty','1');if(window.__vseal)window.__vseal();return}return r.call(this,k)};}catch(e){}})();</script><style>html.locked body>*:not(#lockov){visibility:hidden!important}</style>
 <div id="splash"><div class="lg"><svg viewBox="0 0 100 100" width="46" height="46"><path d="M14 72 L38 46 L54 60 L86 26" stroke="#fff" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div><b>Krypto</b><small>Daten werden geladen …</small><div class="ld"></div></div>
 <header>
-  <div class="hrow"><h1><span class="kbi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 8h4a2 2 0 0 1 0 4h-4zm0 4h4.5a2 2 0 0 1 0 4H9.5zM9.5 6.5v11M12 6.5V8M12 16v1.5"/></svg></span><span class="khn"><span class="brand">Krypto</span><span class="hver">Version 94<span class="hvd"></span></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
+  <div class="hrow"><h1><span class="kbi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 8h4a2 2 0 0 1 0 4h-4zm0 4h4.5a2 2 0 0 1 0 4H9.5zM9.5 6.5v11M12 6.5V8M12 16v1.5"/></svg></span><span class="khn"><span class="brand">Krypto</span><span class="hver">Version 95<span class="hvd"></span></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
   <div class="mbar" id="mbar"></div>
   <input class="search" id="q" type="search" placeholder="Coin suchen (z. B. BTC, Solana)…" autocomplete="off">
   <div class="chips"><span class="lbl">Währung:</span><div class="seg cseg"><button data-c="USD">$</button><button data-c="EUR">€</button></div></div>
@@ -5444,13 +5445,13 @@ P.removeItem=function(k){if(this===LS&&isV(k)){if(!unl)return;r.call(SS,'d:'+k);
 <div class="stats" id="stats"></div>
 <ul id="list"></ul>
 <div class="sec exp" style="margin:0 10px 14px"><details><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-<footer>Keine Anlageberatung.<div class="verline">Version 94 · 08.12.2026 00:55</div></footer>
+<footer>Keine Anlageberatung.<div class="verline">Version 95 · 08.12.2026 01:37</div></footer>
 
 <div id="detail">
   <div class="dh">
     <div class="top">
       <button class="back" id="back" aria-label="Zurück">‹</button>
-      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 94<span class="hvd"></span></div></div>
+      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 95<span class="hvd"></span></div></div>
       <button class="fresh" id="ref2"></button>
       <div class="sc" id="dsc"></div>
     </div>
@@ -5643,7 +5644,7 @@ P.removeItem=function(k){if(this===LS&&isV(k)){if(!unl)return;r.call(SS,'d:'+k);
     <div class="exbar" id="exbar"></div>
     <div class="tw"><table id="all"></table></div><p class="note" style="margin:6px 0 0" id="allnote"></p></details></div>
   <div class="sec exp" id="expbox"><details data-k="exp"><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-  <p class="verline" id="verline2">Krypto-Dashboard Version 94 · erstellt 08.12.2026 00:55 · Daten: <span id="verdata"></span><br>Charts: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a> (Apache-2.0)</p>
+  <p class="verline" id="verline2">Krypto-Dashboard Version 95 · erstellt 08.12.2026 01:37 · Daten: <span id="verdata"></span><br>Charts: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a> (Apache-2.0)</p>
   <p class="note" id="dnote">▲ K = Kauf, ▼ V = Verkauf (mit Nummer der Tranche) laut „Signale &amp; Tranchen“. Lila Linie im Kurs-Chart = Wert der Simulation, umgerechnet auf den Kurs am Startdatum. Grüne gestrichelte Linien = Kaufzone: geschätzter Preisbereich des Tiefs, sobald sich der Score der Kaufstufe nähert (nur aus früheren Fällen berechnet). Tippe in der Indikator-Liste auf einen Indikator oder eine Gruppe für Chart und Erklärung.
   Der Score nutzt nur Daten bis zur jeweiligen Kerze. Senkrechte gestrichelte Linien = echte Hochs (rot) und Tiefs (grün),
   die erst im Nachhinein feststehen. Datenquelle: <span id="src"></span>. Keine Anlageberatung.</p>
@@ -7607,7 +7608,7 @@ function reportText(full, part){
   const now = new Date();
   if (!part) {
   L.push(`# Krypto-Dashboard Bericht (${full ? 'vollständig' : 'kurz'})`);
-  L.push(`Seite: Version 94 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
+  L.push(`Seite: Version 95 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
   L.push(`Gerät: ${innerWidth}×${innerHeight} px · ${/Mobi|Android/.test(navigator.userAgent) ? 'Handy' : 'PC'} · Design ${document.documentElement.dataset.theme} · ${pro ? 'Profi' : 'Einfach'}-Modus · Reiter ${curTab}`);
   if (full) L.push(srcStatusTxt());
   // v71: Vorlauf zwischen Coins nicht mehr im Bericht
@@ -8666,10 +8667,10 @@ var MEMJ = {};
 var getJ = k => { if (k in MEMJ) return MEMJ[k]; try { return JSON.parse(store(k) || 'null'); } catch (e) { return null; } };
 var putJ = (k, o) => { MEMJ[k] = o; try { localStorage.setItem(k, JSON.stringify(o)); } catch (e) { cleanOld(true); try { localStorage.setItem(k, JSON.stringify(o)); } catch (e2) {} } };
 function cleanOld(hard){ try { const ks = []; for (let q = 0; q < localStorage.length; q++) ks.push(localStorage.key(q));
-  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v94|')) localStorage.removeItem(k); });
-  if (hard) ks.filter(k => k && k.startsWith('rank4|v94|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
+  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v95|')) localStorage.removeItem(k); });
+  if (hard) ks.filter(k => k && k.startsWith('rank4|v95|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
 cleanOld(false);
-const rank1KeyFor = wm => cur ? `rank4|v94|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
+const rank1KeyFor = wm => cur ? `rank4|v95|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
 let rankBusy = null, rankChart = null, rankHide = new Set();
 try { rankHide = new Set(JSON.parse(store('rankHide') || '[]')); } catch (e) {}
 let rankPending = false, rankSeen = false;
@@ -11799,7 +11800,7 @@ function depTable(L, cu){ cu = cu || 'EUR'; const nm = s => (D.coins.find(c => c
 document.addEventListener('click', e => { const h = e.target.closest('[data-ds]'); if (h) { const k = h.dataset.ds; DSORT = DSORT.k === k ? {k, d: -DSORT.d} : {k, d: k === 's' ? 1 : -1}; localStorage.setItem('kdsort', JSON.stringify(DSORT)); depRender(); return; }
   if (e.target.closest('[data-popen]')) return; const r = e.target.closest('tr.drow'); if (r) { const m = document.querySelector(`tr.dmore[data-dm="${CSS.escape(r.dataset.dx)}"]`); if (m) m.hidden = !m.hidden; } });
 function depRender(){ const el = $('depbox'); if (!el) return; const okC = s => D.coins.some(c => c.s === s), skip = Object.keys(POS).filter(s => (POS[s] || []).some(e => !(e.p > 0) || !okC(s))); const syms = Object.keys(POS).filter(s => okC(s) && (POS[s] || []).some(e => e.p > 0));
-  if (!syms.length) { el.innerHTML = `<div class="sec"><b>Depot</b><p class="note">Noch keine Positionen. Lies unten deine Bitvavo-Datei ein, oder öffne einen Coin und trag im Reiter „Chart“ unter „Meine Position“ deine Käufe ein – mit Anbieter (Bitvavo, Scalable, Bitget). Krypto-ETPs von Scalable kommen über die Aktien-Seite (Scalable-Datei).</p></div>` + bgxBlock() + bgBlock() + bvBlock(); return; }
+  if (!syms.length) { el.innerHTML = `<div class="sec"><b>Depot</b><p class="note">Noch keine Positionen. Lies unten deine Bitvavo-Datei ein, oder öffne einen Coin und trag im Reiter „Chart“ unter „Meine Position“ deine Käufe ein – mit Anbieter (Bitvavo, Scalable, Bitget). Krypto-ETPs von Scalable kommen über die Aktien-Seite (Scalable-Datei).</p>${bgrList().length ? `<div id="depc" class="depc"></div><div class="depleg" id="depleg"><span class="mut">Verlauf wird berechnet …</span></div><div id="depsum"></div>` : ''}</div>` + bgxBlock() + bgBlock() + bvBlock(); if (bgrList().length) depChart(); return; }
   const G = {}, T = {c: 0, g: 0}, tyN = x => x.ty === 'fut' ? `Futures ${x.side === 'short' ? 'Short' : 'Long'} ${x.lev || 1}×` : x.ty === 'etp' ? 'ETP' : 'Coins';
   syms.forEach(s => { const px = pxNowOf(s), sg = KSIG[s]; (POS[s] || []).filter(e => e.p > 0).forEach(e => { const r = trEval(e, px, sg && sg.s, 0, false), pv = pvOf(e), g = G[pv] = G[pv] || {c: 0, g: 0, rows: {}}, k = s + '|' + e.ty + '|' + (e.side || '') + '|' + (e.lev || '');
     const x = g.rows[k] = g.rows[k] || {s, k, ty: e.ty, side: e.side, lev: e.lev, c: 0, g: 0, q: 0, warn: false}; x.c += r.cost; x.g += r.gain; x.q += r.qty || 0; if (r.ldist != null && r.ldist < 15) x.warn = true; g.c += r.cost; g.g += r.gain; T.c += r.cost; T.g += r.gain; }); });
@@ -11977,37 +11978,42 @@ async function depChart(){ const el = $('depc'); if (!el) return; const my = ++d
   const fxA = (D.fx || []).filter(x => x && x[1] > 0), fxAt = day => { if (!fxA.length) return 1; let lo = 0, hi = fxA.length - 1; if (day <= fxA[0][0]) return fxA[0][1]; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (fxA[m][0] <= day) lo = m; else hi = m - 1; } return fxA[lo][1]; };
   const dn = s => Math.floor(Date.parse(s + 'T12:00:00Z') / 864e5), ev = []; let undated = 0;
   for (const [s, L] of Object.entries(POS)) for (const e of L || []) { if (!(e.p > 0) || !D.coins.some(c => c.s === s)) continue; if (!e.d) { undated++; continue; } ev.push({s, e, d: dn(e.d)}); }
-  if (!ev.length) { $('depleg').innerHTML = '<span class="mut">Für den Verlauf brauchen die Käufe ein Datum.</span>'; return; }
+  const BR = bgrList().filter(x => isFinite(x.net) && x.d).map(x => [dn(x.d), x.net]).sort((a, b) => a[0] - b[0]);   // v95: realisierte Bitget-Ergebnisse Tag für Tag
+  if (!ev.length && !BR.length) { $('depleg').innerHTML = '<span class="mut">Für den Verlauf brauchen die Käufe ein Datum.</span>'; return; }
   const syms = [...new Set(ev.map(x => x.s).concat(['BTC']))], ser = {};
   await Promise.all(syms.map(async s => { const m = D.coins.find(c => c.s === s); if (!m) return; try { const j = await (await fetch('data/' + m.f + '.json')).json(), K = (j.tf && j.tf['1d'] && j.tf['1d'].c) || [];
     ser[s] = K.map(k => [Math.floor((k[0] > 1e11 ? k[0] / 1000 : k[0]) / 86400), k[4]]); } catch (e) {} }));
   if (my !== depSeq || !$('depc')) return;
-  const end = Math.floor(Date.now() / 864e5), start = Math.min(...ev.map(x => x.d)), N = end - start + 1; if (N < 2) { $('depleg').innerHTML = ''; return; }
+  const end = Math.floor(Date.now() / 864e5), start = Math.min(...ev.map(x => x.d), ...(BR.length ? [BR[0][0]] : [])), N = end - start + 1; if (N < 2) { $('depleg').innerHTML = ''; return; }
   const ff = a => { const o = new Float64Array(N).fill(NaN); if (!a) return o; let k = 0, last = NaN; for (let d = 0; d < N; d++) { while (k < a.length && a[k][0] <= start + d) { last = a[k][1]; k++; } o[d] = last; } return o; };
   const PX = {}; syms.forEach(s => PX[s] = ff(ser[s])); const btc = PX.BTC, val = new Float64Array(N), inv = new Float64Array(N), bq = new Float64Array(N);
   for (const {s, e, d} of ev) { const i0 = Math.max(0, d - start), fx0 = fxAt(d), p0 = e.cc === 'EUR' ? e.p * fx0 : e.p, lev = e.ty === 'fut' ? (+e.lev || 1) : 1, dir = e.ty === 'fut' && e.side === 'short' ? -1 : 1;
     const qty = e.q ? +e.q : (e.a ? (e.cc === 'EUR' ? e.a * fx0 : +e.a) * lev / p0 : 0), cost = e.ty === 'fut' ? qty * p0 / lev : qty * p0; if (!(qty > 0 && p0 > 0)) continue;
     let ib = i0; while (ib < N && !(btc[ib] > 0)) ib++; const bp = ib < N ? btc[ib] : NaN, bqty = bp > 0 ? cost / bp : 0; let dead = false;
     for (let k = i0; k < N; k++) { const px = PX[s][k] > 0 ? PX[s][k] : p0; let v = e.ty === 'fut' ? cost + dir * qty * (px - p0) : qty * px; if (e.ty === 'fut' && (dead || v <= 0)) { dead = true; v = 0; } val[k] += v; inv[k] += cost; bq[k] += bqty; } }
+  const cr = new Float64Array(N); { let k = 0, acc = 0; for (let d = 0; d < N; d++) { while (k < BR.length && BR[k][0] <= start + d) { acc += BR[k][1]; k++; } cr[d] = acc; } }
+  const hasR = BR.length > 0, vr = Float64Array.from(val, (v, k) => v + cr[k]);
   const conv = (v, k) => ccy === 'EUR' ? v / fxAt(start + k) : v, cs = getComputedStyle(document.documentElement), A = cs.getPropertyValue('--acc').trim() || '#8b5cf6';
   const mk = a => Array.from(a, (v, k) => ({time: (start + k) * 86400, value: Math.round(conv(v, k) * 100) / 100})), bv = Float64Array.from(bq, (q, k) => q * (btc[k] > 0 ? btc[k] : 0));
   noLogo(); const L = window.LightweightCharts; if (!L) return;
   depCh = L.createChart(el, {autoSize: true, layout: {background: {type: 'solid', color: 'transparent'}, textColor: cs.getPropertyValue('--mut').trim(), fontSize: 11}, grid: {vertLines: {visible: false}, horzLines: {color: cs.getPropertyValue('--line').trim()}},
     rightPriceScale: {borderVisible: false, visible: !INC}, timeScale: {borderVisible: false, fixLeftEdge: true, fixRightEdge: true}, handleScroll: false, handleScale: false, crosshair: {mode: 0}});
   const VS = kdvis();
-  if (VS.d) depCh.addAreaSeries({lineColor: A, topColor: A + '44', bottomColor: A + '00', lineWidth: 2, priceLineVisible: false}).setData(mk(val));
+  if (VS.d) depCh.addAreaSeries({lineColor: A, topColor: A + '44', bottomColor: A + '00', lineWidth: 2, priceLineVisible: false}).setData(mk(hasR ? vr : val));
+  if (hasR && VS.r) depCh.addLineSeries({color: '#ef4444', lineWidth: 1.6, priceLineVisible: false, lastValueVisible: !INC, crosshairMarkerVisible: false}).setData(mk(cr));
   if (VS.b) depCh.addLineSeries({color: '#e5e7eb', lineWidth: 1.6, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false}).setData(mk(bv));
   if (VS.i) depCh.addLineSeries({color: '#8a93a8', lineWidth: 1.2, lineStyle: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false}).setData(mk(inv));
   depCh.timeScale().fitContent();
-  const v1 = conv(val[N - 1], N - 1), b1 = conv(bv[N - 1], N - 1), i1 = conv(inv[N - 1], N - 1);
+  const v0 = conv(val[N - 1], N - 1), r1 = conv(cr[N - 1], N - 1), v1 = v0 + r1, b1 = conv(bv[N - 1], N - 1), i1 = conv(inv[N - 1], N - 1);
   const it = (k, c, t) => `<span><button class="vdot${VS[k] ? ' on' : ''}" data-kdvis="${k}" style="--c:${c}" aria-label="Linie ein/aus"></button>${t}</span>`;
-  $('depleg').innerHTML = it('d', A, 'Dein Depot') + it('b', '#e5e7eb', 'Gleiches Geld in Bitcoin') + it('i', '#8a93a8', 'Eingesetzt');
+  $('depleg').innerHTML = it('d', A, hasR ? 'Dein Depot inkl. Bitget-Ergebnis' : 'Dein Depot') + (hasR ? it('r', '#ef4444', 'Bitget realisiert (aufsummiert)') : '') + it('b', '#e5e7eb', 'Gleiches Geld in Bitcoin') + it('i', '#8a93a8', 'Eingesetzt');
   const vor = v1 - b1 >= 0;
-  $('depsum').innerHTML = `<div class="sv dfields" style="margin-top:10px"><div><small>Depotwert</small><b>${dual(v1, 'EUR')}</b></div><div><small>Geld eingesetzt</small><b>${dual(i1, 'EUR')}</b></div>
+  $('depsum').innerHTML = `<div class="sv dfields" style="margin-top:10px"><div><small>Depotwert</small><b>${dual(v0, 'EUR')}</b>${hasR ? `<small class="alt">dazu Bitget realisiert ${moneyC(r1, 'EUR')}</small>` : ''}</div><div><small>Geld eingesetzt</small><b>${dual(i1, 'EUR')}</b></div>
     <div class="wide"><small>Rendite</small><b class="${v1 - i1 >= 0 ? 'up' : 'dn'}">${moneyC(v1 - i1, 'EUR')} · ${pcS(i1 ? (v1 / i1 - 1) * 100 : 0)}<small class="alt">${moneyC(v1 - i1, 'USD')}</small></b></div>
     <div><small>Stattdessen Bitcoin</small><b>${dual(b1, 'EUR')}</b></div><div><small>${vor ? 'Vorsprung' : 'Rückstand'} zu Bitcoin</small><b class="${vor ? 'up' : 'dn'}">${moneyC(Math.abs(v1 - b1), 'EUR')} · ${pcS(b1 ? (v1 / b1 - 1) * 100 : 0)}<small class="alt">${moneyC(Math.abs(v1 - b1), 'USD')}</small></b></div></div>
+    ${hasR ? '<p class="note">Rendite und Vergleich enthalten die realisierten Bitget-Ergebnisse (Gewinne, Verluste, Liquidationen, Gebühren). Das Geld, das du bei Bitget eingezahlt hast, ist in „Geld eingesetzt“ nicht enthalten – die Datei zeigt nur Ergebnisse.</p>' : ''}
     ${undated ? `<p class="note">${undated} Kauf/Käufe ohne Datum fehlen im Verlauf.</p>` : ''}`; }
-function kdvis(){ try { return Object.assign({d: 1, b: 1, i: 1}, JSON.parse(store('kdvis') || '{}')); } catch (e) { return {d: 1, b: 1, i: 1}; } }
+function kdvis(){ try { return Object.assign({d: 1, b: 1, i: 1, r: 1}, JSON.parse(store('kdvis') || '{}')); } catch (e) { return {d: 1, b: 1, i: 1, r: 1}; } }
 document.addEventListener('click', e => { const b = e.target.closest('[data-kdvis]'); if (!b) return; const v = kdvis(); v[b.dataset.kdvis] = v[b.dataset.kdvis] ? 0 : 1; store('kdvis', JSON.stringify(v)); depChart(); });
 })();
 </script>
@@ -12024,6 +12030,15 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-kdvi
 #lockov .lkb{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}#lockov .lki{width:64px;height:64px;border-radius:20px;background:rgba(52,211,153,.14);color:#34d399;display:grid;place-items:center}#lockov .lki svg{width:30px;height:30px}
 #lockov b{font-size:20px}#lockov p{margin:0;color:#8b919c;font-size:14px}#lockov button{margin-top:10px;border:0;border-radius:14px;background:#34d399;color:#05130c;font-weight:750;font-size:15px;padding:12px 26px;cursor:pointer}#lockov small{color:#fbbf24;min-height:16px}
 .navswipe{transition:transform .15s ease,opacity .15s ease}
+/* v15/v23/v95: Am PC sitzt der Bereichs-Wechsler oben in der linken Menüspalte, das Auge unten – nichts liegt mehr über dem Inhalt */
+@media (min-width:1000px){
+  .appsw{position:fixed!important;top:66px!important;left:14px!important;right:auto!important;width:204px;justify-content:space-between;padding:4px!important;background:var(--card2,#1c1f26)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-shadow:none!important;z-index:40!important}
+  .appsw a{flex:1}
+  header .brand small,header .brand .ver,.navbrand .hver{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:150px}
+  .appsw .incg{position:fixed!important;left:14px;bottom:16px;width:auto!important;height:38px;padding:0 14px!important;border-radius:12px!important;border:1px solid var(--line)!important;background:var(--card2,#1c1f26)!important;gap:8px;display:flex;align-items:center}
+  .appsw .incg::after{content:'Beträge ausblenden';font-size:13px;font-weight:600;color:var(--mut,#8b919c)}
+  html.incog .appsw .incg::after{content:'Beträge einblenden'}
+}
 /* Messen überall gleich: senkrecht durchgehend, waagerecht nur bis zur Preisskala, Punkt auf der ersten sichtbaren Linie */
 .mk{position:absolute;inset:0;pointer-events:none;z-index:3}.mk i{position:absolute;display:block}.mkv{top:0;width:0;border-left:1px dashed #8b919c;opacity:.8}.mkh{height:0;border-top:1px dashed;opacity:.9}.mkd{width:7px;height:7px;border-radius:50%;margin:-3.5px 0 0 -3.5px;box-shadow:0 0 0 2px #0b0c0f}
 .vdot{width:14px;height:14px;border-radius:50%;border:2px solid var(--c);background:transparent;padding:0;margin-right:6px;vertical-align:-2px;cursor:pointer;flex:none}.vdot.on{background:var(--c)}
@@ -12037,17 +12052,17 @@ html,body{overflow-x:hidden;max-width:100%}html{touch-action:pan-x pan-y;-webkit
 }
 /* Banking-Ansicht am PC (Finanzen und Aktien): Menü links, Inhalt breit in Spalten */
 @media (min-width:1000px){
-  html[data-app=ak] nav#nav{top:0!important;bottom:0!important;right:auto!important;width:232px;flex-direction:column;justify-content:flex-start;align-items:stretch;gap:4px;padding:88px 14px 20px!important;border-top:0!important;border-right:1px solid var(--line);background:var(--card)!important}
-  html[data-app=ak] nav#nav button{flex:none!important;flex-direction:row;justify-content:flex-start;gap:12px;font-size:14px!important;padding:11px 14px!important;border-radius:12px;width:100%}
-  html[data-app=ak] nav#nav button svg{width:20px;height:20px}
-  html[data-app=ak] nav#nav button.on{background:var(--acc2);color:var(--acc)}
-  html[data-app=ak] header{position:fixed!important;top:0;left:0;width:232px;z-index:12;background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
-  html[data-app=ak] header .hrow{max-width:none!important;margin:0!important;padding:20px 18px!important}
-  html[data-app=ak] body>.wrap{max-width:1320px!important;margin:0 0 0 232px!important;padding:56px 40px 60px!important}
+  html:is([data-app=ak],[data-app=hub]) nav#nav{top:0!important;bottom:0!important;right:auto!important;width:232px;flex-direction:column;justify-content:flex-start;align-items:stretch;gap:4px;padding:128px 14px 70px!important;border-top:0!important;border-right:1px solid var(--line);background:var(--card)!important}
+  html:is([data-app=ak],[data-app=hub]) nav#nav button{flex:none!important;flex-direction:row;justify-content:flex-start;gap:12px;font-size:14px!important;padding:11px 14px!important;border-radius:12px;width:100%}
+  html:is([data-app=ak],[data-app=hub]) nav#nav button svg{width:20px;height:20px}
+  html:is([data-app=ak],[data-app=hub]) nav#nav button.on{background:var(--acc2);color:var(--acc)}
+  html:is([data-app=ak],[data-app=hub]) header{position:fixed!important;top:0;left:0;width:232px;z-index:12;background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+  html:is([data-app=ak],[data-app=hub]) header .hrow{max-width:none!important;margin:0!important;padding:20px 18px!important}
+  html:is([data-app=ak],[data-app=hub]) body>.wrap{max-width:1320px!important;margin:0 0 0 232px!important;padding:56px 40px 60px!important}
   .dgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 26px;align-items:start}
   .dblk{min-width:0}.dblk.wide{grid-column:1/-1}.dblk>h2:first-child{margin-top:20px}
-  html[data-app=ak] .ov{left:232px!important}
-  html[data-app=hub] .chart,html[data-app=ak] .chart{min-height:300px}
+  html:is([data-app=ak],[data-app=hub]) .ov{left:232px!important}
+  html[data-app=hub] .chart,html:is([data-app=ak],[data-app=hub]) .chart{min-height:300px}
 }
 </style>
 <div class="appsw" id="appsw" role="navigation" aria-label="Bereich wechseln">
