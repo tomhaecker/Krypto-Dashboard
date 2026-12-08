@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Krypto-Dashboard – Version 95 – 08.12.2026 01:37
-APP_VERSION = "95 (08.12.2026 01:37)"
+# Krypto-Dashboard – Version 96 – 08.12.2026 14:15
+APP_VERSION = "96 (08.12.2026 14:15)"
 """
 Krypto-Dashboard v4 – läuft automatisch über GitHub Actions (stündlich).
 
@@ -5395,7 +5395,7 @@ small.alt{display:block;font-size:.78em;font-weight:600;color:var(--mut);opacity
 
 /* v90: Übersicht (Depotwert, Marktlage, Favoriten) und Märkte (Suche, Filter, Liste) */
 body.kv-ov #q,body.kv-ov header .chips:has(.cseg),body.kv-ov #sort,body.kv-ov #chips,body.kv-ov #home{display:none!important}
-body.kv-ov #list::before{content:'Favoriten';display:block;font-weight:800;font-size:15px;margin:14px 4px 6px;color:var(--txt)}
+body.kv-ov #list::before{content:'Favoriten';display:block;grid-column:1/-1;font-weight:800;font-size:15px;margin:14px 4px 6px;color:var(--txt)}
 body.kv-ov #stats::before{content:'Marktlage';display:block;width:100%;font-weight:800;font-size:15px;margin:6px 0 2px;color:var(--txt)}
 body.kv-ov #stats{flex-wrap:wrap}
 body.kv-mk #hpos,body.kv-mk #mbar,body.kv-mk #home,body.kv-mk #stats{display:none!important}
@@ -5419,7 +5419,7 @@ P.setItem=function(k,v){if(this===LS&&isV(k)){if(!unl)return;s.call(SS,'d:'+k,St
 P.removeItem=function(k){if(this===LS&&isV(k)){if(!unl)return;r.call(SS,'d:'+k);s.call(SS,'vdirty','1');if(window.__vseal)window.__vseal();return}return r.call(this,k)};}catch(e){}})();</script><style>html.locked body>*:not(#lockov){visibility:hidden!important}</style>
 <div id="splash"><div class="lg"><svg viewBox="0 0 100 100" width="46" height="46"><path d="M14 72 L38 46 L54 60 L86 26" stroke="#fff" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div><b>Krypto</b><small>Daten werden geladen …</small><div class="ld"></div></div>
 <header>
-  <div class="hrow"><h1><span class="kbi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 8h4a2 2 0 0 1 0 4h-4zm0 4h4.5a2 2 0 0 1 0 4H9.5zM9.5 6.5v11M12 6.5V8M12 16v1.5"/></svg></span><span class="khn"><span class="brand">Krypto</span><span class="hver">Version 95<span class="hvd"></span></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
+  <div class="hrow"><h1><span class="kbi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 8h4a2 2 0 0 1 0 4h-4zm0 4h4.5a2 2 0 0 1 0 4H9.5zM9.5 6.5v11M12 6.5V8M12 16v1.5"/></svg></span><span class="khn"><span class="brand">Krypto</span><span class="hver">Version 96<span class="hvd"></span></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
   <div class="mbar" id="mbar"></div>
   <input class="search" id="q" type="search" placeholder="Coin suchen (z. B. BTC, Solana)…" autocomplete="off">
   <div class="chips"><span class="lbl">Währung:</span><div class="seg cseg"><button data-c="USD">$</button><button data-c="EUR">€</button></div></div>
@@ -5445,13 +5445,13 @@ P.removeItem=function(k){if(this===LS&&isV(k)){if(!unl)return;r.call(SS,'d:'+k);
 <div class="stats" id="stats"></div>
 <ul id="list"></ul>
 <div class="sec exp" style="margin:0 10px 14px"><details><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-<footer>Keine Anlageberatung.<div class="verline">Version 95 · 08.12.2026 01:37</div></footer>
+<footer>Keine Anlageberatung.<div class="verline">Version 96 · 08.12.2026 14:15</div></footer>
 
 <div id="detail">
   <div class="dh">
     <div class="top">
       <button class="back" id="back" aria-label="Zurück">‹</button>
-      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 95<span class="hvd"></span></div></div>
+      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 96<span class="hvd"></span></div></div>
       <button class="fresh" id="ref2"></button>
       <div class="sc" id="dsc"></div>
     </div>
@@ -5616,9 +5616,10 @@ P.removeItem=function(k){if(this===LS&&isV(k)){if(!unl)return;r.call(SS,'d:'+k);
     <div id="rollbox" class="diag" style="margin-top:12px"></div>
     <div id="rankAll" style="margin-top:12px"></div>
   </details></div>
+  <div class="sec" id="runbox"></div>
   <div class="sec" id="reportbox"><b>📋 Bericht für Claude</b>
     <div class="mut" style="margin:4px 0 8px;font-size:12.5px">Legt alle Einstellungen, Ergebnisse, Rangliste und Indikatoren dieses Coins als Text in die Zwischenablage – einfach im Chat einfügen. Für das Aussehen der Seite zusätzlich lange Screenshots schicken.</div>
-    <div class="chips"><button class="chip sm" data-rep="short">📋 Kurz kopieren</button><button class="chip sm" data-rep="full">📋 Vollständig kopieren</button><button class="chip sm" data-rep="file">💾 Als Datei speichern</button></div>
+    <div class="mut" id="repcoin" style="font-size:12.5px;margin:-4px 0 8px"></div><div class="chips"><button class="chip sm" data-rep="short">📋 Kurz kopieren</button><button class="chip sm" data-rep="full">📋 Vollständig kopieren</button><button class="chip sm" data-rep="file">💾 Als Datei speichern</button></div>
     <div id="repoptbox"></div>
     <div id="kpk"></div>
     <div class="mut" style="font-size:12px">Rechnet alles selbst und liest jeden Zeitrahmen dieses Coins aus: Indikatoren mit Trefferquoten, Simulation, Wendepunkte, Rangliste und rollierende Analyse (je nach Häkchen), Chartmuster-Auswertung, Vorlauf zwischen Coins, alle Coins und den Status der Datenquellen. Das kann 10–20 Minuten dauern – Seite dabei offen lassen. Die Datei dann hier im Chat anhängen.</div>
@@ -5644,7 +5645,7 @@ P.removeItem=function(k){if(this===LS&&isV(k)){if(!unl)return;r.call(SS,'d:'+k);
     <div class="exbar" id="exbar"></div>
     <div class="tw"><table id="all"></table></div><p class="note" style="margin:6px 0 0" id="allnote"></p></details></div>
   <div class="sec exp" id="expbox"><details data-k="exp"><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-  <p class="verline" id="verline2">Krypto-Dashboard Version 95 · erstellt 08.12.2026 01:37 · Daten: <span id="verdata"></span><br>Charts: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a> (Apache-2.0)</p>
+  <p class="verline" id="verline2">Krypto-Dashboard Version 96 · erstellt 08.12.2026 14:15 · Daten: <span id="verdata"></span><br>Charts: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a> (Apache-2.0)</p>
   <p class="note" id="dnote">▲ K = Kauf, ▼ V = Verkauf (mit Nummer der Tranche) laut „Signale &amp; Tranchen“. Lila Linie im Kurs-Chart = Wert der Simulation, umgerechnet auf den Kurs am Startdatum. Grüne gestrichelte Linien = Kaufzone: geschätzter Preisbereich des Tiefs, sobald sich der Score der Kaufstufe nähert (nur aus früheren Fällen berechnet). Tippe in der Indikator-Liste auf einen Indikator oder eine Gruppe für Chart und Erklärung.
   Der Score nutzt nur Daten bis zur jeweiligen Kerze. Senkrechte gestrichelte Linien = echte Hochs (rot) und Tiefs (grün),
   die erst im Nachhinein feststehen. Datenquelle: <span id="src"></span>. Keine Anlageberatung.</p>
@@ -7608,7 +7609,7 @@ function reportText(full, part){
   const now = new Date();
   if (!part) {
   L.push(`# Krypto-Dashboard Bericht (${full ? 'vollständig' : 'kurz'})`);
-  L.push(`Seite: Version 95 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
+  L.push(`Seite: Version 96 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
   L.push(`Gerät: ${innerWidth}×${innerHeight} px · ${/Mobi|Android/.test(navigator.userAgent) ? 'Handy' : 'PC'} · Design ${document.documentElement.dataset.theme} · ${pro ? 'Profi' : 'Einfach'}-Modus · Reiter ${curTab}`);
   if (full) L.push(srcStatusTxt());
   // v71: Vorlauf zwischen Coins nicht mehr im Bericht
@@ -8546,7 +8547,7 @@ document.querySelectorAll('[data-theme-tg]').forEach(b => b.textContent = docume
 { const m = document.getElementById('mtheme'); if (m) m.content = document.documentElement.dataset.theme === 'light' ? '#f3f5fb' : '#07080d'; }
 setTimeout(() => { const sp = $('splash'); if (sp) { sp.classList.add('gone'); setTimeout(() => sp.remove(), 600); } }, 650);
 // ---------------- Aufbau: Reiter unten, Einfach-/Profi-Modus, Übersichtskarte
-const TABS = {chart: ['sumcard', 'posbox', 'slotsum', 'ibox', 'slotbox', 'rankbox'], dep: ['depbox'], paper: ['paperbox'], more: ['reportbox', 'allbox', 'pairbox', 'tpbox', 'statbox', 'fbox', 'livebox', 'patevbox', 'cdlbox', 'expbox', 'simbox', 'trbox', 'dnote', 'verline2']};
+const TABS = {chart: ['sumcard', 'posbox', 'slotsum', 'ibox', 'slotbox', 'rankbox'], dep: ['depbox'], paper: ['paperbox'], more: ['runbox', 'reportbox', 'allbox', 'pairbox', 'tpbox', 'statbox', 'fbox', 'livebox', 'patevbox', 'cdlbox', 'expbox', 'simbox', 'trbox', 'dnote', 'verline2']};
 const TABNM = {chart: 'Strategien', dep: 'Depot', paper: 'Papierdepot', more: 'Mehr'};
 // v90: Reihenfolge der Kästen: Strategien mit Rangliste darunter; unter „Mehr“ oben die Pakete für Claude, dann Analysen, ganz unten das Archiv
 try { const par = $('slotbox') && $('slotbox').parentNode; if (par) ['slotbox', 'rankbox'].concat(TABS.more).forEach(id => { const e = $(id); if (e && e.parentNode === par) par.appendChild(e); }); } catch (e) {}
@@ -8563,7 +8564,7 @@ function goTab(t){
   document.body.dataset.ktab = t;
   if (t === 'more') setTimeout(() => { try { tpRender(); } catch (e) {} }, 30);
   if (t === 'dep') setTimeout(() => { try { depRender(); } catch (e) {} }, 0);
-  if (t === 'more') verData();
+  if (t === 'more') { verData(); try { runRender(); } catch (e) {} try { $('repcoin').innerHTML = cur && cur.meta ? `„Kurz“ und „Vollständig“ gelten für den zuletzt geöffneten Coin: <b>${esc(cur.meta.s)}</b>. Andere Coins öffnest du unter „Märkte“. Die Pakete 1–5 gelten immer für alles.` : ''; } catch (e) {} }
 }
 // Leiste unten immer sichtbar (auch auf der Startseite), mit Start-Knopf
 document.body.appendChild($('tabbar'));
@@ -8667,10 +8668,10 @@ var MEMJ = {};
 var getJ = k => { if (k in MEMJ) return MEMJ[k]; try { return JSON.parse(store(k) || 'null'); } catch (e) { return null; } };
 var putJ = (k, o) => { MEMJ[k] = o; try { localStorage.setItem(k, JSON.stringify(o)); } catch (e) { cleanOld(true); try { localStorage.setItem(k, JSON.stringify(o)); } catch (e2) {} } };
 function cleanOld(hard){ try { const ks = []; for (let q = 0; q < localStorage.length; q++) ks.push(localStorage.key(q));
-  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v95|')) localStorage.removeItem(k); });
-  if (hard) ks.filter(k => k && k.startsWith('rank4|v95|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
+  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v96|')) localStorage.removeItem(k); });
+  if (hard) ks.filter(k => k && k.startsWith('rank4|v96|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
 cleanOld(false);
-const rank1KeyFor = wm => cur ? `rank4|v95|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
+const rank1KeyFor = wm => cur ? `rank4|v96|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
 let rankBusy = null, rankChart = null, rankHide = new Set();
 try { rankHide = new Set(JSON.parse(store('rankHide') || '[]')); } catch (e) {}
 let rankPending = false, rankSeen = false;
@@ -11830,22 +11831,54 @@ async function etpFill(){ let ch = false;
   if (ch) { posSave(); try { posHome(); posRender(); if (curTab === 'dep') depRender(); } catch (e) {} } }
 setTimeout(() => { etpFill().catch(() => {}); }, 400);
 
-// v88: Bitget automatisch lesen (nur lesend, über deinen eigenen Cloudflare-Dienst) → Futures-Tranchen unter „Bitget“
+// v96: Bitget automatisch lesen – über einen kleinen GitHub-Lauf (Cloudflare wird von Bitget gesperrt); v88-Weg über eigenen Dienst bleibt möglich → Futures-Tranchen unter „Bitget“
 const bgCfg = () => window.HubLock ? HubLock.get('bg_cfg') : null;
 let BGST = (() => { try { return JSON.parse(localStorage.getItem('bg_st') || 'null'); } catch (e) { return null; } })(), BGBUSY = false, BGEDIT = false, BGDRAFT = '';
+const GHREPO = (() => { const o = (location.hostname.match(/^([^.]+)\.github\.io$/) || [])[1] || 'tomhaecker', r = (location.pathname.split('/').filter(Boolean)[0]) || 'Krypto-Dashboard'; return o + '/' + r; })();
+let BGRUN = null;   // {at, kind} – gestarteter GitHub-Lauf
 function bgBlock(){ const c = bgCfg(), when = BGST && BGST.at ? new Date(BGST.at).toLocaleString('de-DE', {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'}) : null;
   const locked = window.HubLock && HubLock.cfg() && !HubLock.ready();
-  if (c && !BGEDIT) return `<div class="sec"><b>${pvLogo('Bitget')}Bitget – automatisch</b><p class="note">${BGBUSY ? 'Wird gelesen …' : BGST && BGST.err ? `<span class="dn">Letzter Versuch: ${esc(BGST.err)}</span>` : when ? `Zuletzt gelesen: <b>${when}</b> · ${BGST.n} offene Position${BGST.n === 1 ? '' : 'en'}${BGST.eq != null && !INC ? ` · Futures-Konto ${price(BGST.eq)}` : ''}` : 'Noch nicht gelesen.'}${BGST && BGST.miss && BGST.miss.length ? `<br>Nicht in der Coin-Liste: ${esc(BGST.miss.join(', '))}` : ''}</p>
-    <p class="note">Wird bei jedem Öffnen der Seite neu gelesen. Nur lesend – der Schlüssel kann nichts handeln oder abheben.</p>
-    <div class="pbk"><button class="chip sm on" data-bg="now">Jetzt lesen</button><button class="chip sm" data-bg="edit">Zugang ändern</button><button class="chip sm" data-bg="off">Trennen</button></div></div>`;
+  const gh = c && c.t, run = BGRUN && BGRUN.kind === 'bg';
+  if (c && !BGEDIT) return `<div class="sec"><b>${pvLogo('Bitget')}Bitget – automatisch</b><p class="note">${run ? `<b>Lauf bei GitHub gestartet</b> – die Positionen kommen in etwa 1–2 Minuten …` : BGBUSY ? 'Wird gelesen …' : BGST && BGST.err ? `<span class="dn">Letzter Versuch: ${esc(BGST.err)}</span>` : when ? `Stand: <b>${when}</b> · ${BGST.n} offene Position${BGST.n === 1 ? '' : 'en'}${BGST.eq != null && !INC ? ` · Futures-Konto ${price(BGST.eq)}` : ''}` : 'Noch nicht gelesen.'}${BGST && BGST.miss && BGST.miss.length ? `<br>Nicht in der Coin-Liste: ${esc(BGST.miss.join(', '))}` : ''}</p>
+    <p class="note">${gh ? 'GitHub liest Bitget jede Stunde automatisch und legt das Ergebnis verschlüsselt ab. „Jetzt aktualisieren“ startet sofort einen kleinen Lauf (ca. 1–2 Min.).' : 'Wird bei jedem Öffnen der Seite neu gelesen.'} Nur lesend – der Bitget-Schlüssel kann nichts handeln oder abheben.</p>
+    <div class="pbk">${gh ? `<button class="chip sm on" data-bg="run"${run ? ' disabled' : ''}>⟳ Jetzt aktualisieren</button>` : '<button class="chip sm on" data-bg="now">Jetzt lesen</button>'}<button class="chip sm" data-bg="edit">Zugang ändern</button><button class="chip sm" data-bg="off">Trennen</button></div></div>`;
   if (locked) return `<div class="sec"><b>${pvLogo('Bitget')}Bitget – automatisch</b><p class="note">Erst entsperren.</p></div>`;
-  return `<div class="sec"><b>${pvLogo('Bitget')}Bitget – automatisch</b><p class="note">Liest deine offenen Futures (mit Liquidationspreis) über deinen eigenen Cloudflare-Dienst. Adresse und Geheimwort bekommst du beim Einrichten (Anleitung von Claude). ${window.HubLock && HubLock.enc() ? 'Wird mit deinem Fingerabdruck verschlüsselt gespeichert.' : 'Wird nur auf diesem Gerät gespeichert.'}</p>
-    <input id="bgU" type="url" placeholder="https://…workers.dev" value="${esc(BGDRAFT || (c ? c.u : ''))}" autocomplete="off"><input id="bgK" type="password" placeholder="Geheimwort (APP_KEY)" autocomplete="off">
+  return `<div class="sec"><b>${pvLogo('Bitget')}Bitget – automatisch</b><p class="note">Liest deine offenen Futures (mit Liquidationspreis) über GitHub: Ein kleiner Lauf in deinem Repo fragt Bitget nur lesend ab und legt das Ergebnis verschlüsselt ab – nur diese App kann es mit deinem Geheimwort öffnen. ${window.HubLock && HubLock.enc() ? 'Beides wird mit deinem Fingerabdruck verschlüsselt gespeichert.' : 'Beides wird nur auf diesem Gerät gespeichert.'}</p>
+    <input id="bgT" type="password" placeholder="GitHub-Schlüssel (github_pat_…)" autocomplete="off"><input id="bgK" type="password" placeholder="Geheimwort (APP_KEY, mind. 16 Zeichen)" autocomplete="off">
+    <p class="note">Repo: <b>${esc(GHREPO)}</b></p>
     <div class="pbk"><button class="chip sm on" data-bg="save">Verbinden</button>${c ? '<button class="chip sm" data-bg="cancel">Abbrechen</button>' : ''}</div></div>`; }
+const b64u8 = b => Uint8Array.from(atob(b), ch => ch.charCodeAt(0));
+async function ghApi(t, path, opt){ const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 15000);
+  try { const r = await fetch('https://api.github.com/repos/' + GHREPO + path, Object.assign({cache: 'no-store', signal: ctl.signal}, opt || {}, {headers: Object.assign({'Authorization': 'Bearer ' + t, 'Accept': 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28'}, (opt || {}).headers || {})}));
+    if (r.status === 401) throw new Error('GitHub-Schlüssel ungültig oder abgelaufen'); if (r.status === 403) throw new Error('GitHub-Schlüssel hat nicht die nötigen Rechte (Actions: Lesen und Schreiben)');
+    return r; } finally { clearTimeout(to); } }
+async function bgGhRead(c){ const r = await ghApi(c.t, '/contents/bg.json?ref=bitget-daten');
+  if (r.status === 404) throw new Error('Noch keine Daten – „Jetzt aktualisieren“ tippen (erster Lauf)'); if (!r.ok) throw new Error('GitHub ' + r.status);
+  const f = await r.json(), E = JSON.parse(new TextDecoder().decode(b64u8(String(f.content || '').replace(/\s/g, ''))));
+  if (E.error && !E.ct) throw new Error(E.error);
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(c.k), 'PBKDF2', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey({name: 'PBKDF2', salt: b64u8(E.s), iterations: E.it || 200000, hash: 'SHA-256'}, base, {name: 'AES-GCM', length: 256}, false, ['decrypt']);
+  let j; try { j = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name: 'AES-GCM', iv: b64u8(E.iv)}, key, b64u8(E.ct)))); } catch (e) { throw new Error('Geheimwort passt nicht zum APP_KEY bei GitHub'); }
+  if (j.error) throw new Error(j.error); return j; }
+async function ghRun(t, wf){ const r = await ghApi(t, '/actions/workflows/' + wf + '/dispatches', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ref: 'main'})});
+  if (r.status === 404) throw new Error('Steuerdatei ' + wf + ' nicht gefunden (im Repo unter .github/workflows?)'); if (r.status !== 204) throw new Error('GitHub ' + r.status); }
+async function bgRunNow(){ const c = bgCfg(); if (!c || !c.t || BGRUN) return; const t0 = Date.now(), last = BGST && BGST.at || 0;
+  await ghRun(c.t, 'bitget.yml'); BGRUN = {at: t0, kind: 'bg'}; try { depRender(); } catch (e) {}
+  try { for (let i = 0; i < 30; i++) { await new Promise(r => setTimeout(r, i < 3 ? 20000 : 10000)); try { const j = await bgFetch(); if (j && j.at > Math.max(last, t0 - 60000)) { hint('Bitget aktualisiert', 1800); return; } } catch (e) {} }
+    hint('Bitget: Lauf dauert ungewöhnlich lang – unter GitHub → Actions nachsehen', 3500); } finally { BGRUN = null; try { depRender(); } catch (e) {} } }
+function runRender(){ const el = $('runbox'); if (!el) return; const c = bgCfg(), R = BGRUN && BGRUN.kind === 'all';
+  el.innerHTML = `<b>⟳ Daten neu holen</b><p class="note">Startet den kompletten Krypto-Lauf bei GitHub sofort, statt auf den nächsten 4-Stunden-Termin zu warten. Dauert etwa 10–15 Minuten, danach Seite neu laden.</p>
+    ${c && c.t ? `<div class="pbk"><button class="chip sm on" data-run="all"${R ? ' disabled' : ''}>${R ? 'Gestartet …' : 'Kompletten Lauf starten'}</button><button class="chip sm" data-run="bg">Nur Bitget (1–2 Min.)</button></div>` : '<p class="note">Dafür zuerst unter „Depot“ → „Bitget – automatisch“ den GitHub-Schlüssel eintragen.</p>'}`; }
+document.addEventListener('click', async e => { const b = e.target.closest('[data-run]'); if (!b) return; const c = bgCfg(); if (!c || !c.t) return;
+  if (b.dataset.run === 'bg') { bgRunNow().catch(x => hint('Bitget: ' + x.message, 3000)); hint('Bitget-Lauf gestartet', 1500); return; }
+  try { await ghRun(c.t, 'update.yml'); BGRUN = {at: Date.now(), kind: 'all'}; runRender(); hint('Kompletter Lauf gestartet – in ca. 10–15 Min. neu laden', 3500); setTimeout(() => { if (BGRUN && BGRUN.kind === 'all') BGRUN = null; try { runRender(); } catch (e) {} }, 15 * 60000); }
+  catch (x) { hint('GitHub: ' + x.message, 3500); } });
 async function bgFetch(cfg){ const c = cfg || bgCfg(); if (!c || BGBUSY) return null; BGBUSY = true; try { depRender(); } catch (e) {}
-  try { const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 15000);
-    const r = await fetch(c.u.replace(/\/+$/, '') + '/', {headers: {'X-App-Key': c.k}, cache: 'no-store', signal: ctl.signal}); clearTimeout(to);
-    const j = await r.json().catch(() => ({})); if (!r.ok || j.error) throw new Error(r.status === 401 ? 'Geheimwort falsch' : (j.error || 'Fehler ' + r.status));
+  try { let j;
+    if (c.t) j = await bgGhRead(c);
+    else { const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 15000);
+      const r = await fetch(c.u.replace(/\/+$/, '') + '/', {headers: {'X-App-Key': c.k}, cache: 'no-store', signal: ctl.signal}); clearTimeout(to);
+      j = await r.json().catch(() => ({})); if (!r.ok || j.error) throw new Error(r.status === 401 ? 'Geheimwort falsch' : (j.error || 'Fehler ' + r.status)); }
     for (const k of Object.keys(POS)) { POS[k] = (POS[k] || []).filter(t => !String(t.ref || '').startsWith('bg:')); if (!POS[k].length) delete POS[k]; }
     const miss = [];
     (j.positions || []).forEach(p => { let sym = String(p.sym || '').toUpperCase().replace(/[_-]?(USDT|USDC|USD|PERP|UMCBL)+$/g, ''); let mul = 1;
@@ -11855,16 +11888,21 @@ async function bgFetch(cfg){ const c = cfg || bgCfg(); if (!c || BGBUSY) return 
       const side = /short|sell/i.test(p.side) ? 'short' : 'long', t = {ty: 'fut', pv: 'Bitget', cc: 'USD', p: +(p.entry / mul).toPrecision(10), q: +(p.size * mul).toPrecision(12), lev: +p.lev || 1, side, src: 'api', ref: `bg:${p.sym}:${side}`};
       if (p.liq > 0) t.liq = +(p.liq / mul).toPrecision(10); if (p.t > 0) t.d = new Date(p.t).toISOString().slice(0, 10);
       (POS[sym] = POS[sym] || []).push(t); });
-    posSave(); BGST = {at: Date.now(), n: (j.positions || []).length, eq: j.equity, miss}; localStorage.setItem('bg_st', JSON.stringify(BGST)); return j;
+    posSave(); BGST = {at: +j.at || Date.now(), n: (j.positions || []).length, eq: j.equity, miss}; localStorage.setItem('bg_st', JSON.stringify(BGST)); return j;
   } catch (e) { BGST = Object.assign({}, BGST || {}, {err: e.name === 'AbortError' ? 'keine Antwort' : (e.message || 'Fehler')}); localStorage.setItem('bg_st', JSON.stringify(BGST)); throw e; }
   finally { BGBUSY = false; try { depRender(); posHome(); } catch (e) {} } }
 document.addEventListener('click', async e => { const b = e.target.closest('[data-bg]'); if (!b) return; const k = b.dataset.bg;
+  if (k === 'run') { bgRunNow().catch(x => { BGRUN = null; hint('Bitget: ' + x.message, 3500); try { depRender(); } catch (e) {} }); return; }
   if (k === 'now') { bgFetch().then(() => hint('Bitget gelesen', 1500)).catch(x => hint('Bitget: ' + x.message, 2500)); return; }
   if (k === 'edit') { BGEDIT = true; depRender(); return; } if (k === 'cancel') { BGEDIT = false; depRender(); return; }
   if (k === 'off') { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Wirklich trennen?'; return; } await HubLock.set('bg_cfg', null); localStorage.removeItem('bg_st'); BGST = null;
     for (const s of Object.keys(POS)) { POS[s] = (POS[s] || []).filter(t => !String(t.ref || '').startsWith('bg:')); if (!POS[s].length) delete POS[s]; } posSave(); depRender(); hint('Bitget getrennt', 1500); return; }
-  if (k === 'save') { const u = ($('bgU').value || '').trim(); BGDRAFT = u; const key = ($('bgK').value || '').trim(); if (!/^https:\/\/[^\s]+$/.test(u) || key.length < 16) { hint('Adresse (https://…) und Geheimwort (mind. 16 Zeichen) eintragen', 2500); return; }
-    b.textContent = 'Prüfe …'; try { BGST = null; await bgFetch({u, k: key}); await HubLock.set('bg_cfg', {u, k: key}); BGEDIT = false; BGDRAFT = ''; hint('Bitget verbunden', 1800); } catch (x) { hint('Bitget: ' + x.message, 3000); } depRender(); } });
+  if (k === 'save') { const t = ($('bgT').value || '').trim(), key = ($('bgK').value || '').trim();
+    if (!/^(github_pat_|ghp_)\w{20,}$/.test(t)) { hint('GitHub-Schlüssel eintragen (beginnt mit github_pat_)', 2800); return; } if (key.length < 16) { hint('Geheimwort mit mind. 16 Zeichen eintragen', 2500); return; }
+    b.textContent = 'Prüfe …'; const cfg = {t, k: key, r: GHREPO};
+    try { const r = await ghApi(t, ''); if (!r.ok) throw new Error(r.status === 404 ? 'Repo ' + GHREPO + ' mit diesem Schlüssel nicht sichtbar' : 'GitHub ' + r.status);
+      await HubLock.set('bg_cfg', cfg); BGEDIT = false; BGST = null; hint('Gespeichert – erster Bitget-Lauf startet', 2200);
+      try { await bgFetch(cfg); } catch (x) { bgRunNow().catch(y => hint('Bitget: ' + y.message, 3500)); } } catch (x) { hint(x.message, 3500); } depRender(); try { runRender(); } catch (e) {} } });
 { const go = () => { if (window.HubLock && HubLock.ready() && !HubLock.locked() && bgCfg()) bgFetch().catch(() => {}); }; addEventListener('load', () => setTimeout(go, 600)); addEventListener('hubunlock', () => { try { depRender(); } catch (e) {} setTimeout(go, 300); }); }
 // v92: Bitget-Futures-Verlauf einlesen (CSV: Date, Order ID, Direction, Coin, Futures, …, Realized P/L, NetProfits, Status)
 // Gespeichert werden nur die abgeschlossenen Ergebnisse (netto nach Gebühren, in USDT) – im verschlüsselten Speicher unter „kimp“ als 'bgr:ID|Datum|Coin|Netto|Brutto|L'
