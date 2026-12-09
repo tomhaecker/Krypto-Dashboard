@@ -1,0 +1,101 @@
+# Krypto-Dashboard – Bitget lesen – Version 1 – 08.12.2026
+# Liest NUR LESEND deine offenen Bitget-Futures und legt sie verschlüsselt im Zweig „bitget-daten“ ab.
+# Geheime Werte (Settings → Secrets and variables → Actions): BG_KEY, BG_SECRET, BG_PASS, APP_KEY
+name: Bitget lesen
+
+on:
+  schedule:
+    - cron: "23 * * * *"   # jede Stunde
+  workflow_dispatch:        # Start aus der App („Jetzt aktualisieren“) oder per Hand
+
+permissions:
+  contents: write
+
+concurrency:
+  group: bitget
+  cancel-in-progress: false
+
+jobs:
+  bitget:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verschlüsselung bereitstellen
+        run: pip install --quiet cryptography
+
+      - name: Bitget lesen und verschlüsselt ablegen
+        env:
+          BG_KEY: ${{ secrets.BG_KEY }}
+          BG_SECRET: ${{ secrets.BG_SECRET }}
+          BG_PASS: ${{ secrets.BG_PASS }}
+          APP_KEY: ${{ secrets.APP_KEY }}
+        shell: python
+        run: |
+          import os, json, time, hmac, hashlib, base64, urllib.request, urllib.error
+          from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+          from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
+          from cryptography.hazmat.primitives import hashes
+          E = os.environ
+          UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
+          def bg(path, query=""):
+              ts = str(int(time.time() * 1000)); qs = ("?" + query) if query else ""
+              sig = base64.b64encode(hmac.new(E["BG_SECRET"].encode(), (ts + "GET" + path + qs).encode(), hashlib.sha256).digest()).decode()
+              req = urllib.request.Request("https://api.bitget.com" + path + qs, headers={"ACCESS-KEY": E["BG_KEY"], "ACCESS-SIGN": sig, "ACCESS-TIMESTAMP": ts,
+                  "ACCESS-PASSPHRASE": E["BG_PASS"], "locale": "en-US", "Content-Type": "application/json", "User-Agent": UA, "Accept": "application/json"})
+              try:
+                  with urllib.request.urlopen(req, timeout=20) as r: txt = r.read().decode()
+              except urllib.error.HTTPError as e:
+                  txt = e.read().decode(errors="replace")
+                  try: j = json.loads(txt)
+                  except Exception: raise RuntimeError(f"Bitget {e.code} ohne Antwort-Code (Server {e.headers.get('server', '?')})")
+                  raise RuntimeError(f"Bitget: {j.get('msg', '')} ({j.get('code', e.code)})")
+              j = json.loads(txt)
+              if j.get("code") != "00000": raise RuntimeError(f"Bitget: {j.get('msg', '')} ({j.get('code')})")
+              return j.get("data")
+          res = {"at": int(time.time() * 1000), "positions": [], "equity": None, "mode": ""}
+          try:
+              for k in ("BG_KEY", "BG_SECRET", "BG_PASS", "APP_KEY"):
+                  if not E.get(k): raise RuntimeError(f"Geheimer Wert {k} fehlt bei GitHub (Settings → Secrets → Actions)")
+              try:
+                  d = bg("/api/v3/position/current-position", "category=USDT-FUTURES"); L = (d.get("list") if isinstance(d, dict) else d) or []
+                  res["mode"] = "UTA"
+                  res["positions"] = [{"sym": p.get("symbol"), "side": p.get("posSide") or p.get("holdSide"), "size": float(p.get("total") or 0),
+                      "entry": float(p.get("avgPrice") or p.get("openPriceAvg") or 0), "lev": float(p.get("leverage") or 1), "liq": float(p.get("liquidationPrice") or 0),
+                      "mark": float(p.get("markPrice") or 0), "upl": float(p.get("unrealisedPnl") or p.get("unrealizedPL") or 0),
+                      "margin": float(p.get("positionBalance") or p.get("marginSize") or 0), "t": int(float(p.get("createdTime") or p.get("cTime") or 0))}
+                      for p in L if float(p.get("total") or 0) > 0]
+                  try: a = bg("/api/v3/account/assets"); res["equity"] = float(a.get("accountEquity") or a.get("usdtEquity") or 0) or None
+                  except Exception: pass
+              except Exception as e1:
+                  try: d = bg("/api/v2/mix/position/all-position", "marginCoin=USDT&productType=USDT-FUTURES") or []
+                  except Exception as e2: raise RuntimeError(str(e2) + ("" if str(e1) == str(e2) else " | Einheitskonto: " + str(e1)[:80]))
+                  res["mode"] = "Classic"
+                  res["positions"] = [{"sym": p.get("symbol"), "side": p.get("holdSide"), "size": float(p.get("total") or 0), "entry": float(p.get("openPriceAvg") or 0),
+                      "lev": float(p.get("leverage") or 1), "liq": float(p.get("liquidationPrice") or 0), "mark": float(p.get("markPrice") or 0),
+                      "upl": float(p.get("unrealizedPL") or 0), "margin": float(p.get("marginSize") or 0), "t": int(float(p.get("cTime") or 0))}
+                      for p in d if float(p.get("total") or 0) > 0]
+                  try:
+                      a = bg("/api/v2/mix/account/accounts", "productType=USDT-FUTURES") or []
+                      u = next((x for x in a if x.get("marginCoin") == "USDT"), None); res["equity"] = float(u.get("usdtEquity") or u.get("accountEquity")) if u else None
+                  except Exception: pass
+              print(f"OK: {len(res['positions'])} offene Position(en), Modus {res['mode']}")
+          except Exception as e:
+              res = {"at": res["at"], "error": str(e)[:300]}; print("FEHLER:", res["error"])
+          os.makedirs("out", exist_ok=True)
+          if E.get("APP_KEY"):
+              salt, iv = os.urandom(16), os.urandom(12)
+              key = PBKDF2HMAC(algorithm=hashes.SHA256(), length=32, salt=salt, iterations=200000).derive(E["APP_KEY"].encode())
+              ct = AESGCM(key).encrypt(iv, json.dumps(res).encode(), None)
+              b = lambda x: base64.b64encode(x).decode()
+              out = {"v": 1, "it": 200000, "s": b(salt), "iv": b(iv), "ct": b(ct)}
+          else:
+              out = {"v": 1, "error": res.get("error", "APP_KEY fehlt")}
+          json.dump(out, open("out/bg.json", "w"))
+
+      - name: Im Zweig „bitget-daten“ ablegen
+        run: |
+          cd out
+          git init -q -b bitget-daten
+          git config user.name "bitget-bot"; git config user.email "bitget-bot@users.noreply.github.com"
+          git add bg.json; git commit -q -m "Bitget-Stand (verschlüsselt)"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" bitget-daten
