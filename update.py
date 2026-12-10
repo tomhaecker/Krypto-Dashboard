@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Krypto-Dashboard – Version 101 – 10.12.2026 14:22
-APP_VERSION = "101 (10.12.2026 14:22)"
+# Krypto-Dashboard – Version 102 – 11.12.2026 00:03
+APP_VERSION = "102 (11.12.2026 00:03)"
 """
 Krypto-Dashboard v4 – läuft automatisch über GitHub Actions (stündlich).
 
@@ -5488,7 +5488,7 @@ body.kv-ov #hpos .prow,body.kv-ov #hpos .note{display:none!important}body.kv-ov 
 #list2{list-style:none;margin:0;padding:6px 6px 10px}
 @media (min-width:1000px){html body.dhome .allc{margin-left:256px!important;margin-right:24px!important}body.dhome #list2{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:10px}}
 /* v100: nur eine Scrollleiste – solange ein Reiter (Depot, Strategien, Mehr) offen ist, scrollt nur dieser, nicht die Übersicht dahinter */
-html:has(#detail.open),html:has(#detail.open) body{overflow:hidden!important}
+html:has(body:not(.dhome) #detail.open),html:has(body:not(.dhome) #detail.open) body{overflow:hidden!important}   /* v102: nur wenn der Coin wirklich offen ist */
 .apc{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}.dephd .dhv{flex-wrap:wrap;justify-content:flex-end;row-gap:6px}
 /* v101: Übersicht – Suche oben, Überschriften, Favoriten-Tabelle am PC */
 .favh{margin:16px 12px 6px;font-size:15px}
@@ -5497,6 +5497,9 @@ li.ftw{list-style:none;padding:0 10px}.ftab{width:100%;border-collapse:collapse;
 .ftab th.on{color:inherit}.ftab td{padding:8px;border-bottom:1px solid #ffffff10;white-space:nowrap}
 .ftab tr.row{cursor:pointer;display:table-row}.ftab tr.row:hover td{background:#ffffff08}.ftab .fn .clogo{display:inline-flex;vertical-align:middle;margin-right:8px}
 .ftab td.up{color:var(--buy)}.ftab td.dn{color:var(--sell)}
+/* v102: Infozeile über dem Chart mit fester Höhe (zwei Zeilen) – nichts springt mehr beim Fahren mit der Maus */
+.mres{height:2.7em;line-height:1.35;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.ohlc{height:2.7em;line-height:1.35;overflow:hidden;white-space:normal}
 </style>
 </head>
 <body>
@@ -5505,10 +5508,78 @@ var isV=function(k){k=String(k);return V.indexOf(k)>=0||k.indexOf('ak_')===0};wi
 var lk=g.call(LS,'lock_cfg'),unl=g.call(SS,'unl')==='1',on=!!(lk&&g.call(LS,'vault'));window.__VON=on;if(lk&&!unl)document.documentElement.classList.add('locked');if(!on)return;
 P.getItem=function(k){if(this===LS&&isV(k))return unl?g.call(SS,'d:'+k):null;return g.call(this,k)};
 P.setItem=function(k,v){if(this===LS&&isV(k)){if(!unl)return;s.call(SS,'d:'+k,String(v));s.call(SS,'vdirty','1');if(window.__vseal)window.__vseal();return}return s.call(this,k,v)};
-P.removeItem=function(k){if(this===LS&&isV(k)){if(!unl)return;r.call(SS,'d:'+k);s.call(SS,'vdirty','1');if(window.__vseal)window.__vseal();return}return r.call(this,k)};}catch(e){}})();</script><style>html.locked body>*:not(#lockov){visibility:hidden!important}</style>
+P.removeItem=function(k){if(this===LS&&isV(k)){if(!unl)return;r.call(SS,'d:'+k);s.call(SS,'vdirty','1');if(window.__vseal)window.__vseal();return}return r.call(this,k)};}catch(e){}})();</script><!--GLOSS--><script>
+/* v29/v102/v20: kleines „i“ hinter Fachbegriffen – Maus drüber (PC) oder antippen (Handy) zeigt eine kurze Erklärung.
+   Gilt in allen drei Apps gleich. Erklärt werden nur echte Fachbegriffe, nichts Alltägliches. */
+(function(){
+  const G = {
+    'KGV': 'Kurs-Gewinn-Verhältnis: Aktienkurs geteilt durch den Gewinn je Aktie. Sagt, wie viele Jahresgewinne du für die Aktie bezahlst – niedriger heißt günstiger.',
+    'KUV': 'Kurs-Umsatz-Verhältnis: Börsenwert geteilt durch den Jahresumsatz. Nützlich bei Firmen mit wenig oder gar keinem Gewinn.',
+    'PEG': 'KGV geteilt durch das erwartete Gewinnwachstum in Prozent. Um 1 gilt als fair, darunter bekommst du das Wachstum günstig.',
+    'KGV-Lage': 'Wo das heutige KGV in der eigenen Spanne der letzten Jahre liegt: 0 % = so günstig wie lange nicht, 100 % = so teuer wie lange nicht.',
+    'Note': 'Qualitäts-Note von 0 bis 100 aus Gewinn, Margen, Schulden und Wachstum der Firma. Ab etwa 70 gilt sie als solide.',
+    'Hürden': 'Drei Prüfungen vor einem Kauf: Qualität, Bewertung und Trend. 3/3 heißt, alle sind bestanden.',
+    'Marge': 'Wie viel vom Umsatz am Ende als Gewinn übrig bleibt, in Prozent.',
+    'Operative Marge': 'Gewinn aus dem Kerngeschäft (vor Zinsen und Steuern) im Verhältnis zum Umsatz.',
+    'FCF-Marge': 'Free Cashflow im Verhältnis zum Umsatz: Geld, das nach allen Ausgaben und Investitionen wirklich übrig bleibt.',
+    'Zinsdeckung': 'Wie oft der operative Gewinn die Zinskosten der Schulden deckt. Unter 3 wird es eng.',
+    'Dividendenrendite': 'Jährliche Ausschüttung im Verhältnis zum aktuellen Kurs, in Prozent.',
+    'Kaufzone': 'Kursbereich, in dem die Aktie gemessen an ihrem üblichen KGV und ihren geglätteten Gewinnen günstig ist.',
+    'Verkaufszone': 'Kursbereich, in dem die Aktie deutlich teurer ist als üblich.',
+    '200-Tage-Linie': 'Durchschnittskurs der letzten 200 Tage. Liegt der Kurs darüber, gilt das als Aufwärtstrend.',
+    '10-Monats-Linie': 'Durchschnitt der Monats-Schlusskurse der letzten 10 Monate. Fällt der Kurs darunter, rät die Crash-Schutz-Regel zum Verkaufen.',
+    'Score': 'Zahl von 0 bis 100, die mehrere Trend- und Bewertungssignale bündelt. Die Farbe zeigt, ob sie eher für Kaufen oder Verkaufen spricht.',
+    'RP': 'Realized Price: der durchschnittliche Einstandspreis aller Bitcoin im Netzwerk. Ein Kurs nahe oder unter dem RP war bisher günstig.',
+    'Hebel': 'Mit Hebel bewegt sich dein Einsatz um ein Vielfaches des Kurses – Gewinne genauso wie Verluste.',
+    'Long': 'Long: du gewinnst, wenn der Kurs steigt.',
+    'Short': 'Short: du gewinnst, wenn der Kurs fällt.',
+    'Futures': 'Verträge auf den Kurs eines Coins, meist mit Hebel. Du besitzt den Coin dabei nicht selbst.',
+    'Liquidation': 'Zwangsschließung einer Hebel-Position, wenn der Verlust deine hinterlegte Sicherheit aufbraucht.',
+    'Spot': 'Du kaufst den Coin direkt und besitzt ihn – ohne Hebel.',
+    'ETP': 'Börsengehandeltes Produkt, das den Kurs eines Coins abbildet. Du handelst es wie eine Aktie, z. B. bei Scalable.',
+    'Saveback': 'Trade Republic legt automatisch einen Teil deiner Kartenzahlungen (meist 1 %) in einen Sparplan an.',
+    'Realisiert': 'Gewinn oder Verlust aus Positionen, die du schon verkauft hast.',
+    'Drawdown': 'Größter Rückgang vom Höchststand bis zum folgenden Tiefpunkt, in Prozent.',
+    'Vorsprung': 'Wie viel besser (oder schlechter) die Strategie lief als einfaches Kaufen und Halten.',
+    'Tranchen': 'Strategie, die in mehreren Teilkäufen investiert statt alles auf einmal.',
+    'Trendfolge': 'Strategie: investiert, solange der Kurs im Aufwärtstrend ist, und steigt im Abwärtstrend aus.'
+  };
+  const A = {'qualitäts-note': 'Note', 'kauf-hürden': 'Hürden', 'nettomarge': 'Marge', 'netto-marge': 'Marge', 'op. marge': 'Operative Marge', 'operative marge': 'Operative Marge', 'fcf-m': 'FCF-Marge', 'fcf marge': 'FCF-Marge', 'free cashflow': 'FCF-Marge',
+    'div.-rendite': 'Dividendenrendite', '200t': '200-Tage-Linie', '200 tage': '200-Tage-Linie', '200-tage': '200-Tage-Linie', '10-monats-linie': '10-Monats-Linie', 'hauptscore': 'Score', 'realized price': 'RP',
+    'liquidationspreis': 'Liquidation', 'max. drawdown': 'Drawdown', 'max drawdown': 'Drawdown', 'realisiert': 'Realisiert', 'teuer ab': 'Verkaufszone', 'kaufzone bis': 'Kaufzone'};
+  const M = {}; Object.keys(G).forEach(k => M[k.toLowerCase()] = k); Object.entries(A).forEach(([a, k]) => M[a] = k);
+  const norm = t => t.replace(/[▲▼↑↓]/g, '').replace(/[:·]+\s*$/, '').replace(/\s+/g, ' ').trim().toLowerCase();
+  const css = document.createElement('style');
+  css.textContent = `.ii{display:inline-grid;place-items:center;width:15px;height:15px;margin-left:5px;border-radius:50%;border:1px solid currentColor;font:italic 700 10px/1 Georgia,serif;opacity:.5;cursor:help;vertical-align:1px;font-style:italic;text-transform:none;letter-spacing:0}
+.ii::before{content:'i'}.ii:hover,.ii.on{opacity:1}
+.iipop{position:fixed;z-index:200;max-width:290px;padding:10px 12px;border-radius:12px;background:#1f2430;color:#e8ebf1;border:1px solid rgba(255,255,255,.14);box-shadow:0 10px 30px rgba(0,0,0,.45);font:500 13px/1.45 system-ui,-apple-system,sans-serif;text-align:left;white-space:normal;pointer-events:none}
+.iipop b{display:block;margin-bottom:3px;font-size:13.5px}`;
+  document.head.appendChild(css);
+  const SKIP = 'button,a,input,select,textarea,svg,canvas,option,script,style,.iipop,.toast,.tv-lightweight-charts';
+  let pend = 0;
+  function scan(){ pend = 0; const els = document.body.querySelectorAll('th,td,b,span,small,label,dt,dd,h2,h3,h4,div,p,summary');
+    for (const el of els) { const n = el.childElementCount; if (n > 1) continue; if (n === 1 && !el.firstElementChild.classList.contains('ii')) continue;
+      const t = el.textContent; if (!t || t.length > 28) continue; const k = M[norm(t)]; if (!k) continue; if (el.closest(SKIP)) continue;
+      if (el.querySelector('.ii')) continue; const i = document.createElement('i'); i.className = 'ii'; i.dataset.ii = k; i.setAttribute('aria-label', 'Erklärung: ' + k); el.appendChild(i); } }
+  const kick = () => { if (!pend) pend = setTimeout(scan, 250); };
+  new MutationObserver(kick).observe(document.documentElement, {childList: true, subtree: true});
+  document.addEventListener('DOMContentLoaded', kick); kick();
+  let pop = null, sticky = false;
+  const hide = () => { if (pop) pop.remove(); pop = null; sticky = false; document.querySelectorAll('.ii.on').forEach(x => x.classList.remove('on')); };
+  const show = i => { hide(); const k = i.dataset.ii; pop = document.createElement('div'); pop.className = 'iipop'; pop.innerHTML = '<b></b><span></span>'; pop.firstChild.textContent = k; pop.lastChild.textContent = G[k] || '';
+    document.body.appendChild(pop); i.classList.add('on'); const r = i.getBoundingClientRect(), W = innerWidth, w = pop.offsetWidth, h = pop.offsetHeight;
+    pop.style.left = Math.max(8, Math.min(W - w - 8, r.left + r.width / 2 - w / 2)) + 'px'; pop.style.top = (r.bottom + 8 + h > innerHeight ? Math.max(8, r.top - h - 8) : r.bottom + 8) + 'px'; };
+  // Klick/Tipp auf das „i“: Erklärung anzeigen, ohne dass z. B. die Tabelle sortiert oder eine Zeile geöffnet wird
+  ['pointerdown', 'mousedown', 'touchstart'].forEach(ev => document.addEventListener(ev, e => { if (e.target.closest && e.target.closest('.ii')) e.stopPropagation(); }, true));
+  document.addEventListener('click', e => { const i = e.target.closest && e.target.closest('.ii'); if (i) { e.preventDefault(); e.stopPropagation(); if (sticky && i.classList.contains('on')) { hide(); return; } show(i); sticky = true; return; } if (pop) hide(); }, true);
+  document.addEventListener('mouseover', e => { if (sticky) return; const i = e.target.closest && e.target.closest('.ii'); if (i) show(i); });
+  document.addEventListener('mouseout', e => { if (sticky) return; const i = e.target.closest && e.target.closest('.ii'); if (i && pop) hide(); });
+  addEventListener('scroll', () => { if (pop) hide(); }, true);
+})();
+</script><!--/GLOSS--><style>html.locked body>*:not(#lockov){visibility:hidden!important}</style>
 <div id="splash"><div class="lg"><svg viewBox="0 0 100 100" width="46" height="46"><path d="M14 72 L38 46 L54 60 L86 26" stroke="#fff" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div><b>Krypto</b><small>Daten werden geladen …</small><div class="ld"></div></div>
 <header>
-  <div class="hrow"><h1><span class="kbi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 8h4a2 2 0 0 1 0 4h-4zm0 4h4.5a2 2 0 0 1 0 4H9.5zM9.5 6.5v11M12 6.5V8M12 16v1.5"/></svg></span><span class="khn"><span class="brand">Krypto</span><span class="hver">Version 101<span class="hvd"></span></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
+  <div class="hrow"><h1><span class="kbi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 8h4a2 2 0 0 1 0 4h-4zm0 4h4.5a2 2 0 0 1 0 4H9.5zM9.5 6.5v11M12 6.5V8M12 16v1.5"/></svg></span><span class="khn"><span class="brand">Krypto</span><span class="hver">Version 102<span class="hvd"></span></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
   <div class="mbar" id="mbar"></div>
   <input class="search" id="q" type="search" placeholder="Coin suchen (z. B. BTC, Solana)…" autocomplete="off">
   <div class="chips"><span class="lbl">Währung:</span><div class="seg cseg"><button data-c="USD">$</button><button data-c="EUR">€</button></div></div>
@@ -5536,13 +5607,13 @@ P.removeItem=function(k){if(this===LS&&isV(k)){if(!unl)return;r.call(SS,'d:'+k);
 <div class="stats" id="stats"></div>
 <details id="allc" class="allc"><summary><b>Alle Coins – Top 100</b> <small class="mut">Suche, Filter und Sortierung</small></summary><div id="allf"></div><ul id="list2"></ul></details>
 <div class="sec exp" style="margin:0 10px 14px"><details><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-<footer>Keine Anlageberatung.<div class="verline">Version 101 · 10.12.2026 14:22</div></footer>
+<footer>Keine Anlageberatung.<div class="verline">Version 102 · 11.12.2026 00:03</div></footer>
 
 <div id="detail">
   <div class="dh">
     <div class="top">
       <button class="back" id="back" aria-label="Zurück">‹</button>
-      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 101<span class="hvd"></span></div></div>
+      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 102<span class="hvd"></span></div></div>
       <button class="fresh" id="ref2"></button>
       <div class="sc" id="dsc"></div>
     </div>
@@ -5734,7 +5805,7 @@ P.removeItem=function(k){if(this===LS&&isV(k)){if(!unl)return;r.call(SS,'d:'+k);
     <div class="exbar" id="exbar"></div>
     <div class="tw"><table id="all"></table></div><p class="note" style="margin:6px 0 0" id="allnote"></p></details></div>
   <div class="sec exp" id="expbox"><details data-k="exp"><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-  <p class="verline" id="verline2">Krypto-Dashboard Version 101 · erstellt 10.12.2026 14:22 · Daten: <span id="verdata"></span><br>Charts: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a> (Apache-2.0)</p>
+  <p class="verline" id="verline2">Krypto-Dashboard Version 102 · erstellt 11.12.2026 00:03 · Daten: <span id="verdata"></span><br>Charts: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a> (Apache-2.0)</p>
   <p class="note" id="dnote">▲ K = Kauf, ▼ V = Verkauf (mit Nummer der Tranche) laut „Signale &amp; Tranchen“. Lila Linie im Kurs-Chart = Wert der Simulation, umgerechnet auf den Kurs am Startdatum. Grüne gestrichelte Linien = Kaufzone: geschätzter Preisbereich des Tiefs, sobald sich der Score der Kaufstufe nähert (nur aus früheren Fällen berechnet). Tippe in der Indikator-Liste auf einen Indikator oder eine Gruppe für Chart und Erklärung.
   Der Score nutzt nur Daten bis zur jeweiligen Kerze. Senkrechte gestrichelte Linien = echte Hochs (rot) und Tiefs (grün),
   die erst im Nachhinein feststehen. Datenquelle: <span id="src"></span>. Keine Anlageberatung.</p>
@@ -7710,7 +7781,7 @@ function reportText(full, part){
   const now = new Date();
   if (!part) {
   L.push(`# Krypto-Dashboard Bericht (${full ? 'vollständig' : 'kurz'})`);
-  L.push(`Seite: Version 101 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
+  L.push(`Seite: Version 102 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
   L.push(`Gerät: ${innerWidth}×${innerHeight} px · ${/Mobi|Android/.test(navigator.userAgent) ? 'Handy' : 'PC'} · Design ${document.documentElement.dataset.theme} · ${pro ? 'Profi' : 'Einfach'}-Modus · Reiter ${curTab}`);
   if (full) L.push(srcStatusTxt());
   // v71: Vorlauf zwischen Coins nicht mehr im Bericht
@@ -8769,10 +8840,10 @@ var MEMJ = {};
 var getJ = k => { if (k in MEMJ) return MEMJ[k]; try { return JSON.parse(store(k) || 'null'); } catch (e) { return null; } };
 var putJ = (k, o) => { MEMJ[k] = o; try { localStorage.setItem(k, JSON.stringify(o)); } catch (e) { cleanOld(true); try { localStorage.setItem(k, JSON.stringify(o)); } catch (e2) {} } };
 function cleanOld(hard){ try { const ks = []; for (let q = 0; q < localStorage.length; q++) ks.push(localStorage.key(q));
-  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v101|')) localStorage.removeItem(k); });
-  if (hard) ks.filter(k => k && k.startsWith('rank4|v101|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
+  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v102|')) localStorage.removeItem(k); });
+  if (hard) ks.filter(k => k && k.startsWith('rank4|v102|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
 cleanOld(false);
-const rank1KeyFor = wm => cur ? `rank4|v101|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
+const rank1KeyFor = wm => cur ? `rank4|v102|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
 let rankBusy = null, rankChart = null, rankHide = new Set();
 try { rankHide = new Set(JSON.parse(store('rankHide') || '[]')); } catch (e) {}
 let rankPending = false, rankSeen = false;
@@ -10770,11 +10841,15 @@ function draw(T, ind){
       groups.forEach(({j, buy, txt}) => mk.push({time: T.c[j][0], position: buy ? 'belowBar' : 'aboveBar', color: buy ? '#22c55e' : '#ef4444',
         shape: buy ? 'arrowUp' : 'arrowDown', size: 0.8, text: dens > 0.08 ? '' : txt}));
       // Chartmuster: Kürzel am Ausbruch (nur wenn „Chartmuster“ im Chart eingeblendet ist)
-      // v101: eigene Käufe aus „Meine Transaktionen“ – Punkt auf der Linie plus großer Pfeil (wie bei Aktien)
-      try { const L0 = (cur && cur.meta && POS[cur.meta.s]) || [], ts = T.c.map(k => k[0]); L0.forEach(e => { if (!e.d) return; const t0 = Date.parse(String(e.d).slice(0, 10) + 'T00:00:00Z') / 1000; if (!(t0 >= ts[0])) return;
-        let j = ts.findIndex(x => x >= t0); if (j < 0) j = ts.length - 1; if (j > 0 && ts[j] - t0 > t0 - ts[j - 1]) j--; const sell = e.side === 'short';
-        mk.push({time: ts[j], position: 'inBar', color: sell ? '#f43f5e' : '#22c55e', shape: 'circle', size: 1.2});
-        mk.push({time: ts[j], position: sell ? 'aboveBar' : 'belowBar', color: sell ? '#f43f5e' : '#22c55e', shape: sell ? 'arrowDown' : 'arrowUp', size: 2, text: 'Ich'}); }); } catch (e) {}
+      // v102: eigene Käufe/Verkäufe immer sichtbar – kurz „K“/„V“, dicht beieinander wird zusammengefasst („3 K“); Details in der Zeile über dem Chart
+      try { const sym = cur && cur.meta && cur.meta.s, L0 = (sym && POS[sym]) || [], ts = T.c.map(k => k[0]), gap = Math.max(1, Math.round(ts.length / 70)), CL = [];
+        L0.map(e => { if (!e.d) return null; const t0 = Date.parse(String(e.d).slice(0, 10) + 'T00:00:00Z') / 1000; if (!(t0 >= ts[0])) return null;
+          let j = ts.findIndex(x => x >= t0); if (j < 0) j = ts.length - 1; if (j > 0 && ts[j] - t0 > t0 - ts[j - 1]) j--; return {j, e, s: e.side === 'short'}; }).filter(Boolean).sort((a, b) => a.j - b.j)
+          .forEach(x => { const c = CL[CL.length - 1]; if (c && c.s === x.s && x.j - c.j1 <= gap) { c.j1 = x.j; c.L.push(x.e); } else CL.push({j0: x.j, j1: x.j, s: x.s, L: [x.e]}); });
+        MYCL = CL.map(c => ({t0: ts[c.j0], t1: ts[c.j1], s: c.s, L: c.L, sym}));
+        CL.forEach(c => { const t = ts[Math.round((c.j0 + c.j1) / 2)], col = c.s ? '#f43f5e' : '#22c55e', n = c.L.length;
+          mk.push({time: t, position: 'inBar', color: col, shape: 'circle', size: 1.2});
+          mk.push({time: t, position: c.s ? 'aboveBar' : 'belowBar', color: col, shape: c.s ? 'arrowDown' : 'arrowUp', size: 2, text: (n > 1 ? n + ' ' : '') + (c.s ? 'V' : 'K')}); }); } catch (e) {}
       mk.sort((a, b) => a.time - b.time);
       series.setMarkers(mk); mk0Tmp = mk.slice();
       let maLeg = '';
@@ -11207,7 +11282,8 @@ function labels(i){
 // Maus: ziehen = schieben, Mausrad = Zeit-Zoom, Umschalt+Mausrad oder Mausrad über der Preisskala = Preis-Zoom.
 const GP = new Map(); let PZ = null, PAN = null;
 function curRange(){ const h = $('ch0').clientHeight - (G.charts.length === 1 ? AXH() : 0); const a = G.cs.coordinateToPrice(4), b = G.cs.coordinateToPrice(h - 4);
-  return a != null && b != null && a > 0 && b > 0 ? [Math.min(a, b), Math.max(a, b), h] : null; }
+  if (a != null && b != null && a > 0 && b > 0) return [Math.min(a, b), Math.max(a, b), h];
+  return prOv ? [prOv[0], prOv[1], h] : null; }   // v102: weit herausgezoomt (unter 0) trotzdem weiter zoomen können
 function setPr(lo, hi){ if (!(lo > 0) || !(hi > lo)) return; prOv = [lo, hi]; try { G.pc.priceScale('right').applyOptions({autoScale: true}); G.pc.applyOptions({}); } catch (e) {}
   // v71: die Autoskala rechnet nur neu, wenn sich die sichtbaren Kerzen ändern – Hauptreihe anstoßen und notfalls kurz um eine Kerze verschieben
   try { G.cs.applyOptions({autoscaleInfoProvider: base => prOv ? {priceRange: {minValue: prOv[0], maxValue: prOv[1]}} : base()}); } catch (e) {}
@@ -11217,8 +11293,11 @@ function setPr(lo, hi){ if (!(lo > 0) || !(hi > lo)) return; prOv = [lo, hi]; tr
   try { const ts = G.pc.timeScale(), r = ts.getVisibleLogicalRange(); if (r) ts.setVisibleLogicalRange({from: r.from + 1e-6, to: r.to}); } catch (e) {}
   picSync(); requestAnimationFrame(redraw); }
 function priceZoom(f, yPix){   // f > 1 = hineinzoomen (Kerzen werden länger)
-  const R = curRange(); if (!R) return; const [lo, hi, h] = R, L0 = Math.log(lo), L1 = Math.log(hi), ym = L1 - (L1 - L0) * Math.max(0, Math.min(1, yPix / h));
-  setPr(Math.exp(ym - (ym - L0) / f), Math.exp(ym + (L1 - ym) / f)); }
+  const R = curRange(); if (!R) return; const [lo, hi, h] = R, t = Math.max(0, Math.min(1, yPix / h));
+  let isLog = false; try { isLog = G.pc.priceScale('right').options().mode === 1; } catch (e) {}
+  if (isLog) { const L0 = Math.log(lo), L1 = Math.log(hi), ym = L1 - (L1 - L0) * t; setPr(Math.exp(ym - (ym - L0) / f), Math.exp(ym + (L1 - ym) / f)); return; }
+  // v102: linear – der Preis unter der Maus bleibt genau stehen
+  const pm = hi - (hi - lo) * t; let nl = pm - (pm - lo) / f; const nh = pm + (hi - pm) / f; if (!(nl > 0)) nl = Math.max(nh * 1e-6, 1e-12); setPr(nl, nh); }
 function timeZoom(f, xPix){ const W = plotWidth(), anchor = view.to - view.bars + xPix / W * view.bars;
   view.bars = Math.max(MINB, Math.min(maxBars(), view.bars / f)); view.to = anchor - xPix / W * view.bars + view.bars; clampView(); applyView(); }
 function gestDown(e){
@@ -11620,10 +11699,12 @@ function bubPos(P, W, half){
   const side = P.x > W / 2 ? P.x - half - 46 : P.x + half + 46;
   return {left: Math.min(Math.max(side, half), W - half), top: Math.max(48, P.y + 22)};
 }
+let MYCL = null;   // v102: eigene Käufe/Verkäufe im Chart (für die Zeile über dem Chart)
 function ohlcRow(i, pz){ const el = $('ohlc'); if (!el) return; if (!G || !G.T || !G.T.c.length) { el.innerHTML = ''; return; }
   const k = G.T.c[i == null ? G.T.c.length - 1 : Math.max(0, Math.min(G.T.c.length - 1, i))]; if (!k) { el.innerHTML = ''; return; }
   const ch = k[1] ? (k[4] / k[1] - 1) * 100 : null, cl = ch == null ? '' : ch >= 0 ? 'up' : 'dn';
-  el.innerHTML = `<span class="mut">${i == null ? 'letzte Kerze' : esc(fmtDate(k[0]))}</span> E <b>${price(toC(k[1], k[0]))}</b> H <b>${price(toC(k[2], k[0]))}</b> T <b>${price(toC(k[3], k[0]))}</b> S <b class="${cl}">${price(toC(k[4], k[0]))}</b>${ch == null ? '' : ` <b class="${cl}">${pct(ch)}</b>`}`;
+  const myc = i == null || !MYCL ? null : MYCL.find(c => k[0] >= c.t0 && k[0] <= c.t1), myh = myc ? `<br><b style="color:${myc.s ? 'var(--sell)' : 'var(--buy)'}">${myc.s ? 'Mein Verkauf' : 'Mein Kauf'}${myc.L.length > 1 ? ' ×' + myc.L.length : ''}:</b> ` + myc.L.slice(0, 4).map(e => `${esc(String(e.d).slice(8, 10) + '.' + String(e.d).slice(5, 7) + '.')} ${(+e.q).toLocaleString('de-DE', {maximumFractionDigits: 6})} ${esc(myc.sym)} zu ${(+e.p).toLocaleString('de-DE', {maximumFractionDigits: 2})} ${e.cc === 'USD' ? '$' : '€'} (${Math.round(e.p * e.q).toLocaleString('de-DE')} ${e.cc === 'USD' ? '$' : '€'})`).join(' · ') + (myc.L.length > 4 ? ' …' : '') : '';
+  el.innerHTML = `<span class="mut">${i == null ? 'letzte Kerze' : esc(fmtDate(k[0]))}</span> E <b>${price(toC(k[1], k[0]))}</b> H <b>${price(toC(k[2], k[0]))}</b> T <b>${price(toC(k[3], k[0]))}</b> S <b class="${cl}">${price(toC(k[4], k[0]))}</b>${ch == null ? '' : ` <b class="${cl}">${pct(ch)}</b>`}${myh}`;
   const si = G.simInfo, ii = i == null ? null : Math.round(i), hit = si && ii != null ? [ii, ii - 1, ii + 1, ii - 2, ii + 2].find(q => si.has(q)) : null;
   if (hit != null) el.innerHTML += `<div class="ohtr"><span class="mut">${esc(fmtDate(G.T.c[hit][0]))}:</span> ${si.get(hit)}</div>`;
   if (i != null && showCyc && D.btcc && cur && cur.meta.s === 'BTC') { const sp = Math.max(SEC[ctf] || 86400, 86400) * 2.5;
@@ -11770,7 +11851,7 @@ function bindAx(ax){
     view.bars = bars; view.to = anchor - mx / W * bars + bars; clampView(); applyView();
   });
   ['pointerup', 'pointercancel'].forEach(ev => ax.addEventListener(ev, e => { axP.delete(e.pointerId); begin(); }));
-  ax.addEventListener('wheel', e => { if (!G) return; e.preventDefault(); view.bars *= e.deltaY > 0 ? 1.15 : 0.87; clampView(); applyView(); }, {passive: false});
+  ax.addEventListener('wheel', e => { if (!G) return; e.preventDefault(); timeZoom(e.deltaY > 0 ? 0.87 : 1.15, e.clientX - $('ch0').getBoundingClientRect().left); }, {passive: false});   // v102: Zoom um den Mauszeiger
 }
 let rsT = null;
 window.addEventListener('resize', () => { clearTimeout(rsT); rsT = setTimeout(() => { if (cur && cur.data) { header(); show(true); } }, 200); });
