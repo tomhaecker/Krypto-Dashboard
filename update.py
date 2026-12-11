@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Krypto-Dashboard – Version 102 – 11.12.2026 00:03
-APP_VERSION = "102 (11.12.2026 00:03)"
+# Krypto-Dashboard – Version 103 – 11.12.2026 01:04
+APP_VERSION = "103 (11.12.2026 01:04)"
 """
 Krypto-Dashboard v4 – läuft automatisch über GitHub Actions (stündlich).
 
@@ -1344,6 +1344,64 @@ def align(ct, src_t, src_v):
     return out
 
 
+
+
+def crash_baro_k(m, btcd):
+    """v30/v103: Crash-Risiko-Barometer für den Kryptomarkt (gemessen an Bitcoin).
+    Überhitzung 0–100 aus Vorab-Signalen: Kurs ÷ Realized Price (MVRV), Fear & Greed (Ø 30 Tage), Funding-Rate (Ø 7 Tage).
+    Getrennt davon der Trendbruch (Bitcoin unter seiner 200-Tage-Linie). Dazu ein ehrlicher Rückblick."""
+    L = lambda x, a, b: (x - a) / (b - a) * 100
+    S, parts, src = {}, [], []
+    def ser(k):
+        x = m.get(k); return None if x is None else x[0].dropna()
+    mv = ser("mvrv")
+    if mv is not None and len(mv):
+        S["mvrv"] = L(mv, 1.0, 3.5).clip(0, 100); src.append("Coin Metrics")
+        parts.append({"k": "mvrv", "l": "Bitcoin weit über Realized Price", "s": round(float(S["mvrv"].iloc[-1])), "t": f"Kurs = {mv.iloc[-1]:.2f} × Realized Price (über 3 war bisher stark überhitzt)".replace(".", ",", 1)})
+    fg = ser("fng")
+    if fg is not None and len(fg):
+        f30 = fg.rolling(30, min_periods=10).mean(); S["fng"] = L(f30, 50, 90).clip(0, 100); src.append("alternative.me")
+        parts.append({"k": "fng", "l": "Lange Gier: Fear & Greed (Ø 30 Tage)", "s": round(float(S["fng"].dropna().iloc[-1])), "t": f"Ø 30 Tage {f30.iloc[-1]:.0f}, heute {fg.iloc[-1]:.0f}"})
+    fu = ser("funding")
+    if fu is not None and len(fu):
+        f7 = fu.rolling(7, min_periods=3).mean(); S["funding"] = L(f7, 0.0001, 0.0006).clip(0, 100); src.append("Börsen-Funding")
+        parts.append({"k": "funding", "l": "Viele Hebelwetten: Funding-Rate (Ø 7 Tage)", "s": round(float(S["funding"].dropna().iloc[-1])), "t": f"{f7.iloc[-1] * 100:.3f} % je 8 Std. (normal ca. 0,010 %)".replace(".", ",", 1)})
+    if not S:
+        return None
+    day = lambda x: pd.Series(x.values, index=(np.asarray(x.index, dtype="int64") // 86400))
+    A = pd.concat({k: day(v) for k, v in S.items()}, axis=1).sort_index().ffill(limit=10)
+    sc = A.mean(axis=1, skipna=True).dropna()
+    now = round(float(np.mean([p_["s"] for p_ in parts])))
+    trend, px = {"on": None, "t": "keine Kursdaten"}, None
+    if btcd is not None and len(btcd) > 220:
+        px = pd.Series(btcd["c"].values.astype(float), index=(btcd["t"].values // 86400).astype("int64"))
+        ma = px.rolling(200).mean(); on = bool(px.iloc[-1] < ma.iloc[-1])
+        trend = {"on": on, "t": f"Bitcoin {'unter' if on else 'über'} seiner 200-Tage-Linie ({px.iloc[-1]:,.0f} $ gegen {ma.iloc[-1]:,.0f} $)".replace(",", ".")}
+    ev = []
+    for lab_, d in (("Dez. 2017", "2017-12-17"), ("Apr. 2021", "2021-04-14"), ("Nov. 2021", "2021-11-10"), ("März 2024", "2024-03-14")):
+        k = int(pd.Timestamp(d).value // 86_400_000_000_000); sv = sc[(sc.index <= k) & (sc.index >= k - 20)]
+        val = round(float(sv.iloc[-1])) if len(sv) else None; dd = None
+        if px is not None:
+            w = px[(px.index >= k - 20) & (px.index <= k + 400)]
+            if len(w) > 30:
+                hi = w[w.index <= k + 20].max(); dd = float((1 - w[w.index >= k].min() / hi) * 100)
+        ev.append([lab_, k, val, dd])
+    fa = ""
+    if px is not None and len(sc) > 400:
+        hit = miss = 0
+        for k, v in sc.iloc[::7].items():
+            if v < 70 or k > sc.index[-1] - 365:
+                continue
+            w = px[(px.index >= k) & (px.index <= k + 365)]
+            if len(w) < 100:
+                continue
+            if (1 - w.min() / w.iloc[0]) >= 0.4: hit += 1
+            else: miss += 1
+        if hit + miss:
+            fa = f"Seit {datetime.fromtimestamp(int(sc.index[0]) * 86400, timezone.utc).year}: In {hit + miss} Wochen stand das Barometer über 70. In {hit} davon ({round(hit / (hit + miss) * 100)} %) fiel Bitcoin im folgenden Jahr um 40 % oder mehr – der Rest waren Fehlalarme."
+    hs = sc.iloc[::7]
+    return {"score": now, "parts": parts, "trend": trend, "ev": ev, "fa": fa, "base": "Kryptomarkt (gemessen an Bitcoin)",
+            "hist": [[int(k), round(float(v))] for k, v in hs.items()], "at": datetime.now(timezone.utc).strftime("%Y-%m-%d"), "src": ", ".join(dict.fromkeys(src))}
 
 
 def macro_scores(m, btc_daily):
@@ -4545,6 +4603,11 @@ def run(coins_loader=load_coins, macro_loader=load_macro, html=None):
     except Exception as e:
         log(f"Live-Protokoll: {e}")
 
+    try:   # v103: Crash-Risiko-Barometer
+        BARO = crash_baro_k(macro, btc.get("1d") if btc else None)
+        if BARO: log(f"Barometer: {BARO['score']} · Trendbruch {BARO['trend'].get('on')}")
+    except Exception as e:
+        BARO = None; log(f"Barometer: {str(e)[:150]}")
     mk = {}
     if "fng" in macro:
         mk["fng"] = [float(macro["fng"][0].iloc[-1]), macro.get("fng_label", "")]
@@ -4574,7 +4637,7 @@ def run(coins_loader=load_coins, macro_loader=load_macro, html=None):
                "basew": {m: M["weights"] for m, M in MODES.items()},
                "cal": calib, "mkt": mk, "overall": OVERALL, "overall_k": OVERALL_K,
                "btcc": btc_cycle_points(btc.get("1d") if btc else None), "cycexp": cyc_expected()[0], "fx": fx, "coins": listing,
-               "srcstat": SRC_STATUS, "appver": APP_VERSION, "leadlag": LEADLAG}
+               "srcstat": SRC_STATUS, "appver": APP_VERSION, "leadlag": LEADLAG, "baro": BARO}
     data = json.dumps(payload, ensure_ascii=False, separators=(",", ":"), default=float).replace("</", "<\\/")
     with open(os.path.join(OUT_DIR, "index.html"), "w", encoding="utf-8") as f:
         f.write(html.replace("__DATA__", data))
@@ -5500,6 +5563,12 @@ li.ftw{list-style:none;padding:0 10px}.ftab{width:100%;border-collapse:collapse;
 /* v102: Infozeile über dem Chart mit fester Höhe (zwei Zeilen) – nichts springt mehr beim Fahren mit der Maus */
 .mres{height:2.7em;line-height:1.35;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .ohlc{height:2.7em;line-height:1.35;overflow:hidden;white-space:normal}
+/* v103: Barometer */
+#baro.stats{display:block}#baro:empty{display:none}body.kv-mk #baro,body:not(.kv-ov) #baro{display:none!important}#baro .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
+/* v103: Depot am Handy schlank – Coin, Positionswert, Gewinn (€ und %); Details beim Antippen */
+.dtab .mgp{display:none}
+@media (max-width:699px){.dtab .c-q,.dtab .c-c,.dtab .c-gp,.dtab .c-t,.dtab .c-ga,.dtab .c-n{display:none!important}.dtab td,.dtab th{font-size:13.5px}.dtab .mgp{display:block;font-size:12px}}
+.tbox{position:absolute;z-index:30;max-width:min(290px,72%);padding:8px 10px;border-radius:10px;background:rgba(18,20,26,.96);border:1px solid var(--line);box-shadow:0 8px 24px rgba(0,0,0,.45);font-size:12.5px;line-height:1.45;cursor:pointer;color:var(--txt)}.tbox[hidden]{display:none}.tbox b{display:block;margin-bottom:2px}.tbox small{display:block;margin-top:4px;font-size:11px}
 </style>
 </head>
 <body>
@@ -5542,24 +5611,97 @@ P.removeItem=function(k){if(this===LS&&isV(k)){if(!unl)return;r.call(SS,'d:'+k);
     'Drawdown': 'Größter Rückgang vom Höchststand bis zum folgenden Tiefpunkt, in Prozent.',
     'Vorsprung': 'Wie viel besser (oder schlechter) die Strategie lief als einfaches Kaufen und Halten.',
     'Tranchen': 'Strategie, die in mehreren Teilkäufen investiert statt alles auf einmal.',
+    'Bruttomarge': 'Umsatz minus direkte Herstellungskosten, im Verhältnis zum Umsatz. Hoch heißt: Die Firma hat Preismacht.',
+    'Nettomarge': 'Gewinn nach allen Kosten, Zinsen und Steuern im Verhältnis zum Umsatz.',
+    'Eigenkapitalrendite': 'Gewinn im Verhältnis zum Eigenkapital der Aktionäre. Über 15 % gilt als stark.',
+    'Gewinn je Aktie': 'Der Jahresgewinn der Firma geteilt durch die Zahl der Aktien (englisch EPS).',
+    'Umsatzwachstum': 'Wie stark der Umsatz pro Jahr gewachsen ist, in Prozent.',
+    'Schulden ÷ Bilanzsumme': 'Welcher Teil des Firmenvermögens mit Schulden finanziert ist. Je niedriger, desto robuster.',
+    'Schulden ÷ Eigenkapital': 'Schulden im Verhältnis zum Eigenkapital. Über 2 heißt: deutlich mehr Fremd- als Eigengeld.',
+    'Freier Cashflow': 'Geld, das nach laufenden Kosten und Investitionen wirklich in der Kasse bleibt.',
+    'Cashflow-Marge': 'Freier Cashflow im Verhältnis zum Umsatz.',
+    'Cashflow-Rendite': 'Freier Cashflow im Verhältnis zum Börsenwert – wie eine „Rendite“ aus dem Geschäft.',
+    'KBV': 'Kurs-Buchwert-Verhältnis: Börsenwert geteilt durch das Eigenkapital laut Bilanz.',
+    'KCV': 'Kurs-Cashflow-Verhältnis: Börsenwert geteilt durch den freien Cashflow.',
+    'Ausschüttungsquote': 'Welcher Teil des Gewinns als Dividende ausgezahlt wird.',
+    'Aktienzahl zum Vorjahr': 'Ändert sich die Zahl der Aktien? Minus heißt Aktienrückkäufe (gut für Aktionäre), Plus heißt neue Aktien (verwässert).',
+    'Börsenwert': 'Aktienkurs mal Zahl aller Aktien – so viel ist die ganze Firma an der Börse wert.',
+    'Qualitäts-Note': 'Note von 0 bis 100 aus Gewinn, Margen, Schulden und Wachstum der Firma. Ab etwa 70 gilt sie als solide.',
+    'Fairer Wert': 'Gewinn je Aktie mal dem üblichen KGV der letzten Jahre – grobe Schätzung, was die Aktie „normal“ kosten würde.',
+    'Shiller-KGV': 'KGV des US-Marktes mit dem Durchschnittsgewinn der letzten 10 Jahre (inflationsbereinigt). Glättet Gewinnschwankungen; sehr hohe Werte gab es vor 1929 und 2000.',
+    'Zinskurve': 'Abstand zwischen langen und kurzen Zinsen. Liegen kurze über langen (invertiert), folgte bisher oft eine Rezession.',
+    'Volatilität': 'Wie stark der Kurs schwankt. Steigt sie plötzlich stark, ist Angst im Markt.',
+    'VIX': 'Angstbarometer der US-Börse: erwartete Schwankung des S&P 500 für die nächsten 30 Tage.',
+    'Fear & Greed': 'Stimmungsindex für Krypto von 0 (extreme Angst) bis 100 (extreme Gier).',
+    'Funding': 'Gebühr zwischen Long- und Short-Händlern bei Futures. Hoch und positiv heißt: viele wetten mit Hebel auf steigende Kurse.',
+    'MVRV': 'Bitcoin-Kurs geteilt durch den Realized Price. Über 3 war Bitcoin bisher stark überhitzt.',
+    'Teilfreistellung': 'Bei Aktien-ETFs sind 30 % des Gewinns steuerfrei – deshalb ist die Steuer dort niedriger.',
+    'Nachlauf-Stop': 'Verkauft automatisch, wenn der Kurs um einen festen Prozentsatz unter sein bisheriges Hoch fällt.',
+    'Crash-Schutz': 'Regel, die bei einem Trendbruch (Kurs unter der 10-Monats-Linie) aussteigt und erst nach Erholung wieder einsteigt.',
+    'All-World': 'Weltweiter Aktien-ETF mit rund 3.000 Firmen – unsere Messlatte, ob sich eine Strategie lohnt.',
+    'Sparplan': 'Regelmäßiger automatischer Kauf mit festem Betrag, z. B. monatlich.',
+    'Überhitzung': 'Wie viele Warnsignale gerade gleichzeitig anschlagen, die vor früheren Crashs oft auftraten. Keine Prognose, nur ein Risiko-Hinweis.',
+    'Trendbruch': 'Der Kurs ist unter seine langfristige Durchschnittslinie gefallen. Bei großen Crashs kam der Großteil des Verlusts oft erst danach.',
     'Trendfolge': 'Strategie: investiert, solange der Kurs im Aufwärtstrend ist, und steigt im Abwärtstrend aus.'
   };
   const A = {'qualitäts-note': 'Note', 'kauf-hürden': 'Hürden', 'nettomarge': 'Marge', 'netto-marge': 'Marge', 'op. marge': 'Operative Marge', 'operative marge': 'Operative Marge', 'fcf-m': 'FCF-Marge', 'fcf marge': 'FCF-Marge', 'free cashflow': 'FCF-Marge',
     'div.-rendite': 'Dividendenrendite', '200t': '200-Tage-Linie', '200 tage': '200-Tage-Linie', '200-tage': '200-Tage-Linie', '10-monats-linie': '10-Monats-Linie', 'hauptscore': 'Score', 'realized price': 'RP',
-    'liquidationspreis': 'Liquidation', 'max. drawdown': 'Drawdown', 'max drawdown': 'Drawdown', 'realisiert': 'Realisiert', 'teuer ab': 'Verkaufszone', 'kaufzone bis': 'Kaufzone'};
+    'liquidationspreis': 'Liquidation', 'max. drawdown': 'Drawdown', 'max drawdown': 'Drawdown', 'realisiert': 'Realisiert', 'teuer ab': 'Verkaufszone', 'kaufzone bis': 'Kaufzone', 'kurs-gewinn (kgv)': 'KGV', 'kurs-umsatz (kuv)': 'KUV', 'kurs-buchwert (kbv)': 'KBV', 'kurs-cashflow (kcv)': 'KCV', 'freier cashflow (12 m.)': 'Freier Cashflow', 'gewinn je aktie, 3 jahre': 'Gewinn je Aktie', 'umsatz, 3 jahre': 'Umsatzwachstum', 'eps': 'Gewinn je Aktie', 'cape': 'Shiller-KGV', 'funding-rate': 'Funding', 'fear & greed index': 'Fear & Greed', 'zinsdeckung': 'Zinsdeckung', 'kurs ÷ realized price': 'MVRV'};
   const M = {}; Object.keys(G).forEach(k => M[k.toLowerCase()] = k); Object.entries(A).forEach(([a, k]) => M[a] = k);
+  const PRE = Object.keys(M).filter(a => a.length >= 3).sort((a, b) => b.length - a.length);
   const norm = t => t.replace(/[▲▼↑↓]/g, '').replace(/[:·]+\s*$/, '').replace(/\s+/g, ' ').trim().toLowerCase();
   const css = document.createElement('style');
   css.textContent = `.ii{display:inline-grid;place-items:center;width:15px;height:15px;margin-left:5px;border-radius:50%;border:1px solid currentColor;font:italic 700 10px/1 Georgia,serif;opacity:.5;cursor:help;vertical-align:1px;font-style:italic;text-transform:none;letter-spacing:0}
 .ii::before{content:'i'}.ii:hover,.ii.on{opacity:1}
 .iipop{position:fixed;z-index:200;max-width:290px;padding:10px 12px;border-radius:12px;background:#1f2430;color:#e8ebf1;border:1px solid rgba(255,255,255,.14);box-shadow:0 10px 30px rgba(0,0,0,.45);font:500 13px/1.45 system-ui,-apple-system,sans-serif;text-align:left;white-space:normal;pointer-events:none}
-.iipop b{display:block;margin-bottom:3px;font-size:13.5px}`;
+.iipop b{display:block;margin-bottom:3px;font-size:13.5px}
+/* v30: Umschalter in allen drei Apps gleich – gut lesbar, Auswahl klar hervorgehoben */
+.seg.seg,.pseg.pseg{display:inline-flex;flex-wrap:wrap;gap:2px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:3px}
+.seg.seg button,.pseg.pseg button{border:0;background:transparent;color:#aeb5c1;font-family:inherit;font-weight:650;font-size:13px;line-height:1.2;padding:6px 12px;border-radius:9px;cursor:pointer;box-shadow:none}
+.seg.seg button:hover,.pseg.pseg button:hover{color:#e8ebf1}
+.seg.seg button.on,.pseg.pseg button.on{background:#e8ebf1;color:#0b0d12}
+/* v30: Crash-Risiko-Barometer – gleich in Aktien und Krypto */
+.baro{margin-top:12px}.baro .bh{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.baro .bv{font-size:30px;font-weight:800;line-height:1}.baro .bl{font-weight:700}
+.baro .bg{position:relative;height:10px;border-radius:6px;margin:10px 0 4px;background:linear-gradient(90deg,#22c55e,#eab308 50%,#f97316 70%,#ef4444)}
+.baro .bg i{position:absolute;top:-4px;width:4px;height:18px;margin-left:-2px;border-radius:2px;background:#fff;box-shadow:0 0 0 2px rgba(0,0,0,.5)}
+.baro .bs{display:flex;justify-content:space-between;font-size:11.5px;opacity:.6}
+.baro .bp{display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:center;padding:8px 0;border-top:1px solid rgba(255,255,255,.07);font-size:13.5px}
+.baro .bp small{grid-column:1/-1;opacity:.65;font-size:12px}.baro .bp .mb{grid-column:1/-1;height:5px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden}.baro .bp .mbf{display:block;height:100%;border-radius:3px}
+.baro .tb{margin-top:10px;padding:9px 11px;border-radius:10px;font-size:13.5px;background:rgba(255,255,255,.05)}.baro .tb.on{background:rgba(239,68,68,.14);color:#fecaca}
+.baro details{margin-top:10px}.baro summary{cursor:pointer;font-weight:650;font-size:13.5px}.baro svg{width:100%;height:110px;display:block;margin-top:8px}
+.baro table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}.baro td,.baro th{padding:6px 4px;border-bottom:1px solid rgba(255,255,255,.07);text-align:left}.baro td.r,.baro th.r{text-align:right}
+.baro .note{font-size:12.5px;opacity:.7;margin:8px 0 0}`;
   document.head.appendChild(css);
-  const SKIP = 'button,a,input,select,textarea,svg,canvas,option,script,style,.iipop,.toast,.tv-lightweight-charts';
+  // v30: Crash-Risiko-Barometer (gleich in Aktien und Krypto). B kommt aus dem täglichen Lauf.
+  const col = v => v == null ? '#6b7280' : v < 35 ? '#22c55e' : v < 55 ? '#eab308' : v < 70 ? '#f97316' : '#ef4444';
+  const lab = v => v == null ? 'keine Daten' : v < 35 ? 'niedrig' : v < 55 ? 'mittel' : v < 70 ? 'erhöht' : 'hoch';
+  const E = x => String(x == null ? '' : x).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[c]);
+  window.baroHtml = function(B, title){ if (!B || !B.parts) return ''; const v = B.score, H = B.hist || [];
+    let svg = ''; if (H.length > 3) { const t0 = H[0][0], t1 = H[H.length - 1][0], X = t => (t - t0) / (t1 - t0 || 1) * 300, Y = s => 100 - s;
+      svg = `<svg viewBox="0 0 300 100" preserveAspectRatio="none"><rect x="0" y="0" width="300" height="30" fill="rgba(239,68,68,.08)"/><line x1="0" x2="300" y1="30" y2="30" stroke="rgba(239,68,68,.4)" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/>
+        <polyline fill="none" stroke="#e8ebf1" stroke-width="1.4" vector-effect="non-scaling-stroke" points="${H.map(p => X(p[0]).toFixed(1) + ',' + Y(p[1]).toFixed(1)).join(' ')}"/>
+        ${(B.ev || []).filter(e => e[1] >= t0).map(e => `<line x1="${X(e[1]).toFixed(1)}" x2="${X(e[1]).toFixed(1)}" y1="0" y2="100" stroke="#ef4444" stroke-width="1" vector-effect="non-scaling-stroke" opacity=".7"/>`).join('')}</svg>
+        <div class="bs"><span>${new Date(t0 * 864e5).getFullYear()}</span><span>heute</span></div><p class="note" style="margin-top:4px">Rote Linien = frühere Hochs vor einem Crash · rote Fläche = Barometer über 70.</p>`; }
+    const tr = B.trend || {};
+    return `<div class="card baro"><div class="bh"><b>${E(title || 'Crash-Risiko')} <span>Überhitzung</span></b><small style="opacity:.6">${E(B.base || '')}</small></div>
+      <div class="bh" style="margin-top:8px"><span class="bv" style="color:${col(v)}">${v == null ? '–' : v}</span><span class="bl" style="color:${col(v)}">${lab(v)}</span></div>
+      <div class="bg">${v == null ? '' : `<i style="left:${Math.max(0, Math.min(100, v))}%"></i>`}</div><div class="bs"><span>0 ruhig</span><span>100 stark überhitzt</span></div>
+      ${B.parts.map(p => `<div class="bp"><span>${E(p.l)}</span><b style="color:${col(p.s)}">${p.s == null ? '–' : p.s}</b><div class="mb"><span class="mbf" style="width:${p.s == null ? 0 : p.s}%;background:${col(p.s)}"></span></div><small>${E(p.t)}</small></div>`).join('')}
+      <div class="tb${tr.on ? ' on' : ''}"><b>Trendbruch: ${tr.on == null ? 'unbekannt' : tr.on ? 'ja' : 'nein'}</b> – ${E(tr.t || '')}</div>
+      <details><summary>Rückblick: Wie stand das Barometer vor früheren Crashs?</summary>${svg}
+        ${(B.ev || []).length ? `<table><tr><th>Hoch vor dem Crash</th><th class="r">Barometer</th><th class="r">Rückgang danach</th></tr>${B.ev.map(e => `<tr><td>${E(e[0])}</td><td class="r" style="color:${col(e[2])}">${e[2] == null ? 'keine Daten' : e[2]}</td><td class="r" style="color:#f87171">${e[3] == null ? '–' : '−' + Math.round(e[3]) + ' %'}</td></tr>`).join('')}</table>` : ''}
+        <p class="note">${E(B.fa || '')}</p>
+        <p class="note">Ehrlich: Kein Indikator sagt Crashs zuverlässig voraus. Das Barometer zeigt nur, wie viele Warnsignale gleichzeitig anschlagen. Hohe Werte können lange anhalten, während die Kurse weiter steigen.</p></details>
+      <p class="note">Stand ${E(B.at || '')} · Quellen: ${E(B.src || '')}</p></div>`; };
+  const SKIP = 'button,a,input,select,textarea,svg,canvas,option,script,style,.iipop,.toast,.tv-lightweight-charts,.plb,.sgb,.pill,.mytip,.tbox';
   let pend = 0;
   function scan(){ pend = 0; const els = document.body.querySelectorAll('th,td,b,span,small,label,dt,dd,h2,h3,h4,div,p,summary');
     for (const el of els) { const n = el.childElementCount; if (n > 1) continue; if (n === 1 && !el.firstElementChild.classList.contains('ii')) continue;
-      const t = el.textContent; if (!t || t.length > 28) continue; const k = M[norm(t)]; if (!k) continue; if (el.closest(SKIP)) continue;
+      const t = el.textContent; if (!t || t.length > 48) continue; const nt = norm(t); let k = M[nt];
+      // v30: auch „KGV heute“, „Gewinn je Aktie (12 Monate)“ usw. – Begriff am Anfang, danach Leerzeichen oder Klammer
+      if (!k) for (const a of PRE) if (nt.length > a.length && nt.startsWith(a) && /[\s(,:·]/.test(nt[a.length])) { k = M[a]; break; }
+      if (!k) continue; if (el.closest(SKIP)) continue;
       if (el.querySelector('.ii')) continue; const i = document.createElement('i'); i.className = 'ii'; i.dataset.ii = k; i.setAttribute('aria-label', 'Erklärung: ' + k); el.appendChild(i); } }
   const kick = () => { if (!pend) pend = setTimeout(scan, 250); };
   new MutationObserver(kick).observe(document.documentElement, {childList: true, subtree: true});
@@ -5579,7 +5721,7 @@ P.removeItem=function(k){if(this===LS&&isV(k)){if(!unl)return;r.call(SS,'d:'+k);
 </script><!--/GLOSS--><style>html.locked body>*:not(#lockov){visibility:hidden!important}</style>
 <div id="splash"><div class="lg"><svg viewBox="0 0 100 100" width="46" height="46"><path d="M14 72 L38 46 L54 60 L86 26" stroke="#fff" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div><b>Krypto</b><small>Daten werden geladen …</small><div class="ld"></div></div>
 <header>
-  <div class="hrow"><h1><span class="kbi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 8h4a2 2 0 0 1 0 4h-4zm0 4h4.5a2 2 0 0 1 0 4H9.5zM9.5 6.5v11M12 6.5V8M12 16v1.5"/></svg></span><span class="khn"><span class="brand">Krypto</span><span class="hver">Version 102<span class="hvd"></span></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
+  <div class="hrow"><h1><span class="kbi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 8h4a2 2 0 0 1 0 4h-4zm0 4h4.5a2 2 0 0 1 0 4H9.5zM9.5 6.5v11M12 6.5V8M12 16v1.5"/></svg></span><span class="khn"><span class="brand">Krypto</span><span class="hver">Version 103<span class="hvd"></span></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
   <div class="mbar" id="mbar"></div>
   <input class="search" id="q" type="search" placeholder="Coin suchen (z. B. BTC, Solana)…" autocomplete="off">
   <div class="chips"><span class="lbl">Währung:</span><div class="seg cseg"><button data-c="USD">$</button><button data-c="EUR">€</button></div></div>
@@ -5600,20 +5742,19 @@ P.removeItem=function(k){if(this===LS&&isV(k)){if(!unl)return;r.call(SS,'d:'+k);
 </header>
 <div id="kcards"></div>
 <div id="hpos"></div>
-<h3 class="favh">Favoriten</h3>
 <ul id="list"></ul>
 <div id="home"></div>
-<h3 class="favh">Marktlage</h3>
 <div class="stats" id="stats"></div>
+<div class="stats kbaro" id="baro"></div>
 <details id="allc" class="allc"><summary><b>Alle Coins – Top 100</b> <small class="mut">Suche, Filter und Sortierung</small></summary><div id="allf"></div><ul id="list2"></ul></details>
 <div class="sec exp" style="margin:0 10px 14px"><details><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-<footer>Keine Anlageberatung.<div class="verline">Version 102 · 11.12.2026 00:03</div></footer>
+<footer>Keine Anlageberatung.<div class="verline">Version 103 · 11.12.2026 01:04</div></footer>
 
 <div id="detail">
   <div class="dh">
     <div class="top">
       <button class="back" id="back" aria-label="Zurück">‹</button>
-      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 102<span class="hvd"></span></div></div>
+      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 103<span class="hvd"></span></div></div>
       <button class="fresh" id="ref2"></button>
       <div class="sc" id="dsc"></div>
     </div>
@@ -5805,7 +5946,7 @@ P.removeItem=function(k){if(this===LS&&isV(k)){if(!unl)return;r.call(SS,'d:'+k);
     <div class="exbar" id="exbar"></div>
     <div class="tw"><table id="all"></table></div><p class="note" style="margin:6px 0 0" id="allnote"></p></details></div>
   <div class="sec exp" id="expbox"><details data-k="exp"><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-  <p class="verline" id="verline2">Krypto-Dashboard Version 102 · erstellt 11.12.2026 00:03 · Daten: <span id="verdata"></span><br>Charts: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a> (Apache-2.0)</p>
+  <p class="verline" id="verline2">Krypto-Dashboard Version 103 · erstellt 11.12.2026 01:04 · Daten: <span id="verdata"></span><br>Charts: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a> (Apache-2.0)</p>
   <p class="note" id="dnote">▲ K = Kauf, ▼ V = Verkauf (mit Nummer der Tranche) laut „Signale &amp; Tranchen“. Lila Linie im Kurs-Chart = Wert der Simulation, umgerechnet auf den Kurs am Startdatum. Grüne gestrichelte Linien = Kaufzone: geschätzter Preisbereich des Tiefs, sobald sich der Score der Kaufstufe nähert (nur aus früheren Fällen berechnet). Tippe in der Indikator-Liste auf einen Indikator oder eine Gruppe für Chart und Erklärung.
   Der Score nutzt nur Daten bis zur jeweiligen Kerze. Senkrechte gestrichelte Linien = echte Hochs (rot) und Tiefs (grün),
   die erst im Nachhinein feststehen. Datenquelle: <span id="src"></span>. Keine Anlageberatung.</p>
@@ -5832,6 +5973,8 @@ P.removeItem=function(k){if(this===LS&&isV(k)){if(!unl)return;r.call(SS,'d:'+k);
 <script>
 (function(){
 const D = window.DATA, BUY = D.buy, SELLS = D.sells, SELL = SELLS[0];
+// v103: Crash-Risiko-Barometer (Kryptomarkt, gemessen an Bitcoin) unter der Marktlage
+try { const bx = document.getElementById('baro'); if (bx) bx.innerHTML = D.baro && window.baroHtml ? baroHtml(D.baro, 'Crash-Risiko-Barometer') : ''; } catch (e) {}
 // Anzeige umgedreht: intern bleibt „hoch = Kauf“, gezeigt wird 0 = stark kaufen (unten, grün), 100 = stark verkaufen (oben, rot)
 const dv = v => v == null || !isFinite(v) ? v : 100 - v, sn = v => v == null || !isFinite(+v) ? '–' : Math.round(100 - v);
 const TFL = Object.fromEntries(D.tfs);
@@ -7781,7 +7924,7 @@ function reportText(full, part){
   const now = new Date();
   if (!part) {
   L.push(`# Krypto-Dashboard Bericht (${full ? 'vollständig' : 'kurz'})`);
-  L.push(`Seite: Version 102 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
+  L.push(`Seite: Version 103 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
   L.push(`Gerät: ${innerWidth}×${innerHeight} px · ${/Mobi|Android/.test(navigator.userAgent) ? 'Handy' : 'PC'} · Design ${document.documentElement.dataset.theme} · ${pro ? 'Profi' : 'Einfach'}-Modus · Reiter ${curTab}`);
   if (full) L.push(srcStatusTxt());
   // v71: Vorlauf zwischen Coins nicht mehr im Bericht
@@ -8840,10 +8983,10 @@ var MEMJ = {};
 var getJ = k => { if (k in MEMJ) return MEMJ[k]; try { return JSON.parse(store(k) || 'null'); } catch (e) { return null; } };
 var putJ = (k, o) => { MEMJ[k] = o; try { localStorage.setItem(k, JSON.stringify(o)); } catch (e) { cleanOld(true); try { localStorage.setItem(k, JSON.stringify(o)); } catch (e2) {} } };
 function cleanOld(hard){ try { const ks = []; for (let q = 0; q < localStorage.length; q++) ks.push(localStorage.key(q));
-  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v102|')) localStorage.removeItem(k); });
-  if (hard) ks.filter(k => k && k.startsWith('rank4|v102|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
+  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v103|')) localStorage.removeItem(k); });
+  if (hard) ks.filter(k => k && k.startsWith('rank4|v103|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
 cleanOld(false);
-const rank1KeyFor = wm => cur ? `rank4|v102|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
+const rank1KeyFor = wm => cur ? `rank4|v103|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
 let rankBusy = null, rankChart = null, rankHide = new Set();
 try { rankHide = new Set(JSON.parse(store('rankHide') || '[]')); } catch (e) {}
 let rankPending = false, rankSeen = false;
@@ -11293,11 +11436,14 @@ function setPr(lo, hi){ if (!(lo > 0) || !(hi > lo)) return; prOv = [lo, hi]; tr
   try { const ts = G.pc.timeScale(), r = ts.getVisibleLogicalRange(); if (r) ts.setVisibleLogicalRange({from: r.from + 1e-6, to: r.to}); } catch (e) {}
   picSync(); requestAnimationFrame(redraw); }
 function priceZoom(f, yPix){   // f > 1 = hineinzoomen (Kerzen werden länger)
-  const R = curRange(); if (!R) return; const [lo, hi, h] = R, t = Math.max(0, Math.min(1, yPix / h));
+  // v103: wie bei den Aktien – Grundlage ist der zuletzt eingestellte Bereich (nicht der sichtbare inkl. Rand), sonst „wandert“ die Skala bei jedem Schritt und die Kerzen werden immer kürzer
+  const B = baseRange(); if (!B) return; const [lo, hi] = B; let pm = null; try { pm = G.cs.coordinateToPrice(yPix); } catch (e) {} if (!(pm > 0) || pm < lo || pm > hi) pm = (lo + hi) / 2;
   let isLog = false; try { isLog = G.pc.priceScale('right').options().mode === 1; } catch (e) {}
-  if (isLog) { const L0 = Math.log(lo), L1 = Math.log(hi), ym = L1 - (L1 - L0) * t; setPr(Math.exp(ym - (ym - L0) / f), Math.exp(ym + (L1 - ym) / f)); return; }
-  // v102: linear – der Preis unter der Maus bleibt genau stehen
-  const pm = hi - (hi - lo) * t; let nl = pm - (pm - lo) / f; const nh = pm + (hi - pm) / f; if (!(nl > 0)) nl = Math.max(nh * 1e-6, 1e-12); setPr(nl, nh); }
+  if (isLog) { const L0 = Math.log(lo), L1 = Math.log(hi), ym = Math.log(pm); setPr(Math.exp(ym - (ym - L0) / f), Math.exp(ym + (L1 - ym) / f)); return; }
+  let nl = pm - (pm - lo) / f; const nh = pm + (hi - pm) / f; if (!(nl > 0)) nl = Math.max(nh * 1e-6, 1e-12); setPr(nl, nh); }
+// eingestellter Bereich; beim ersten Mal der sichtbare Bereich ohne den automatischen Rand oben/unten
+function baseRange(){ if (prOv) return [prOv[0], prOv[1]]; const R = curRange(); if (!R) return null; let t = 0.1, b = 0.1; try { const m = G.pc.priceScale('right').options().scaleMargins || {}; t = m.top ?? t; b = m.bottom ?? b; } catch (e) {}
+  const sp = R[1] - R[0], k = 1 - t - b; if (!(k > 0.2)) return [R[0], R[1]]; const hi = R[1] - sp * t, lo = R[0] + sp * b; return lo > 0 && hi > lo ? [lo, hi] : [R[0], R[1]]; }
 function timeZoom(f, xPix){ const W = plotWidth(), anchor = view.to - view.bars + xPix / W * view.bars;
   view.bars = Math.max(MINB, Math.min(maxBars(), view.bars / f)); view.to = anchor - xPix / W * view.bars + view.bars; clampView(); applyView(); }
 function gestDown(e){
@@ -11700,6 +11846,23 @@ function bubPos(P, W, half){
   return {left: Math.min(Math.max(side, half), W - half), top: Math.max(48, P.y + 22)};
 }
 let MYCL = null;   // v102: eigene Käufe/Verkäufe im Chart (für die Zeile über dem Chart)
+// v103: Tipp (Handy) oder Klick (PC) auf ein K/V im Chart öffnet ein kleines Schild direkt daneben – immer ganz im Chart; Antippen des Schilds schließt es
+(() => { let dn = null;
+  document.addEventListener('pointerdown', e => { const c = e.target.closest && e.target.closest('#ch0'); dn = c && !e.target.closest('.tbox') ? {x: e.clientX, y: e.clientY, t: Date.now()} : null; }, true);
+  document.addEventListener('pointerup', e => { const box = document.querySelector('#ch0 .tbox');
+    if (e.target.closest && e.target.closest('.tbox')) { box.hidden = true; return; }
+    if (!dn || !G || !G.pc || !MYCL || !MYCL.length) return; const d0 = dn; dn = null; if (Math.hypot(e.clientX - d0.x, e.clientY - d0.y) > 8 || Date.now() - d0.t > 600) return;
+    const el = $('ch0'); if (!el) return; const r0 = el.getBoundingClientRect(), x = e.clientX - r0.left, ts = G.pc.timeScale(), l = ts.coordinateToLogical(x); if (l == null) return;
+    const C = G.T.c, j = Math.max(0, Math.min(C.length - 1, Math.round(l))), vr = ts.getVisibleLogicalRange(), tolB = Math.max(2, vr ? (vr.to - vr.from) / 45 : 3), dt = C.length > 1 ? C[1][0] - C[0][0] : 86400, t = C[j][0];
+    const k = MYCL.map(c => ({c, dist: t < c.t0 ? (c.t0 - t) / dt : t > c.t1 ? (t - c.t1) / dt : 0})).filter(z => z.dist <= tolB).sort((a, b) => a.dist - b.dist)[0];
+    let b = box; if (!k) { if (b) b.hidden = true; return; }
+    if (!b) { b = document.createElement('div'); b.className = 'tbox'; el.appendChild(b); }
+    const c = k.c, cur = e => e.cc === 'USD' ? '$' : '€', sum = c.L.reduce((a, e) => a + e.p * e.q, 0);
+    b.innerHTML = `<b class="${c.s ? 'dn' : 'up'}">${c.L.length > 1 ? c.L.length + ' ' : ''}${c.s ? (c.L.length > 1 ? 'Verkäufe' : 'Verkauf') : (c.L.length > 1 ? 'Käufe' : 'Kauf')}</b>` + c.L.slice(0, 8).map(e => `<div>${esc(String(e.d).slice(8, 10) + '.' + String(e.d).slice(5, 7) + '.' + String(e.d).slice(2, 4))} · ${(+e.q).toLocaleString('de-DE', {maximumFractionDigits: 6})} ${esc(c.sym)} zu ${(+e.p).toLocaleString('de-DE', {maximumFractionDigits: 2})} ${cur(e)} = ${Math.round(e.p * e.q).toLocaleString('de-DE')} ${cur(e)}</div>`).join('') + (c.L.length > 8 ? `<div class="mut">… und ${c.L.length - 8} weitere</div>` : '') + (c.L.length > 1 ? `<div class="mut">zusammen ${Math.round(sum).toLocaleString('de-DE')} ${cur(c.L[0])}</div>` : '') + '<small class="mut">antippen zum Schließen</small>';
+    b.hidden = false; const jc = C.findIndex(q => q[0] >= (c.L.length > 1 ? (c.t0 + c.t1) / 2 : c.t0)), xc = ts.logicalToCoordinate(jc < 0 ? j : jc) ?? x;
+    let y = e.clientY - r0.top; try { const yy = G.cs.priceToCoordinate(C[jc < 0 ? j : jc][4]); if (yy != null) y = yy; } catch (x_) {}
+    const W = el.clientWidth - 64, H = el.clientHeight - 30, bw = b.offsetWidth, bh = b.offsetHeight; let L = xc + 16; if (L + bw > W) L = xc - 16 - bw; L = Math.max(4, Math.min(W - bw, L));
+    let T = c.s ? y - 22 - bh : y + 22; if (T < 4) T = y + 22; if (T + bh > H) T = y - 22 - bh; T = Math.max(4, Math.min(H - bh, T)); b.style.left = L + 'px'; b.style.top = T + 'px'; }, true); })();
 function ohlcRow(i, pz){ const el = $('ohlc'); if (!el) return; if (!G || !G.T || !G.T.c.length) { el.innerHTML = ''; return; }
   const k = G.T.c[i == null ? G.T.c.length - 1 : Math.max(0, Math.min(G.T.c.length - 1, i))]; if (!k) { el.innerHTML = ''; return; }
   const ch = k[1] ? (k[4] / k[1] - 1) * 100 : null, cl = ch == null ? '' : ch >= 0 ? 'up' : 'dn';
@@ -11818,9 +11981,9 @@ function bindTouch(){
     let lastTap = 0;
     ps.addEventListener('pointerdown', e => { if (!G || e.pointerType !== 'mouse') return; e.preventDefault(); cap(ps, e);
       const now = Date.now(); if (now - lastTap < 320) { prOv = null; picSync(); try { G.pc.priceScale('right').applyOptions({autoScale: true}); } catch (x) {} applyView(); lastTap = 0; pd = null; return; }
-      lastTap = now; pd = {y: e.clientY, R: curRange()}; });
-    ps.addEventListener('pointermove', e => { if (!pd || !pd.R || (e.pointerType === 'mouse' && !e.buttons)) return; const [lo, hi, h] = pd.R, f = Math.exp((e.clientY - pd.y) / h * 2),
-      L0 = Math.log(lo), L1 = Math.log(hi), ym = (L0 + L1) / 2; setPr(Math.exp(ym - (ym - L0) * f), Math.exp(ym + (L1 - ym) * f)); });
+      lastTap = now; const B = baseRange(), R = curRange(); pd = {y: e.clientY, B, h: R ? R[2] : 300}; });
+    // v103: wie bei den Aktien: ziehen = Preise hoch/runter verschieben, Mausrad = zoomen, Doppelklick = automatisch
+    ps.addEventListener('pointermove', e => { if (!pd || !pd.B || (e.pointerType === 'mouse' && !e.buttons)) return; const [lo, hi] = pd.B, sh = (e.clientY - pd.y) / pd.h * (hi - lo) * 1.25; if (lo + sh > 0) setPr(lo + sh, hi + sh); });
     ps.addEventListener('pointerup', () => pd = null);
     ps.addEventListener('dblclick', () => { prOv = null; picSync(); try { G.pc.priceScale('right').applyOptions({autoScale: true}); } catch (e) {} applyView(); }); }
   [$('axt'), $('axtop')].forEach(ax => { if (ax && !ax._b) { ax._b = 1; bindAx(ax); } }); axTop();
@@ -12013,7 +12176,7 @@ function depTable(L, cu){ cu = cu || 'EUR'; const nm = s => (D.coins.find(c => c
   return `<table class="dtab"><thead><tr>${DCOLS.map(([k, l]) => `<th data-ds="${k}" class="c-${k}${DSORT.k === k ? ' on' : ''}">${l}${DSORT.k === k ? (DSORT.d > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('')}</tr></thead><tbody>
     ${R.map(x => { const v = x.c + x.g, gp = x.c ? x.g / x.c * 100 : null, cl = x.g >= 0 ? 'up' : 'dn', id = esc(x.k);
       return `<tr class="drow" data-popen="${esc(x.s)}"><td class="c-s"><span class="dcn"><span class="clogo" data-l="${esc(x.s[0])}"><img src="https://cdn.jsdelivr.net/gh/spothq/cryptocurrency-icons@master/32/color/${esc(String(x.s).toLowerCase())}.png" loading="lazy" alt="" onerror="this.remove()"></span><span><b>${esc(x.s)}</b><small>${esc(nm(x.s))} · ${tyN(x)}${x.warn ? ' · <span class="dn">⚠ Liq.</span>' : ''}</small></span></span></td>
-        <td class="c-q">${q8(x.q)}</td><td class="c-c">${dual(x.c, cu)}</td><td class="c-v"><b>${dual(v, cu)}</b></td><td class="c-g ${cl}">${dual(x.g, cu)}</td><td class="c-gp ${cl}">${gp == null ? '–' : pcS(gp)}</td><td class="c-t">${x.t > 0.5 ? moneyC(x.t, 'EUR') : x.fr && !x.nf ? '<small class="up">steuerfrei</small>' : x.ty === 'fut' ? '<small class="mut">s. Hinweis</small>' : '<small class="mut">–</small>'}</td><td class="c-ga ${x.g - (x.t || 0) >= 0 ? 'up' : 'dn'}">${moneyC(x.g - (x.t || 0), 'EUR')}</td><td class="c-n">${x.n || 0}</td></tr>`;}).join('')}</tbody></table>`; }
+        <td class="c-q">${q8(x.q)}</td><td class="c-c">${dual(x.c, cu)}</td><td class="c-v"><b>${dual(v, cu)}</b></td><td class="c-g ${cl}">${dual(x.g, cu)}<small class="mgp">${gp == null ? '–' : pcS(gp)}</small></td><td class="c-gp ${cl}">${gp == null ? '–' : pcS(gp)}</td><td class="c-t">${x.t > 0.5 ? moneyC(x.t, 'EUR') : x.fr && !x.nf ? '<small class="up">steuerfrei</small>' : x.ty === 'fut' ? '<small class="mut">s. Hinweis</small>' : '<small class="mut">–</small>'}</td><td class="c-ga ${x.g - (x.t || 0) >= 0 ? 'up' : 'dn'}">${moneyC(x.g - (x.t || 0), 'EUR')}</td><td class="c-n">${x.n || 0}</td></tr>`;}).join('')}</tbody></table>`; }
 document.addEventListener('click', e => { const h = e.target.closest('[data-ds]'); if (h) { const k = h.dataset.ds; DSORT = DSORT.k === k ? {k, d: -DSORT.d} : {k, d: k === 's' ? 1 : -1}; localStorage.setItem('kdsort', JSON.stringify(DSORT)); depRender(); return; }
   });
 function depRender(){ const el = $('depbox'); if (!el) return; const okC = s => D.coins.some(c => c.s === s), skip = Object.keys(POS).filter(s => (POS[s] || []).some(e => !(e.p > 0) || !okC(s))); const syms = Object.keys(POS).filter(s => okC(s) && (POS[s] || []).some(e => e.p > 0));
