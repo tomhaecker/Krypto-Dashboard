@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Krypto-Dashboard – Version 104 – 11.12.2026 01:57
-APP_VERSION = "104 (11.12.2026 01:57)"
+# Krypto-Dashboard – Version 105 – 14.12.2026 15:40
+APP_VERSION = "105 (14.12.2026 15:40)"
 """
 Krypto-Dashboard v4 – läuft automatisch über GitHub Actions (stündlich).
 
@@ -5595,6 +5595,7 @@ li.ftw{list-style:none;padding:0 10px}.ftab{width:100%;border-collapse:collapse;
 @media (max-width:699px){.dtab .c-q,.dtab .c-c,.dtab .c-gp,.dtab .c-t,.dtab .c-ga,.dtab .c-n{display:none!important}.dtab td,.dtab th{font-size:13.5px}.dtab .mgp{display:block;font-size:12px}}
 .tbox{position:absolute;z-index:30;max-width:min(290px,72%);padding:8px 10px;border-radius:10px;background:rgba(18,20,26,.96);border:1px solid var(--line);box-shadow:0 8px 24px rgba(0,0,0,.45);font-size:12.5px;line-height:1.45;cursor:pointer;color:var(--txt)}.tbox[hidden]{display:none}.tbox b{display:block;margin-bottom:2px}.tbox small{display:block;margin-top:4px;font-size:11px}
 .kdper{margin:10px 0 4px}
+.kdper{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.kdph{font-size:12px}
 </style>
 </head>
 <body>
@@ -5700,14 +5701,16 @@ P.removeItem=function(k){if(this===LS&&isV(k)){if(!unl)return;r.call(SS,'d:'+k);
 .baro .bg i{position:absolute;top:-4px;width:4px;height:18px;margin-left:-2px;border-radius:2px;background:#fff;box-shadow:0 0 0 2px rgba(0,0,0,.5)}
 .baro .bs{display:flex;justify-content:space-between;font-size:11.5px;opacity:.6}
 .baro .bp{display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:center;padding:8px 0;border-top:1px solid rgba(255,255,255,.07);font-size:13.5px}
-.baro .bp small{grid-column:1/-1;opacity:.65;font-size:12px}.baro .bp .mb{grid-column:1/-1;height:5px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden}.baro .bp .mbf{display:block;height:100%;border-radius:3px}
+.baro .bp small{grid-column:1/-1;opacity:.65;font-size:12px}.baro .bp .bpm{grid-column:1/-1;height:6px!important;padding:0!important;border:0!important;border-radius:3px;background:rgba(255,255,255,.08)!important;overflow:hidden;display:block}.baro .bp .bpf{display:block;height:6px;border-radius:3px}
 .baro .tb{margin-top:10px;padding:9px 11px;border-radius:10px;font-size:13.5px;background:rgba(255,255,255,.05)}.baro .tb.on{background:rgba(239,68,68,.14);color:#fecaca}
 .baro details{margin-top:10px}.baro summary{cursor:pointer;font-weight:650;font-size:13.5px}.baro svg{width:100%;height:110px;display:block;margin-top:8px}
 .baro table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}.baro td,.baro th{padding:6px 4px;border-bottom:1px solid rgba(255,255,255,.07);text-align:left}.baro td.r,.baro th.r{text-align:right}
 .baro .note{font-size:12.5px;opacity:.7;margin:8px 0 0}
 .baro .btg{margin:10px 0 6px}.baro .btg button i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:1px}.baro .btg button:not(.on) i{opacity:.35}
 .baro .binfo{font-size:12.5px;min-height:2.8em;line-height:1.4;opacity:.9}.baro .bch{height:260px;margin-top:4px}
-.baro .btw{overflow-x:auto}.baro .btw table{min-width:520px}.baro td.nd{opacity:.4}`;
+.baro .btw{overflow-x:auto}.baro .btw table{min-width:520px}.baro td.nd{opacity:.4}.baro .nsig{display:block;font-size:10.5px;opacity:.65;white-space:nowrap}
+/* v32: in breiten Tabellen bleibt die erste Spalte beim seitlichen Wischen stehen – in allen drei Apps */
+.baro .btw tr>:first-child,.tw table tr>:first-child,.atab tr>:first-child,.ftab tr>:first-child,.dtab tr>:first-child,.rtab tr>:first-child,.rank tr>:first-child,.mem tr>:first-child,.stab tr>:first-child{position:sticky;left:0;z-index:2;background:var(--card,#15171c);box-shadow:6px 0 6px -6px rgba(0,0,0,.6)}`;
   document.head.appendChild(css);
   // v30: Crash-Risiko-Barometer (gleich in Aktien und Krypto). B kommt aus dem täglichen Lauf.
   const col = v => v == null ? '#6b7280' : v < 35 ? '#22c55e' : v < 55 ? '#eab308' : v < 70 ? '#f97316' : '#ef4444';
@@ -5720,7 +5723,7 @@ P.removeItem=function(k){if(this===LS&&isV(k)){if(!unl)return;r.call(SS,'d:'+k);
     return `<div class="card baro"><div class="bh"><b>${E(title || 'Crash-Risiko')} <span>Überhitzung</span></b><small style="opacity:.6">${E(B.base || '')}</small></div>
       <div class="bh" style="margin-top:8px"><span class="bv" style="color:${col(v)}">${v == null ? '–' : v}</span><span class="bl" style="color:${col(v)}">${lab(v)}</span></div>
       <div class="bg">${v == null ? '' : `<i style="left:${Math.max(0, Math.min(100, v))}%"></i>`}</div><div class="bs"><span>0 ruhig</span><span>100 stark überhitzt</span></div>
-      ${P.map(p => `<div class="bp"><span>${E(p.l)}</span><b style="color:${col(p.s)}">${p.s == null ? '–' : p.s}</b><div class="mb"><span class="mbf" style="width:${p.s == null ? 0 : p.s}%;background:${col(p.s)}"></span></div><small>${E(p.t)}</small></div>`).join('')}
+      ${P.map(p => `<div class="bp"><span>${E(p.l)}</span><b style="color:${col(p.s)}">${p.s == null ? '–' : p.s}</b><div class="bpm"><span class="bpf" style="width:${p.s == null ? 0 : p.s}%;background:${col(p.s)}"></span></div><small>${E(p.t)}</small></div>`).join('')}
       <div class="tb${tr.on ? ' on' : ''}"><b>Trendbruch: ${tr.on == null ? 'unbekannt' : tr.on ? 'ja' : 'nein'}</b> – ${E(tr.t || '')}</div>
       ${(B.notes || []).map(n => `<p class="note">Hinweis: ${E(n)}</p>`).join('')}
       <details class="bdet"><summary>Rückblick: Wie stand das Barometer vor früheren Crashs?</summary>
@@ -5728,7 +5731,7 @@ P.removeItem=function(k){if(this===LS&&isV(k)){if(!unl)return;r.call(SS,'d:'+k);
         <div class="binfo">Fahre mit der Maus über den Chart oder tippe hinein.</div><div class="bch"></div>
         <p class="note">Rote Markierungen = Hochs vor früheren Crashs · gestrichelt = 70. Ziehen = verschieben, Mausrad oder zwei Finger = zoomen. ${E(B.pname || 'Kurs')} auf der linken Skala (logarithmisch).</p>
         ${ev.length ? `<div class="btw"><table><tr><th>Hoch vor dem Crash</th>${P.map(p => `<th class="r">${E(p.sl || p.k)}</th>`).join('')}<th class="r">Barometer</th><th class="r">Rückgang danach</th></tr>
-          ${ev.map(e => `<tr><td>${E(e[0])}</td>${P.map(p => cell((e[4] || {})[p.k])).join('')}${cell(e[2])}<td class="r" style="color:#f87171">${e[3] == null ? '–' : '−' + Math.round(e[3]) + ' %'}</td></tr>`).join('')}</table></div><p class="note">– = für diesen Zeitpunkt gab es das Signal noch nicht (keine Daten).</p>` : ''}
+          ${ev.map(e => `<tr><td>${E(e[0])}</td>${P.map(p => cell((e[4] || {})[p.k])).join('')}${(() => { const nn = P.filter(p => (e[4] || {})[p.k] != null).length; return e[2] == null ? cell(null) : `<td class="r" style="color:${col(e[2])}">${e[2]}${nn < P.length ? `<small class="nsig">${nn} von ${P.length}</small>` : ''}</td>`; })()}<td class="r" style="color:#f87171">${e[3] == null ? '–' : '−' + Math.round(e[3]) + ' %'}</td></tr>`).join('')}</table></div><p class="note">– = für diesen Zeitpunkt gab es das Signal noch nicht (keine Daten). „1 von 4“ = das Barometer beruht damals nur auf so vielen Signalen und ist entsprechend unsicher.</p>` : ''}
         <p class="note">${E(B.fa || '')}</p>
         <p class="note">Ehrlich: Kein Indikator sagt Crashs zuverlässig voraus. Das Barometer zeigt nur, wie viele Warnsignale gleichzeitig anschlagen. Hohe Werte können lange anhalten, während die Kurse weiter steigen.</p></details>
       <p class="note">Stand ${E(B.at || '')} · Quellen: ${E(B.src || '')}</p></div>`; };
@@ -5741,15 +5744,17 @@ P.removeItem=function(k){if(this===LS&&isV(k)){if(!unl)return;r.call(SS,'d:'+k);
       rightPriceScale: {visible: true, borderVisible: false, scaleMargins: {top: .05, bottom: .05}}, leftPriceScale: {visible: !!vis.px, borderVisible: false, mode: 1}, timeScale: {borderVisible: false}, crosshair: {mode: 0},
       handleScroll: {vertTouchDrag: false}, localization: {locale: 'de-DE', dateFormat: 'MM.yyyy'}});
     el._ch = ch; const fix = () => ({priceRange: {minValue: 0, maxValue: 100}}), S = {};
-    const add = (k, c, w, data) => { const s = ch.addLineSeries({color: c, lineWidth: w, priceLineVisible: false, lastValueVisible: k === 's', crosshairMarkerVisible: true, autoscaleInfoProvider: fix, priceScaleId: 'right'}); s.setData(data); S[k] = s; return s; };
+    const PF = {type: 'custom', minMove: 1, formatter: v => Math.round(v).toLocaleString('de-DE')};
+    const add = (k, c, w, data) => { const s = ch.addLineSeries({color: c, lineWidth: w, priceLineVisible: false, lastValueVisible: k === 's', crosshairMarkerVisible: true, autoscaleInfoProvider: fix, priceScaleId: 'right', priceFormat: PF}); s.setData(data); S[k] = s; return s; };
     const main = add('s', '#e8ebf1', 2, H.map(h => ({time: T(h[0]), value: h[1]})));
     main.createPriceLine({price: 70, color: 'rgba(239,68,68,.7)', lineWidth: 1, lineStyle: 2, axisLabelVisible: false, title: ''});
-    try { main.setMarkers((B.ev || []).filter(e => e[1] >= H[0][0]).map(e => { let h = H.find(x => x[0] >= e[1]) || H[H.length - 1]; return {time: T(h[0]), position: 'aboveBar', color: '#ef4444', shape: 'arrowDown', text: e[0]}; })); } catch (e) {}
+    try { main.setMarkers((B.ev || []).filter(e => e[1] >= H[0][0]).map(e => { let h = H.find(x => x[0] >= e[1]) || H[H.length - 1]; return {time: T(h[0]), position: 'aboveBar', color: '#ef4444', shape: 'arrowDown', text: String(e[0]).slice(-4)}; })); } catch (e) {}
     P.forEach(p => { if (vis[p.k]) add(p.k, PC[p.k] || '#9aa3af', 1.3, H.filter(h => h[2] && h[2][p.k] != null).map(h => ({time: T(h[0]), value: h[2][p.k]}))); });
-    if (vis.px) { const ps = ch.addLineSeries({color: 'rgba(160,170,185,.55)', lineWidth: 1, priceLineVisible: false, lastValueVisible: false, priceScaleId: 'left'}); ps.setData(H.filter(h => h[3] > 0).map(h => ({time: T(h[0]), value: h[3]}))); S.px = ps; }
+    if (vis.px) { const ps = ch.addLineSeries({color: 'rgba(160,170,185,.55)', lineWidth: 1, priceLineVisible: false, lastValueVisible: false, priceScaleId: 'left', priceFormat: PF}); ps.setData(H.filter(h => h[3] > 0).map(h => ({time: T(h[0]), value: h[3]}))); S.px = ps; }
     ch.timeScale().fitContent();
     const info = card.querySelector('.binfo'), idx = new Map(H.map((h, i) => [T(h[0]), i]));
-    const show = i => { const h = H[i]; if (!h) return; info.innerHTML = `<b>${fD(h[0])}</b> · Barometer <b style="color:${col(h[1])}">${h[1]}</b>` + P.map(p => { const x = h[2] && h[2][p.k]; return ` · <span style="color:${PC[p.k] || '#9aa3af'}">${E(p.sl || p.k)}</span> ${x == null ? '–' : x}`; }).join('') + (h[3] > 0 ? ` · ${E(B.pname || 'Kurs')} ${h[3].toLocaleString('de-DE', {maximumFractionDigits: 0})}` : ''); };
+    const EVD = (B.ev || []).map(e => [e[1], e[0]]), near = d => { const e = EVD.find(x => Math.abs(x[0] - d) <= 45); return e ? `<b style="color:#f87171">Hoch vor dem Crash ${E(e[1])}</b> · ` : ''; };
+    const show = i => { const h = H[i]; if (!h) return; const nn = P.filter(p => h[2] && h[2][p.k] != null).length; info.innerHTML = near(h[0]) + `<b>${fD(h[0])}</b> · Barometer <b style="color:${col(h[1])}">${h[1]}</b>` + P.map(p => { const x = h[2] && h[2][p.k]; return ` · <span style="color:${PC[p.k] || '#9aa3af'}">${E(p.sl || p.k)}</span> ${x == null ? '–' : x}`; }).join('') + (h[3] > 0 ? ` · ${E(B.pname || 'Kurs')} ${h[3].toLocaleString('de-DE', {maximumFractionDigits: 0})}` : '') + (nn < P.length ? ` <span style="opacity:.6">(nur ${nn} von ${P.length} Signalen)</span>` : ''); };
     show(H.length - 1); ch.subscribeCrosshairMove(p => { if (!p || p.time == null) { show(H.length - 1); return; } const i = idx.get(p.time); if (i != null) show(i); });
   }
   document.addEventListener('toggle', e => { const d = e.target; if (!d.classList || !d.classList.contains('bdet') || !d.open) return; const card = d.closest('.baro'); if (card && card._B) baroChart(card, card._B); }, true);
@@ -5785,7 +5790,7 @@ P.removeItem=function(k){if(this===LS&&isV(k)){if(!unl)return;r.call(SS,'d:'+k);
 </script><!--/GLOSS--><style>html.locked body>*:not(#lockov){visibility:hidden!important}</style>
 <div id="splash"><div class="lg"><svg viewBox="0 0 100 100" width="46" height="46"><path d="M14 72 L38 46 L54 60 L86 26" stroke="#fff" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div><b>Krypto</b><small>Daten werden geladen …</small><div class="ld"></div></div>
 <header>
-  <div class="hrow"><h1><span class="kbi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 8h4a2 2 0 0 1 0 4h-4zm0 4h4.5a2 2 0 0 1 0 4H9.5zM9.5 6.5v11M12 6.5V8M12 16v1.5"/></svg></span><span class="khn"><span class="brand">Krypto</span><span class="hver">Version 104<span class="hvd"></span></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
+  <div class="hrow"><h1><span class="kbi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 8h4a2 2 0 0 1 0 4h-4zm0 4h4.5a2 2 0 0 1 0 4H9.5zM9.5 6.5v11M12 6.5V8M12 16v1.5"/></svg></span><span class="khn"><span class="brand">Krypto</span><span class="hver">Version 105<span class="hvd"></span></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
   <div class="mbar" id="mbar"></div>
   <input class="search" id="q" type="search" placeholder="Coin suchen (z. B. BTC, Solana)…" autocomplete="off">
   <div class="chips"><span class="lbl">Währung:</span><div class="seg cseg"><button data-c="USD">$</button><button data-c="EUR">€</button></div></div>
@@ -5812,13 +5817,13 @@ P.removeItem=function(k){if(this===LS&&isV(k)){if(!unl)return;r.call(SS,'d:'+k);
 <div class="stats kbaro" id="baro"></div>
 <details id="allc" class="allc"><summary><b>Alle Coins – Top 100</b> <small class="mut">Suche, Filter und Sortierung</small></summary><div id="allf"></div><ul id="list2"></ul></details>
 <div class="sec exp" style="margin:0 10px 14px"><details><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-<footer>Keine Anlageberatung.<div class="verline">Version 104 · 11.12.2026 01:57</div></footer>
+<footer>Keine Anlageberatung.<div class="verline">Version 105 · 14.12.2026 15:40</div></footer>
 
 <div id="detail">
   <div class="dh">
     <div class="top">
       <button class="back" id="back" aria-label="Zurück">‹</button>
-      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 104<span class="hvd"></span></div></div>
+      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 105<span class="hvd"></span></div></div>
       <button class="fresh" id="ref2"></button>
       <div class="sc" id="dsc"></div>
     </div>
@@ -6010,7 +6015,7 @@ P.removeItem=function(k){if(this===LS&&isV(k)){if(!unl)return;r.call(SS,'d:'+k);
     <div class="exbar" id="exbar"></div>
     <div class="tw"><table id="all"></table></div><p class="note" style="margin:6px 0 0" id="allnote"></p></details></div>
   <div class="sec exp" id="expbox"><details data-k="exp"><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-  <p class="verline" id="verline2">Krypto-Dashboard Version 104 · erstellt 11.12.2026 01:57 · Daten: <span id="verdata"></span><br>Charts: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a> (Apache-2.0)</p>
+  <p class="verline" id="verline2">Krypto-Dashboard Version 105 · erstellt 14.12.2026 15:40 · Daten: <span id="verdata"></span><br>Charts: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a> (Apache-2.0)</p>
   <p class="note" id="dnote">▲ K = Kauf, ▼ V = Verkauf (mit Nummer der Tranche) laut „Signale &amp; Tranchen“. Lila Linie im Kurs-Chart = Wert der Simulation, umgerechnet auf den Kurs am Startdatum. Grüne gestrichelte Linien = Kaufzone: geschätzter Preisbereich des Tiefs, sobald sich der Score der Kaufstufe nähert (nur aus früheren Fällen berechnet). Tippe in der Indikator-Liste auf einen Indikator oder eine Gruppe für Chart und Erklärung.
   Der Score nutzt nur Daten bis zur jeweiligen Kerze. Senkrechte gestrichelte Linien = echte Hochs (rot) und Tiefs (grün),
   die erst im Nachhinein feststehen. Datenquelle: <span id="src"></span>. Keine Anlageberatung.</p>
@@ -7988,7 +7993,7 @@ function reportText(full, part){
   const now = new Date();
   if (!part) {
   L.push(`# Krypto-Dashboard Bericht (${full ? 'vollständig' : 'kurz'})`);
-  L.push(`Seite: Version 104 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
+  L.push(`Seite: Version 105 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
   L.push(`Gerät: ${innerWidth}×${innerHeight} px · ${/Mobi|Android/.test(navigator.userAgent) ? 'Handy' : 'PC'} · Design ${document.documentElement.dataset.theme} · ${pro ? 'Profi' : 'Einfach'}-Modus · Reiter ${curTab}`);
   if (full) L.push(srcStatusTxt());
   // v71: Vorlauf zwischen Coins nicht mehr im Bericht
@@ -8950,6 +8955,8 @@ document.body.appendChild($('tabbar'));
 let KV = 'home';   // v99: nur noch die Übersicht (Märkte steckt darin)   // v90: welche Startseite (Übersicht oder Märkte)
 function setKV(v){ KV = v; store('kview', v); document.body.classList.toggle('kv-ov', v === 'home'); document.body.classList.toggle('kv-mk', v === 'mkt'); try { render(); } catch (e) {} try { posHome(); } catch (e) {} }
 setTimeout(() => setKV(KV), 0);
+// v105: beim Öffnen ist der aktuelle Menüpunkt sofort markiert (vorher erst nach dem ersten Antippen)
+['load', 'pageshow'].forEach(ev => addEventListener(ev, () => setTimeout(() => { try { barSync(); if (!document.querySelector('#tabbar button.on')) { const h = document.querySelector('#tabbar [data-tab="' + (KV || 'home') + '"]') || document.querySelector('#tabbar [data-tab="home"]'); if (h) h.classList.add('on'); } } catch (e) {} }, 200)));
 function barSync(){ const home = !$('detail').classList.contains('open') || document.body.classList.contains('dhome'); document.querySelectorAll('#tabbar button').forEach(b => b.classList.toggle('on', home ? b.dataset.tab === KV : b.dataset.tab === curTab)); }
 $('tabbar').addEventListener('click', async e => { const b = e.target.closest('[data-tab]'); if (!b) return; const t = b.dataset.tab;
   if (t === 'home' || t === 'mkt') { setKV(t); if (desktop()) { document.body.classList.add('dhome'); window.scrollTo(0, 0); barSync(); return; } if ($('detail').classList.contains('open')) closeCoin(); window.scrollTo(0, 0); barSync(); return; }
@@ -9047,10 +9054,10 @@ var MEMJ = {};
 var getJ = k => { if (k in MEMJ) return MEMJ[k]; try { return JSON.parse(store(k) || 'null'); } catch (e) { return null; } };
 var putJ = (k, o) => { MEMJ[k] = o; try { localStorage.setItem(k, JSON.stringify(o)); } catch (e) { cleanOld(true); try { localStorage.setItem(k, JSON.stringify(o)); } catch (e2) {} } };
 function cleanOld(hard){ try { const ks = []; for (let q = 0; q < localStorage.length; q++) ks.push(localStorage.key(q));
-  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v104|')) localStorage.removeItem(k); });
-  if (hard) ks.filter(k => k && k.startsWith('rank4|v104|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
+  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v105|')) localStorage.removeItem(k); });
+  if (hard) ks.filter(k => k && k.startsWith('rank4|v105|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
 cleanOld(false);
-const rank1KeyFor = wm => cur ? `rank4|v104|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
+const rank1KeyFor = wm => cur ? `rank4|v105|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
 let rankBusy = null, rankChart = null, rankHide = new Set();
 try { rankHide = new Set(JSON.parse(store('rankHide') || '[]')); } catch (e) {}
 let rankPending = false, rankSeen = false;
@@ -12254,7 +12261,7 @@ function depRender(){ const el = $('depbox'); if (!el) return; const okC = s => 
   el.innerHTML = `<div class="sec depsec"><div class="dvl"><div><small class="mut">Gesamtdepotwert</small><div class="ptot">${moneyC(T.c + T.g - T.r, 'EUR')}</div></div><div><small class="mut">Gewinn</small><div class="ptot"><span class="${T.g >= 0 ? 'up' : 'dn'}">${moneyC(T.g, 'EUR')}${T.c > 0 ? ' · ' + pcS(T.g / (T.c - Math.min(0, T.r)) * 100) : ''}</span></div></div></div><div class="ptot2">${moneyC(T.c + T.g - T.r, 'USD')} · ${moneyC(T.g, 'USD')}${T.r ? ` · Gewinn inkl. ${moneyC(T.r, 'EUR')} realisiert (Bitget)` : ''}</div>
       <div class="depalloc">${order.map(p => `<i style="width:${T.c + T.g - T.r > 0 ? Math.max(0, (G[p].c + G[p].g - (G[p].r || 0)) / (T.c + T.g - T.r) * 100) : 0}%;background:${pvCol(p)}"></i>`).join('')}</div>
       <div class="depleg">${order.map(p => `<span><button class="vdot${kdvis()['p:' + p] !== 0 ? ' on' : ''}" data-kdvis="p:${esc(p)}" style="--c:${pvCol(p)}" aria-label="Linie ${esc(p)} ein/aus"></button>${esc(p)}</span>`).join('')}</div>
-      <div class="kdper"><span class="seg">${KDPERS.map(([k, l]) => `<button data-kdper="${k}" class="${KDPER() === k ? 'on' : ''}">${l}</button>`).join('')}</span></div>
+      <div class="kdper"><span class="seg">${KDPERS.map(([k, l]) => `<button data-kdper="${k}" class="${KDPER() === k ? 'on' : ''}">${l}</button>`).join('')}</span><small class="mut kdph">${KDPER() === 'max' ? '' : 'Im Chart wischen = Zeitraum verschieben'}</small></div>
       <div id="depc" class="depc"></div><div class="depleg" id="depleg"><span class="mut">Verlauf wird berechnet …</span></div><div id="depsum"></div></div>
     ${order.map((p, i) => { const g = G[p]; return `<div class="sec"><div class="dephd"><b>${pvLogo(p)}${esc(p)}</b><span class="dhv"><span><small class="mut">Depotwert</small>${dual(g.c + g.g - (g.r || 0), ccyOf(p))}</span><span><small class="mut">Aktuell investiert</small>${dual(g.c, ccyOf(p))}</span><span><small class="mut">Gewinn</small>${gl(g.g, g.c - Math.min(0, g.r || 0), ccyOf(p))}</span><span><small class="mut">Steuer ca.</small>${g.t > 0.5 ? moneyC(g.t, 'EUR') : `<b class="up" style="font-size:13px">0 €</b>`}</span></span></div>
       ${g.r ? `<p class="note" style="margin:6px 0">Gewinn inkl. <b class="${g.r >= 0 ? 'up' : 'dn'}">${moneyC(g.r, 'USD')}</b> realisiert aus geschlossenen Trades.</p>` : ''}${Object.keys(g.rows).length ? depTable(Object.values(g.rows), ccyOf(p)) : '<p class="note">Keine offenen Positionen.</p>'}${p === 'Bitget' ? closedK() : ''}</div>`; }).join('')}
@@ -12478,7 +12485,7 @@ const DPC = ['#f7931a', '#22d3ee', '#a78bfa', '#34d399', '#f472b6'], pvCol = p =
 let depSeq = 0, depCh = null;
 // v104: Zeitraum für den Depot-Chart (wie bei den Aktien)
 const KDPERS = [['1m', '1M', 31], ['6m', '6M', 183], ['1j', '1J', 366], ['5j', '5J', 1827], ['max', 'Max', 0]], KDPER = () => store('kdper') || 'max';
-document.addEventListener('click', e => { const b = e.target.closest('[data-kdper]'); if (!b) return; store('kdper', b.dataset.kdper); document.querySelectorAll('[data-kdper]').forEach(x => x.classList.toggle('on', x === b)); depChart(); });
+document.addEventListener('click', e => { const b = e.target.closest('[data-kdper]'); if (!b) return; store('kdper', b.dataset.kdper); document.querySelectorAll('[data-kdper]').forEach(x => x.classList.toggle('on', x === b)); const h = document.querySelector('.kdph'); if (h) h.textContent = b.dataset.kdper === 'max' ? '' : 'Im Chart wischen = Zeitraum verschieben'; depChart(); });
 async function depChart(){ const el = $('depc'); if (!el) return; const my = ++depSeq; if (depCh) { try { depCh.remove(); } catch (e) {} depCh = null; }
   const fxA = (D.fx || []).filter(x => x && x[1] > 0), fxAt = day => { if (!fxA.length) return 1; let lo = 0, hi = fxA.length - 1; if (day <= fxA[0][0]) return fxA[0][1]; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (fxA[m][0] <= day) lo = m; else hi = m - 1; } return fxA[lo][1]; };
   const dn = s => Math.floor(Date.parse(s + 'T12:00:00Z') / 864e5), ev = []; let undated = 0;
@@ -12503,7 +12510,7 @@ async function depChart(){ const el = $('depc'); if (!el) return; const my = ++d
   const mk = a => Array.from(a, (v, k) => ({time: (start + k) * 86400, value: Math.round(conv(v, k) * 100) / 100})), bv = Float64Array.from(bq, (q, k) => q * (btc[k] > 0 ? btc[k] : 0));
   noLogo(); const L = window.LightweightCharts; if (!L) return;
   depCh = L.createChart(el, {autoSize: true, layout: {background: {type: 'solid', color: 'transparent'}, textColor: cs.getPropertyValue('--mut').trim(), fontSize: 11}, grid: {vertLines: {visible: false}, horzLines: {color: cs.getPropertyValue('--line').trim()}},
-    rightPriceScale: {borderVisible: false, visible: !INC}, timeScale: {borderVisible: false, fixLeftEdge: true, fixRightEdge: true}, handleScroll: false, handleScale: false, crosshair: {mode: 0}});
+    rightPriceScale: {borderVisible: false, visible: !INC}, timeScale: {borderVisible: false, fixLeftEdge: true, fixRightEdge: true}, handleScroll: KDPER() === 'max' ? false : {mouseWheel: false, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false}, handleScale: false, crosshair: {mode: 0}});   // v105: bei 1M–5J lässt sich das Fenster fließend verschieben
   const VS = kdvis();
   if (VS.d) depCh.addAreaSeries({lineColor: A, topColor: A + '44', bottomColor: A + '00', lineWidth: 2, priceLineVisible: false}).setData(mk(hasR ? vr : val));
   const pvs = PVN.filter(p => PV[p]).concat(Object.keys(PV).filter(p => !PVN.includes(p)));
