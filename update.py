@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Krypto-Dashboard – Version 106 – 14.12.2026 17:00
-APP_VERSION = "106 (14.12.2026 17:00)"
+# Krypto-Dashboard – Version 107 – 14.12.2026 18:25
+APP_VERSION = "107 (14.12.2026 18:25)"
 """
 Krypto-Dashboard v4 – läuft automatisch über GitHub Actions (stündlich).
 
@@ -5792,10 +5792,87 @@ P.removeItem=function(k){if(this===LS&&isV(k)){if(!unl)return;r.call(SS,'d:'+k);
   document.addEventListener('mouseout', e => { if (sticky) return; const i = e.target.closest && e.target.closest('.ii'); if (i && pop) hide(); });
   addEventListener('scroll', () => { if (pop) hide(); }, true);
 })();
+</script>
+<script>
+/* v34/v107/v25: Charts in allen drei Apps gleich – Leiste oben (Zeitraum · Intervall · Ansicht), darunter eine feste Infozeile.
+   In der Infozeile stehen Wert und Messergebnis, damit nichts den Chart verdeckt. */
+(function(){
+  const css = document.createElement('style');
+  css.textContent = `.cinf{height:56px;overflow:hidden;padding:4px 2px 2px;font-size:12.5px;line-height:17px;font-variant-numeric:tabular-nums;color:var(--txt,#e6e9ef)}
+.cinf .cih{display:flex;justify-content:space-between;align-items:baseline;gap:8px;white-space:nowrap}.cinf .cih b{font-weight:750}.cinf .cih small{color:var(--mut,#8b919c);font-size:11px;overflow:hidden;text-overflow:ellipsis}
+.cinf .cis{display:flex;flex-wrap:wrap;column-gap:12px;margin-top:2px}.cinf .cis span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}.cinf .cis i{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}.cinf .cis small{color:var(--mut,#8b919c)}
+.cinf .up{color:var(--up,#22c55e)}.cinf .dn{color:var(--dn,#ef4444)}
+.gband{position:absolute;top:0;bottom:26px;z-index:2;pointer-events:none;display:none;border-left:1px dashed #8b919c;border-right:1px dashed #8b919c}
+.cbar{display:flex;align-items:center;gap:6px;padding:6px 0;z-index:8;flex-wrap:nowrap}.cbar .seg.seg,.cbar .pseg.pseg{flex-wrap:nowrap;display:inline-flex}.cbar .seg.seg button,.cbar .pseg.pseg button{padding:5px 7px;font-size:12.5px;min-width:0;white-space:nowrap}
+.cbar .cbr{margin-left:auto;display:flex;gap:6px;align-items:center}
+.cbar.stk{position:sticky;background:var(--bg,#0b0e14);margin:0 -16px;padding:6px 16px}
+.vwrap{position:relative;display:inline-block}
+.vbtn{border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.06);color:var(--txt,#e6e9ef);font-weight:650;font-size:12.5px;padding:6px 9px;border-radius:11px;cursor:pointer;white-space:nowrap;font-family:inherit}
+.vbtn[aria-expanded=true]{background:color-mix(in srgb,var(--acc,#60a5fa) 24%,transparent)}
+.vpan{position:absolute;right:0;top:calc(100% + 6px);z-index:40;min-width:240px;max-width:86vw;background:var(--card2,#1c1f26);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:6px;box-shadow:0 12px 30px rgba(0,0,0,.5);text-align:left}
+.vpan .vrow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 8px;font-size:13.5px;border-radius:9px;color:var(--txt,#e6e9ef)}
+.vpan .vrow+.vrow{border-top:1px solid rgba(255,255,255,.06)}.vpan .vrow.tg{cursor:pointer}.vpan .vrow small{display:block;color:var(--mut,#8b919c);font-size:11.5px}
+.vsw{width:36px;height:21px;border-radius:11px;background:rgba(255,255,255,.16);position:relative;flex:none;display:inline-block}.vsw::after{content:'';position:absolute;top:2px;left:2px;width:17px;height:17px;border-radius:50%;background:#fff;transition:left .15s}
+.vsw.on{background:var(--acc,#60a5fa)}.vsw.on::after{left:17px}
+.vpan .vopt{display:block;width:100%;text-align:left;border:0;background:none;color:var(--txt,#e6e9ef);padding:9px 10px;border-radius:9px;font-size:13.5px;cursor:pointer;font-family:inherit}.vpan .vopt.on{background:color-mix(in srgb,var(--acc,#60a5fa) 22%,transparent);font-weight:700}`;
+  document.head.appendChild(css);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+  const FINE = () => matchMedia('(pointer:fine)').matches;
+  // Text auf der Zeitleiste unter dem Chart – überall gleich und kurz
+  window.STRIPTXT = () => FINE() ? '◂ ziehen = verschieben · Mausrad = zoomen ▸' : '◂ ziehen = verschieben · zwei Finger = zoomen ▸';
+  // Leiste über dem Chart: links Zeitraum, rechts Intervall und Ansicht
+  window.cbarHtml = (left, right, stk) => `<div class="cbar${stk ? ' stk' : ''}">${left || ''}<span class="cbr">${right || ''}</span></div>`;
+  // Klappfenster („Ansicht ▾“, „Tag ▾“) – bleibt offen, wenn darin umgeschaltet wird
+  window.vwBtn = (key, label, inner) => { const o = window.__VWO === key; return `<span class="vwrap"><button class="vbtn" data-vw="${key}" aria-expanded="${o}">${label} ▾</button><div class="vpan"${o ? '' : ' hidden'}>${inner}</div></span>`; };
+  window.vwTog = (attr, on, label, sub) => `<div class="vrow tg" ${attr}><span>${label}${sub ? `<small>${sub}</small>` : ''}</span><i class="vsw${on ? ' on' : ''}"></i></div>`;
+  window.vwRow = (label, html) => `<div class="vrow"><span>${label}</span>${html}</div>`;
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-vw]');
+    if (b) { const p = b.parentNode.querySelector('.vpan'), op = p.hidden; document.querySelectorAll('.vpan').forEach(x => x.hidden = true); document.querySelectorAll('[data-vw]').forEach(x => x.setAttribute('aria-expanded', 'false')); p.hidden = !op; b.setAttribute('aria-expanded', String(op)); window.__VWO = op ? b.dataset.vw : null; return; }
+    if (!(e.target.closest && e.target.closest('.vpan'))) { document.querySelectorAll('.vpan').forEach(x => x.hidden = true); document.querySelectorAll('[data-vw]').forEach(x => x.setAttribute('aria-expanded', 'false')); window.__VWO = null; } }, true);
+  // Infozeile und Messen. S = [{nm, col, d: [[Tag, Wert], …]}], die erste Linie ist die Hauptlinie
+  window.gMeasure = function(el, ch, o){ if (!el || !ch || !o || !o.S) return null; const S = o.S.filter(x => x && x.d && x.d.length), M = S[0]; if (!M) return null;
+    el.style.position = 'relative'; el.style.touchAction = 'pan-y';
+    let inf = el.previousElementSibling; if (!inf || !inf.classList.contains('cinf')) { inf = document.createElement('div'); inf.className = 'cinf'; el.before(inf); }
+    el.querySelectorAll(':scope > .mk, :scope > .gband').forEach(x => x.remove());
+    const mk = document.createElement('div'); mk.className = 'mk'; const band = document.createElement('div'); band.className = 'gband'; el.append(mk, band);
+    const ts = ch.timeScale(), nf = (v, d) => v.toLocaleString('de-DE', {maximumFractionDigits: d}), cs = getComputedStyle(document.documentElement), UP = cs.getPropertyValue('--up').trim() || '#22c55e', DN = cs.getPropertyValue('--dn').trim() || '#ef4444';
+    const fv = o.fv || (v => o.pct ? nf(v, 1) + ' %' : nf(v, Math.abs(v) >= 1000 ? 0 : 2) + ' €');
+    const at = (d, q) => { if (!d.length || q < d[0][0]) return null; let lo = 0, hi = d.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (d[m][0] <= q) lo = m; else hi = m - 1; } return d[lo]; };
+    const dayX = x => { const t = ts.coordinateToTime(x); if (t == null) return null; return Math.round((typeof t === 'number' ? t : Date.UTC(t.year, t.month - 1, t.day) / 1000) / 86400); };
+    const pick = x => { const d = dayX(x); return d == null ? null : (at(M.d, d) || M.d[0]); };
+    const ds = d => new Date(d * 864e5).toLocaleDateString('de-DE', {day: '2-digit', month: '2-digit', year: 'numeric'});
+    const HINT = FINE() ? 'Klicken: Wert · ziehen: messen' : '1 Finger Wert · 2 Finger messen';
+    const chip = (s, h) => `<span><i style="background:${s.col}"></i>${s.nm ? esc(s.nm) + ' ' : ''}${h}</span>`, hideV = o.priv && !o.pct;
+    const chg = (a, b) => { if (o.pct) { const d = b - a; return `<b class="${d >= 0 ? 'up' : 'dn'}">${d >= 0 ? '+' : '−'}${nf(Math.abs(d), 1)} %-Pkt.</b>`; } const p = a ? (b / a - 1) * 100 : 0;
+      return `<b class="${p >= 0 ? 'up' : 'dn'}">${p >= 0 ? '+' : '−'}${nf(Math.abs(p), 1)} %</b>${hideV ? '' : ` <small>${b - a >= 0 ? '+' : '−'}${fv(Math.abs(b - a))}</small>`}`; };
+    const draw = qs => { const W = el.clientWidth - ((ch.priceScale('right').width && ch.priceScale('right').width()) || 0), H = el.clientHeight - ((ts.height && ts.height()) || 26), MC = M.col;
+      mk.innerHTML = qs.map(q => { const x = ts.timeToCoordinate(q[0] * 86400), y = o.main ? o.main.priceToCoordinate(q[1]) : null; if (x == null) return '';
+        return `<i class="mkv" style="left:${x}px;height:${H}px"></i>` + (y == null ? '' : `<i class="mkh" style="left:${x}px;top:${y}px;width:${Math.max(0, W - x)}px;border-color:${MC}"></i><i class="mkd" style="left:${x}px;top:${y}px;background:${MC}"></i>`); }).join(''); };
+    let state = 0, cur = null;
+    const idle = () => { state = 0; cur = null; const l = M.d[M.d.length - 1]; inf.innerHTML = `<div class="cih"><span>${hideV ? '' : `<b>${fv(l[1])}</b> `}<small>${ds(l[0])}</small></span><small>${HINT}</small></div><div class="cis"></div>`; mk.innerHTML = ''; band.style.display = 'none'; };
+    const one = a => { if (!a) return; state = 1; cur = a[0]; inf.innerHTML = `<div class="cih"><b>${ds(a[0])}</b><small>${HINT}</small></div><div class="cis">${S.map(s => { const v = at(s.d, a[0]); return v ? chip(s, hideV ? '' : `<b>${fv(v[1])}</b>`) : ''; }).join('')}</div>`; draw([a]); band.style.display = 'none'; };
+    const two = (a, b) => { if (!a || !b || a[0] === b[0]) return; if (a[0] > b[0]) [a, b] = [b, a]; state = 2;
+      inf.innerHTML = `<div class="cih"><b>${ds(a[0])} → ${ds(b[0])}</b><small>${b[0] - a[0]} Tage</small></div><div class="cis">${S.map(s => { const va = at(s.d, a[0]), vb = at(s.d, b[0]); return va && vb ? chip(s, chg(va[1], vb[1])) : ''; }).join('')}</div>`; draw([a, b]);
+      const x1 = ts.timeToCoordinate(a[0] * 86400), x2 = ts.timeToCoordinate(b[0] * 86400), up = b[1] >= a[1]; if (x1 != null && x2 != null) { band.style.left = Math.min(x1, x2) + 'px'; band.style.width = Math.abs(x2 - x1) + 'px'; band.style.background = `color-mix(in srgb,${up ? UP : DN} 12%,transparent)`; band.style.display = 'block'; } };
+    const rx = cx => cx - el.getBoundingClientRect().left; let tw = false, tap = null, scrub = null;
+    el.addEventListener('touchstart', e => { if (e.target.closest('.pstrip')) return; if (e.touches.length >= 2) { tw = true; tap = null; scrub = null; two(pick(rx(e.touches[0].clientX)), pick(rx(e.touches[1].clientX))); e.preventDefault(); }
+      else { tap = {x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now()}; scrub = null; } }, {passive: false});
+    el.addEventListener('touchmove', e => { if (tw && e.touches.length >= 2) { two(pick(rx(e.touches[0].clientX)), pick(rx(e.touches[1].clientX))); e.preventDefault(); return; }
+      if (tap && e.touches.length === 1) { const dx = e.touches[0].clientX - tap.x, dy = e.touches[0].clientY - tap.y; if (scrub == null && Math.hypot(dx, dy) > 6) scrub = Math.abs(dx) >= Math.abs(dy);   // waagerecht = Wert mitziehen, senkrecht = Seite scrollen
+        if (scrub) { one(pick(rx(e.touches[0].clientX))); e.preventDefault(); } } }, {passive: false});
+    el.addEventListener('touchend', e => { if (tw) { if (!e.touches.length) tw = false; return; } if (scrub) { scrub = null; tap = null; return; }
+      if (tap && Date.now() - tap.t < 400 && e.changedTouches[0]) { const a = pick(rx(e.changedTouches[0].clientX)); if (a && state === 1 && cur === a[0]) idle(); else one(a); } tap = null; });
+    let md = null, mv = false; el.addEventListener('mousedown', e => { if (e.target.closest('.pstrip') || e.button) return; md = e.clientX; mv = false; e.preventDefault(); });
+    el.addEventListener('mousemove', e => { if (md != null) { if (Math.abs(e.clientX - md) > 6) { mv = true; two(pick(rx(md)), pick(rx(e.clientX))); } } else if (state !== 2) one(pick(rx(e.clientX))); });
+    addEventListener('mouseup', e => { if (md == null) return; const x = md; md = null; if (!mv) { const a = pick(rx(x)); if (state === 2) one(a); else one(a); } });
+    el.addEventListener('mouseleave', () => { if (md == null && state === 1) idle(); });
+    try { ts.subscribeVisibleLogicalRangeChange(() => { if (state === 0) return; mk.innerHTML = ''; band.style.display = 'none'; }); } catch (e) {}
+    idle(); return {idle}; };
+})();
 </script><!--/GLOSS--><style>html.locked body>*:not(#lockov){visibility:hidden!important}</style>
 <div id="splash"><div class="lg"><svg viewBox="0 0 100 100" width="46" height="46"><path d="M14 72 L38 46 L54 60 L86 26" stroke="#fff" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div><b>Krypto</b><small>Daten werden geladen …</small><div class="ld"></div></div>
 <header>
-  <div class="hrow"><h1><span class="kbi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 8h4a2 2 0 0 1 0 4h-4zm0 4h4.5a2 2 0 0 1 0 4H9.5zM9.5 6.5v11M12 6.5V8M12 16v1.5"/></svg></span><span class="khn"><span class="brand">Krypto</span><span class="hver">Version 106<span class="hvd"></span></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
+  <div class="hrow"><h1><span class="kbi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 8h4a2 2 0 0 1 0 4h-4zm0 4h4.5a2 2 0 0 1 0 4H9.5zM9.5 6.5v11M12 6.5V8M12 16v1.5"/></svg></span><span class="khn"><span class="brand">Krypto</span><span class="hver">Version 107<span class="hvd"></span></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
   <div class="mbar" id="mbar"></div>
   <input class="search" id="q" type="search" placeholder="Coin suchen (z. B. BTC, Solana)…" autocomplete="off">
   <div class="chips"><span class="lbl">Währung:</span><div class="seg cseg"><button data-c="USD">$</button><button data-c="EUR">€</button></div></div>
@@ -5822,13 +5899,13 @@ P.removeItem=function(k){if(this===LS&&isV(k)){if(!unl)return;r.call(SS,'d:'+k);
 <div class="stats kbaro" id="baro"></div>
 <details id="allc" class="allc"><summary><b>Alle Coins – Top 100</b> <small class="mut">Suche, Filter und Sortierung</small></summary><div id="allf"></div><ul id="list2"></ul></details>
 <div class="sec exp" style="margin:0 10px 14px"><details><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-<footer>Keine Anlageberatung.<div class="verline">Version 106 · 14.12.2026 17:00</div></footer>
+<footer>Keine Anlageberatung.<div class="verline">Version 107 · 14.12.2026 18:25</div></footer>
 
 <div id="detail">
   <div class="dh">
     <div class="top">
       <button class="back" id="back" aria-label="Zurück">‹</button>
-      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 106<span class="hvd"></span></div></div>
+      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 107<span class="hvd"></span></div></div>
       <button class="fresh" id="ref2"></button>
       <div class="sc" id="dsc"></div>
     </div>
@@ -6020,7 +6097,7 @@ P.removeItem=function(k){if(this===LS&&isV(k)){if(!unl)return;r.call(SS,'d:'+k);
     <div class="exbar" id="exbar"></div>
     <div class="tw"><table id="all"></table></div><p class="note" style="margin:6px 0 0" id="allnote"></p></details></div>
   <div class="sec exp" id="expbox"><details data-k="exp"><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-  <p class="verline" id="verline2">Krypto-Dashboard Version 106 · erstellt 14.12.2026 17:00 · Daten: <span id="verdata"></span><br>Charts: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a> (Apache-2.0)</p>
+  <p class="verline" id="verline2">Krypto-Dashboard Version 107 · erstellt 14.12.2026 18:25 · Daten: <span id="verdata"></span><br>Charts: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a> (Apache-2.0)</p>
   <p class="note" id="dnote">▲ K = Kauf, ▼ V = Verkauf (mit Nummer der Tranche) laut „Signale &amp; Tranchen“. Lila Linie im Kurs-Chart = Wert der Simulation, umgerechnet auf den Kurs am Startdatum. Grüne gestrichelte Linien = Kaufzone: geschätzter Preisbereich des Tiefs, sobald sich der Score der Kaufstufe nähert (nur aus früheren Fällen berechnet). Tippe in der Indikator-Liste auf einen Indikator oder eine Gruppe für Chart und Erklärung.
   Der Score nutzt nur Daten bis zur jeweiligen Kerze. Senkrechte gestrichelte Linien = echte Hochs (rot) und Tiefs (grün),
   die erst im Nachhinein feststehen. Datenquelle: <span id="src"></span>. Keine Anlageberatung.</p>
@@ -6922,7 +6999,7 @@ let simOn = store('simOn') !== '0';
 // v68: Score-Fenster unter dem Kurs nur auf Wunsch – sonst zeigt das untere Fenster den Vorsprung der Simulation gegen Halten
 let zWin = store('zWin') === '1';
 document.addEventListener('click', e => { const b = e.target.closest('#tgZw,[data-zw]'); if (!b) return; zWin = !zWin; store('zWin', zWin ? '1' : '0'); try { syncOpts(); } catch (x) {} if (cur && cur.data) show(true); });
-$('tgSim').addEventListener('click', () => { simOn = !simOn; store('simOn', simOn ? '1' : '0'); syncOpts(); simulate(); });
+$('tgSim').addEventListener('click', () => { simOn = !simOn; store('simOn', simOn ? '1' : '0'); syncOpts(); if (cur && cur.data) show(true); else simulate(); });   // v107: Chart neu aufbauen, damit „Vorsprung gegen Halten“ mit der Simulation verschwindet
 function eqClear(){ if (G && G.eqS) { try { G.pc.removeSeries(G.eqS); } catch (e) {} G.eqS = null; }
   if (G && G.vsS) { try { G.pc.removeSeries(G.vsS); } catch (e) {} G.vsS = null; }
   if (G && G.phS) { try { G.pc.removeSeries(G.phS); } catch (e) {} G.phS = null; } }
@@ -7998,7 +8075,7 @@ function reportText(full, part){
   const now = new Date();
   if (!part) {
   L.push(`# Krypto-Dashboard Bericht (${full ? 'vollständig' : 'kurz'})`);
-  L.push(`Seite: Version 106 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
+  L.push(`Seite: Version 107 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
   L.push(`Gerät: ${innerWidth}×${innerHeight} px · ${/Mobi|Android/.test(navigator.userAgent) ? 'Handy' : 'PC'} · Design ${document.documentElement.dataset.theme} · ${pro ? 'Profi' : 'Einfach'}-Modus · Reiter ${curTab}`);
   if (full) L.push(srcStatusTxt());
   // v71: Vorlauf zwischen Coins nicht mehr im Bericht
@@ -9059,10 +9136,10 @@ var MEMJ = {};
 var getJ = k => { if (k in MEMJ) return MEMJ[k]; try { return JSON.parse(store(k) || 'null'); } catch (e) { return null; } };
 var putJ = (k, o) => { MEMJ[k] = o; try { localStorage.setItem(k, JSON.stringify(o)); } catch (e) { cleanOld(true); try { localStorage.setItem(k, JSON.stringify(o)); } catch (e2) {} } };
 function cleanOld(hard){ try { const ks = []; for (let q = 0; q < localStorage.length; q++) ks.push(localStorage.key(q));
-  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v106|')) localStorage.removeItem(k); });
-  if (hard) ks.filter(k => k && k.startsWith('rank4|v106|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
+  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v107|')) localStorage.removeItem(k); });
+  if (hard) ks.filter(k => k && k.startsWith('rank4|v107|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
 cleanOld(false);
-const rank1KeyFor = wm => cur ? `rank4|v106|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
+const rank1KeyFor = wm => cur ? `rank4|v107|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
 let rankBusy = null, rankChart = null, rankHide = new Set();
 try { rankHide = new Set(JSON.parse(store('rankHide') || '[]')); } catch (e) {}
 let rankPending = false, rankSeen = false;
@@ -10986,7 +11063,7 @@ function draw(T, ind){
       <div class="touch${i ? ' pany' : ''}" data-i="${i}" style="bottom:${bot}px;right:78px"></div>
       <div class="pscroll" style="bottom:${bot}px"></div></div>`;
   }).join('') + `<div class="vln" id="vln" style="display:none;bottom:${AXH()}px"></div><div class="layer" id="pvl" style="bottom:${AXH()}px"></div><svg class="layer dsv" id="dsv" style="width:100%;height:calc(100% - ${AXH()}px)"></svg>
-    <div class="axt" id="axt" style="height:${AXH()}px"><span>${desktop() ? 'Zeitachse: ziehen = schieben · Mausrad = zoomen' : 'Zeitachse: ziehen = schieben · 2 Finger = zoomen'}</span></div>`;
+    <div class="axt" id="axt" style="height:${AXH()}px"><span>${STRIPTXT()}</span></div>`;
   const opt = last => ({
     autoSize: true, handleScroll: false, handleScale: false,
     localization: {locale: 'de-DE', priceFormatter: v => { const a = Math.abs(v); return a >= 1000 ? Math.round(v).toLocaleString('de-DE') : v.toLocaleString('de-DE', {maximumFractionDigits: a >= 10 ? 2 : a >= 1 ? 3 : 6}); }},
@@ -12266,8 +12343,8 @@ function depRender(){ const el = $('depbox'); if (!el) return; const okC = s => 
   el.innerHTML = `<div class="sec depsec"><div class="dvl"><div><small class="mut">Gesamtdepotwert</small><div class="ptot">${moneyC(T.c + T.g - T.r, 'EUR')}</div></div><div><small class="mut">Gewinn</small><div class="ptot"><span class="${T.g >= 0 ? 'up' : 'dn'}">${moneyC(T.g, 'EUR')}${T.c > 0 ? ' · ' + pcS(T.g / (T.c - Math.min(0, T.r)) * 100) : ''}</span></div></div></div><div class="ptot2">${moneyC(T.c + T.g - T.r, 'USD')} · ${moneyC(T.g, 'USD')}${T.r ? ` · Gewinn inkl. ${moneyC(T.r, 'EUR')} realisiert (Bitget)` : ''}</div>
       <div class="depalloc">${order.map(p => `<i style="width:${T.c + T.g - T.r > 0 ? Math.max(0, (G[p].c + G[p].g - (G[p].r || 0)) / (T.c + T.g - T.r) * 100) : 0}%;background:${pvCol(p)}"></i>`).join('')}</div>
       <div class="depleg">${order.map(p => `<span><button class="vdot${kdvis()['p:' + p] !== 0 ? ' on' : ''}" data-kdvis="p:${esc(p)}" style="--c:${pvCol(p)}" aria-label="Linie ${esc(p)} ein/aus"></button>${esc(p)}</span>`).join('')}</div>
-      <div class="kdper"><span class="seg">${KDPERS.map(([k, l]) => `<button data-kdper="${k}" class="${KDPER() === k ? 'on' : ''}">${l}</button>`).join('')}</span><span class="seg">${[['eur', '€'], ['pct', '%']].map(([k, l]) => `<button data-kdm="${k}" class="${KDM() === k ? 'on' : ''}">${l}</button>`).join('')}</span></div>
-      <div id="depc" class="depc"></div><div class="tstrip" id="depcs">${matchMedia("(pointer:fine)").matches ? "◂ Leiste ziehen = verschieben · Mausrad = zoomen · im Chart = messen ▸" : "◂ ziehen = verschieben · zwei Finger = zoomen · im Chart = messen ▸"}</div><div class="depleg" id="depleg"><span class="mut">Verlauf wird berechnet …</span></div><div id="depsum"></div></div>
+      ${cbarHtml(`<span class="seg">${KDPERS.map(([k, l]) => `<button data-kdper="${k}" class="${KDPER() === k ? 'on' : ''}">${l}</button>`).join('')}</span>`, `<span class="seg">${[['eur', '€'], ['pct', '%']].map(([k, l]) => `<button data-kdm="${k}" class="${KDM() === k ? 'on' : ''}">${l}</button>`).join('')}</span>`)}
+      <div id="depc" class="depc"></div><div class="tstrip" id="depcs">${STRIPTXT()}</div><div class="depleg" id="depleg"><span class="mut">Verlauf wird berechnet …</span></div><div id="depsum"></div></div>
     ${order.map((p, i) => { const g = G[p]; return `<div class="sec"><div class="dephd"><b>${pvLogo(p)}${esc(p)}</b><span class="dhv"><span><small class="mut">Depotwert</small>${dual(g.c + g.g - (g.r || 0), ccyOf(p))}</span><span><small class="mut">Aktuell investiert</small>${dual(g.c, ccyOf(p))}</span><span><small class="mut">Gewinn</small>${gl(g.g, g.c - Math.min(0, g.r || 0), ccyOf(p))}</span><span><small class="mut">Steuer ca.</small>${g.t > 0.5 ? moneyC(g.t, 'EUR') : `<b class="up" style="font-size:13px">0 €</b>`}</span></span></div>
       ${g.r ? `<p class="note" style="margin:6px 0">Gewinn inkl. <b class="${g.r >= 0 ? 'up' : 'dn'}">${moneyC(g.r, 'USD')}</b> realisiert aus geschlossenen Trades.</p>` : ''}${Object.keys(g.rows).length ? depTable(Object.values(g.rows), ccyOf(p)) : '<p class="note">Keine offenen Positionen.</p>'}${p === 'Bitget' ? closedK() : ''}</div>`; }).join('')}
     ${skip.length ? `<p class="note">Noch nicht eingerechnet: ${esc(skip.join(', '))} – Coin nicht in der Liste dieser Seite oder Kurs am Kaufdatum fehlt.</p>` : ''}<p class="note">Je Plattform oben in ihrer Währung (Bitget Dollar, sonst Euro), darunter umgerechnet mit dem Kurs von heute. Ein Tipp auf eine Zeile öffnet den Coin mit „Meine Transaktionen“. Verkäufe werden nicht mitgezählt – eine verkaufte Tranche einfach löschen. Nur auf deinen Geräten gespeichert (verschlüsselter Abgleich über „Finanzen“).</p>` + (bgrSum().n && !order.includes('Bitget') ? `<div class="sec"><b>${pvLogo('Bitget')}Bitget – geschlossene Trades</b>${closedK()}</div>` : '') + impCardK() + bgBlock();
@@ -12490,7 +12567,7 @@ const pvLogo = p => `<span class="pvl"><b>${esc((p || '?')[0])}</b>${PVDOM[p] ? 
 const DPC = ['#a78bfa', '#f472b6', '#fb923c'], PVCOL = {Bitvavo: '#3d7bff', Scalable: '#3ddc84', 'Trade Republic': '#f2f2f2', Bitget: '#19c7d6'}, pvCol = p => PVCOL[p] || DPC[Math.max(0, PVN.indexOf(p)) % DPC.length], BMCOL = '#eab308';
 let depSeq = 0, depCh = null;
 // v104: Zeitraum für den Depot-Chart (wie bei den Aktien)
-const KDPERS = [['1m', '1M', 31], ['6m', '6M', 183], ['1j', '1J', 366], ['5j', '5J', 1827], ['max', 'Max', 0]], KDPER = () => store('kdper') || 'max';
+const KDPERS = [['1w', '1W', 8], ['1m', '1M', 31], ['6m', '6M', 183], ['1j', '1J', 366], ['5j', '5J', 1827], ['max', 'Max', 0]], KDPER = () => store('kdper') || 'max';
 document.addEventListener('click', e => { const b = e.target.closest('[data-kdper]'); if (!b) return; store('kdper', b.dataset.kdper); document.querySelectorAll('[data-kdper]').forEach(x => x.classList.toggle('on', x === b)); depChart(); });
 const KDM = () => store('kdm') || 'eur';
 document.addEventListener('click', e => { const b = e.target.closest('[data-kdm]'); if (!b) return; store('kdm', b.dataset.kdm); document.querySelectorAll('[data-kdm]').forEach(x => x.classList.toggle('on', x === b)); depChart(); });
@@ -12536,11 +12613,13 @@ async function depChart(){ const el = $('depc'); if (!el) return; const my = ++d
   // v106: Umschalter € / % wie bei den Aktien – in % zählt jede Linie gegen ihr eigenes eingesetztes Geld
   const PCT = KDM() === 'pct', mp = (a, b) => { const o = []; for (let k = 0; k < N; k++) if (b[k] > 0) o.push({time: (start + k) * 86400, value: Math.round((a[k] / b[k] - 1) * 1000) / 10}); return o; };
   if (PCT) { depCh.applyOptions({localization: {priceFormatter: v => v.toLocaleString('de-DE', {maximumFractionDigits: 1}) + ' %'}}); }
-  if (VS.d) depCh.addAreaSeries({lineColor: A, topColor: A + '44', bottomColor: A + '00', lineWidth: 2, priceLineVisible: false}).setData(PCT ? mp(hasR ? vr : val, inv) : mk(hasR ? vr : val));
+  const MS = [], md_ = (sr, nm, col, d) => { sr.setData(d); MS.push({nm, col, s: sr, d: d.map(p => [Math.round(p.time / 86400), p.value])}); };   // v107: alle Linien fürs Messen merken
+  if (VS.d) md_(depCh.addAreaSeries({lineColor: A, topColor: A + '44', bottomColor: A + '00', lineWidth: 2, priceLineVisible: false}), 'Gesamt', A, PCT ? mp(hasR ? vr : val, inv) : mk(hasR ? vr : val));
   const pvs = PVN.filter(p => PV[p]).concat(Object.keys(PV).filter(p => !PVN.includes(p)));
-  if (pvs.length > 1) pvs.forEach(p => { if (VS['p:' + p] !== 0) { const d_ = PCT ? (PI[p] ? mp(PV[p], PI[p]) : []) : mk(PV[p]); if (d_.length) depCh.addLineSeries({color: pvCol(p), lineWidth: 1.6, priceLineVisible: false, lastValueVisible: !INC || PCT, crosshairMarkerVisible: false}).setData(d_); } });
-  if (VS.b) depCh.addLineSeries({color: BMCOL, lineWidth: 1.6, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false}).setData(PCT ? mp(bv, inv) : mk(bv));
-  if (VS.i && !PCT) depCh.addLineSeries({color: '#8a93a8', lineWidth: 1.2, lineStyle: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false}).setData(mk(inv));
+  if (pvs.length > 1) pvs.forEach(p => { if (VS['p:' + p] !== 0) { const d_ = PCT ? (PI[p] ? mp(PV[p], PI[p]) : []) : mk(PV[p]); if (d_.length) md_(depCh.addLineSeries({color: pvCol(p), lineWidth: 1.6, priceLineVisible: false, lastValueVisible: !INC || PCT, crosshairMarkerVisible: false}), p, pvCol(p), d_); } });
+  if (VS.b) md_(depCh.addLineSeries({color: BMCOL, lineWidth: 1.6, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false}), 'Bitcoin', BMCOL, PCT ? mp(bv, inv) : mk(bv));
+  if (VS.i && !PCT) md_(depCh.addLineSeries({color: '#8a93a8', lineWidth: 1.2, lineStyle: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false}), 'Eingesetzt', '#8a93a8', mk(inv));
+  if (MS.length) window.gMeasure(el, depCh, {S: MS, main: MS[0].s, pct: PCT, priv: INC && !PCT, fv: PCT ? null : v => v.toLocaleString('de-DE', {maximumFractionDigits: Math.abs(v) >= 1000 ? 0 : 2}) + (ccy === 'EUR' ? ' €' : ' $')});
   depCh.timeScale().fitContent(); try { const pd_ = KDPERS.find(x => x[0] === KDPER()); if (pd_ && pd_[2]) { const r = depCh.timeScale().getVisibleRange(); if (r) depCh.timeScale().setVisibleRange({from: Math.max(r.from, r.to - pd_[2] * 86400), to: r.to}); } } catch (e) {}
   const v0 = conv(val[N - 1], N - 1), r1 = conv(cr[N - 1], N - 1), v1 = v0 + r1, b1 = conv(bv[N - 1], N - 1), i1 = conv(inv[N - 1], N - 1);
   const it = (k, c, t) => `<span><button class="vdot${VS[k] ? ' on' : ''}" data-kdvis="${k}" style="--c:${c}" aria-label="Linie ein/aus"></button>${t}</span>`;
