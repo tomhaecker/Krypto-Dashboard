@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Krypto-Dashboard – Version 108 – 15.12.2026 01:20
-APP_VERSION = "108 (15.12.2026 01:20)"
+# Krypto-Dashboard – Version 109 – 15.12.2026 14:50
+APP_VERSION = "109 (15.12.2026 14:50)"
 """
 Krypto-Dashboard v4 – läuft automatisch über GitHub Actions (stündlich).
 
@@ -5600,6 +5600,11 @@ li.ftw{list-style:none;padding:0 10px}.ftab{width:100%;border-collapse:collapse;
 </style>
 </head>
 <body>
+/* v109: Aufräumen nach den Bildern */
+#tfc .chip{white-space:nowrap;flex:none}
+.pbk{flex-wrap:wrap}
+#bgT,#bgK{display:block;width:100%;box-sizing:border-box;margin:6px 0;padding:10px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:var(--txt);font:inherit;font-size:14px}
+.sv{display:grid;grid-template-columns:repeat(2,1fr);gap:8px 12px;margin:8px 0}.sv small{display:block;color:var(--mut);font-size:11px}.sv b{font-size:15px;font-variant-numeric:tabular-nums}
 <script>(function(){try{var LS=localStorage,SS=sessionStorage,P=Storage.prototype,g=P.getItem,s=P.setItem,r=P.removeItem,V=['pos','ksig','kimp','hub_acc','hub_set','hub_hist','sync_cfg','sync_base','bg_cfg','bg_st'];
 var isV=function(k){k=String(k);return V.indexOf(k)>=0||k.indexOf('ak_')===0};window.__LSraw={g:function(k){return g.call(LS,k)},s:function(k,v){return s.call(LS,k,v)},r:function(k){return r.call(LS,k)},isV:isV};
 var lk=g.call(LS,'lock_cfg'),unl=g.call(SS,'unl')==='1',on=!!(lk&&g.call(LS,'vault'));window.__VON=on;if(lk&&!unl)document.documentElement.classList.add('locked');if(!on)return;
@@ -5691,8 +5696,9 @@ P.removeItem=function(k){if(this===LS&&isV(k)){if(!unl)return;r.call(SS,'d:'+k);
 .iipop{position:fixed;z-index:200;max-width:290px;padding:10px 12px;border-radius:12px;background:#1f2430;color:#e8ebf1;border:1px solid rgba(255,255,255,.14);box-shadow:0 10px 30px rgba(0,0,0,.45);font:500 13px/1.45 system-ui,-apple-system,sans-serif;text-align:left;white-space:normal;pointer-events:none}
 .iipop b{display:block;margin-bottom:3px;font-size:13.5px}
 /* v30: Umschalter in allen drei Apps gleich – gut lesbar, Auswahl klar hervorgehoben */
-.seg.seg,.pseg.pseg{display:inline-flex;flex-wrap:wrap;gap:2px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:3px}
-.seg.seg button,.pseg.pseg button{border:0;background:transparent;color:#aeb5c1;font-family:inherit;font-weight:650;font-size:13px;line-height:1.2;padding:6px 12px;border-radius:9px;cursor:pointer;box-shadow:none}
+.seg.seg,.pseg.pseg{display:inline-flex;flex-wrap:nowrap;max-width:100%;overflow-x:auto;scrollbar-width:none;gap:2px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:3px}
+.seg.seg button,.pseg.pseg button{white-space:nowrap;flex:none;border:0;background:transparent;color:#aeb5c1;font-family:inherit;font-weight:650;font-size:13px;line-height:1.2;padding:6px 12px;border-radius:9px;cursor:pointer;box-shadow:none}
+@media (max-width:420px){.seg.seg button,.pseg.pseg button{padding:6px 9px}}
 .seg.seg button:hover,.pseg.pseg button:hover{color:#e8ebf1}
 .seg.seg button.on,.pseg.pseg button.on{background:#e8ebf1;color:#0b0d12}
 /* v30: Crash-Risiko-Barometer – gleich in Aktien und Krypto */
@@ -5857,7 +5863,7 @@ a#tv-attr-logo,.tv-lightweight-charts a[href*="tradingview"]{display:none!import
       mk.innerHTML = qs.map(q => { const x = ts.timeToCoordinate(q[0] * 86400), y = o.main && q[1] != null ? o.main.priceToCoordinate(q[1]) : null; if (x == null) return '';
         return `<i class="mkv" style="left:${x}px;height:${H}px"></i>` + (y == null ? '' : `<i class="mkh" style="left:${x}px;top:${y}px;width:${Math.max(0, W - x)}px;border-color:${MC}"></i><i class="mkd" style="left:${x}px;top:${y}px;background:${MC}"></i>`); }).join(''); };
     let state = 0, cur = null;
-    const idle = () => { state = 0; cur = null; const l = M.d[M.d.length - 1]; inf.innerHTML = `<div class="cih"><span>${hideV ? '' : `<b>${fv(l[1])}</b> `}<small>${ds(l[0])}</small></span><small>${HINT}</small></div><div class="cis"></div>`; mk.innerHTML = ''; band.style.display = 'none'; };
+    const idle = () => { state = 0; cur = null; const l = M.d[M.d.length - 1]; inf.innerHTML = `<div class="cih"><span>${hideV || o.noIdleVal ? '' : `<b>${fv(l[1])}</b> `}<small>${ds(l[0])}</small></span><small>${HINT}</small></div><div class="cis"></div>`; mk.innerHTML = ''; band.style.display = 'none'; };
     const OH = o.ohlc || null;
     const one = a => { if (!a) return; state = 1; cur = a[0];
       if (OH) { const k = at(OH, a[0]); if (k) { const pc = k[1] ? (k[4] / k[1] - 1) * 100 : 0, sp = o.span ? o.span(k[0]) : 1;   // v35: Kerze – Schluss groß, Eröffnung/Hoch/Tief klein darunter
@@ -5886,16 +5892,30 @@ a#tv-attr-logo,.tv-lightweight-charts a[href*="tradingview"]{display:none!import
    macht von jeder ein Bild und zeigt sie zuerst als Vorschau. Die Bilder entstehen nur auf diesem Gerät; erst „Teilen“ oder „Speichern“ gibt sie heraus. */
 (function(){
   const SS = (k, v) => { try { if (v === undefined) return sessionStorage.getItem(k); if (v === null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, v); } catch (e) { return null; } };
+  // v36: Inkognito blendet auch Zahlen in Eingabefeldern aus (z. B. Notreserve) – Eintippen geht weiter
+  try { if (SS('incog') === '1') document.documentElement.classList.add('incog'); } catch (e) {}
+  const icss = document.createElement('style'); icss.textContent = `html.incog input[type=number],html.incog input[inputmode=decimal],html.incog input[inputmode=numeric]{-webkit-text-security:disc}
+html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!important}.shotini{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;background:#2a3140;color:#e6e9ef;font-weight:750;font-size:12px;flex:none}`; document.head.appendChild(icss);
   window.claudeShots = () => { SS('shots_prev', SS('incog') || '0'); SS('incog', '1'); SS('shots', '1'); location.reload(); };
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const lib = () => window.htmlToImage ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js'; s.onload = ok; s.onerror = () => no(new Error('Bild-Baustein nicht ladbar')); document.head.appendChild(s); });
   const SKIP = new Set(['shotov', 'tabbar', 'nav', 'appbar', 'toast']);
-  async function snap(el){ const full = el === document.body || el === document.documentElement, H = full ? document.documentElement.scrollHeight : el.scrollHeight, W = full ? document.documentElement.clientWidth : el.clientWidth;
+  async function snap(el){ const full = el === document.body || el === document.documentElement;
+    // v36: breite Tabellen in voller Breite, fremde Logos als Anfangsbuchstaben, Zahlen in Eingabefeldern als Punkte
+    let ex = 0; el.querySelectorAll('*').forEach(n => { if (n.scrollWidth > n.clientWidth + 4 && n.getClientRects().length && n.querySelector('table')) { const ox = getComputedStyle(n).overflowX; if (ox === 'auto' || ox === 'scroll') ex = Math.max(ex, n.scrollWidth - n.clientWidth); } });
+    const undo = []; el.querySelectorAll('img').forEach(im => { const src = im.currentSrc || im.src || ''; if (!src || src.startsWith('data:') || src.startsWith(location.origin)) return; const r = im.getBoundingClientRect(), sz = Math.max(16, Math.round(r.width || 28));
+      const t = (im.alt || im.title || ((im.closest('tr,li,a,button,.row,.card') || {}).innerText || '')).replace(/[^A-Za-z0-9ÄÖÜäöü]/g, '').slice(0, 1).toUpperCase() || '·';
+      const sp = document.createElement('span'); sp.className = 'shotini'; sp.style.width = sp.style.height = sz + 'px'; sp.textContent = t; im.before(sp); const d0 = im.style.display; im.style.display = 'none'; undo.push(() => { sp.remove(); im.style.display = d0; }); });
+    el.querySelectorAll('input').forEach(i => { const ty = (i.type || '').toLowerCase(); if (!(ty === 'number' || /decimal|numeric/.test(i.inputMode || '') || (ty === 'text' && /\d{3}/.test(i.value)))) return; if (!i.value) return; const v = i.value; i.type = 'text'; i.value = '••••'; undo.push(() => { i.type = ty; i.value = v; }); });
+    if (ex) document.documentElement.classList.add('shotwide');
+    try { await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const H = full ? document.documentElement.scrollHeight : el.scrollHeight, W = (full ? document.documentElement.clientWidth : el.clientWidth) + Math.min(900, ex);
     const pr = Math.max(0.6, Math.min(1.5, 15000 / Math.max(1, H)));
     const bg = getComputedStyle(document.body).backgroundColor || '#0b0e14';
-    return window.htmlToImage.toPng(el, {pixelRatio: pr, backgroundColor: bg, skipFonts: true, cacheBust: false, imagePlaceholder: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', width: W, height: H,
-      style: full ? {} : {position: 'static', inset: 'auto', overflow: 'visible', height: H + 'px', maxHeight: 'none', transform: 'none'},
+    return await window.htmlToImage.toPng(el, {pixelRatio: pr, backgroundColor: bg, skipFonts: true, cacheBust: false, imagePlaceholder: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', width: W, height: H,
+      style: full ? {width: W + 'px'} : {position: 'static', inset: 'auto', overflow: 'visible', width: W + 'px', height: H + 'px', maxHeight: 'none', transform: 'none'},
       filter: n => !(n && n.id && SKIP.has(n.id)) && !(n && n.classList && (n.classList.contains('vpan') || n.classList.contains('tbox')))}); }
+    finally { document.documentElement.classList.remove('shotwide'); undo.reverse().forEach(f => { try { f(); } catch (e) {} }); } }
   async function run(){ const ov = document.createElement('div'); ov.id = 'shotov';
     ov.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(5,7,12,.96);color:#e6e9ef;overflow:auto;padding:18px 16px 40px;font:14px/1.45 Inter,system-ui,sans-serif';
     ov.innerHTML = '<b style="font-size:17px">Bilder für Claude</b><p id="shst" style="color:#8b919c">Bilder werden erstellt …</p>'; document.body.appendChild(ov);
@@ -5909,12 +5929,12 @@ a#tv-attr-logo,.tv-lightweight-charts a[href*="tradingview"]{display:none!import
     const ok = out.filter(x => x.url), ts = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
     const app = (document.title || 'App').split(/[ ·–-]/)[0].toLowerCase();
     ov.innerHTML = `<b style="font-size:17px">Bilder für Claude</b>
-      <p style="color:#8b919c;margin:6px 0 12px">Inkognito war an: Beträge erscheinen als Punkte, Prozente und Kurse bleiben sichtbar. Bitte prüfe die Bilder, bevor du sie schickst. Sie liegen nur auf diesem Gerät.</p>
+      <p style="color:#8b919c;margin:6px 0 12px">Inkognito war an: Beträge erscheinen als Punkte, Prozente und Kurse bleiben sichtbar. Bitte prüfe die Bilder, bevor du sie schickst. Sie liegen nur auf diesem Gerät. Am einfachsten: „Teilen“ – das schickt alle auf einmal. Chrome speichert oft nur ein Bild pro Tipp, deshalb gibt es unter jedem Bild einen eigenen Knopf.</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap;position:sticky;top:-18px;background:rgba(5,7,12,.96);padding:8px 0;z-index:2">
         <button id="shsh" style="padding:10px 14px;border-radius:12px;border:0;background:#60a5fa;color:#071018;font-weight:700">Teilen</button>
         <button id="shsv" style="padding:10px 14px;border-radius:12px;border:1px solid #333a46;background:#1c1f26;color:#e6e9ef;font-weight:700">Speichern</button>
         <button id="shcl" style="padding:10px 14px;border-radius:12px;border:1px solid #333a46;background:#1c1f26;color:#e6e9ef;font-weight:700">Schließen</button></div>
-      ${out.map((x, i) => `<p style="margin:14px 0 6px"><b>${i + 1}. ${x.nm}</b>${x.err ? ` <span style="color:#ef4444">– fehlgeschlagen: ${x.err.replace(/</g, '&lt;')}</span>` : ''}</p>${x.url ? `<img src="${x.url}" style="width:100%;border:1px solid #333a46;border-radius:10px">` : ''}`).join('')}`;
+      ${out.map((x, i) => `<p style="margin:14px 0 6px"><b>${i + 1}. ${x.nm}</b>${x.err ? ` <span style="color:#ef4444">– fehlgeschlagen: ${x.err.replace(/</g, '&lt;')}</span>` : ''}</p>${x.url ? `<img src="${x.url}" style="width:100%;border:1px solid #333a46;border-radius:10px"><a href="${x.url}" download="${app}-${ts}-${i + 1}.png" style="display:inline-block;margin:6px 0 0;color:#60a5fa;font-weight:700">⤓ Dieses Bild speichern</a>` : ''}`).join('')}`;
     const files = async () => Promise.all(ok.map(async (x, i) => new File([await (await fetch(x.url)).blob()], `${app}-${ts}-${i + 1}.png`, {type: 'image/png'})));
     document.getElementById('shsh').onclick = async () => { try { const f = await files(); if (navigator.canShare && navigator.canShare({files: f})) await navigator.share({files: f, title: 'Bilder für Claude'}); else alert('Teilen geht hier nicht – bitte „Speichern“.'); } catch (e) {} };
     document.getElementById('shsv').onclick = async () => { for (const [i, x] of ok.entries()) { const a = document.createElement('a'); a.href = x.url; a.download = `${app}-${ts}-${i + 1}.png`; document.body.appendChild(a); a.click(); a.remove(); await sleep(450); } };
@@ -5926,7 +5946,7 @@ a#tv-attr-logo,.tv-lightweight-charts a[href*="tradingview"]{display:none!import
 </script><!--/GLOSS--><style>html.locked body>*:not(#lockov){visibility:hidden!important}</style>
 <div id="splash"><div class="lg"><svg viewBox="0 0 100 100" width="46" height="46"><path d="M14 72 L38 46 L54 60 L86 26" stroke="#fff" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div><b>Krypto</b><small>Daten werden geladen …</small><div class="ld"></div></div>
 <header>
-  <div class="hrow"><h1><span class="kbi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 8h4a2 2 0 0 1 0 4h-4zm0 4h4.5a2 2 0 0 1 0 4H9.5zM9.5 6.5v11M12 6.5V8M12 16v1.5"/></svg></span><span class="khn"><span class="brand">Krypto</span><span class="hver">Version 108<span class="hvd"></span></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
+  <div class="hrow"><h1><span class="kbi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 8h4a2 2 0 0 1 0 4h-4zm0 4h4.5a2 2 0 0 1 0 4H9.5zM9.5 6.5v11M12 6.5V8M12 16v1.5"/></svg></span><span class="khn"><span class="brand">Krypto</span><span class="hver">Version 109<span class="hvd"></span></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
   <div class="mbar" id="mbar"></div>
   <input class="search" id="q" type="search" placeholder="Coin suchen (z. B. BTC, Solana)…" autocomplete="off">
   <div class="chips"><span class="lbl">Währung:</span><div class="seg cseg"><button data-c="USD">$</button><button data-c="EUR">€</button></div></div>
@@ -5953,13 +5973,13 @@ a#tv-attr-logo,.tv-lightweight-charts a[href*="tradingview"]{display:none!import
 <div class="stats kbaro" id="baro"></div>
 <details id="allc" class="allc"><summary><b>Alle Coins – Top 100</b> <small class="mut">Suche, Filter und Sortierung</small></summary><div id="allf"></div><ul id="list2"></ul></details>
 <div class="sec exp" style="margin:0 10px 14px"><details><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-<footer>Keine Anlageberatung.<div class="verline">Version 108 · 15.12.2026 01:20</div></footer>
+<footer>Keine Anlageberatung.<div class="verline">Version 109 · 15.12.2026 14:50</div></footer>
 
 <div id="detail">
   <div class="dh">
     <div class="top">
       <button class="back" id="back" aria-label="Zurück">‹</button>
-      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 108<span class="hvd"></span></div></div>
+      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 109<span class="hvd"></span></div></div>
       <button class="fresh" id="ref2"></button>
       <div class="sc" id="dsc"></div>
     </div>
@@ -6151,7 +6171,7 @@ a#tv-attr-logo,.tv-lightweight-charts a[href*="tradingview"]{display:none!import
     <div class="exbar" id="exbar"></div>
     <div class="tw"><table id="all"></table></div><p class="note" style="margin:6px 0 0" id="allnote"></p></details></div>
   <div class="sec exp" id="expbox"><details data-k="exp"><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-  <p class="verline" id="verline2">Krypto-Dashboard Version 108 · erstellt 15.12.2026 01:20 · Daten: <span id="verdata"></span><br>Charts: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a> (Apache-2.0)</p>
+  <p class="verline" id="verline2">Krypto-Dashboard Version 109 · erstellt 15.12.2026 14:50 · Daten: <span id="verdata"></span><br>Charts: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a> (Apache-2.0)</p>
   <p class="note" id="dnote">▲ K = Kauf, ▼ V = Verkauf (mit Nummer der Tranche) laut „Signale &amp; Tranchen“. Lila Linie im Kurs-Chart = Wert der Simulation, umgerechnet auf den Kurs am Startdatum. Grüne gestrichelte Linien = Kaufzone: geschätzter Preisbereich des Tiefs, sobald sich der Score der Kaufstufe nähert (nur aus früheren Fällen berechnet). Tippe in der Indikator-Liste auf einen Indikator oder eine Gruppe für Chart und Erklärung.
   Der Score nutzt nur Daten bis zur jeweiligen Kerze. Senkrechte gestrichelte Linien = echte Hochs (rot) und Tiefs (grün),
   die erst im Nachhinein feststehen. Datenquelle: <span id="src"></span>. Keine Anlageberatung.</p>
@@ -8129,7 +8149,7 @@ function reportText(full, part){
   const now = new Date();
   if (!part) {
   L.push(`# Krypto-Dashboard Bericht (${full ? 'vollständig' : 'kurz'})`);
-  L.push(`Seite: Version 108 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
+  L.push(`Seite: Version 109 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
   L.push(`Gerät: ${innerWidth}×${innerHeight} px · ${/Mobi|Android/.test(navigator.userAgent) ? 'Handy' : 'PC'} · Design ${document.documentElement.dataset.theme} · ${pro ? 'Profi' : 'Einfach'}-Modus · Reiter ${curTab}`);
   if (full) L.push(srcStatusTxt());
   // v71: Vorlauf zwischen Coins nicht mehr im Bericht
@@ -9075,7 +9095,7 @@ var curTab = 'chart', chartStale = false;
 // v108: Seiten für „Bilder für Claude“ (Inkognito ist dabei automatisch an)
 window.SHOT_STEPS = () => { const tb = t => async () => { const b = document.querySelector(`#tabbar [data-tab="${t}"]`); if (b) b.click(); };
   const D_ = () => $('detail');   // Coin, Depot und Papierdepot liegen in einem eigenen Fenster mit eigener Bildlaufleiste
-  return [{nm: 'Übersicht', go: tb('home')}, {nm: 'Coin-Ansicht', go: tb('chart'), wait: 3000, el: D_}, {nm: 'Depot', go: tb('dep'), wait: 2600, el: D_}, {nm: 'Papierdepot', go: tb('paper'), el: D_}]; };
+  return [{nm: 'Übersicht', go: tb('home')}, {nm: 'Coin-Ansicht', go: async () => { await tb('chart')(); try { rankSeen = true; if (rankPending) renderRank(); } catch (e) {} }, wait: 4500, el: D_}, {nm: 'Depot', go: tb('dep'), wait: 2600, el: D_}, {nm: 'Papierdepot', go: tb('paper'), el: D_}]; };
 window.SHOT_DONE = async () => { const b = document.querySelector('#tabbar [data-tab="more"]'); if (b) b.click(); };
 function goTab(t){
   if (!TABS[t]) t = 'chart'; const changed = t !== curTab; curTab = t; store('tab', t);
@@ -9195,10 +9215,10 @@ var MEMJ = {};
 var getJ = k => { if (k in MEMJ) return MEMJ[k]; try { return JSON.parse(store(k) || 'null'); } catch (e) { return null; } };
 var putJ = (k, o) => { MEMJ[k] = o; try { localStorage.setItem(k, JSON.stringify(o)); } catch (e) { cleanOld(true); try { localStorage.setItem(k, JSON.stringify(o)); } catch (e2) {} } };
 function cleanOld(hard){ try { const ks = []; for (let q = 0; q < localStorage.length; q++) ks.push(localStorage.key(q));
-  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v108|')) localStorage.removeItem(k); });
-  if (hard) ks.filter(k => k && k.startsWith('rank4|v108|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
+  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v109|')) localStorage.removeItem(k); });
+  if (hard) ks.filter(k => k && k.startsWith('rank4|v109|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
 cleanOld(false);
-const rank1KeyFor = wm => cur ? `rank4|v108|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
+const rank1KeyFor = wm => cur ? `rank4|v109|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
 let rankBusy = null, rankChart = null, rankHide = new Set();
 try { rankHide = new Set(JSON.parse(store('rankHide') || '[]')); } catch (e) {}
 let rankPending = false, rankSeen = false;
@@ -12402,7 +12422,7 @@ function depRender(){ const el = $('depbox'); if (!el) return; const okC = s => 
   const BR = bgrSum(), Rc = BR.n ? toC(BR.net) : 0; T.r = 0; if (Rc) { T.g += Rc; T.r = Rc; const g = G.Bitget = G.Bitget || {c: 0, g: 0, rows: {}}; g.g += Rc; g.r = Rc; }
   const gl = (g, c, cu) => `<small class="${g >= 0 ? 'up' : 'dn'}">${moneyC(g, cu || 'EUR')}${c > 0 ? ' · ' + pcS(g / c * 100) : ''}</small><small class="alt">${moneyC(g, altC(cu || 'EUR'))}</small>`;
   const order = PVN.filter(p => G[p]).concat(Object.keys(G).filter(p => !PVN.includes(p)));
-  el.innerHTML = `<div class="sec depsec"><div class="dvl"><div><small class="mut">Gesamtdepotwert</small><div class="ptot">${moneyC(T.c + T.g - T.r, 'EUR')}</div></div><div><small class="mut">Gewinn</small><div class="ptot"><span class="${T.g >= 0 ? 'up' : 'dn'}">${moneyC(T.g, 'EUR')}${T.c > 0 ? ' · ' + pcS(T.g / (T.c - Math.min(0, T.r)) * 100) : ''}</span></div></div></div><div class="ptot2">${moneyC(T.c + T.g - T.r, 'USD')} · ${moneyC(T.g, 'USD')}${T.r ? ` · Gewinn inkl. ${moneyC(T.r, 'EUR')} realisiert (Bitget)` : ''}</div>
+  el.innerHTML = `<div class="sec depsec"><div class="dvl"><div><small class="mut">Gesamtdepotwert</small><div class="ptot">${moneyC(T.c + T.g - T.r, 'EUR')}</div></div><div><small class="mut">${T.r ? 'Gesamtgewinn inkl. Verkäufe' : 'Gewinn'}</small><div class="ptot"><span class="${T.g >= 0 ? 'up' : 'dn'}">${moneyC(T.g, 'EUR')}${T.c > 0 ? ' · ' + pcS(T.g / (T.c - Math.min(0, T.r)) * 100) : ''}</span></div></div></div><div class="ptot2">${moneyC(T.c + T.g - T.r, 'USD')} · ${moneyC(T.g, 'USD')}${T.r ? ` · Gewinn inkl. ${moneyC(T.r, 'EUR')} realisiert (Bitget)` : ''}</div>
       <div class="depalloc">${order.map(p => `<i style="width:${T.c + T.g - T.r > 0 ? Math.max(0, (G[p].c + G[p].g - (G[p].r || 0)) / (T.c + T.g - T.r) * 100) : 0}%;background:${pvCol(p)}"></i>`).join('')}</div>
       <div class="depleg">${order.map(p => `<span><button class="vdot${kdvis()['p:' + p] !== 0 ? ' on' : ''}" data-kdvis="p:${esc(p)}" style="--c:${pvCol(p)}" aria-label="Linie ${esc(p)} ein/aus"></button>${esc(p)}</span>`).join('')}</div>
       ${cbarHtml(`<span class="seg">${KDPERS.map(([k, l]) => `<button data-kdper="${k}" class="${KDPER() === k ? 'on' : ''}">${l}</button>`).join('')}</span>`, `<span class="seg">${[['eur', '€'], ['pct', '%']].map(([k, l]) => `<button data-kdm="${k}" class="${KDM() === k ? 'on' : ''}">${l}</button>`).join('')}</span>`)}
@@ -12688,7 +12708,7 @@ async function depChart(){ const el = $('depc'); if (!el) return; const my = ++d
   $('depleg').innerHTML = it('d', A, 'Gesamtdepotwert') + it('b', BMCOL, 'Gleiches Geld in Bitcoin') + (PCT ? '' : it('i', '#8a93a8', 'Eingesetzt')) + (pvs.length > 1 ? '<span class="mut">Anbieter-Linien: oben die Farbpunkte antippen</span>' : '');
   const vor = v1 - b1 >= 0;
   $('depsum').innerHTML = `<div class="sv dfields" style="margin-top:10px"><div><small>Depotwert</small><b>${dual(v0, 'EUR')}</b>${hasR ? `<small class="alt">dazu Bitget realisiert ${moneyC(r1, 'EUR')}</small>` : ''}</div><div><small>Geld eingesetzt</small><b>${dual(i1, 'EUR')}</b></div>
-    <div class="wide"><small>Rendite</small><b class="${v1 - i1 >= 0 ? 'up' : 'dn'}">${moneyC(v1 - i1, 'EUR')} · ${pcS(i1 ? (v1 / i1 - 1) * 100 : 0)}<small class="alt">${moneyC(v1 - i1, 'USD')}</small></b></div>
+    <div class="wide"><small>Offene Positionen (Gewinn auf das jetzt investierte Geld)</small><b class="${v1 - i1 >= 0 ? 'up' : 'dn'}">${moneyC(v1 - i1, 'EUR')} · ${pcS(i1 ? (v1 / i1 - 1) * 100 : 0)}<small class="alt">${moneyC(v1 - i1, 'USD')}</small></b></div>
     <div><small>Stattdessen Bitcoin</small><b>${dual(b1, 'EUR')}</b></div><div><small>${vor ? 'Vorsprung' : 'Rückstand'} zu Bitcoin</small><b class="${vor ? 'up' : 'dn'}">${moneyC(Math.abs(v1 - b1), 'EUR')} · ${pcS(b1 ? (v1 / b1 - 1) * 100 : 0)}<small class="alt">${moneyC(Math.abs(v1 - b1), 'USD')}</small></b></div></div>
     ${hasR ? '<p class="note">Gesamtdepotwert, Bitget-Linie, Rendite und Vergleich enthalten die realisierten Bitget-Ergebnisse (Gewinne, Verluste, Liquidationen, Gebühren). Das Geld, das du bei Bitget eingezahlt hast, ist in „Geld eingesetzt“ nicht enthalten – die Datei zeigt nur Ergebnisse.</p>' : ''}
     ${undated ? `<p class="note">${undated} Kauf/Käufe ohne Datum fehlen im Verlauf.</p>` : ''}`; }
