@@ -46,6 +46,7 @@ jobs:
           python update.py 2>&1 | tee build.log
         env:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          VAPID_PRIVATE: ${{ secrets.VAPID_PRIVATE }}
           TELEGRAM_CHAT: ${{ secrets.TELEGRAM_CHAT }}
           APP_KEY: ${{ secrets.APP_KEY }}
 
@@ -81,6 +82,7 @@ jobs:
         if: always()
         env:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          VAPID_PRIVATE: ${{ secrets.VAPID_PRIVATE }}
           TELEGRAM_CHAT: ${{ secrets.TELEGRAM_CHAT }}
           S_BUILD: ${{ steps.build.outcome }}
           S_UPLOAD: ${{ steps.upload.outcome }}
