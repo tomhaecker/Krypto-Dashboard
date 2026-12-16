@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Krypto-Dashboard – Version 115 – 16.12.2026 16:35
-APP_VERSION = "115 (16.12.2026 16:35)"
+# Krypto-Dashboard – Version 116 – 16.12.2026 18:50
+APP_VERSION = "116 (16.12.2026 18:50)"
 """
 Krypto-Dashboard v4 – läuft automatisch über GitHub Actions (stündlich).
 
@@ -5691,6 +5691,7 @@ li.ftw{list-style:none;padding:0 10px}.ftab{width:100%;border-collapse:collapse;
 #axtop.tstrip{position:static!important;top:auto!important;margin:2px 0 6px;height:26px;border:0;backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(255,255,255,.05);color:#8b93a1;justify-content:center;cursor:ew-resize}#axtop.tstrip b{display:none}
 .smh .smx{flex:1;display:flex;align-items:baseline;gap:6px;background:none;border:0;color:inherit;font:inherit;padding:0;text-align:left;cursor:pointer}
 #opswrap{background:none!important;padding:0 2px!important}#opswrap h2{font-size:17px;margin:14px 2px 8px;font-weight:800;letter-spacing:-.01em}#opswrap .card{background:var(--card);border-radius:16px;padding:12px 14px;margin-bottom:6px}
+#kmore{background:none!important;padding:0 2px!important}#kmore:empty{display:none}
 </style>
 </head>
 <body>
@@ -6177,11 +6178,12 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
   async function ymlPatch(){ ymlMsg = 'prüfe …'; paint(); const out = [];
     for (const app of ['Aktien', 'Krypto']) { const repo = REPOS[app], path = '.github/workflows/update.yml';
       try { const j = await gh(`/repos/${OW}/${repo}/contents/${path}`), y = ub64(j.content);
-        if (y.includes('secrets.VAPID_PRIVATE')) { out.push(app + ': schon drin ✓'); continue; }
-        const n = y.replace(/^(\s*)TELEGRAM_TOKEN: \$\{\{ secrets\.TELEGRAM_TOKEN \}\}[ \t]*$/gm, (m, ind) => m + '\n' + ind + 'VAPID_PRIVATE: ${{ secrets.VAPID_PRIVATE }}');
-        if (n === y) { out.push(app + ': Stelle nicht gefunden – bitte Claude Bescheid geben'); continue; }
+        let n = y.includes('secrets.VAPID_PRIVATE') ? y : y.replace(/^(\s*)TELEGRAM_TOKEN: \$\{\{ secrets\.TELEGRAM_TOKEN \}\}[ \t]*$/gm, (m, ind) => m + '\n' + ind + 'VAPID_PRIVATE: ${{ secrets.VAPID_PRIVATE }}');
+        if (!n.includes('secrets.VAPID_PRIVATE')) { out.push(app + ': Stelle nicht gefunden – bitte Claude Bescheid geben'); continue; }
+        n = n.replace(/timeout-minutes:\s*(\d+)/, (m, x) => +x < 60 ? 'timeout-minutes: 60' : m);   // v43: Aktien-Lauf braucht inzwischen fast 30 Minuten
+        if (n === y) { out.push(app + ': schon aktuell ✓'); continue; }
         await gh(`/repos/${OW}/${repo}/contents/${path}`, {method: 'PUT', body: {message: 'Steuerdatei: Secret VAPID_PRIVATE für App-Benachrichtigungen', content: b64(n), sha: j.sha}});
-        out.push(app + ': ergänzt ✓ (startet einen Lauf)'); }
+        out.push(app + ': ergänzt ✓ (Secret-Zeile, Zeitlimit 60 Min. – startet einen Lauf)'); }
       catch (e) { out.push(app + ': ' + errTxt(e)); } }
     ymlMsg = out.join(' · '); paint(); }
   async function pushTest(){ try { const reg = await navigator.serviceWorker.getRegistration('/'); if (!reg) throw new Error('erst einrichten');
@@ -6216,13 +6218,13 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
         <div class="obar"><button class="obtn pri" data-opush>${LG('ops_push') ? 'Erneut anmelden' : 'Einrichten'}</button><button class="obtn" data-optest>Test</button></div>${pushMsg ? `<p class="note">${E(pushMsg)}</p>` : ''}
         ${K ? `<p class="note">Einmalig nötig: In <b>beiden</b> Repos (Aktien-Dashboard und Krypto-Dashboard) unter Settings → Secrets and variables → Actions → New repository secret den Namen <b>VAPID_PRIVATE</b> anlegen und diesen Wert einfügen:</p>
           <div class="obar"><button class="obtn" data-opkey>${showKey ? 'Verbergen' : 'Wert zeigen'}</button><button class="obtn" data-opcopy>Kopieren</button></div>${showKey ? `<p class="note" style="word-break:break-all;font-family:monospace">${E(K.d)}</p>` : ''}
-          <p class="note">Danach einmal die Steuerdateien ergänzen – die App fügt nur die Zeile für dieses Secret ein, sonst ändert sich nichts:</p>
+          <p class="note">Danach einmal die Steuerdateien ergänzen – die App fügt nur die Zeile für dieses Secret ein und setzt das Zeitlimit auf 60 Minuten, sonst ändert sich nichts:</p>
           <div class="obar"><button class="obtn" data-opyml>Steuerdateien ergänzen</button></div>${ymlMsg ? `<p class="note">${E(ymlMsg)}</p>` : ''}
           <p class="note">Android kann App-Benachrichtigungen im Stromsparmodus verzögern – Telegram läuft deshalb vorerst parallel weiter.</p>` : ''}`}
     </div>`;
     return `<div id="opsbox">${up}${no}</div>`; }
   function paint(){ const b = document.getElementById('opsbox'); if (b) { const y = window.scrollY; b.outerHTML = html(); window.scrollTo(0, y);
-      if (tok()) ['Aktien', 'Krypto'].forEach(a => { if (!NC[a] && NS[a] == null) setTimeout(() => nLoad(a), 0); }); } pill(); }
+      if (tok()) ['Aktien', 'Krypto'].forEach(a => { if (!NC[a] && NS[a] == null) setTimeout(() => nLoad(a), 0); }); if (window.MORE_RE) window.MORE_RE(); } pill(); }
   function pill(){ let p = document.getElementById('opsPill'); const act = jobs().filter(j => j.st === 'up' || j.st === 'pushed' || j.st === 'run'), rec = jobs().filter(j => (j.st === 'ok' || j.st === 'bad') && Date.now() - (j.te || j.t) < 3 * 60e3);
     if (!p) { p = document.createElement('div'); p.id = 'opsPill'; document.body.appendChild(p); }
     if (act.length) { p.textContent = `⏳ Update: ${act.map(j => j.app + ' ' + (ST[j.st] || [''])[0]).join(' · ')}`; p.className = 'on'; }
@@ -6253,10 +6255,39 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
     tokMsg = ok.join(' · '); paint(); }
   setTimeout(() => { pill(); if (tok() && jobs().some(j => j.st === 'pushed' || j.st === 'run')) poll(); }, 800);
 })();
+</script><script>
+/* v43/v116/v34: „Mehr“ als kurze Liste – jeder Punkt öffnet seine eigene Seite (alle drei Apps gleich). Bei „Bilder für Claude“ bleibt alles aufgeklappt. */
+(function(){
+  const css = document.createElement('style');
+  css.textContent = `.mhid{display:none!important}.mmenu{margin:4px 0 10px}.mmenu .mi{display:flex;align-items:center;justify-content:space-between;width:100%;box-sizing:border-box;background:var(--card,#15181f);border:0;border-bottom:1px solid rgba(255,255,255,.06);color:var(--txt,#e6e9ef);font:inherit;font-size:15px;font-weight:650;padding:15px 16px;text-align:left;cursor:pointer}
+.mmenu .mi:first-child{border-radius:16px 16px 0 0}.mmenu .mi:last-child{border-radius:0 0 16px 16px;border-bottom:0}.mmenu .mi:only-child{border-radius:16px}.mmenu .mi::after{content:'›';color:var(--mut,#8b919c);font-size:20px;font-weight:400;margin-left:10px}
+.mback{display:inline-flex;align-items:center;gap:4px;background:none;border:0;color:var(--acc,#60a5fa);font:inherit;font-size:15px;font-weight:700;padding:6px 2px 2px;cursor:pointer}`;
+  document.head.appendChild(css);
+  const SS = (k, v) => { try { if (v === undefined) return sessionStorage.getItem(k); if (v === null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, v); } catch (e) { return null; } };
+  const title = el => (el.textContent || '').replace(/\s+/g, ' ').replace(/\s*i$/, '').trim();
+  let last = null;
+  // Abschnitte aus Überschriften: jede h2 samt allem bis zur nächsten h2 auf derselben Ebene
+  window.MORE_H2 = root => { const out = [];
+    root.querySelectorAll('h2').forEach(h => { if (h.closest('.mmenu')) return; const els = [h]; for (let n = h.nextElementSibling; n && n.tagName !== 'H2'; n = n.nextElementSibling) els.push(n); out.push({t: title(h), els}); });
+    return out; };
+  // host: wo die Liste hinkommt · secs: [{t, els}] · key: je App eigener Merker
+  window.MORE_MENU = (host, secs, key) => { last = [host, secs, key]; if (!host) return;
+    const all = secs.flatMap(s => s.els); all.forEach(e => e.classList.remove('mhid'));
+    let menu = host.querySelector(':scope > .mmenu'); if (!menu) { menu = document.createElement('div'); menu.className = 'mmenu'; host.prepend(menu); }
+    if (SS('shots') === '1' || !secs.length) { menu.innerHTML = ''; return; }
+    const sel = SS('more_' + key), cur = secs.find(s => s.t === sel);
+    if (cur) { menu.innerHTML = `<button class="mback" data-mback="${key}">‹ Mehr</button>`; secs.forEach(s => { if (s !== cur) s.els.forEach(e => e.classList.add('mhid')); });
+      cur.els.forEach(e => { const d = e.matches('details') ? e : e.querySelector(':scope > details'); if (d && !d.open) d.open = true; }); }
+    else { menu.innerHTML = secs.map(s => `<button class="mi" data-mopen="${key}" data-mt="${s.t.replace(/"/g, '&quot;')}">${s.t}</button>`).join(''); all.forEach(e => e.classList.add('mhid')); } };
+  window.MORE_RE = () => { if (last && typeof window.MORE_REBUILD === 'function') window.MORE_REBUILD(); else if (last) window.MORE_MENU(...last); };
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-mopen],[data-mback]'); if (!b) return;
+    if (b.dataset.mopen) SS('more_' + b.dataset.mopen, b.dataset.mt); else SS('more_' + b.dataset.mback, null);
+    window.MORE_RE(); window.scrollTo(0, 0); const ov = b.closest('.ov,#detail,.detail'); if (ov) ov.scrollTop = 0; });
+})();
 </script><!--/GLOSS--><style>html.locked body>*:not(#lockov){visibility:hidden!important}</style>
 <div id="splash"><div class="lg"><svg viewBox="0 0 100 100" width="46" height="46"><path d="M14 72 L38 46 L54 60 L86 26" stroke="#fff" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div><b>Krypto</b><small>Daten werden geladen …</small><div class="ld"></div></div>
 <header>
-  <div class="hrow"><h1><span class="kbi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 8h4a2 2 0 0 1 0 4h-4zm0 4h4.5a2 2 0 0 1 0 4H9.5zM9.5 6.5v11M12 6.5V8M12 16v1.5"/></svg></span><span class="khn"><span class="brand">Krypto</span><span class="hver">Version 115<span class="hvd"></span></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
+  <div class="hrow"><h1><span class="kbi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 8h4a2 2 0 0 1 0 4h-4zm0 4h4.5a2 2 0 0 1 0 4H9.5zM9.5 6.5v11M12 6.5V8M12 16v1.5"/></svg></span><span class="khn"><span class="brand">Krypto</span><span class="hver">Version 116<span class="hvd"></span></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
   <div class="mbar" id="mbar"></div>
   <input class="search" id="q" type="search" placeholder="Coin suchen (z. B. BTC, Solana)…" autocomplete="off">
   <div class="chips"><span class="lbl">Währung:</span><div class="seg cseg"><button data-c="USD">$</button><button data-c="EUR">€</button></div></div>
@@ -6283,13 +6314,13 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
 <div class="stats kbaro" id="baro"></div>
 <details id="allc" class="allc"><summary><b>Alle Coins – Top 100</b> <small class="mut">Suche, Filter und Sortierung</small></summary><div id="allf"></div><ul id="list2"></ul></details>
 <div class="sec exp" style="margin:0 10px 14px"><details><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-<footer>Keine Anlageberatung.<div class="verline">Version 115 · 16.12.2026 16:35</div></footer>
+<footer>Keine Anlageberatung.<div class="verline">Version 116 · 16.12.2026 18:50</div></footer>
 
 <div id="detail">
   <div class="dh">
     <div class="top">
       <button class="back" id="back" aria-label="Zurück">‹</button>
-      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 115<span class="hvd"></span></div></div>
+      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 116<span class="hvd"></span></div></div>
       <button class="fresh" id="ref2"></button>
       <div class="sc" id="dsc"></div>
     </div>
@@ -6454,6 +6485,7 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
     <div id="rollbox" class="diag" style="margin-top:12px"></div>
     <div id="rankAll" style="margin-top:12px"></div>
   </details></div>
+  <div class="sec" id="kmore"></div>
   <div class="sec" id="opswrap"><div id="opsbox"></div></div>
   <div class="sec" id="runbox"></div>
   <div class="sec" id="reportbox"><b>📋 Bericht für Claude</b>
@@ -6482,7 +6514,7 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
     <div class="exbar" id="exbar"></div>
     <div class="tw"><table id="all"></table></div><p class="note" style="margin:6px 0 0" id="allnote"></p></details></div>
   <div class="sec exp" id="expbox"><details data-k="exp"><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-  <p class="verline" id="verline2">Krypto-Dashboard Version 115 · erstellt 16.12.2026 16:35 · Daten: <span id="verdata"></span><br>Charts: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a> (Apache-2.0)</p>
+  <p class="verline" id="verline2">Krypto-Dashboard Version 116 · erstellt 16.12.2026 18:50 · Daten: <span id="verdata"></span><br>Charts: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a> (Apache-2.0)</p>
   <p class="note" id="dnote">▲ K = Kauf, ▼ V = Verkauf (mit Nummer der Tranche) laut „Signale &amp; Tranchen“. Lila Linie im Kurs-Chart = Wert der Simulation, umgerechnet auf den Kurs am Startdatum. Grüne gestrichelte Linien = Kaufzone: geschätzter Preisbereich des Tiefs, sobald sich der Score der Kaufstufe nähert (nur aus früheren Fällen berechnet). Tippe in der Indikator-Liste auf einen Indikator oder eine Gruppe für Chart und Erklärung.
   Der Score nutzt nur Daten bis zur jeweiligen Kerze. Senkrechte gestrichelte Linien = echte Hochs (rot) und Tiefs (grün),
   die erst im Nachhinein feststehen. Datenquelle: <span id="src"></span>. Keine Anlageberatung.</p>
@@ -8460,7 +8492,7 @@ function reportText(full, part){
   const now = new Date();
   if (!part) {
   L.push(`# Krypto-Dashboard Bericht (${full ? 'vollständig' : 'kurz'})`);
-  L.push(`Seite: Version 115 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
+  L.push(`Seite: Version 116 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
   L.push(`Gerät: ${innerWidth}×${innerHeight} px · ${/Mobi|Android/.test(navigator.userAgent) ? 'Handy' : 'PC'} · Design ${document.documentElement.dataset.theme} · ${pro ? 'Profi' : 'Einfach'}-Modus · Reiter ${curTab}`);
   if (full) L.push(srcStatusTxt());
   // v71: Vorlauf zwischen Coins nicht mehr im Bericht
@@ -9399,7 +9431,7 @@ document.querySelectorAll('[data-theme-tg]').forEach(b => b.textContent = docume
 { const m = document.getElementById('mtheme'); if (m) m.content = document.documentElement.dataset.theme === 'light' ? '#f3f5fb' : '#07080d'; }
 setTimeout(() => { const sp = $('splash'); if (sp) { sp.classList.add('gone'); setTimeout(() => sp.remove(), 600); } }, 650);
 // ---------------- Aufbau: Reiter unten, Einfach-/Profi-Modus, Übersichtskarte
-const TABS = {chart: ['sumcard', 'posbox', 'slotsum', 'ibox', 'slotbox', 'rankbox'], dep: ['depbox'], paper: ['paperbox'], more: ['opswrap', 'runbox', 'reportbox', 'allbox', 'pairbox', 'tpbox', 'statbox', 'fbox', 'livebox', 'patevbox', 'cdlbox', 'expbox', 'simbox', 'trbox', 'dnote', 'verline2']};
+const TABS = {chart: ['sumcard', 'posbox', 'slotsum', 'ibox', 'slotbox', 'rankbox'], dep: ['depbox'], paper: ['paperbox'], more: ['kmore', 'opswrap', 'runbox', 'reportbox', 'allbox', 'pairbox', 'tpbox', 'statbox', 'fbox', 'livebox', 'patevbox', 'cdlbox', 'expbox', 'simbox', 'trbox', 'dnote', 'verline2']};
 const TABNM = {chart: 'Strategien', dep: 'Depot', paper: 'Papierdepot', more: 'Mehr'};
 // v90: Reihenfolge der Kästen: Strategien mit Rangliste darunter; unter „Mehr“ oben die Pakete für Claude, dann Analysen, ganz unten das Archiv
 try { const par = $('slotbox') && $('slotbox').parentNode; if (par) ['slotbox', 'rankbox'].concat(TABS.more).forEach(id => { const e = $(id); if (e && e.parentNode === par) par.appendChild(e); }); } catch (e) {}
@@ -9412,6 +9444,7 @@ window.SHOT_DONE = async () => { const b = document.querySelector('#tabbar [data
 function goTab(t){
   if (!TABS[t]) t = 'chart'; const changed = t !== curTab; curTab = t; store('tab', t);
   Object.entries(TABS).forEach(([k, ids]) => ids.forEach(id => { const e = $(id); if (e) e.classList.toggle('tabhide', k !== t); }));
+  if (t === 'more') setTimeout(kMoreMenu, 0);
   const bx = document.querySelector('#dmain > .box'); if (bx) bx.classList.toggle('tabhide', t !== 'chart');
   const hl = t === 'chart' && kOrigin ? kOrigin : t;
   document.querySelectorAll('#tabbar button').forEach(b => b.classList.toggle('on', b.dataset.tab === hl));
@@ -9429,6 +9462,12 @@ document.body.appendChild($('tabbar'));
 let KV = 'home';   // v99: nur noch die Übersicht (Märkte steckt darin)   // v90: welche Startseite (Übersicht oder Märkte)
 function setKV(v){ KV = v; store('kview', v); document.body.classList.toggle('kv-ov', v === 'home'); document.body.classList.toggle('kv-mk', v === 'mkt'); try { render(); } catch (e) {} try { posHome(); } catch (e) {} }
 setTimeout(() => setKV(KV), 0);
+// v116: „Mehr“ als kurze Liste – jeder Punkt öffnet seine eigene Seite (wie in Aktien und Finanzen)
+function kMoreMenu(){ if (!window.MORE_MENU) return; const secs = [];
+  TABS.more.filter(id => !['kmore', 'dnote', 'verline2'].includes(id)).forEach(id => { const e = $(id); if (!e || !(e.textContent || '').trim()) return;
+    if (id === 'opswrap') { secs.push(...MORE_H2(e)); return; }
+    const h = e.querySelector('h2,.h2,summary,b'); secs.push({t: (h ? h.textContent : id).replace(/\s+/g, ' ').replace(/^[^A-Za-zÄÖÜäöü0-9]+/, '').replace(/\s*\(.*$/, '').replace(/\s*i$/, '').trim().slice(0, 64), els: [e]}); });
+  window.MORE_REBUILD = kMoreMenu; MORE_MENU($('kmore'), secs, 'krypto'); }
 // v105: beim Öffnen ist der aktuelle Menüpunkt sofort markiert (vorher erst nach dem ersten Antippen)
 ['load', 'pageshow'].forEach(ev => addEventListener(ev, () => setTimeout(() => { try { barSync(); if (!document.querySelector('#tabbar button.on')) { const h = document.querySelector('#tabbar [data-tab="' + (KV || 'home') + '"]') || document.querySelector('#tabbar [data-tab="home"]'); if (h) h.classList.add('on'); } } catch (e) {} }, 200)));
 function barSync(){ const home = !$('detail').classList.contains('open') || document.body.classList.contains('dhome'); document.querySelectorAll('#tabbar button').forEach(b => b.classList.toggle('on', home ? b.dataset.tab === KV : b.dataset.tab === (curTab === 'chart' && kOrigin ? kOrigin : curTab))); }
@@ -9528,10 +9567,10 @@ var MEMJ = {};
 var getJ = k => { if (k in MEMJ) return MEMJ[k]; try { return JSON.parse(store(k) || 'null'); } catch (e) { return null; } };
 var putJ = (k, o) => { MEMJ[k] = o; try { localStorage.setItem(k, JSON.stringify(o)); } catch (e) { cleanOld(true); try { localStorage.setItem(k, JSON.stringify(o)); } catch (e2) {} } };
 function cleanOld(hard){ try { const ks = []; for (let q = 0; q < localStorage.length; q++) ks.push(localStorage.key(q));
-  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v115|')) localStorage.removeItem(k); });
-  if (hard) ks.filter(k => k && k.startsWith('rank4|v115|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
+  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v116|')) localStorage.removeItem(k); });
+  if (hard) ks.filter(k => k && k.startsWith('rank4|v116|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
 cleanOld(false);
-const rank1KeyFor = wm => cur ? `rank4|v115|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
+const rank1KeyFor = wm => cur ? `rank4|v116|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
 let rankBusy = null, rankChart = null, rankHide = new Set();
 try { rankHide = new Set(JSON.parse(store('rankHide') || '[]')); } catch (e) {}
 let rankPending = false, rankSeen = false;
@@ -11637,8 +11676,11 @@ function draw(T, ind){
   G = {T, n, nf: n + futN, tx: timesX, charts, pc: charts[0].chart, cs: charts[0].series, ind, leg: legTmp, ph0base: ph0Tmp, mk0: mk0Tmp};
   // v63: aktuelle Konfluenz-Zonen (mind. 3 Methoden) als Linien im Bitcoin-Chart ab Tageschart
   try { if (confOn && cur && cur.meta.s === 'BTC' && (SEC[ctf] || 0) >= 86400 && ind && ind.ov) { const P = confPrep(T, ind, ctf), L = confLevels(T, ind, n - 1, P), all = new Set(L.map(x => x.m)).size, px = T.c[n - 1][4];
-      G.conf = []; confClusters(L).filter(z => z.k >= 3 && z.mid > px * 0.4 && z.mid < px * 2.5).forEach(z => { const sup = z.mid < px; G.conf.push(Object.assign({sup, all}, z));
-        G.cs.createPriceLine({price: toC(z.mid), color: '#f59e0b', lineWidth: 2, lineStyle: 1, axisLabelVisible: true, title: LBLM === 'aus' ? '' : `${sup ? 'Unterst.' : 'Widerst.'} · ${z.k} Methoden`}); });   /* v114: „4/33“ las sich wie ein Preis (433) */ } } catch (e) { console.log('conf', e); }
+      /* v116: bis zu 3 Linien unter und 3 über dem Kurs (±40 %), die stärksten zuerst; Stärke als „x von y“ Methoden */
+      G.conf = []; const CL = confClusters(L).filter(z => z.k >= 2 && z.mid > px * 0.6 && z.mid < px * 1.4);
+      const pickS = side => CL.filter(z => side ? z.mid < px * 0.995 : z.mid > px * 1.005).sort((a, b) => b.k - a.k || Math.abs(a.mid / px - 1) - Math.abs(b.mid / px - 1)).slice(0, 3);
+      [...pickS(true), ...pickS(false)].forEach(z => { const sup = z.mid < px; G.conf.push(Object.assign({sup, all}, z));
+        G.cs.createPriceLine({price: toC(z.mid), color: sup ? '#22c55e' : '#f43f5e', lineWidth: z.k >= 4 ? 2 : 1, lineStyle: 1, axisLabelVisible: true, title: LBLM === 'aus' ? '' : `${sup ? 'Unterst.' : 'Widerst.'} ${z.k} von ${all}`}); }); } } catch (e) { console.log('conf', e); }
   DRW.lines = linesGet(cur.meta.s, ctf); if (!DRW.lines.some(x => x.id === DRW.sel)) DRW.sel = null; drwBar();
   if (pendFocus && cur && pendFocus.sym === cur.meta.s && pendFocus.tf === ctf) { const c0 = T.c, idx = t => { let a = 0, b = c0.length - 1; while (a < b) { const m = (a + b) >> 1; if (c0[m][0] < t) a = m + 1; else b = m; } return a; };
     const l0 = idx(pendFocus.t0), l1 = idx(pendFocus.t1), sp = Math.max(8, l1 - l0); view = {bars: Math.max(MINB, sp * 2.4 + 10), to: l1 + sp * 0.9 + 4}; pendFocus = null; }
