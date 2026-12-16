@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Krypto-Dashboard – Version 113 – 16.12.2026 12:50
-APP_VERSION = "113 (16.12.2026 12:50)"
+# Krypto-Dashboard – Version 114 – 16.12.2026 15:40
+APP_VERSION = "114 (16.12.2026 15:40)"
 """
 Krypto-Dashboard v4 – läuft automatisch über GitHub Actions (stündlich).
 
@@ -5008,7 +5008,7 @@ b.lv{color:#22d3ee}b.lz{color:#94a3b8}b.lh{color:#fb923c}
 .ovn{display:inline-flex;align-items:center;gap:2px;font-size:11px;color:var(--txt)}
 .ovn i{display:inline-block;width:9px;height:3px;border-radius:2px;margin-right:1px}
 .ovc .pbt{height:28px;min-width:34px;border:0;background:transparent}
-.vln{position:absolute;top:0;width:1px;background:#60a5fa;opacity:.75;pointer-events:none;z-index:6}
+.vln{position:absolute;top:0;width:0;border-left:1px dashed #8b919c;background:none;opacity:.85;pointer-events:none;z-index:6}
 #cwrap{position:relative}
 .sw.big{width:44px;height:24px}.sw.big span{border-radius:12px}
 .sw.big span:before{width:20px;height:20px}.sw.big input:checked+span:before{transform:translateX(20px)}
@@ -5957,7 +5957,7 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
 </script><!--/GLOSS--><style>html.locked body>*:not(#lockov){visibility:hidden!important}</style>
 <div id="splash"><div class="lg"><svg viewBox="0 0 100 100" width="46" height="46"><path d="M14 72 L38 46 L54 60 L86 26" stroke="#fff" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div><b>Krypto</b><small>Daten werden geladen …</small><div class="ld"></div></div>
 <header>
-  <div class="hrow"><h1><span class="kbi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 8h4a2 2 0 0 1 0 4h-4zm0 4h4.5a2 2 0 0 1 0 4H9.5zM9.5 6.5v11M12 6.5V8M12 16v1.5"/></svg></span><span class="khn"><span class="brand">Krypto</span><span class="hver">Version 113<span class="hvd"></span></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
+  <div class="hrow"><h1><span class="kbi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 8h4a2 2 0 0 1 0 4h-4zm0 4h4.5a2 2 0 0 1 0 4H9.5zM9.5 6.5v11M12 6.5V8M12 16v1.5"/></svg></span><span class="khn"><span class="brand">Krypto</span><span class="hver">Version 114<span class="hvd"></span></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
   <div class="mbar" id="mbar"></div>
   <input class="search" id="q" type="search" placeholder="Coin suchen (z. B. BTC, Solana)…" autocomplete="off">
   <div class="chips"><span class="lbl">Währung:</span><div class="seg cseg"><button data-c="USD">$</button><button data-c="EUR">€</button></div></div>
@@ -5984,13 +5984,13 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
 <div class="stats kbaro" id="baro"></div>
 <details id="allc" class="allc"><summary><b>Alle Coins – Top 100</b> <small class="mut">Suche, Filter und Sortierung</small></summary><div id="allf"></div><ul id="list2"></ul></details>
 <div class="sec exp" style="margin:0 10px 14px"><details><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-<footer>Keine Anlageberatung.<div class="verline">Version 113 · 16.12.2026 12:50</div></footer>
+<footer>Keine Anlageberatung.<div class="verline">Version 114 · 16.12.2026 15:40</div></footer>
 
 <div id="detail">
   <div class="dh">
     <div class="top">
       <button class="back" id="back" aria-label="Zurück">‹</button>
-      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 113<span class="hvd"></span></div></div>
+      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 114<span class="hvd"></span></div></div>
       <button class="fresh" id="ref2"></button>
       <div class="sc" id="dsc"></div>
     </div>
@@ -6182,7 +6182,7 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
     <div class="exbar" id="exbar"></div>
     <div class="tw"><table id="all"></table></div><p class="note" style="margin:6px 0 0" id="allnote"></p></details></div>
   <div class="sec exp" id="expbox"><details data-k="exp"><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-  <p class="verline" id="verline2">Krypto-Dashboard Version 113 · erstellt 16.12.2026 12:50 · Daten: <span id="verdata"></span><br>Charts: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a> (Apache-2.0)</p>
+  <p class="verline" id="verline2">Krypto-Dashboard Version 114 · erstellt 16.12.2026 15:40 · Daten: <span id="verdata"></span><br>Charts: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a> (Apache-2.0)</p>
   <p class="note" id="dnote">▲ K = Kauf, ▼ V = Verkauf (mit Nummer der Tranche) laut „Signale &amp; Tranchen“. Lila Linie im Kurs-Chart = Wert der Simulation, umgerechnet auf den Kurs am Startdatum. Grüne gestrichelte Linien = Kaufzone: geschätzter Preisbereich des Tiefs, sobald sich der Score der Kaufstufe nähert (nur aus früheren Fällen berechnet). Tippe in der Indikator-Liste auf einen Indikator oder eine Gruppe für Chart und Erklärung.
   Der Score nutzt nur Daten bis zur jeweiligen Kerze. Senkrechte gestrichelte Linien = echte Hochs (rot) und Tiefs (grün),
   die erst im Nachhinein feststehen. Datenquelle: <span id="src"></span>. Keine Anlageberatung.</p>
@@ -8160,7 +8160,7 @@ function reportText(full, part){
   const now = new Date();
   if (!part) {
   L.push(`# Krypto-Dashboard Bericht (${full ? 'vollständig' : 'kurz'})`);
-  L.push(`Seite: Version 113 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
+  L.push(`Seite: Version 114 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
   L.push(`Gerät: ${innerWidth}×${innerHeight} px · ${/Mobi|Android/.test(navigator.userAgent) ? 'Handy' : 'PC'} · Design ${document.documentElement.dataset.theme} · ${pro ? 'Profi' : 'Einfach'}-Modus · Reiter ${curTab}`);
   if (full) L.push(srcStatusTxt());
   // v71: Vorlauf zwischen Coins nicht mehr im Bericht
@@ -9227,10 +9227,10 @@ var MEMJ = {};
 var getJ = k => { if (k in MEMJ) return MEMJ[k]; try { return JSON.parse(store(k) || 'null'); } catch (e) { return null; } };
 var putJ = (k, o) => { MEMJ[k] = o; try { localStorage.setItem(k, JSON.stringify(o)); } catch (e) { cleanOld(true); try { localStorage.setItem(k, JSON.stringify(o)); } catch (e2) {} } };
 function cleanOld(hard){ try { const ks = []; for (let q = 0; q < localStorage.length; q++) ks.push(localStorage.key(q));
-  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v113|')) localStorage.removeItem(k); });
-  if (hard) ks.filter(k => k && k.startsWith('rank4|v113|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
+  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v114|')) localStorage.removeItem(k); });
+  if (hard) ks.filter(k => k && k.startsWith('rank4|v114|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
 cleanOld(false);
-const rank1KeyFor = wm => cur ? `rank4|v113|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
+const rank1KeyFor = wm => cur ? `rank4|v114|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
 let rankBusy = null, rankChart = null, rankHide = new Set();
 try { rankHide = new Set(JSON.parse(store('rankHide') || '[]')); } catch (e) {}
 let rankPending = false, rankSeen = false;
@@ -11200,7 +11200,7 @@ function draw(T, ind){
         if (type === 2) return d.getDate() + '.' + (d.getMonth() + 1) + '.';
         return d.toLocaleTimeString('de-DE', {hour: '2-digit', minute: '2-digit'}); }},
     crosshair: {mode: L.CrosshairMode.Normal, vertLine: {visible: false, labelVisible: false, color: '#60a5fa', labelBackgroundColor: '#2563eb'},   // v108: Datum steht in der Infozeile – kein doppeltes Schild unten
-      horzLine: {color: '#60a5fa', labelBackgroundColor: '#2563eb'}},
+      horzLine: {color: getComputedStyle(document.documentElement).getPropertyValue('--acc').trim() || '#f7931a', style: 2, width: 1, labelVisible: false}},   // v114: wie bei den Aktien – orange gestrichelt, Preis-Schild nur noch das eigene
     localization: {locale: 'de-DE', timeFormatter: t => fmtDate(t), priceFormatter: v => { const a = Math.abs(v); return v.toLocaleString('de-DE', {minimumFractionDigits: a >= 100 ? 0 : a >= 1 ? 2 : 4, maximumFractionDigits: a >= 100 ? 0 : a >= 1 ? 2 : 6}); }},   // v108: Preisskala deutsch und ohne „.00“
   });
   const n = T.c.length, lastP = T.c[n - 1][4];
@@ -11337,7 +11337,7 @@ function draw(T, ind){
   // v63: aktuelle Konfluenz-Zonen (mind. 3 Methoden) als Linien im Bitcoin-Chart ab Tageschart
   try { if (confOn && cur && cur.meta.s === 'BTC' && (SEC[ctf] || 0) >= 86400 && ind && ind.ov) { const P = confPrep(T, ind, ctf), L = confLevels(T, ind, n - 1, P), all = new Set(L.map(x => x.m)).size, px = T.c[n - 1][4];
       G.conf = []; confClusters(L).filter(z => z.k >= 3 && z.mid > px * 0.4 && z.mid < px * 2.5).forEach(z => { const sup = z.mid < px; G.conf.push(Object.assign({sup, all}, z));
-        G.cs.createPriceLine({price: toC(z.mid), color: '#f59e0b', lineWidth: 2, lineStyle: 1, axisLabelVisible: true, title: LBLM === 'aus' ? '' : `${sup ? 'Unterst.' : 'Widerst.'} ${z.k}/${all}`}); }); } } catch (e) { console.log('conf', e); }
+        G.cs.createPriceLine({price: toC(z.mid), color: '#f59e0b', lineWidth: 2, lineStyle: 1, axisLabelVisible: true, title: LBLM === 'aus' ? '' : `${sup ? 'Unterst.' : 'Widerst.'} · ${z.k} Methoden`}); });   /* v114: „4/33“ las sich wie ein Preis (433) */ } } catch (e) { console.log('conf', e); }
   DRW.lines = linesGet(cur.meta.s, ctf); if (!DRW.lines.some(x => x.id === DRW.sel)) DRW.sel = null; drwBar();
   if (pendFocus && cur && pendFocus.sym === cur.meta.s && pendFocus.tf === ctf) { const c0 = T.c, idx = t => { let a = 0, b = c0.length - 1; while (a < b) { const m = (a + b) >> 1; if (c0[m][0] < t) a = m + 1; else b = m; } return a; };
     const l0 = idx(pendFocus.t0), l1 = idx(pendFocus.t1), sp = Math.max(8, l1 - l0); view = {bars: Math.max(MINB, sp * 2.4 + 10), to: l1 + sp * 0.9 + 4}; pendFocus = null; }
