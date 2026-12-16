@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Krypto-Dashboard – Version 116 – 16.12.2026 18:50
-APP_VERSION = "116 (16.12.2026 18:50)"
+# Krypto-Dashboard – Version 117 – 16.12.2026 20:25
+APP_VERSION = "117 (16.12.2026 20:25)"
 """
 Krypto-Dashboard v4 – läuft automatisch über GitHub Actions (stündlich).
 
@@ -669,7 +669,7 @@ def _tg_prev(name):
 
 
 # ------------------------------------------------------------------ v42/v115: Benachrichtigungen – Einstellungen aus notify.json im Repo (schreibt die App), Telegram und App-Meldungen
-NDEF = {"fail": 1, "ver": 1, "done": 0, "zbd": 1, "zba": 0, "zs": 0, "n3": 0, "crash": 1, "week": 0, "sig": 1}
+NDEF = {"fail": 1, "ver": 1, "zbd": 1, "zba": 0, "zs": 0, "n3": 0, "crash": 1, "week": 0, "sig": 1}
 
 
 def notify_cfg():
@@ -779,7 +779,7 @@ class TG:
         if self.st.get("ver") != APP_VERSION and not notify_on("ver", self.cfg):
             self.st["ver"] = APP_VERSION
         if self.st.get("ver") != APP_VERSION:          # neue Version online → Bestätigung mit Mustern (wird erst nach dem Veröffentlichen gesendet)
-            self.msgs.insert(0, f"✅ Version online · {title} Version {APP_VERSION}\nSo sehen die Meldungen aus (Beispiele, keine echten Signale):\n\n" + "\n\n".join(samples))
+            self.msgs.insert(0, f"✅ Update fertig: {title} Version {APP_VERSION} ist online." + ("" if self.st.get("hello") else "\nSo sehen die Meldungen aus (Beispiele, keine echten Signale):\n\n" + "\n\n".join(samples)))
             self.st["ver"] = APP_VERSION; self.st["hello"] = 1
         try:
             with open("tg_out.json", "w", encoding="utf-8") as f:
@@ -4765,7 +4765,7 @@ def tg_send(title):
     steps0 = [os.environ.get("S_BUILD", ""), os.environ.get("S_UPLOAD", ""), os.environ.get("S_DEPLOY", "")]
     bad0 = any(o and o != "success" for o in steps0)
     pm = ([f"❌ Lauf fehlgeschlagen · Version {APP_VERSION}"] if bad0 and notify_on("fail", cfg) else
-          ((q.get("msgs") or [])[:8] + ([f"✅ Lauf fertig · Version {APP_VERSION}"] if notify_on("done", cfg) else [])) if not bad0 else [])
+          (q.get("msgs") or [])[:8] if not bad0 else [])
     try:
         print(push_send(pm, title))
     except Exception as e:
@@ -4801,8 +4801,6 @@ def tg_send(title):
         print("Telegram Fehlermeldung:", r.get("ok"))
         return
     sent = 0
-    if notify_on("done", cfg):
-        q.setdefault("msgs", []).append(f"✅ {title}: Lauf fertig · Version {APP_VERSION}")
     for m in (q.get("msgs") or [])[:8]:
         try:
             sent += 1 if api("sendMessage", chat_id=chat, text=m[:4000], disable_web_page_preview="true").get("ok") else 0
@@ -5692,6 +5690,8 @@ li.ftw{list-style:none;padding:0 10px}.ftab{width:100%;border-collapse:collapse;
 .smh .smx{flex:1;display:flex;align-items:baseline;gap:6px;background:none;border:0;color:inherit;font:inherit;padding:0;text-align:left;cursor:pointer}
 #opswrap{background:none!important;padding:0 2px!important}#opswrap h2{font-size:17px;margin:14px 2px 8px;font-weight:800;letter-spacing:-.01em}#opswrap .card{background:var(--card);border-radius:16px;padding:12px 14px;margin-bottom:6px}
 #kmore{background:none!important;padding:0 2px!important}#kmore:empty{display:none}
+#cwrap.kbusy{position:relative}#cwrap.kbusy::after{content:"";position:absolute;top:10px;left:50%;width:18px;height:18px;margin-left:-9px;border:2px solid rgba(255,255,255,.25);border-top-color:var(--acc);border-radius:50%;animation:kspin .7s linear infinite;z-index:30}@keyframes kspin{to{transform:rotate(360deg)}}
+#tabtitle .khd{display:flex;align-items:center;gap:10px;min-width:0}#tabtitle .khd .brand{font-size:22px;font-weight:800;letter-spacing:-.02em;line-height:1.15;color:var(--txt)}#tabtitle{font-size:inherit!important}
 </style>
 </head>
 <body>
@@ -6079,6 +6079,7 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
     if ((m = h.match(/^#\s*(Aktien|Krypto)-Dashboard Steuerdatei(?:\s+–\s+Version\s+(\d+))?/m))) return {app: m[1], repo: REPOS[m[1]], path: '.github/workflows/update.yml', v: +(m[2] || 0), what: 'Steuerdatei'};
     if ((m = h.match(/<meta name="app-version" content="Finanzen Version (\d+)/))) return {app: 'Finanzen', repo: REPOS.Finanzen, path: 'index.html', v: +m[1], what: 'index.html'};
     if ((m = h.match(/^\/\/ Finanzen Service Worker – Version (\d+)/m))) return {app: 'Finanzen', repo: REPOS.Finanzen, path: 'sw.js', v: +m[1], what: 'sw.js'};
+    if ((m = h.match(/"name":\s*"(Finanzen|Aktien|Krypto)"[\s\S]*"x_version":\s*(\d+)/))) return {app: m[1], repo: REPOS[m[1]], path: 'manifest.webmanifest', v: +m[2], what: 'App-Symbol-Einstellung'};
     return null; }
 
   // ---------- Aufträge (bleiben gespeichert, damit jede App den Stand zeigt)
@@ -6089,10 +6090,13 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
   let pick = [];   // ausgewählte Dateien, noch nicht hochgeladen
 
   async function onFiles(list){ pick = []; paint();
-    for (const f of list) { const txt = await f.text(), id = ident(txt);
+    for (const f of list) { const im = f.name.match(/^(finanzen|aktien|krypto)-icon-(192|512|maskable-512)(?: ?\(\d+\))?\.png$/i);
+      if (im) { const app = im[1][0].toUpperCase() + im[1].slice(1).toLowerCase(), bin = new Uint8Array(await f.arrayBuffer()); let s = ''; for (let i = 0; i < bin.length; i += 0x8000) s += String.fromCharCode.apply(null, bin.subarray(i, i + 0x8000));
+        pick.push({app, repo: REPOS[app], path: `${im[1].toLowerCase()}-icon-${im[2]}.png`, v: 0, what: 'App-Symbol ' + im[2], name: f.name, b64: btoa(s), cur: 0, chk: 'Bild', go: true, img: 1}); continue; }
+      const txt = await f.text(), id = ident(txt);
       pick.push(id ? Object.assign(id, {name: f.name, txt, cur: null, chk: 'prüfe …'}) : {name: f.name, bad: 'unbekannte Datei'}); }
     paint();
-    for (const p of pick) { if (p.bad) continue;
+    for (const p of pick) { if (p.bad || p.img) continue;
       try { const cur = await gh(`/repos/${OW}/${p.repo}/contents/${p.path}`, {raw: true}); const c = ident(cur); p.cur = c ? c.v : 0; }
       catch (e) { p.cur = e.status === 404 ? 0 : null; if (p.cur === null) p.err = errTxt(e); }
       p.chk = p.err ? p.err : p.cur == null ? '' : p.v < p.cur ? `älter als im Repo (${p.cur})` : p.v === p.cur && p.cur ? 'gleiche Version schon im Repo' : `${p.cur || '–'} → ${p.v}`;
@@ -6101,14 +6105,14 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
   async function upload(){ const todo = pick.filter(p => p.go); if (!todo.length) return;
     const J = jobs(), byRepo = {}; todo.forEach(p => { (byRepo[p.repo] = byRepo[p.repo] || []).push(p); });
     pick = []; const now = Date.now();
-    Object.entries(byRepo).forEach(([repo, L]) => J.push({id: now + repo, repo, app: L[0].app, what: L.map(p => p.what + ' ' + p.v).join(' + '), st: 'up', t: now, files: L.map(p => ({path: p.path, v: p.v}))}));
+    Object.entries(byRepo).forEach(([repo, L]) => J.push({id: now + repo, repo, app: L[0].app, what: L.map(p => p.what + (p.img ? '' : ' ' + p.v)).join(' + '), st: 'up', t: now, files: L.map(p => ({path: p.path, v: p.v}))}));
     saveJobs(J);
     for (const [repo, L] of Object.entries(byRepo)) { const jid = now + repo;
       try {   // alle Dateien eines Repos in einem Schritt → nur ein GitHub-Lauf
         const info = await gh(`/repos/${OW}/${repo}`), br = info.default_branch || 'main';
         const ref = await gh(`/repos/${OW}/${repo}/git/ref/heads/${br}`), head = ref.object.sha, cm = await gh(`/repos/${OW}/${repo}/git/commits/${head}`);
         const tree = [];
-        for (const p of L) { const bl = await gh(`/repos/${OW}/${repo}/git/blobs`, {method: 'POST', body: {content: b64(p.txt), encoding: 'base64'}}); tree.push({path: p.path, mode: '100644', type: 'blob', sha: bl.sha}); }
+        for (const p of L) { const bl = await gh(`/repos/${OW}/${repo}/git/blobs`, {method: 'POST', body: {content: p.b64 || b64(p.txt), encoding: 'base64'}}); tree.push({path: p.path, mode: '100644', type: 'blob', sha: bl.sha}); }
         const tr = await gh(`/repos/${OW}/${repo}/git/trees`, {method: 'POST', body: {base_tree: cm.tree.sha, tree}});
         const nc = await gh(`/repos/${OW}/${repo}/git/commits`, {method: 'POST', body: {message: `Update über die App: ${L.map(p => p.what + ' ' + p.v).join(', ')}`, tree: tr.sha, parents: [head]}});
         await gh(`/repos/${OW}/${repo}/git/refs/heads/${br}`, {method: 'PATCH', body: {sha: nc.sha}});
@@ -6129,9 +6133,9 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
 
   // ---------- Benachrichtigungen
   const NT = {
-    Aktien: [['fail', 'Lauf fehlgeschlagen', 1], ['ver', 'Neue Version online', 1], ['zbd', 'Depotwert oder Favorit in der Kaufzone', 1], ['crash', 'Crash-Barometer „hoch“, Trendbruch, Welt-ETF unter 10-Monats-Linie', 1],
-      ['zba', 'Andere Aktie in der Kaufzone', 0], ['zs', 'Aktie in der Verkaufszone', 0], ['n3', 'Alle 3 Kauf-Hürden erfüllt', 0], ['week', 'Wochenbericht', 0], ['done', 'Jeder Lauf fertig', 0]],
-    Krypto: [['fail', 'Lauf fehlgeschlagen', 1], ['ver', 'Neue Version online', 1], ['sig', 'Bitcoin-Signal der Haupt-Strategie (Kauf, Verkauf, Stop, Nachkauf)', 1], ['week', 'Wochenbericht', 0], ['done', 'Jeder Lauf fertig', 0]]};
+    Aktien: [['fail', 'Lauf fehlgeschlagen', 1], ['ver', 'Update fertig (neue Version online)', 1], ['zbd', 'Depotwert oder Favorit in der Kaufzone', 1], ['crash', 'Crash-Barometer „hoch“, Trendbruch, Welt-ETF unter 10-Monats-Linie', 1],
+      ['zba', 'Andere Aktie in der Kaufzone', 0], ['zs', 'Aktie in der Verkaufszone', 0], ['n3', 'Alle 3 Kauf-Hürden erfüllt', 0], ['week', 'Wochenbericht', 0]],
+    Krypto: [['fail', 'Lauf fehlgeschlagen', 1], ['ver', 'Update fertig (neue Version online)', 1], ['sig', 'Bitcoin-Signal der Haupt-Strategie (Kauf, Verkauf, Stop, Nachkauf)', 1], ['week', 'Wochenbericht', 0]]};
   const NC = {}, NS = {};   // geladene Einstellungen je Sparte, Speicher-Status
   async function nLoad(app){ if (!tok()) return; NS[app] = 'lädt …'; paint();
     try { const j = await gh(`/repos/${OW}/${REPOS[app]}/contents/notify.json`); NC[app] = Object.assign({tg: 1, push: 1, t: {}}, JSON.parse(ub64(j.content))); NC[app]._sha = j.sha; NS[app] = ''; }
@@ -6276,18 +6280,24 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
     let menu = host.querySelector(':scope > .mmenu'); if (!menu) { menu = document.createElement('div'); menu.className = 'mmenu'; host.prepend(menu); }
     if (SS('shots') === '1' || !secs.length) { menu.innerHTML = ''; return; }
     const sel = SS('more_' + key), cur = secs.find(s => s.t === sel);
-    if (cur) { menu.innerHTML = `<button class="mback" data-mback="${key}">‹ Mehr</button>`; secs.forEach(s => { if (s !== cur) s.els.forEach(e => e.classList.add('mhid')); });
+    if (cur) { menu.innerHTML = ''; secs.forEach(s => { if (s !== cur) s.els.forEach(e => e.classList.add('mhid')); });
       cur.els.forEach(e => { const d = e.matches('details') ? e : e.querySelector(':scope > details'); if (d && !d.open) d.open = true; }); }
     else { menu.innerHTML = secs.map(s => `<button class="mi" data-mopen="${key}" data-mt="${s.t.replace(/"/g, '&quot;')}">${s.t}</button>`).join(''); all.forEach(e => e.classList.add('mhid')); } };
   window.MORE_RE = () => { if (last && typeof window.MORE_REBUILD === 'function') window.MORE_REBUILD(); else if (last) window.MORE_MENU(...last); };
-  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-mopen],[data-mback]'); if (!b) return;
-    if (b.dataset.mopen) SS('more_' + b.dataset.mopen, b.dataset.mt); else SS('more_' + b.dataset.mback, null);
-    window.MORE_RE(); window.scrollTo(0, 0); const ov = b.closest('.ov,#detail,.detail'); if (ov) ov.scrollTop = 0; });
+  // Zurück geht über die Zurück-Taste des Handys: beim Öffnen einer Unterseite kommt ein eigener Schritt in den Verlauf
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-mopen]'); if (!b) return;
+    SS('more_' + b.dataset.mopen, b.dataset.mt); try { history.pushState(Object.assign({}, history.state || {}, {moreSub: b.dataset.mopen}), ''); } catch (x) {}
+    window.MORE_RE(); window.scrollTo(0, 0); const ov = b.closest('.ov,#detail,.detail,#dmain'); if (ov) ov.scrollTop = 0; });
+  window.MORE_POP = e => { if (!last) return false; const key = last[2]; if (!SS('more_' + key)) return false; if (e && e.state && e.state.moreSub === key) return false;
+    SS('more_' + key, null); window.MORE_RE(); window.scrollTo(0, 0); return true; };
+  window.addEventListener('popstate', e => { if (!window.MORE_POP_EXT) window.MORE_POP(e); });
+  // Wer „Mehr“ über die Leiste verlässt, landet beim nächsten Mal wieder auf der Liste
+  window.MORE_LEAVE = key => { SS('more_' + key, null); };
 })();
 </script><!--/GLOSS--><style>html.locked body>*:not(#lockov){visibility:hidden!important}</style>
 <div id="splash"><div class="lg"><svg viewBox="0 0 100 100" width="46" height="46"><path d="M14 72 L38 46 L54 60 L86 26" stroke="#fff" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div><b>Krypto</b><small>Daten werden geladen …</small><div class="ld"></div></div>
 <header>
-  <div class="hrow"><h1><span class="kbi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 8h4a2 2 0 0 1 0 4h-4zm0 4h4.5a2 2 0 0 1 0 4H9.5zM9.5 6.5v11M12 6.5V8M12 16v1.5"/></svg></span><span class="khn"><span class="brand">Krypto</span><span class="hver">Version 116<span class="hvd"></span></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
+  <div class="hrow"><h1><span class="kbi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 8h4a2 2 0 0 1 0 4h-4zm0 4h4.5a2 2 0 0 1 0 4H9.5zM9.5 6.5v11M12 6.5V8M12 16v1.5"/></svg></span><span class="khn"><span class="brand">Krypto</span><span class="hver">Version 117<span class="hvd"></span></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
   <div class="mbar" id="mbar"></div>
   <input class="search" id="q" type="search" placeholder="Coin suchen (z. B. BTC, Solana)…" autocomplete="off">
   <div class="chips"><span class="lbl">Währung:</span><div class="seg cseg"><button data-c="USD">$</button><button data-c="EUR">€</button></div></div>
@@ -6314,13 +6324,13 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
 <div class="stats kbaro" id="baro"></div>
 <details id="allc" class="allc"><summary><b>Alle Coins – Top 100</b> <small class="mut">Suche, Filter und Sortierung</small></summary><div id="allf"></div><ul id="list2"></ul></details>
 <div class="sec exp" style="margin:0 10px 14px"><details><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-<footer>Keine Anlageberatung.<div class="verline">Version 116 · 16.12.2026 18:50</div></footer>
+<footer>Keine Anlageberatung.<div class="verline">Version 117 · 16.12.2026 20:25</div></footer>
 
 <div id="detail">
   <div class="dh">
     <div class="top">
       <button class="back" id="back" aria-label="Zurück">‹</button>
-      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 116<span class="hvd"></span></div></div>
+      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 117<span class="hvd"></span></div></div>
       <button class="fresh" id="ref2"></button>
       <div class="sc" id="dsc"></div>
     </div>
@@ -6514,7 +6524,7 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
     <div class="exbar" id="exbar"></div>
     <div class="tw"><table id="all"></table></div><p class="note" style="margin:6px 0 0" id="allnote"></p></details></div>
   <div class="sec exp" id="expbox"><details data-k="exp"><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-  <p class="verline" id="verline2">Krypto-Dashboard Version 116 · erstellt 16.12.2026 18:50 · Daten: <span id="verdata"></span><br>Charts: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a> (Apache-2.0)</p>
+  <p class="verline" id="verline2">Krypto-Dashboard Version 117 · erstellt 16.12.2026 20:25 · Daten: <span id="verdata"></span><br>Charts: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a> (Apache-2.0)</p>
   <p class="note" id="dnote">▲ K = Kauf, ▼ V = Verkauf (mit Nummer der Tranche) laut „Signale &amp; Tranchen“. Lila Linie im Kurs-Chart = Wert der Simulation, umgerechnet auf den Kurs am Startdatum. Grüne gestrichelte Linien = Kaufzone: geschätzter Preisbereich des Tiefs, sobald sich der Score der Kaufstufe nähert (nur aus früheren Fällen berechnet). Tippe in der Indikator-Liste auf einen Indikator oder eine Gruppe für Chart und Erklärung.
   Der Score nutzt nur Daten bis zur jeweiligen Kerze. Senkrechte gestrichelte Linien = echte Hochs (rot) und Tiefs (grün),
   die erst im Nachhinein feststehen. Datenquelle: <span id="src"></span>. Keine Anlageberatung.</p>
@@ -6825,7 +6835,9 @@ const listClick = e => {
 };
 $('list').addEventListener('click', listClick); $('list2').addEventListener('click', listClick);
 $('back').addEventListener('click', () => location.hash ? history.back() : closeCoin());
-window.addEventListener('popstate', () => {
+window.MORE_POP_EXT = true;   // v117: Zurück-Taste auf einer Unterseite von „Mehr“ führt zur Liste, nicht aus dem Reiter heraus
+window.addEventListener('popstate', e => {
+  if (window.MORE_POP && window.MORE_POP(e)) return;
   const h = parseHash();
   if (!h.sym) return closeCoin();
   const f = h.kind ? {kind: h.kind, name: h.name} : null;
@@ -8492,7 +8504,7 @@ function reportText(full, part){
   const now = new Date();
   if (!part) {
   L.push(`# Krypto-Dashboard Bericht (${full ? 'vollständig' : 'kurz'})`);
-  L.push(`Seite: Version 116 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
+  L.push(`Seite: Version 117 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
   L.push(`Gerät: ${innerWidth}×${innerHeight} px · ${/Mobi|Android/.test(navigator.userAgent) ? 'Handy' : 'PC'} · Design ${document.documentElement.dataset.theme} · ${pro ? 'Profi' : 'Einfach'}-Modus · Reiter ${curTab}`);
   if (full) L.push(srcStatusTxt());
   // v71: Vorlauf zwischen Coins nicht mehr im Bericht
@@ -9444,12 +9456,13 @@ window.SHOT_DONE = async () => { const b = document.querySelector('#tabbar [data
 function goTab(t){
   if (!TABS[t]) t = 'chart'; const changed = t !== curTab; curTab = t; store('tab', t);
   Object.entries(TABS).forEach(([k, ids]) => ids.forEach(id => { const e = $(id); if (e) e.classList.toggle('tabhide', k !== t); }));
-  if (t === 'more') setTimeout(kMoreMenu, 0);
+  if (t === 'more') setTimeout(kMoreMenu, 0); else if (window.MORE_LEAVE) MORE_LEAVE('krypto');
   const bx = document.querySelector('#dmain > .box'); if (bx) bx.classList.toggle('tabhide', t !== 'chart');
   const hl = t === 'chart' && kOrigin ? kOrigin : t;
   document.querySelectorAll('#tabbar button').forEach(b => b.classList.toggle('on', b.dataset.tab === hl));
   try { if (!$('detail').classList.contains('open')) barSync(); } catch (e) {}
-  $('tabtitle').textContent = t === 'chart' ? '' : TABNM[t]; $('tabtitle').style.display = t === 'chart' ? 'none' : '';   // v112: über dem Coin-Chart keine Überschrift „Strategien“
+  { const hh = document.querySelector('header .hrow h1');   // v117: Kopf mit Symbol, „Krypto“ und Version auf allen Reitern – wie bei Aktien und Finanzen (statt „Depot“, „Mehr“ …)
+    $('tabtitle').innerHTML = t === 'chart' ? '' : hh ? `<span class="khd">${hh.innerHTML}</span>` : TABNM[t]; $('tabtitle').style.display = t === 'chart' ? 'none' : ''; }   // v112: über dem Coin-Chart keine Überschrift „Strategien“
   if (changed) { $('dmain').scrollTop = 0; $('detail').scrollTop = 0; }
   if (t === 'chart' && chartStale && cur && cur.data) { chartStale = false; setTimeout(() => show(true), 0); }
   document.body.dataset.ktab = t;
@@ -9462,6 +9475,30 @@ document.body.appendChild($('tabbar'));
 let KV = 'home';   // v99: nur noch die Übersicht (Märkte steckt darin)   // v90: welche Startseite (Übersicht oder Märkte)
 function setKV(v){ KV = v; store('kview', v); document.body.classList.toggle('kv-ov', v === 'home'); document.body.classList.toggle('kv-mk', v === 'mkt'); try { render(); } catch (e) {} try { posHome(); } catch (e) {} }
 setTimeout(() => setKV(KV), 0);
+// v117: Linien für Unterstützung/Widerstand ohne kompletten Neuaufbau des Charts zeichnen (Schalter reagiert sofort)
+function confDraw(){ if (!G || !G.cs) return; const T = G.T, ind = G.ind, n = G.n;
+  (G.confPL || []).forEach(l => { try { G.cs.removePriceLine(l); } catch (e) {} }); G.confPL = []; G.conf = [];
+  window.__kconfInfo = !confOn ? 'aus' : !(cur && cur.meta.s === 'BTC') ? 'nur bei Bitcoin' : (SEC[ctf] || 0) < 86400 ? 'erst ab Tageskerzen (Intervall „1 T“ oder größer)' : !(ind && ind.ov) ? 'Indikatordaten fehlen noch' : '';
+  try { if (confOn && cur && cur.meta.s === 'BTC' && (SEC[ctf] || 0) >= 86400 && ind && ind.ov) { const P = confPrep(T, ind, ctf), L = confLevels(T, ind, n - 1, P), all = new Set(L.map(x => x.m)).size, px = T.c[n - 1][4];
+      /* v116: bis zu 3 Linien unter und 3 über dem Kurs (±40 %), die stärksten zuerst; Stärke als „x von y“ Methoden */
+      const px1 = (cur.meta && cur.meta.p) || px, CL0 = confClusters(L).filter(z => z.k >= 2 && isFinite(z.mid) && z.mid > 0);
+      G.conf = []; let CL = CL0.filter(z => z.mid > px1 * 0.5 && z.mid < px1 * 1.6);
+      if (!CL.length) CL = CL0.slice().sort((a, b) => Math.abs(Math.log(a.mid / px1)) - Math.abs(Math.log(b.mid / px1))).slice(0, 4);   /* v117: notfalls die nächstgelegenen Zonen */
+      const pickS = side => CL.filter(z => side ? z.mid < px1 * 0.995 : z.mid > px1 * 1.005).sort((a, b) => b.k - a.k || Math.abs(a.mid / px1 - 1) - Math.abs(b.mid / px1 - 1)).slice(0, 3);
+      const PK = [...pickS(true), ...pickS(false)]; window.__kconfInfo = PK.length ? `${PK.filter(z => z.mid < px1).length} Unterstützungen, ${PK.filter(z => z.mid >= px1).length} Widerstände` : `keine Zone gefunden (${L.length} Signale, ${CL0.length} Zonen)`;
+      PK.forEach(z => { const sup = z.mid < px1; G.conf.push(Object.assign({sup, all}, z));
+        G.confPL.push(G.cs.createPriceLine({price: toC(z.mid), color: sup ? '#22c55e' : '#f43f5e', lineWidth: z.k >= 4 ? 2 : 1, lineStyle: 1, axisLabelVisible: true, title: LBLM === 'aus' ? '' : `${sup ? 'Unterst.' : 'Widerst.'} ${z.k} von ${all}`})); }); } } catch (e) { console.log('conf', e); window.__kconfInfo = 'Fehler: ' + String(e).slice(0, 80); }
+}
+// v117: Schalter fühlen sich nicht mehr „hängend“ an – ein Neuaufbau nach einem Tipp wartet einen Bildschirm-Takt,
+//       damit Schalter und Hinweis sofort umspringen; mehrere Tipps kurz hintereinander bauen nur einmal neu.
+let __uiTap = 0, __showP = null;
+document.addEventListener('click', () => { __uiTap = performance.now(); }, true);
+document.addEventListener('change', () => { __uiTap = performance.now(); }, true);
+{ const _show = show;
+  show = function(full){ if (!full || performance.now() - __uiTap > 120) return _show.apply(this, arguments);
+    if (__showP) return __showP; const cw = document.getElementById('cwrap'); if (cw) cw.classList.add('kbusy');
+    __showP = new Promise(res => requestAnimationFrame(() => setTimeout(async () => { try { await _show(true); } catch (e) {} __showP = null; if (cw) cw.classList.remove('kbusy'); res(); }, 0)));
+    return __showP; }; }
 // v116: „Mehr“ als kurze Liste – jeder Punkt öffnet seine eigene Seite (wie in Aktien und Finanzen)
 function kMoreMenu(){ if (!window.MORE_MENU) return; const secs = [];
   TABS.more.filter(id => !['kmore', 'dnote', 'verline2'].includes(id)).forEach(id => { const e = $(id); if (!e || !(e.textContent || '').trim()) return;
@@ -9567,10 +9604,10 @@ var MEMJ = {};
 var getJ = k => { if (k in MEMJ) return MEMJ[k]; try { return JSON.parse(store(k) || 'null'); } catch (e) { return null; } };
 var putJ = (k, o) => { MEMJ[k] = o; try { localStorage.setItem(k, JSON.stringify(o)); } catch (e) { cleanOld(true); try { localStorage.setItem(k, JSON.stringify(o)); } catch (e2) {} } };
 function cleanOld(hard){ try { const ks = []; for (let q = 0; q < localStorage.length; q++) ks.push(localStorage.key(q));
-  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v116|')) localStorage.removeItem(k); });
-  if (hard) ks.filter(k => k && k.startsWith('rank4|v116|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
+  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v117|')) localStorage.removeItem(k); });
+  if (hard) ks.filter(k => k && k.startsWith('rank4|v117|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
 cleanOld(false);
-const rank1KeyFor = wm => cur ? `rank4|v116|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
+const rank1KeyFor = wm => cur ? `rank4|v117|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
 let rankBusy = null, rankChart = null, rankHide = new Set();
 try { rankHide = new Set(JSON.parse(store('rankHide') || '[]')); } catch (e) {}
 let rankPending = false, rankSeen = false;
@@ -10786,13 +10823,13 @@ function kbarRender(){ const el = $('kbar'); if (!el) return; const on = id => {
     + vwBtn('kview', 'Ansicht', vwRow('Darstellung', `<span class="seg"><button data-kline="0" class="${lineMode ? '' : 'on'}">Kerzen</button><button data-kline="1" class="${lineMode ? 'on' : ''}">Linie</button></span>`)
       + `<div class="vrow" style="display:block"><div id="kslm">${slMenuHtml()}</div></div>`   // v112: alles aus der alten Schalterleiste hier untereinander
       + vwTog('data-ksb="arr"', showArr, 'Pfeile im Chart') + vwRow('Beschriftung', `<span class="seg">${['wenig', 'viel', 'aus'].map(k => `<button data-klbl="${k}" class="${LBLM === k ? 'on' : ''}">${k}</button>`).join('')}</span>`)
-      + vwTog('data-kconf="1"', confOn, 'Starke Unterstützungen & Widerstände', 'Waagerechte Linien, wo mehrere Methoden zusammentreffen (nur Bitcoin, ab Tageskerzen)')
+      + vwTog('data-kconf="1"', confOn, 'Starke Unterstützungen & Widerstände', 'Waagerechte Linien, wo mehrere Methoden zusammentreffen (nur Bitcoin, ab Tageskerzen)' + (confOn && window.__kconfInfo ? ' · jetzt: ' + window.__kconfInfo : ''))
       + tg('tgBZ', 'Kaufzone') + tg('tgSZ', 'Verkaufszone') + tg('tgZw', 'Score-Fenster') + tg('tgCyc', '₿-Zyklus') + tg('tgPiv', 'Hochs und Tiefs')
       + vwTog('data-kc="tgDraw"', !!(DRW && DRW.on), 'Zeichnen', 'Linien von Hand in den Chart')
       + `<div class="vrow"><button class="vopt" data-kc="addp">＋ Indikator hinzufügen</button></div><div class="vrow"><button class="vopt" data-kgear="1">⚙ Weitere Einstellungen</button></div>`), 0); try { simSwSync(); } catch (e) {} }
 document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('[data-kr],[data-kint],[data-kline],[data-kc],[data-ksb],[data-klbl],[data-kgear],[data-kconf],[data-slexp]'); if (!t) return;
   if (t.dataset.slexp) { e.preventDefault(); const keep = window.__VWO; slExp = !slExp; store('slexp', slExp ? '1' : '0'); window.__VWO = keep; kbarRender(); return; }
-  if (t.dataset.kconf) { const keep = window.__VWO; confOn = !confOn; store('conf', confOn ? '1' : '0'); hint(confOn ? 'Starke Unterstützungen und Widerstände eingeblendet' : 'Unterstützungen und Widerstände ausgeblendet', 1400); try { show(true); } catch (x) {} window.__VWO = keep; setTimeout(kbarRender, 40); return; }
+  if (t.dataset.kconf) { const keep = window.__VWO; confOn = !confOn; store('conf', confOn ? '1' : '0'); try { confDraw(); } catch (x) {} hint(confOn ? 'Starke Unterstützungen und Widerstände: ' + (window.__kconfInfo || 'eingeblendet') : 'Unterstützungen und Widerstände ausgeblendet', 2200); window.__VWO = keep; setTimeout(kbarRender, 40); return; }
   if (t.dataset.kr) { krange = t.dataset.kr; store('krange', krange); if (!(kint === 'auto' && kGoTf(KAUTO[krange]))) { const v = G && kRangeView(G.n); if (v) { view = v; clampView(); applyView(); } } kbarRender(); return; }
   if (t.dataset.kint) { kint = t.dataset.kint; store('kint', kint); window.__VWO = null; kGoTf(kint === 'auto' ? (KAUTO[krange] || ctf) : kint); kbarRender(); return; }
   const keep = window.__VWO;   // Fenster „Ansicht“ bleibt offen
@@ -11674,13 +11711,9 @@ function draw(T, ind){
     charts.push({kind: p.kind, name: p.name, chart, series, vals, svals, i});
   });
   G = {T, n, nf: n + futN, tx: timesX, charts, pc: charts[0].chart, cs: charts[0].series, ind, leg: legTmp, ph0base: ph0Tmp, mk0: mk0Tmp};
+  window.__kG = () => G;
   // v63: aktuelle Konfluenz-Zonen (mind. 3 Methoden) als Linien im Bitcoin-Chart ab Tageschart
-  try { if (confOn && cur && cur.meta.s === 'BTC' && (SEC[ctf] || 0) >= 86400 && ind && ind.ov) { const P = confPrep(T, ind, ctf), L = confLevels(T, ind, n - 1, P), all = new Set(L.map(x => x.m)).size, px = T.c[n - 1][4];
-      /* v116: bis zu 3 Linien unter und 3 über dem Kurs (±40 %), die stärksten zuerst; Stärke als „x von y“ Methoden */
-      G.conf = []; const CL = confClusters(L).filter(z => z.k >= 2 && z.mid > px * 0.6 && z.mid < px * 1.4);
-      const pickS = side => CL.filter(z => side ? z.mid < px * 0.995 : z.mid > px * 1.005).sort((a, b) => b.k - a.k || Math.abs(a.mid / px - 1) - Math.abs(b.mid / px - 1)).slice(0, 3);
-      [...pickS(true), ...pickS(false)].forEach(z => { const sup = z.mid < px; G.conf.push(Object.assign({sup, all}, z));
-        G.cs.createPriceLine({price: toC(z.mid), color: sup ? '#22c55e' : '#f43f5e', lineWidth: z.k >= 4 ? 2 : 1, lineStyle: 1, axisLabelVisible: true, title: LBLM === 'aus' ? '' : `${sup ? 'Unterst.' : 'Widerst.'} ${z.k} von ${all}`}); }); } } catch (e) { console.log('conf', e); }
+  confDraw();
   DRW.lines = linesGet(cur.meta.s, ctf); if (!DRW.lines.some(x => x.id === DRW.sel)) DRW.sel = null; drwBar();
   if (pendFocus && cur && pendFocus.sym === cur.meta.s && pendFocus.tf === ctf) { const c0 = T.c, idx = t => { let a = 0, b = c0.length - 1; while (a < b) { const m = (a + b) >> 1; if (c0[m][0] < t) a = m + 1; else b = m; } return a; };
     const l0 = idx(pendFocus.t0), l1 = idx(pendFocus.t1), sp = Math.max(8, l1 - l0); view = {bars: Math.max(MINB, sp * 2.4 + 10), to: l1 + sp * 0.9 + 4}; pendFocus = null; }
