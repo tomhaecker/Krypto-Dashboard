@@ -1,0 +1,17 @@
+{
+ "tg": 1,
+ "push": 1,
+ "t": {},
+ "subs": [
+  {
+   "endpoint": "https://fcm.googleapis.com/fcm/send/d8ArgQ6Glbw:APA91bEnitwzz5ooaGBlmIj8teLiQ9hsj_7giCqnSz_gv1Cr1E8d4kUdaX--yWiAX0DsQVf0KeyZbIYJvKLqrODGH6HSkJbeql3kK4Gyrmwi1MuSs4zvZSMVBvMlpvXKdBavBoDcDBrV",
+   "expirationTime": null,
+   "keys": {
+    "p256dh": "BKUJq8HMwxHvspcmhRDs6zN1Wtz3TK6nwBbSJkTzR1e37RZkDWKOLNzwK2ahrt5i3npPdNPN9zQajlLhuEt1YUI",
+    "auth": "VBnMvLDe3FfmoaZf7-zgVw"
+   }
+  }
+ ],
+ "dep": [],
+ "vpub": "BMS1M1By0NdVcB5SQm8H-YKjsWudc2p-4araFmAoWmKnZUl_4IaQ-uP8y9VESeX_HNXIAPs6U7iIc8k86rveGGA"
+}
