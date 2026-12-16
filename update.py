@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Krypto-Dashboard – Version 114 – 16.12.2026 15:40
-APP_VERSION = "114 (16.12.2026 15:40)"
+# Krypto-Dashboard – Version 115 – 16.12.2026 16:35
+APP_VERSION = "115 (16.12.2026 16:35)"
 """
 Krypto-Dashboard v4 – läuft automatisch über GitHub Actions (stündlich).
 
@@ -668,15 +668,81 @@ def _tg_prev(name):
         return None
 
 
+# ------------------------------------------------------------------ v42/v115: Benachrichtigungen – Einstellungen aus notify.json im Repo (schreibt die App), Telegram und App-Meldungen
+NDEF = {"fail": 1, "ver": 1, "done": 0, "zbd": 1, "zba": 0, "zs": 0, "n3": 0, "crash": 1, "week": 0, "sig": 1}
+
+
+def notify_cfg():
+    try:
+        with open("notify.json", encoding="utf-8") as f:
+            c = json.load(f)
+        return c if isinstance(c, dict) else {}
+    except Exception:
+        return {}
+
+
+def notify_on(typ, cfg=None):
+    cfg = notify_cfg() if cfg is None else cfg
+    t = cfg.get("t") or {}
+    return bool(t.get(typ, NDEF.get(typ, 1)))
+
+
+def notify_hash(sym):
+    """Depot-/Favoriten-Kürzel stehen in notify.json nur als Prüfsumme (Schlüssel = Secret VAPID_PRIVATE) – das öffentliche Repo verrät die Werte nicht."""
+    import hmac, hashlib
+    key = os.environ.get("VAPID_PRIVATE", "").strip()
+    if not key:
+        return None
+    return hmac.new(key.encode(), sym.encode(), hashlib.sha256).hexdigest()[:16]
+
+
+def push_send(msgs, title):
+    cfg = notify_cfg(); key = os.environ.get("VAPID_PRIVATE", "").strip(); subs = [s for s in (cfg.get("subs") or []) if isinstance(s, dict) and s.get("endpoint")]
+    if not msgs:
+        return "App: nichts zu senden"
+    if not cfg.get("push", 1):
+        return "App: aus (Schalter)"
+    if not key or not subs:
+        return "App: nicht eingerichtet (" + ("kein Secret VAPID_PRIVATE" if not key else "kein Handy angemeldet") + ")"
+    try:
+        from pywebpush import webpush, WebPushException
+    except ImportError:
+        import subprocess
+        subprocess.run([sys.executable, "-m", "pip", "install", "-q", "pywebpush"], check=False)
+        from pywebpush import webpush, WebPushException
+    from py_vapid import Vapid
+    vk = None
+    for mk in (lambda: Vapid.from_raw(key.encode()), lambda: Vapid.from_string(key)):   # Schlüssel aus der App: 32 Byte, base64url
+        try:
+            vk = mk(); break
+        except Exception:
+            pass
+    if vk is None:
+        vk = key
+    own = (os.environ.get("GITHUB_REPOSITORY", "tomhaecker/x").split("/")[0] or "tomhaecker").lower()
+    rp = os.environ.get("GITHUB_REPOSITORY", "/").split("/", 1)[1]
+    url = f"https://{own}.github.io/{rp}/"
+    sent, err = 0, ""
+    for m in msgs[:8]:
+        for s in subs:
+            try:
+                webpush(s, json.dumps({"title": title, "body": m[:600], "url": url, "tag": m[:40]}), vapid_private_key=vk, vapid_claims={"sub": f"https://{own}.github.io"}, ttl=86400)
+                sent += 1
+            except Exception as e:
+                err = str(e)[:100]
+    return f"App: {sent} Meldung(en) gesendet" + (f" · Fehler: {err}" if err else "")
+
+
 class TG:
     def __init__(self, outdir):
-        self.tok = os.environ.get("TELEGRAM_TOKEN", "").strip(); self.outdir = outdir
-        self.st = (_tg_prev("tg.json") or {}) if self.tok else {}
+        self.tok = os.environ.get("TELEGRAM_TOKEN", "").strip(); self.outdir = outdir; self.cfg = notify_cfg()
+        self.pushable = bool(os.environ.get("VAPID_PRIVATE", "").strip() and self.cfg.get("subs") and self.cfg.get("push", 1))
+        self.st = (_tg_prev("tg.json") or {}) if (self.tok or self.pushable) else {}
         self.chat = os.environ.get("TELEGRAM_CHAT", "").strip() or self.st.get("chat")
-        self.msgs = []; self.info = "aus (kein Secret TELEGRAM_TOKEN)" if not self.tok else ""
+        self.msgs = []; self.info = "aus (kein Secret TELEGRAM_TOKEN und keine App-Meldungen)" if not (self.tok or self.pushable) else ""
 
     def on(self):
-        return bool(self.tok)
+        return bool(self.tok or self.pushable)
 
     def _api(self, m, **p):
         r = requests.post(f"https://api.telegram.org/bot{self.tok}/{m}", data=p, timeout=20)
@@ -696,18 +762,22 @@ class TG:
             self.info = f"getUpdates: {str(e)[:80]}"
         return False
 
-    def once(self, key, text):
-        """Meldung nur einmal je Schlüssel (z. B. Signal + Datum) senden."""
+    def once(self, key, text, typ="misc"):
+        """Meldung nur einmal je Schlüssel (z. B. Signal + Datum) senden – und nur, wenn die Meldungsart in der App eingeschaltet ist."""
         seen = self.st.setdefault("seen", [])
         if key in seen:
             return
+        if not notify_on(typ, self.cfg):
+            seen.append(key); del seen[:-300]; return
         seen.append(key); del seen[:-300]; self.msgs.append(text)
 
     def flush(self, title, samples=()):
-        if not self.tok:
+        if not self.on():
             return self.info
-        if not self.find_chat():
+        if self.tok and not self.find_chat() and not self.pushable:
             return self.info
+        if self.st.get("ver") != APP_VERSION and not notify_on("ver", self.cfg):
+            self.st["ver"] = APP_VERSION
         if self.st.get("ver") != APP_VERSION:          # neue Version online → Bestätigung mit Mustern (wird erst nach dem Veröffentlichen gesendet)
             self.msgs.insert(0, f"✅ Version online · {title} Version {APP_VERSION}\nSo sehen die Meldungen aus (Beispiele, keine echten Signale):\n\n" + "\n\n".join(samples))
             self.st["ver"] = APP_VERSION; self.st["hello"] = 1
@@ -770,26 +840,26 @@ def tg_krypto(d1, mv):
         f = lambda v: f"{v:,.0f} $".replace(",", ".")
         above, was = c[-1] > ma[-1], c[-2] > ma[-2]
         if above and not was:
-            tg.once(f"in-{t[-1]}", f"🟢 Bitcoin KAUF-Signal ({day}): Tagesschluss {f(c[-1])} über dem 200-Tage-Ø ({f(ma[-1])}).\nRegel: 200 Tage + Realized Price + Stop. Gehandelt wird zum Tagesschluss.")
+            tg.once(f"in-{t[-1]}", f"🟢 Bitcoin KAUF-Signal ({day}): Tagesschluss {f(c[-1])} über dem 200-Tage-Ø ({f(ma[-1])}).\nRegel: 200 Tage + Realized Price + Stop. Gehandelt wird zum Tagesschluss.", "sig")
         if was and not above:
-            tg.once(f"out-{t[-1]}", f"🔴 Bitcoin VERKAUF-Signal ({day}): Tagesschluss {f(c[-1])} unter dem 200-Tage-Ø ({f(ma[-1])}).\nMit Gewinn nur Teile verkaufen, die über 1 Jahr gehalten wurden.")
+            tg.once(f"out-{t[-1]}", f"🔴 Bitcoin VERKAUF-Signal ({day}): Tagesschluss {f(c[-1])} unter dem 200-Tage-Ø ({f(ma[-1])}).\nMit Gewinn nur Teile verkaufen, die über 1 Jahr gehalten wurden.", "sig")
         if above:                                              # Nachlauf-Stop 25 % unter dem Hoch seit dem Einstieg
             j = n - 1
             while j > 0 and c[j - 1] > ma[j - 1]:
                 j -= 1
             pk = c[j:].max()
             if c[-1] < 0.75 * pk and c[-2] >= 0.75 * pk:
-                tg.once(f"stop-{t[-1]}", f"🟠 Bitcoin Nachlauf-Stop ({day}): {f(c[-1])} liegt über 25 % unter dem Hoch seit dem Einstieg ({f(pk)}).")
+                tg.once(f"stop-{t[-1]}", f"🟠 Bitcoin Nachlauf-Stop ({day}): {f(c[-1])} liegt über 25 % unter dem Hoch seit dem Einstieg ({f(pk)}).", "sig")
         if rp:
             for lvl, nm in ((1.0, "unter den Realized Price"), (0.7, "30 % unter den Realized Price")):
                 if c[-1] < lvl * rp and c[-2] >= lvl * rp:
-                    tg.once(f"rp{lvl}-{t[-1]}", f"🟢 Bitcoin fällt {nm} ({f(lvl * rp)}) – laut Regel Nachkauf eines Drittels ({day}).")
+                    tg.once(f"rp{lvl}-{t[-1]}", f"🟢 Bitcoin fällt {nm} ({f(lvl * rp)}) – laut Regel Nachkauf eines Drittels ({day}).", "sig")
         wd = datetime.utcnow()
         wk = wd.strftime("%G-%V")
         if wd.weekday() == 6 and wd.hour >= 16:
             st = "investiert" if above else "draußen (Bargeld)"
             tg.once(f"week-{wk}", f"📊 Wochenbericht Bitcoin ({day})\nKurs {f(c[-1])} · 200-Tage-Ø {f(ma[-1])} ({(c[-1] / ma[-1] - 1) * 100:+.0f} %)\n"
-                    + (f"Realized Price {f(rp)} ({(c[-1] / rp - 1) * 100:+.0f} %)\n" if rp else "") + f"Haupt-Strategie: {st}.\nDetails und Papierdepot auf der Seite.")
+                    + (f"Realized Price {f(rp)} ({(c[-1] / rp - 1) * 100:+.0f} %)\n" if rp else "") + f"Haupt-Strategie: {st}.\nDetails und Papierdepot auf der Seite.", "week")
     except Exception as e:
         log("Telegram-Signale:", e)
     return tg.flush("Krypto-Dashboard", KSAMPLES)
@@ -4685,13 +4755,23 @@ def run(coins_loader=load_coins, macro_loader=load_macro, html=None):
 
 def tg_send(title):
     """Letzter Schritt der Steuerdatei (läuft immer): bei Erfolg die gesammelten Meldungen senden, bei Fehler eine ❌ FEHLERMELDUNG."""
-    tok = os.environ.get("TELEGRAM_TOKEN", "").strip()
-    if not tok:
-        print("Telegram: kein Token"); return
+    tok = os.environ.get("TELEGRAM_TOKEN", "").strip(); cfg = notify_cfg()
+    if not cfg.get("tg", 1):
+        tok = ""                                  # v42/v115: Telegram in der App ausgeschaltet
     try:
         q = json.load(open("tg_out.json", encoding="utf-8"))
     except Exception:
         q = {}
+    steps0 = [os.environ.get("S_BUILD", ""), os.environ.get("S_UPLOAD", ""), os.environ.get("S_DEPLOY", "")]
+    bad0 = any(o and o != "success" for o in steps0)
+    pm = ([f"❌ Lauf fehlgeschlagen · Version {APP_VERSION}"] if bad0 and notify_on("fail", cfg) else
+          ((q.get("msgs") or [])[:8] + ([f"✅ Lauf fertig · Version {APP_VERSION}"] if notify_on("done", cfg) else [])) if not bad0 else [])
+    try:
+        print(push_send(pm, title))
+    except Exception as e:
+        print("App-Meldung:", str(e)[:120])
+    if not tok:
+        print("Telegram: aus"); return
     chat = os.environ.get("TELEGRAM_CHAT", "").strip() or q.get("chat")
     api = lambda m, **p: requests.post(f"https://api.telegram.org/bot{tok}/{m}", data=p, timeout=20).json()
     if not chat:
@@ -4706,6 +4786,8 @@ def tg_send(title):
     steps = [("Daten laden und Seite bauen", os.environ.get("S_BUILD", "")), ("Seite hochladen", os.environ.get("S_UPLOAD", "")), ("Auf GitHub Pages veröffentlichen", os.environ.get("S_DEPLOY", ""))]
     bad = [n for n, o in steps if o and o != "success"]
     run_url = os.environ.get("RUN_URL", "")
+    if bad and not notify_on("fail", cfg):
+        print("Telegram: Fehlermeldung ausgeschaltet"); return
     if bad:
         tail = ""
         try:
@@ -4719,6 +4801,8 @@ def tg_send(title):
         print("Telegram Fehlermeldung:", r.get("ok"))
         return
     sent = 0
+    if notify_on("done", cfg):
+        q.setdefault("msgs", []).append(f"✅ {title}: Lauf fertig · Version {APP_VERSION}")
     for m in (q.get("msgs") or [])[:8]:
         try:
             sent += 1 if api("sendMessage", chat_id=chat, text=m[:4000], disable_web_page_preview="true").get("ok") else 0
@@ -5606,6 +5690,7 @@ li.ftw{list-style:none;padding:0 10px}.ftab{width:100%;border-collapse:collapse;
 #ml .kmv,#ml .kmh,#ml .kmd,#ml .kmb{position:absolute;display:block;pointer-events:none}#ml .kmb{top:0;z-index:1}#ml .kmv{top:0;width:0;border-left:1px dashed #8b919c;opacity:.8;z-index:2}#ml .kmh{height:0;border-top:1px dashed;opacity:.9;z-index:2}#ml .kmd{width:7px;height:7px;border-radius:50%;margin:-3.5px 0 0 -3.5px;box-shadow:0 0 0 2px #0b0c0f;z-index:3}#ml .gml,#ml .gmt{z-index:6}#ohlc .kinf{height:auto;padding:0;font-size:11px;line-height:1.35}#ohlc .kinf .cis{margin-top:0}#ohlc .kinf .cih small{font-size:10.5px}
 #axtop.tstrip{position:static!important;top:auto!important;margin:2px 0 6px;height:26px;border:0;backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(255,255,255,.05);color:#8b93a1;justify-content:center;cursor:ew-resize}#axtop.tstrip b{display:none}
 .smh .smx{flex:1;display:flex;align-items:baseline;gap:6px;background:none;border:0;color:inherit;font:inherit;padding:0;text-align:left;cursor:pointer}
+#opswrap{background:none!important;padding:0 2px!important}#opswrap h2{font-size:17px;margin:14px 2px 8px;font-weight:800;letter-spacing:-.01em}#opswrap .card{background:var(--card);border-radius:16px;padding:12px 14px;margin-bottom:6px}
 </style>
 </head>
 <body>
@@ -5954,10 +6039,224 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
   document.addEventListener('click', e => { if (e.target.closest && e.target.closest('[data-shots]')) window.claudeShots(); });
   window.SHOT_BTN = () => `<button class="bigrep shotbtn" data-shots="1" style="text-align:left;width:100%">📷 Bilder für Claude<br><small style="font-weight:400;opacity:.75">Wichtige Seiten als Bilder – Beträge ausgeblendet, erst Vorschau, dann teilen</small></button>`;
 })();
+</script><script>
+/* v42/v115/v33: „Update einspielen“ und „Benachrichtigungen“ – in allen drei Apps gleich (unter „Mehr“).
+   Der GitHub-Schlüssel liegt nur im Speicher dieses Browsers (alle drei Apps teilen ihn, gleiche Adresse) und steht nie im Code. */
+(function(){
+  const OW = (() => { try { const o = localStorage.getItem('ops_owner'); if (o) return o; } catch (e) {} return /\.github\.io$/.test(location.hostname) ? location.hostname.split('.')[0] : 'tomhaecker'; })();
+  const REPOS = {Aktien: 'Aktien-Dashboard', Krypto: 'Krypto-Dashboard', Finanzen: OW + '.github.io'};
+  const LG = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  const LP = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} };
+  const E = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+  const tok = () => LG('gh_tok') || '';
+  const css = document.createElement('style');
+  css.textContent = `.ops .orow{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid rgba(255,255,255,.07);font-size:13.5px}.ops .orow:last-child{border-bottom:0}
+.ops .orow b{font-weight:700}.ops .orow small{display:block;color:var(--mut,#8b919c);font-size:11.5px;margin-top:1px}.ops .orow .grow{flex:1;min-width:0}
+.ops .ost{font-size:12px;font-weight:700;white-space:nowrap;padding:3px 8px;border-radius:999px;background:rgba(255,255,255,.08)}.ops .ost.ok{background:rgba(34,197,94,.18);color:#86efac}.ops .ost.bad{background:rgba(239,68,68,.18);color:#fca5a5}.ops .ost.run{background:rgba(96,165,250,.16);color:#93c5fd}
+.ops .obtn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:var(--txt,#e6e9ef);border-radius:12px;padding:10px 14px;font:inherit;font-weight:700;font-size:14px;cursor:pointer}
+.ops .obtn.pri{background:var(--acc,#60a5fa);border-color:transparent;color:#0b0c0f}.ops .obtn:disabled{opacity:.45}.ops .obar{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 2px}
+.ops input.otk{width:100%;box-sizing:border-box;margin-top:8px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:12px;color:var(--txt,#e6e9ef);padding:11px 12px;font:inherit;font-size:14px}
+.ops .ohd{font-size:12px;font-weight:750;letter-spacing:.04em;text-transform:uppercase;color:var(--mut,#8b919c);margin:14px 0 2px}.ops .note{font-size:12px;color:var(--mut,#8b919c);line-height:1.5;margin:8px 0 0}
+.ops .vrow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 0;font-size:13.5px;color:var(--txt,#e6e9ef);cursor:pointer}.ops .vrow+.vrow{border-top:1px solid rgba(255,255,255,.06)}.ops .vrow small{display:block;color:var(--mut,#8b919c);font-size:11.5px}.ops a{color:var(--acc,#60a5fa)}
+#opsPill{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(74px + env(safe-area-inset-bottom));z-index:60;background:#1c2230;border:1px solid rgba(255,255,255,.14);color:#e6e9ef;border-radius:999px;padding:7px 13px;font:700 12.5px/1.2 Inter,system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.45);display:none;white-space:nowrap}
+#opsPill.on{display:block}`;
+  document.head.appendChild(css);
+
+  // ---------- GitHub
+  async function gh(path, opt){ opt = opt || {};
+    const r = await fetch('https://api.github.com' + path, {method: opt.method || 'GET', body: opt.body ? JSON.stringify(opt.body) : undefined,
+      headers: Object.assign({'Accept': opt.raw ? 'application/vnd.github.raw' : 'application/vnd.github+json', 'Authorization': 'Bearer ' + tok(), 'X-GitHub-Api-Version': '2022-11-28'}, opt.body ? {'Content-Type': 'application/json'} : {}), cache: 'no-store'});
+    if (!r.ok) { let m = ''; try { m = (await r.json()).message || ''; } catch (e) {} const er = new Error(r.status + ' ' + m); er.status = r.status; throw er; }
+    return opt.raw ? r.text() : (r.status === 204 ? {} : r.json()); }
+  const b64 = str => { const b = new TextEncoder().encode(str); let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(s); };
+  const ub64 = s => { const bin = atob((s || '').replace(/\n/g, '')); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new TextDecoder().decode(u); };
+  const errTxt = e => e && e.status === 401 ? 'Schlüssel ungültig oder abgelaufen' : e && (e.status === 403 || e.status === 404) ? 'kein Zugriff – Rechte des Schlüssels prüfen' + (String(e.message).includes('workflow') ? ' (für die Steuerdatei: „Workflows: Lesen und Schreiben“)' : '') : String(e && e.message || e).slice(0, 120);
+
+  // Datei erkennen – an der ersten Zeile, nicht am Dateinamen („update (1).py“ ist egal)
+  function ident(txt){ const h = txt.slice(0, 4000); let m;
+    if ((m = h.match(/^#\s*(Aktien|Krypto)-Dashboard\s+–\s+Version\s+(\d+)/m))) return {app: m[1], repo: REPOS[m[1]], path: 'update.py', v: +m[2], what: 'update.py'};
+    if ((m = h.match(/^#\s*(Aktien|Krypto)-Dashboard Steuerdatei(?:\s+–\s+Version\s+(\d+))?/m))) return {app: m[1], repo: REPOS[m[1]], path: '.github/workflows/update.yml', v: +(m[2] || 0), what: 'Steuerdatei'};
+    if ((m = h.match(/<meta name="app-version" content="Finanzen Version (\d+)/))) return {app: 'Finanzen', repo: REPOS.Finanzen, path: 'index.html', v: +m[1], what: 'index.html'};
+    if ((m = h.match(/^\/\/ Finanzen Service Worker – Version (\d+)/m))) return {app: 'Finanzen', repo: REPOS.Finanzen, path: 'sw.js', v: +m[1], what: 'sw.js'};
+    return null; }
+
+  // ---------- Aufträge (bleiben gespeichert, damit jede App den Stand zeigt)
+  const JK = 'ops_jobs';
+  const jobs = () => { try { return JSON.parse(LG(JK) || '[]'); } catch (e) { return []; } };
+  const saveJobs = J => { LP(JK, JSON.stringify(J.slice(-12))); paint(); };
+  const ST = {wait: ['erkannt', ''], up: ['wird hochgeladen …', 'run'], pushed: ['hochgeladen · Lauf startet …', 'run'], run: ['GitHub-Lauf läuft …', 'run'], ok: ['fertig ✓', 'ok'], bad: ['Fehler ✗', 'bad'], skip: ['schon drauf', ''], old: ['älter – nicht hochgeladen', 'bad']};
+  let pick = [];   // ausgewählte Dateien, noch nicht hochgeladen
+
+  async function onFiles(list){ pick = []; paint();
+    for (const f of list) { const txt = await f.text(), id = ident(txt);
+      pick.push(id ? Object.assign(id, {name: f.name, txt, cur: null, chk: 'prüfe …'}) : {name: f.name, bad: 'unbekannte Datei'}); }
+    paint();
+    for (const p of pick) { if (p.bad) continue;
+      try { const cur = await gh(`/repos/${OW}/${p.repo}/contents/${p.path}`, {raw: true}); const c = ident(cur); p.cur = c ? c.v : 0; }
+      catch (e) { p.cur = e.status === 404 ? 0 : null; if (p.cur === null) p.err = errTxt(e); }
+      p.chk = p.err ? p.err : p.cur == null ? '' : p.v < p.cur ? `älter als im Repo (${p.cur})` : p.v === p.cur && p.cur ? 'gleiche Version schon im Repo' : `${p.cur || '–'} → ${p.v}`;
+      p.go = !p.err && !(p.cur && p.v < p.cur) && !(p.cur && p.v === p.cur); paint(); } }
+
+  async function upload(){ const todo = pick.filter(p => p.go); if (!todo.length) return;
+    const J = jobs(), byRepo = {}; todo.forEach(p => { (byRepo[p.repo] = byRepo[p.repo] || []).push(p); });
+    pick = []; const now = Date.now();
+    Object.entries(byRepo).forEach(([repo, L]) => J.push({id: now + repo, repo, app: L[0].app, what: L.map(p => p.what + ' ' + p.v).join(' + '), st: 'up', t: now, files: L.map(p => ({path: p.path, v: p.v}))}));
+    saveJobs(J);
+    for (const [repo, L] of Object.entries(byRepo)) { const jid = now + repo;
+      try {   // alle Dateien eines Repos in einem Schritt → nur ein GitHub-Lauf
+        const info = await gh(`/repos/${OW}/${repo}`), br = info.default_branch || 'main';
+        const ref = await gh(`/repos/${OW}/${repo}/git/ref/heads/${br}`), head = ref.object.sha, cm = await gh(`/repos/${OW}/${repo}/git/commits/${head}`);
+        const tree = [];
+        for (const p of L) { const bl = await gh(`/repos/${OW}/${repo}/git/blobs`, {method: 'POST', body: {content: b64(p.txt), encoding: 'base64'}}); tree.push({path: p.path, mode: '100644', type: 'blob', sha: bl.sha}); }
+        const tr = await gh(`/repos/${OW}/${repo}/git/trees`, {method: 'POST', body: {base_tree: cm.tree.sha, tree}});
+        const nc = await gh(`/repos/${OW}/${repo}/git/commits`, {method: 'POST', body: {message: `Update über die App: ${L.map(p => p.what + ' ' + p.v).join(', ')}`, tree: tr.sha, parents: [head]}});
+        await gh(`/repos/${OW}/${repo}/git/refs/heads/${br}`, {method: 'PATCH', body: {sha: nc.sha}});
+        setJob(jid, {st: 'pushed', sha: nc.sha, tp: Date.now()});
+      } catch (e) { setJob(jid, {st: 'bad', msg: errTxt(e)}); } }
+    poll(); }
+  function setJob(id, o){ const J = jobs(), j = J.find(x => x.id === id); if (j) Object.assign(j, o); saveJobs(J); }
+
+  let pt = null;
+  async function poll(){ clearTimeout(pt); const J = jobs(), act = J.filter(j => j.sha && (j.st === 'pushed' || j.st === 'run'));
+    if (!act.length || !tok()) return;
+    for (const j of act) { try { const r = await gh(`/repos/${OW}/${j.repo}/actions/runs?head_sha=${j.sha}&per_page=5`), run = (r.workflow_runs || [])[0];
+        if (!run) { if (Date.now() - (j.tp || j.t) > 6 * 60e3) setJob(j.id, {st: 'ok', msg: 'kein Lauf nötig'}); continue; }
+        if (run.status !== 'completed') setJob(j.id, {st: 'run', url: run.html_url});
+        else setJob(j.id, {st: run.conclusion === 'success' ? 'ok' : 'bad', url: run.html_url, msg: run.conclusion === 'success' ? '' : 'Lauf: ' + run.conclusion, te: Date.now()});
+      } catch (e) {} }
+    pt = setTimeout(poll, 10000); }
+
+  // ---------- Benachrichtigungen
+  const NT = {
+    Aktien: [['fail', 'Lauf fehlgeschlagen', 1], ['ver', 'Neue Version online', 1], ['zbd', 'Depotwert oder Favorit in der Kaufzone', 1], ['crash', 'Crash-Barometer „hoch“, Trendbruch, Welt-ETF unter 10-Monats-Linie', 1],
+      ['zba', 'Andere Aktie in der Kaufzone', 0], ['zs', 'Aktie in der Verkaufszone', 0], ['n3', 'Alle 3 Kauf-Hürden erfüllt', 0], ['week', 'Wochenbericht', 0], ['done', 'Jeder Lauf fertig', 0]],
+    Krypto: [['fail', 'Lauf fehlgeschlagen', 1], ['ver', 'Neue Version online', 1], ['sig', 'Bitcoin-Signal der Haupt-Strategie (Kauf, Verkauf, Stop, Nachkauf)', 1], ['week', 'Wochenbericht', 0], ['done', 'Jeder Lauf fertig', 0]]};
+  const NC = {}, NS = {};   // geladene Einstellungen je Sparte, Speicher-Status
+  async function nLoad(app){ if (!tok()) return; NS[app] = 'lädt …'; paint();
+    try { const j = await gh(`/repos/${OW}/${REPOS[app]}/contents/notify.json`); NC[app] = Object.assign({tg: 1, push: 1, t: {}}, JSON.parse(ub64(j.content))); NC[app]._sha = j.sha; NS[app] = ''; }
+    catch (e) { if (e.status === 404) { NC[app] = {tg: 1, push: 1, t: {}}; NS[app] = ''; } else NS[app] = errTxt(e); }
+    paint(); }
+  const nGet = (app, k) => { const c = NC[app] || {}; if (k === 'tg' || k === 'push') return c[k] !== 0; const d = (NT[app].find(x => x[0] === k) || [])[2]; return (c.t || {})[k] != null ? !!c.t[k] : !!d; };
+  function nSet(app, k, v){ const c = NC[app]; if (!c) return; if (k === 'tg' || k === 'push') c[k] = v ? 1 : 0; else { c.t = c.t || {}; c.t[k] = v ? 1 : 0; } c._dirty = 1; paint(); }
+  async function depHashes(){ const d = (JSON.parse(LG('ops_vapid') || 'null') || {}).d; if (!d || typeof window.OPS_DEP !== 'function') return null;
+    try { const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(d), {name: 'HMAC', hash: 'SHA-256'}, false, ['sign']), out = [];
+      for (const s of window.OPS_DEP()) { const sg = new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(s))); out.push(Array.from(sg.slice(0, 8)).map(x => x.toString(16).padStart(2, '0')).join('')); }
+      return out; } catch (e) { return null; } }
+  async function nSave(app, extra){ const c = NC[app]; if (!c) return; NS[app] = 'speichert …'; paint();
+    try { const o = {tg: c.tg !== 0 ? 1 : 0, push: c.push !== 0 ? 1 : 0, t: c.t || {}, subs: c.subs || [], dep: c.dep || []};
+      if (extra) Object.assign(o, extra(o));
+      if (app === 'Aktien') { const h = await depHashes(); if (h) o.dep = h; }
+      const body = {message: 'Benachrichtigungen geändert (über die App)', content: b64(JSON.stringify(o, null, 1))}; if (c._sha) body.sha = c._sha;
+      const r = await gh(`/repos/${OW}/${REPOS[app]}/contents/notify.json`, {method: 'PUT', body});
+      Object.assign(c, o, {_sha: r.content && r.content.sha, _dirty: 0}); NS[app] = 'gespeichert ✓ – gilt ab dem nächsten Lauf'; }
+    catch (e) { NS[app] = errTxt(e); }
+    paint(); }
+  const u8 = s => { const p = '='.repeat((4 - s.length % 4) % 4), b = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, c => c.charCodeAt(0)); };
+  const b64u = buf => btoa(String.fromCharCode.apply(null, new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  let pushMsg = '';
+  async function pushSetup(){ pushMsg = 'richte ein …'; paint();
+    try {
+      if (!('serviceWorker' in navigator) || !('PushManager' in window)) throw new Error('Dieser Browser kann keine App-Benachrichtigungen');
+      const sw = await fetch('/sw.js', {cache: 'no-store'}).catch(() => null); if (!sw || !sw.ok) throw new Error('Erst die Datei sw.js oben über „Update einspielen“ hochladen, 1–2 Minuten warten, dann noch einmal „Einrichten“.');
+      const perm = await Notification.requestPermission(); if (perm !== 'granted') throw new Error('Benachrichtigungen wurden nicht erlaubt (Chrome-Einstellungen → Website → Benachrichtigungen)');
+      let K = JSON.parse(LG('ops_vapid') || 'null');
+      if (!K) { const kp = await crypto.subtle.generateKey({name: 'ECDSA', namedCurve: 'P-256'}, true, ['sign', 'verify']);
+        const pub = await crypto.subtle.exportKey('raw', kp.publicKey), jwk = await crypto.subtle.exportKey('jwk', kp.privateKey); K = {pub: b64u(pub), d: jwk.d}; LP('ops_vapid', JSON.stringify(K)); }
+      const reg = await navigator.serviceWorker.register('/sw.js', {scope: '/'}); await navigator.serviceWorker.ready;
+      let sub = await reg.pushManager.getSubscription();
+      if (sub && sub.options && sub.options.applicationServerKey && b64u(sub.options.applicationServerKey) !== K.pub) { await sub.unsubscribe(); sub = null; }
+      if (!sub) sub = await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: u8(K.pub)});
+      const sj = sub.toJSON();
+      for (const app of ['Aktien', 'Krypto']) { if (!NC[app]) await nLoad(app); if (!NC[app]) continue;
+        await nSave(app, o => ({push: 1, vpub: K.pub, subs: (o.subs || []).filter(s => s.endpoint !== sj.endpoint).concat([sj]).slice(-3)})); }
+      pushMsg = 'Handy angemeldet ✓ – jetzt noch einmal das Secret VAPID_PRIVATE anlegen (siehe unten).'; LP('ops_push', '1');
+    } catch (e) { pushMsg = String(e.message || e).slice(0, 160); }
+    paint(); }
+  // Steuerdateien: nur die Zeile für das Secret VAPID_PRIVATE ergänzen – alles andere (z. B. FRED_KEY) bleibt, wie es ist
+  let ymlMsg = '';
+  async function ymlPatch(){ ymlMsg = 'prüfe …'; paint(); const out = [];
+    for (const app of ['Aktien', 'Krypto']) { const repo = REPOS[app], path = '.github/workflows/update.yml';
+      try { const j = await gh(`/repos/${OW}/${repo}/contents/${path}`), y = ub64(j.content);
+        if (y.includes('secrets.VAPID_PRIVATE')) { out.push(app + ': schon drin ✓'); continue; }
+        const n = y.replace(/^(\s*)TELEGRAM_TOKEN: \$\{\{ secrets\.TELEGRAM_TOKEN \}\}[ \t]*$/gm, (m, ind) => m + '\n' + ind + 'VAPID_PRIVATE: ${{ secrets.VAPID_PRIVATE }}');
+        if (n === y) { out.push(app + ': Stelle nicht gefunden – bitte Claude Bescheid geben'); continue; }
+        await gh(`/repos/${OW}/${repo}/contents/${path}`, {method: 'PUT', body: {message: 'Steuerdatei: Secret VAPID_PRIVATE für App-Benachrichtigungen', content: b64(n), sha: j.sha}});
+        out.push(app + ': ergänzt ✓ (startet einen Lauf)'); }
+      catch (e) { out.push(app + ': ' + errTxt(e)); } }
+    ymlMsg = out.join(' · '); paint(); }
+  async function pushTest(){ try { const reg = await navigator.serviceWorker.getRegistration('/'); if (!reg) throw new Error('erst einrichten');
+      await reg.showNotification('Test', {body: 'So sieht eine App-Benachrichtigung aus.', icon: '/icon-192.png'}); pushMsg = 'Testmeldung gezeigt (nur auf diesem Handy, ohne GitHub).'; }
+    catch (e) { pushMsg = String(e.message || e).slice(0, 120); } paint(); }
+
+  // ---------- Darstellung
+  let showKey = false, tokMsg = '';
+  function jobRow(j){ const s = ST[j.st] || ['', '']; const age = Math.round((Date.now() - (j.te || j.t)) / 60000);
+    return `<div class="orow"><div class="grow"><b>${E(j.app)}</b> · ${E(j.what)}<small>${new Date(j.t).toLocaleString('de-DE', {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'})}${j.msg ? ' · ' + E(j.msg) : ''}${j.url ? ` · <a href="${E(j.url)}" target="_blank" rel="noopener">Lauf ansehen</a>` : ''}</small></div><span class="ost ${s[1]}">${s[0]}</span></div>`; }
+  function html(){ const has = !!tok(), J = jobs().slice().reverse(), K = JSON.parse(LG('ops_vapid') || 'null');
+    const up = `<h2>Update einspielen</h2><div class="card ops">
+      ${has ? `<p class="note" style="margin-top:0">Neue Dateien von Claude hier auswählen – auch mehrere auf einmal. Die App erkennt an der ersten Zeile, wohin jede Datei gehört, und lädt nur neuere Versionen hoch.</p>
+        <div class="obar"><label class="obtn pri">Dateien auswählen<input type="file" multiple data-opsfile style="display:none"></label></div>
+        ${pick.length ? pick.map(p => `<div class="orow"><div class="grow"><b>${E(p.app || p.name)}</b>${p.what ? ' · ' + E(p.what) : ''}<small>${E(p.name)}</small></div><span class="ost ${p.bad || p.err || (p.cur && p.v <= p.cur) ? 'bad' : p.go ? 'ok' : ''}">${E(p.bad || p.chk || '')}</span></div>`).join('')
+          + `<div class="obar"><button class="obtn pri" data-opsgo ${pick.some(p => p.go) ? '' : 'disabled'}>Hochladen (${pick.filter(p => p.go).length})</button><button class="obtn" data-opsclr>Abbrechen</button></div>` : ''}
+        ${J.length ? `<div class="ohd">Stand</div>${J.slice(0, 6).map(jobRow).join('')}<div class="obar"><button class="obtn" data-opsjc>Liste leeren</button></div>` : ''}`
+      : `<p class="note" style="margin-top:0">Dafür braucht die App einmal einen eigenen GitHub-Schlüssel („Fine-grained token“). Er bleibt nur in diesem Browser.</p>`}
+      <div class="ohd">GitHub-Schlüssel</div>
+      ${has ? `<div class="orow"><div class="grow">Schlüssel gespeichert<small>gilt in allen drei Apps · ${E(tokMsg)}</small></div><button class="obtn" data-opschk>Prüfen</button><button class="obtn" data-opsdel>Löschen</button></div>`
+        : `<input class="otk" type="password" autocomplete="off" placeholder="github_pat_…" data-opstok><div class="obar"><button class="obtn pri" data-opssave>Speichern</button></div>${tokMsg ? `<p class="note">${E(tokMsg)}</p>` : ''}
+          <p class="note">So bekommst du ihn: github.com → Profilbild → Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token. Ablauf z. B. 90 Tage. Repository access: „Only select repositories“ → ${E(REPOS.Finanzen)}, Aktien-Dashboard, Krypto-Dashboard. Permissions: Contents „Read and write“, Actions „Read-only“, Workflows „Read and write“. Den Schlüssel nur hier eintragen – nie in einen Chat.</p>`}
+    </div>`;
+    const sec = app => { const c = NC[app]; if (!c) return `<div class="ohd">${app}</div><p class="note">${E(NS[app] || 'lädt …')}</p>`;
+      return `<div class="ohd">${app}</div>${vwTog(`data-ont="${app}|tg"`, nGet(app, 'tg'), 'Telegram')}${vwTog(`data-ont="${app}|push"`, nGet(app, 'push'), 'App-Benachrichtigung', c.subs && c.subs.length ? c.subs.length + ' Gerät(e) angemeldet' : 'noch kein Handy angemeldet')}
+        ${NT[app].map(([k, l]) => vwTog(`data-ont="${app}|${k}"`, nGet(app, k), l)).join('')}
+        <div class="obar"><button class="obtn${c._dirty ? ' pri' : ''}" data-onsave="${app}">Speichern</button></div>${NS[app] ? `<p class="note">${E(NS[app])}</p>` : ''}`; };
+    const no = `<h2>Benachrichtigungen</h2><div class="card ops">
+      ${!has ? '<p class="note" style="margin-top:0">Erst oben unter „Update einspielen“ den GitHub-Schlüssel eintragen – die Einstellungen liegen im jeweiligen Repo (Datei notify.json, ohne Beträge).</p>'
+        : `<p class="note" style="margin-top:0">Gilt für beide Sparten, egal in welcher App du es änderst. Die Meldungen verschickt der GitHub-Lauf, deshalb gilt eine Änderung ab dem nächsten Lauf.</p>${sec('Aktien')}${sec('Krypto')}
+        <div class="ohd">App-Benachrichtigungen auf diesem Handy</div>
+        <div class="obar"><button class="obtn pri" data-opush>${LG('ops_push') ? 'Erneut anmelden' : 'Einrichten'}</button><button class="obtn" data-optest>Test</button></div>${pushMsg ? `<p class="note">${E(pushMsg)}</p>` : ''}
+        ${K ? `<p class="note">Einmalig nötig: In <b>beiden</b> Repos (Aktien-Dashboard und Krypto-Dashboard) unter Settings → Secrets and variables → Actions → New repository secret den Namen <b>VAPID_PRIVATE</b> anlegen und diesen Wert einfügen:</p>
+          <div class="obar"><button class="obtn" data-opkey>${showKey ? 'Verbergen' : 'Wert zeigen'}</button><button class="obtn" data-opcopy>Kopieren</button></div>${showKey ? `<p class="note" style="word-break:break-all;font-family:monospace">${E(K.d)}</p>` : ''}
+          <p class="note">Danach einmal die Steuerdateien ergänzen – die App fügt nur die Zeile für dieses Secret ein, sonst ändert sich nichts:</p>
+          <div class="obar"><button class="obtn" data-opyml>Steuerdateien ergänzen</button></div>${ymlMsg ? `<p class="note">${E(ymlMsg)}</p>` : ''}
+          <p class="note">Android kann App-Benachrichtigungen im Stromsparmodus verzögern – Telegram läuft deshalb vorerst parallel weiter.</p>` : ''}`}
+    </div>`;
+    return `<div id="opsbox">${up}${no}</div>`; }
+  function paint(){ const b = document.getElementById('opsbox'); if (b) { const y = window.scrollY; b.outerHTML = html(); window.scrollTo(0, y);
+      if (tok()) ['Aktien', 'Krypto'].forEach(a => { if (!NC[a] && NS[a] == null) setTimeout(() => nLoad(a), 0); }); } pill(); }
+  function pill(){ let p = document.getElementById('opsPill'); const act = jobs().filter(j => j.st === 'up' || j.st === 'pushed' || j.st === 'run'), rec = jobs().filter(j => (j.st === 'ok' || j.st === 'bad') && Date.now() - (j.te || j.t) < 3 * 60e3);
+    if (!p) { p = document.createElement('div'); p.id = 'opsPill'; document.body.appendChild(p); }
+    if (act.length) { p.textContent = `⏳ Update: ${act.map(j => j.app + ' ' + (ST[j.st] || [''])[0]).join(' · ')}`; p.className = 'on'; }
+    else if (rec.length) { p.textContent = rec.map(j => `${j.st === 'ok' ? '✅' : '❌'} ${j.app} ${j.st === 'ok' ? 'fertig' : 'Fehler'}`).join(' · '); p.className = 'on'; }
+    else p.className = ''; }
+  window.OPS_HTML = () => { setTimeout(() => { if (tok()) { ['Aktien', 'Krypto'].forEach(a => { if (!NC[a] && !NS[a]) nLoad(a); }); poll(); } }, 0); return html(); };
+
+  document.addEventListener('change', e => { const t = e.target; if (t && t.matches && t.matches('[data-opsfile]') && t.files && t.files.length) onFiles([...t.files]); });
+  document.addEventListener('click', async e => { const t = e.target.closest && e.target.closest('[data-opsgo],[data-opsclr],[data-opsjc],[data-opssave],[data-opsdel],[data-opschk],[data-ont],[data-onsave],[data-opush],[data-optest],[data-opkey],[data-opcopy],[data-opyml]'); if (!t || !t.closest('.ops')) return;
+    const d = t.dataset;
+    if (d.opsgo != null) upload();
+    else if (d.opsclr != null) { pick = []; paint(); }
+    else if (d.opsjc != null) { saveJobs(jobs().filter(j => j.st === 'up' || j.st === 'pushed' || j.st === 'run')); }
+    else if (d.opssave != null) { const v = (document.querySelector('[data-opstok]') || {}).value || ''; if (!/^(github_pat_|ghp_)/.test(v.trim())) { tokMsg = 'Das sieht nicht wie ein GitHub-Schlüssel aus (beginnt mit „github_pat_“).'; paint(); return; }
+      LP('gh_tok', v.trim()); tokMsg = 'gespeichert – prüfe …'; paint(); check(); }
+    else if (d.opsdel != null) { if (confirm('GitHub-Schlüssel aus diesem Browser löschen?')) { LP('gh_tok', null); tokMsg = 'gelöscht'; paint(); } }
+    else if (d.opschk != null) check();
+    else if (d.ont) { const [app, k] = d.ont.split('|'); nSet(app, k, !nGet(app, k)); }
+    else if (d.onsave) nSave(d.onsave);
+    else if (d.opush != null) pushSetup();
+    else if (d.optest != null) pushTest();
+    else if (d.opyml != null) ymlPatch();
+    else if (d.opkey != null) { showKey = !showKey; paint(); }
+    else if (d.opcopy != null) { const K = JSON.parse(LG('ops_vapid') || 'null'); try { await navigator.clipboard.writeText(K.d); pushMsg = 'Wert kopiert – jetzt bei GitHub als Secret VAPID_PRIVATE einfügen.'; } catch (x) { showKey = true; pushMsg = 'Kopieren ging nicht – Wert wird angezeigt.'; } paint(); }
+  });
+  async function check(){ const ok = [];
+    for (const [a, r] of Object.entries(REPOS)) { try { const j = await gh(`/repos/${OW}/${r}`); ok.push(a + (j.permissions && j.permissions.push === false ? ' (nur lesen)' : ' ✓')); } catch (e) { ok.push(a + ' ✗'); } }
+    tokMsg = ok.join(' · '); paint(); }
+  setTimeout(() => { pill(); if (tok() && jobs().some(j => j.st === 'pushed' || j.st === 'run')) poll(); }, 800);
+})();
 </script><!--/GLOSS--><style>html.locked body>*:not(#lockov){visibility:hidden!important}</style>
 <div id="splash"><div class="lg"><svg viewBox="0 0 100 100" width="46" height="46"><path d="M14 72 L38 46 L54 60 L86 26" stroke="#fff" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div><b>Krypto</b><small>Daten werden geladen …</small><div class="ld"></div></div>
 <header>
-  <div class="hrow"><h1><span class="kbi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 8h4a2 2 0 0 1 0 4h-4zm0 4h4.5a2 2 0 0 1 0 4H9.5zM9.5 6.5v11M12 6.5V8M12 16v1.5"/></svg></span><span class="khn"><span class="brand">Krypto</span><span class="hver">Version 114<span class="hvd"></span></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
+  <div class="hrow"><h1><span class="kbi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 8h4a2 2 0 0 1 0 4h-4zm0 4h4.5a2 2 0 0 1 0 4H9.5zM9.5 6.5v11M12 6.5V8M12 16v1.5"/></svg></span><span class="khn"><span class="brand">Krypto</span><span class="hver">Version 115<span class="hvd"></span></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
   <div class="mbar" id="mbar"></div>
   <input class="search" id="q" type="search" placeholder="Coin suchen (z. B. BTC, Solana)…" autocomplete="off">
   <div class="chips"><span class="lbl">Währung:</span><div class="seg cseg"><button data-c="USD">$</button><button data-c="EUR">€</button></div></div>
@@ -5984,13 +6283,13 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
 <div class="stats kbaro" id="baro"></div>
 <details id="allc" class="allc"><summary><b>Alle Coins – Top 100</b> <small class="mut">Suche, Filter und Sortierung</small></summary><div id="allf"></div><ul id="list2"></ul></details>
 <div class="sec exp" style="margin:0 10px 14px"><details><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-<footer>Keine Anlageberatung.<div class="verline">Version 114 · 16.12.2026 15:40</div></footer>
+<footer>Keine Anlageberatung.<div class="verline">Version 115 · 16.12.2026 16:35</div></footer>
 
 <div id="detail">
   <div class="dh">
     <div class="top">
       <button class="back" id="back" aria-label="Zurück">‹</button>
-      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 114<span class="hvd"></span></div></div>
+      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 115<span class="hvd"></span></div></div>
       <button class="fresh" id="ref2"></button>
       <div class="sc" id="dsc"></div>
     </div>
@@ -6155,6 +6454,7 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
     <div id="rollbox" class="diag" style="margin-top:12px"></div>
     <div id="rankAll" style="margin-top:12px"></div>
   </details></div>
+  <div class="sec" id="opswrap"><div id="opsbox"></div></div>
   <div class="sec" id="runbox"></div>
   <div class="sec" id="reportbox"><b>📋 Bericht für Claude</b>
     <div class="mut" style="margin:4px 0 8px;font-size:12.5px">Tipp auf das Paket, das Claude haben möchte. Es wird als Datei gespeichert und zusätzlich kopiert – einfach im Chat anhängen oder einfügen.</div>
@@ -6182,7 +6482,7 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
     <div class="exbar" id="exbar"></div>
     <div class="tw"><table id="all"></table></div><p class="note" style="margin:6px 0 0" id="allnote"></p></details></div>
   <div class="sec exp" id="expbox"><details data-k="exp"><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-  <p class="verline" id="verline2">Krypto-Dashboard Version 114 · erstellt 16.12.2026 15:40 · Daten: <span id="verdata"></span><br>Charts: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a> (Apache-2.0)</p>
+  <p class="verline" id="verline2">Krypto-Dashboard Version 115 · erstellt 16.12.2026 16:35 · Daten: <span id="verdata"></span><br>Charts: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a> (Apache-2.0)</p>
   <p class="note" id="dnote">▲ K = Kauf, ▼ V = Verkauf (mit Nummer der Tranche) laut „Signale &amp; Tranchen“. Lila Linie im Kurs-Chart = Wert der Simulation, umgerechnet auf den Kurs am Startdatum. Grüne gestrichelte Linien = Kaufzone: geschätzter Preisbereich des Tiefs, sobald sich der Score der Kaufstufe nähert (nur aus früheren Fällen berechnet). Tippe in der Indikator-Liste auf einen Indikator oder eine Gruppe für Chart und Erklärung.
   Der Score nutzt nur Daten bis zur jeweiligen Kerze. Senkrechte gestrichelte Linien = echte Hochs (rot) und Tiefs (grün),
   die erst im Nachhinein feststehen. Datenquelle: <span id="src"></span>. Keine Anlageberatung.</p>
@@ -8160,7 +8460,7 @@ function reportText(full, part){
   const now = new Date();
   if (!part) {
   L.push(`# Krypto-Dashboard Bericht (${full ? 'vollständig' : 'kurz'})`);
-  L.push(`Seite: Version 114 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
+  L.push(`Seite: Version 115 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
   L.push(`Gerät: ${innerWidth}×${innerHeight} px · ${/Mobi|Android/.test(navigator.userAgent) ? 'Handy' : 'PC'} · Design ${document.documentElement.dataset.theme} · ${pro ? 'Profi' : 'Einfach'}-Modus · Reiter ${curTab}`);
   if (full) L.push(srcStatusTxt());
   // v71: Vorlauf zwischen Coins nicht mehr im Bericht
@@ -8363,6 +8663,7 @@ async function reportAll(pk){ pk = pk || 5; const W = (...l) => pk === 5 || l.in
   return out.join('\n');
 }
 
+try { const ob = document.getElementById('opsbox'); if (ob && window.OPS_HTML) ob.outerHTML = OPS_HTML(); } catch (e) {}
 try { const kb = document.getElementById('kpk'); if (kb) kb.innerHTML = SHOT_BTN() + KPK.map(([n, t, d]) => `<button class="bigrep" data-rep="pk${n}" style="text-align:left">⬇ Paket ${n}: ${t}<br><small style="font-weight:500;opacity:.8">${d}</small></button>`).join(''); } catch (e) {}
 async function copyText(t){ try { await navigator.clipboard.writeText(t); return true; } catch (e) {}
   try { const ta = document.createElement('textarea'); ta.value = t; ta.style.cssText = 'position:fixed;top:0;opacity:0'; document.body.appendChild(ta); ta.focus(); ta.select(); const ok = document.execCommand('copy'); ta.remove(); if (ok) return true; } catch (e) {}
@@ -9098,7 +9399,7 @@ document.querySelectorAll('[data-theme-tg]').forEach(b => b.textContent = docume
 { const m = document.getElementById('mtheme'); if (m) m.content = document.documentElement.dataset.theme === 'light' ? '#f3f5fb' : '#07080d'; }
 setTimeout(() => { const sp = $('splash'); if (sp) { sp.classList.add('gone'); setTimeout(() => sp.remove(), 600); } }, 650);
 // ---------------- Aufbau: Reiter unten, Einfach-/Profi-Modus, Übersichtskarte
-const TABS = {chart: ['sumcard', 'posbox', 'slotsum', 'ibox', 'slotbox', 'rankbox'], dep: ['depbox'], paper: ['paperbox'], more: ['runbox', 'reportbox', 'allbox', 'pairbox', 'tpbox', 'statbox', 'fbox', 'livebox', 'patevbox', 'cdlbox', 'expbox', 'simbox', 'trbox', 'dnote', 'verline2']};
+const TABS = {chart: ['sumcard', 'posbox', 'slotsum', 'ibox', 'slotbox', 'rankbox'], dep: ['depbox'], paper: ['paperbox'], more: ['opswrap', 'runbox', 'reportbox', 'allbox', 'pairbox', 'tpbox', 'statbox', 'fbox', 'livebox', 'patevbox', 'cdlbox', 'expbox', 'simbox', 'trbox', 'dnote', 'verline2']};
 const TABNM = {chart: 'Strategien', dep: 'Depot', paper: 'Papierdepot', more: 'Mehr'};
 // v90: Reihenfolge der Kästen: Strategien mit Rangliste darunter; unter „Mehr“ oben die Pakete für Claude, dann Analysen, ganz unten das Archiv
 try { const par = $('slotbox') && $('slotbox').parentNode; if (par) ['slotbox', 'rankbox'].concat(TABS.more).forEach(id => { const e = $(id); if (e && e.parentNode === par) par.appendChild(e); }); } catch (e) {}
@@ -9227,10 +9528,10 @@ var MEMJ = {};
 var getJ = k => { if (k in MEMJ) return MEMJ[k]; try { return JSON.parse(store(k) || 'null'); } catch (e) { return null; } };
 var putJ = (k, o) => { MEMJ[k] = o; try { localStorage.setItem(k, JSON.stringify(o)); } catch (e) { cleanOld(true); try { localStorage.setItem(k, JSON.stringify(o)); } catch (e2) {} } };
 function cleanOld(hard){ try { const ks = []; for (let q = 0; q < localStorage.length; q++) ks.push(localStorage.key(q));
-  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v114|')) localStorage.removeItem(k); });
-  if (hard) ks.filter(k => k && k.startsWith('rank4|v114|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
+  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v115|')) localStorage.removeItem(k); });
+  if (hard) ks.filter(k => k && k.startsWith('rank4|v115|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
 cleanOld(false);
-const rank1KeyFor = wm => cur ? `rank4|v114|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
+const rank1KeyFor = wm => cur ? `rank4|v115|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
 let rankBusy = null, rankChart = null, rankHide = new Set();
 try { rankHide = new Set(JSON.parse(store('rankHide') || '[]')); } catch (e) {}
 let rankPending = false, rankSeen = false;
