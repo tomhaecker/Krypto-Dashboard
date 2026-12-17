@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Krypto-Dashboard – Version 128 – 17.12.2026 16:02
-APP_VERSION = "128 (17.12.2026 16:02)"
+# Krypto-Dashboard – Version 129 – 17.12.2026 18:13
+APP_VERSION = "129 (17.12.2026 18:13)"
 """
 Krypto-Dashboard v4 – läuft automatisch über GitHub Actions (stündlich).
 
@@ -1483,6 +1483,148 @@ def tv_report(c, days, rf_day, teuer=None, which="epbt", monthly_idx=None, split
 
 
 TT_K = {}
+
+
+# ------------------------------------------------------------------ v60/v129: Price-Action-Test (Video „Price Action“, nur Auswertung, keine Signale)
+#   Regeln (vorher festgelegt, nur Kauf):
+#   Trend: Umkehrpunkte mit je 3 Kerzen links/rechts. Aufwärtstrend, wenn die letzten zwei bestätigten Hochs UND Tiefs steigen („Break of Structure“).
+#   Fair Value Gap (FVG): im Aufwärtstrend Tief von Kerze 3 über dem Hoch von Kerze 1. Gültig 20 Kerzen, bis der Kurs sie erstmals berührt.
+#   Einstieg: Rücksetzer bis zur Mitte der Lücke (Kauf zur Mitte bzw. Eröffnung, wenn tiefer). Stopp unter dem Tief der mittleren Kerze.
+#   Ausstieg: Ziel 3R (Variante 4R bzw. ohne Ziel), Stopp, oder Schluss unter dem letzten bestätigten Tief („Change of Character“).
+#   Kurs öffnet unter dem Stopp → Verkauf zur Eröffnung. Stopp und Ziel in derselben Kerze → Stopp (vorsichtig). Am Kauftag kein Ziel.
+#   Ein Topf: 1 % Risiko je Trade, höchstens 20 % je Position, höchstens 10 Positionen; bei mehr Signalen zuerst die mit dem stärksten Anstieg (63 Kerzen).
+#   1 € + 0,1 % je Order, Abgeltungsteuer 26,375 % jährlich über 1.000 € (Verluste vorgetragen), freies Geld mit Tagesgeld-Zins.
+def pa_prep(o, h, l, c, N=3, life=20):
+    n = len(c); se = np.full(n, np.nan); ss = np.full(n, np.nan); ls = np.full(n, np.nan); up = np.zeros(n, bool)
+    SH = []; SL = []; pend = None; trend = False; lsl = np.nan
+    ok = np.isfinite(o) & np.isfinite(h) & np.isfinite(l) & np.isfinite(c)
+    for j in range(n):
+        ls[j] = lsl; up[j] = trend
+        if not ok[j]: continue
+        # 1) Einstieg aus offener Lücke (Stand vor dieser Kerze)
+        if pend is not None:
+            mid, st, k = pend
+            if j - k > life or not trend: pend = None
+            elif l[j] <= mid:
+                e = min(o[j], mid)
+                if e > st and (e - st) / e >= 0.003: se[j] = e; ss[j] = st
+                pend = None
+        # 2) Umkehrpunkt bei j-N bestätigen
+        i = j - N
+        if i - N >= 0 and ok[i - N:j + 1].all():
+            if h[i] >= h[i - N:j + 1].max(): SH.append(h[i]); SH = SH[-2:]
+            if l[i] <= l[i - N:j + 1].min(): SL.append(l[i]); SL = SL[-2:]; lsl = l[i]
+            trend = len(SH) == 2 and len(SL) == 2 and SH[1] > SH[0] and SL[1] > SL[0]
+        # 3) neue Lücke nach Schluss dieser Kerze
+        if trend and j >= 2 and ok[j - 2] and ok[j - 1] and l[j] > h[j - 2]:
+            pend = ((h[j - 2] + l[j]) / 2, l[j - 1] * 0.999, j)
+    sc = c / pd.Series(c).shift(63).values - 1
+    return {"se": se, "ss": ss, "ls": ls, "sc": sc}
+
+
+def pa_sim(A, keys, yr, rfb, i0, i1, tgt=3.0, slip=0.0, risk=0.01, maxpos=10, taxr=0.26375):
+    """A: sym → dict o,h,l,c,se,ss,ls,sc (gleicher Kalender). rfb: Zins je Kerze (Anteil). tgt None = ohne Ziel. slip = Zusatzverlust je Stopp in R."""
+    n = len(yr); keys = [k for k in keys if k in A]
+    sig = {}
+    for k in keys:
+        for j in np.flatnonzero(np.isfinite(A[k]["se"][i0:i1 + 1])) + i0:
+            sig.setdefault(int(j), []).append((A[k]["sc"][j] if np.isfinite(A[k]["sc"][j]) else -9, k))
+    cash = 10000.0; pos = {}; curve = np.full(n, np.nan); trades = []; yg = 0.0; carry = 0.0; taxp = 0.0
+    def close(sy, px, j):
+        nonlocal cash, yg
+        p = pos.pop(sy); proc = p["q"] * px * 0.999 - 1; cash += proc; g = proc - p["q"] * p["e"]; yg += g; trades.append((j, g / p["r"], g))
+    def stopx(p, px):
+        return max(0.01 * p["e"], px - slip * (p["e"] - p["st"])) if px < p["e"] else px
+    for j in range(i0, i1 + 1):
+        if j > i0 and yr[j] != yr[j - 1]:
+            base = yg + carry; tax = max(0.0, base - 1000.0) * taxr if base > 0 else 0.0; carry = min(0.0, base); cash -= tax; taxp += tax; yg = 0.0
+        if cash > 0: cash *= 1 + rfb[j]
+        for sy in list(pos):
+            a = A[sy]; p = pos[sy]; o, h, l, c = a["o"][j], a["h"][j], a["l"][j], a["c"][j]
+            if not (c == c and o == o and l == l and h == h): continue
+            p["last"] = c
+            if o <= p["st"]: close(sy, stopx(p, o), j); continue
+            if l <= p["st"]: close(sy, stopx(p, p["st"]), j); continue
+            if p["tg"] is not None and h >= p["tg"]: close(sy, max(o, p["tg"]), j); continue
+            if a["ls"][j] == a["ls"][j] and c < a["ls"][j]: close(sy, c, j)
+        eqv = cash + sum(p["q"] * p["last"] for p in pos.values()); curve[j] = eqv
+        if j in sig and len(pos) < maxpos:
+            for _, sy in sorted(sig[j], reverse=True):
+                if len(pos) >= maxpos: break
+                if sy in pos: continue
+                a = A[sy]; e = a["se"][j]; st = a["ss"][j]; rk = e - st
+                q = min(risk * eqv / rk, 0.20 * eqv / e); cost = q * e * 1.001 + 1
+                if cost > cash or q * e < 100: continue
+                cash -= cost; ee = e * 1.001 + 1 / q
+                pos[sy] = {"q": q, "e": ee, "st": st, "tg": (e + tgt * rk) if tgt else None, "r": max(1e-9, q * (ee - st)), "last": a["c"][j]}
+                if a["l"][j] <= st: close(sy, stopx(pos[sy], st), j)
+            curve[j] = cash + sum(p["q"] * p["last"] for p in pos.values())
+    return curve, trades, taxp
+
+
+def pa_stats(curve, trades, days, a0, a1):
+    v = curve[a0:a1 + 1]; v = v[np.isfinite(v)]
+    yrs = (days[a1] - days[a0]) / 365.25
+    if len(v) < 50 or yrs < 0.4: return None
+    cagr = (v[-1] / v[0]) ** (1 / yrs) - 1 if v[-1] > 0 else -1
+    dd = float((1 - v / np.maximum.accumulate(v)).max()); T = [x for j, x, _ in trades if a0 <= j <= a1]; t = np.array(T) if T else np.array([0.0])
+    G = np.array([g for j, _, g in trades if a0 <= j <= a1] or [0.0]); pf = float(G[G > 0].sum() / -G[G < 0].sum()) if (G < 0).any() else None
+    return {"cagr": round(cagr * 100, 2), "dd": round(dd * 100, 1), "n": len(T), "py": round(len(T) / max(0.1, yrs), 1), "win": round(float((t > 0).mean() * 100)) if T else None,
+            "avgw": round(float(t[t > 0].mean()), 2) if (t > 0).any() else None, "avgl": round(float(t[t <= 0].mean()), 2) if (t <= 0).any() else None, "pf": round(pf, 2) if pf else None}
+
+
+def pa_hold(px, days, a0, a1):
+    v = np.asarray(px, float)[a0:a1 + 1]; ok = np.isfinite(v) & (v > 0); v = v[ok]
+    yrs = (days[a1] - days[a0]) / 365.25
+    if len(v) < 20 or yrs < 0.4: return None
+    return {"cagr": round(((v[-1] / v[0]) ** (1 / yrs) - 1) * 100, 2), "dd": round(float((1 - v / np.maximum.accumulate(v)).max()) * 100, 1)}
+
+
+PA_VARS = [("T3", 3.0, 0.0, None), ("T4", 4.0, 0.0, None), ("TC", None, 0.0, None), ("T3s25", 3.0, 0.25, None), ("T3s50", 3.0, 0.5, None), ("T3x10", 3.0, 0.0, "x10")]
+
+
+def pa_run(A, days, yr, rfb, bench, variants=PA_VARS, taxr=0.26375):
+    """Alle Varianten über beide Hälften; bench = Kursreihe der Messlatte auf demselben Kalender."""
+    n = len(days); i0 = 70; mid = (i0 + n - 1) // 2
+    per = {"h1": (i0, mid), "h2": (mid, n - 1), "all": (i0, n - 1)}
+    def perf(k):
+        c = A[k]["c"]; ok = np.flatnonzero(np.isfinite(c)); return c[ok[-1]] / c[ok[0]] if len(ok) > 1 else 1
+    ks = sorted(A, key=perf); x10 = ks[:int(round(len(ks) * 0.9))]
+    out = {"from": float(days[i0]), "mid": float(days[mid]), "to": float(days[-1]), "n": len(A), "hold": {k: pa_hold(bench, days, *v) for k, v in per.items()}}
+    for key, tg, sl, sub in variants:
+        cv, tr, tx = pa_sim(A, x10 if sub == "x10" else list(A), yr, rfb, i0, n - 1, tg, sl, taxr=taxr)
+        out[key] = {k: pa_stats(cv, tr, days, *v) for k, v in per.items()}; out[key]["tax"] = round(tx)
+    return out
+
+
+PA_K = {}
+
+
+def pa_krypto(loaded):
+    """v129: Price-Action-Test auf Tages- und 4-Stunden-Kerzen aller geladenen Coins (ohne Stablecoins/Indizes), Messlatte Bitcoin halten."""
+    out = {}
+    for tf, bars_day in (("1d", 1), ("4h", 6)):
+        try:
+            F = {}
+            for m, _, fr in loaded:
+                if m.get("idx") or m.get("stable") or tf not in fr: continue
+                df = fr[tf]
+                if df is None or len(df) < 400: continue
+                F[m["sym"]] = df.drop_duplicates("t").set_index("t")
+            if len(F) < 10 or "BTC" not in F: continue
+            ts = np.array(sorted(set().union(*[set(d.index) for d in F.values()])), dtype="int64")
+            if tf == "4h": ts = ts[ts >= ts[-1] - 4 * 365 * 86400]          # 4-Stunden-Kerzen: letzte ~4 Jahre
+            A = {}
+            for sym, d in F.items():
+                x = d.reindex(ts); o, h, l, c = (x[k].values.astype(float) for k in "ohlc")
+                if np.isfinite(c).sum() < 400: continue
+                A[sym] = {"o": o, "h": h, "l": l, "c": c, **pa_prep(o, h, l, c)}
+            days = ts / 86400.0; yr = np.array([datetime.fromtimestamp(int(t), timezone.utc).year for t in ts])
+            rfb = np.full(len(ts), 0.02 / 365 / bars_day)
+            out[tf] = pa_run(A, days, yr, rfb, A["BTC"]["c"] if "BTC" in A else F["BTC"].reindex(ts)["c"].values, [v for v in PA_VARS if v[0] != "T3s50"], taxr=0.0)
+        except Exception as e:
+            log(f"Price-Action-Test {tf}: {e}")
+    return out
 
 
 def crash_baro_k(m, btcd, oim=None):
@@ -4374,6 +4516,10 @@ def run(coins_loader=load_coins, macro_loader=load_macro, html=None):
     if not loaded:
         raise SystemExit("Keine Daten – Abbruch.")
     log(f"Kerzen geladen nach {time.time() - started:.0f}s")
+    try:   # v129: Price-Action-Test (nur Auswertung, Paket 1)
+        t_pa = time.time(); PA_K.clear(); PA_K.update(pa_krypto(loaded)); log(f"Price-Action-Test: {time.time() - t_pa:.0f}s, " + ", ".join(f"{k}: {v.get('n')} Coins" for k, v in PA_K.items()))
+    except Exception as e:
+        log(f"Price-Action-Test: {e}")
 
     # 1a) v54: Langzeit-Auswertung der Muster (stückweise, je Lauf höchstens LONG_BUDGET Sekunden)
     try:
@@ -4810,7 +4956,7 @@ def run(coins_loader=load_coins, macro_loader=load_macro, html=None):
                "basew": {m: M["weights"] for m, M in MODES.items()},
                "cal": calib, "mkt": mk, "overall": OVERALL, "overall_k": OVERALL_K,
                "btcc": btc_cycle_points(btc.get("1d") if btc else None), "cycexp": cyc_expected()[0], "fx": fx, "coins": listing,
-               "srcstat": SRC_STATUS, "appver": APP_VERSION, "leadlag": LEADLAG, "baro": BARO, "tvk": TT_K}
+               "srcstat": SRC_STATUS, "appver": APP_VERSION, "leadlag": LEADLAG, "baro": BARO, "tvk": TT_K, "pak": PA_K}
     data = json.dumps(payload, ensure_ascii=False, separators=(",", ":"), default=float).replace("</", "<\\/")
     with open(os.path.join(OUT_DIR, "index.html"), "w", encoding="utf-8") as f:
         f.write(html.replace("__DATA__", data))
@@ -6419,7 +6565,7 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
 </script><!--/GLOSS--><style>html.locked body>*:not(#lockov){visibility:hidden!important}</style>
 <div id="splash"><div class="lg"><svg viewBox="0 0 100 100" width="46" height="46"><path d="M14 72 L38 46 L54 60 L86 26" stroke="#fff" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div><b>Krypto</b><small>Daten werden geladen …</small><div class="ld"></div></div>
 <header>
-  <div class="hrow"><h1><span class="kbi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 8h4a2 2 0 0 1 0 4h-4zm0 4h4.5a2 2 0 0 1 0 4H9.5zM9.5 6.5v11M12 6.5V8M12 16v1.5"/></svg></span><span class="khn"><span class="brand">Krypto</span><span class="hver">Version 128<span class="hvd"></span></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
+  <div class="hrow"><h1><span class="kbi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 8h4a2 2 0 0 1 0 4h-4zm0 4h4.5a2 2 0 0 1 0 4H9.5zM9.5 6.5v11M12 6.5V8M12 16v1.5"/></svg></span><span class="khn"><span class="brand">Krypto</span><span class="hver">Version 129<span class="hvd"></span></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
   <div class="mbar" id="mbar"></div>
   <input class="search" id="q" type="search" placeholder="Coin suchen (z. B. BTC, Solana)…" autocomplete="off">
   <div class="chips"><span class="lbl">Währung:</span><div class="seg cseg"><button data-c="USD">$</button><button data-c="EUR">€</button></div></div>
@@ -6446,14 +6592,14 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
 <div class="stats kbaro" id="baro"></div>
 <details id="allc" class="allc"><summary><b>Alle Coins – Top 100</b> <small class="mut">Suche, Filter und Sortierung</small></summary><div id="allf"></div><ul id="list2"></ul></details>
 <div class="sec exp" style="margin:0 10px 14px"><details><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-<footer>Keine Anlageberatung.<div class="verline">Version 128 · 17.12.2026 16:02</div></footer>
+<footer>Keine Anlageberatung.<div class="verline">Version 129 · 17.12.2026 18:13</div></footer>
 
 <div id="detail">
   <div class="dh">
     <div class="dhb" id="dhb"></div>
     <div class="top">
       <button class="back" id="back" aria-label="Zurück">‹</button>
-      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 128<span class="hvd"></span></div></div>
+      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 129<span class="hvd"></span></div></div>
       <button class="fresh" id="ref2"></button>
       <div class="sc" id="dsc"></div>
     </div>
@@ -6649,7 +6795,7 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
     <div class="exbar" id="exbar"></div>
     <div class="tw"><table id="all"></table></div><p class="note" style="margin:6px 0 0" id="allnote"></p></details></div>
   <div class="sec exp" id="expbox"><details data-k="exp"><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-  <p class="verline" id="verline2">Krypto-Dashboard Version 128 · erstellt 17.12.2026 16:02 · Daten: <span id="verdata"></span><br>Charts: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a> (Apache-2.0)</p>
+  <p class="verline" id="verline2">Krypto-Dashboard Version 129 · erstellt 17.12.2026 18:13 · Daten: <span id="verdata"></span><br>Charts: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a> (Apache-2.0)</p>
   <p class="note" id="dnote">▲ K = Kauf, ▼ V = Verkauf (mit Nummer der Tranche) laut „Signale &amp; Tranchen“. Lila Linie im Kurs-Chart = Wert der Simulation, umgerechnet auf den Kurs am Startdatum. Grüne gestrichelte Linien = Kaufzone: geschätzter Preisbereich des Tiefs, sobald sich der Score der Kaufstufe nähert (nur aus früheren Fällen berechnet). Tippe in der Indikator-Liste auf einen Indikator oder eine Gruppe für Chart und Erklärung.
   Der Score nutzt nur Daten bis zur jeweiligen Kerze. Senkrechte gestrichelte Linien = echte Hochs (rot) und Tiefs (grün),
   die erst im Nachhinein feststehen. Datenquelle: <span id="src"></span>. Keine Anlageberatung.</p>
@@ -8642,7 +8788,7 @@ function reportText(full, part){
   const now = new Date();
   if (!part) {
   L.push(`# Krypto-Dashboard Bericht (${full ? 'vollständig' : 'kurz'})`);
-  L.push(`Seite: Version 128 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
+  L.push(`Seite: Version 129 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
   L.push(`Gerät: ${innerWidth}×${innerHeight} px · ${/Mobi|Android/.test(navigator.userAgent) ? 'Handy' : 'PC'} · Design ${document.documentElement.dataset.theme} · ${pro ? 'Profi' : 'Einfach'}-Modus · Reiter ${curTab}`);
   if (full) L.push(srcStatusTxt());
   // v71: Vorlauf zwischen Coins nicht mehr im Bericht
@@ -8774,6 +8920,13 @@ async function reportAll(pk){ pk = pk || 5; const W = (...l) => pk === 5 || l.in
     if (W(1)) { try { out.push('\n' + KT.text()); } catch (e) {} }
     if (W(1) && D.tvk && D.tvk.res) { const T = D.tvk, Y = d => new Date(d * 864e5).getFullYear(), N = {h: 'Halten', e: '200-Tage', p: '200-Tage + 3 % Puffer', b: '200-Tage + 2 Wochen', t: 'Trendbruch nur wenn teuer (MVRV ≥ 2,4)'}, f = x => x == null ? '–' : String(x).replace('.', ',');
       out.push(`\n## Trend-Varianten Bitcoin (v128, ${Y(T.from)}–${Y(T.to)}, Teilung ${Y(T.mid)}): ` + Object.entries(T.res).map(([k, v]) => `${N[k] || k}: ${f(v.h1 && v.h1[0])} | ${f(v.h2 && v.h2[0])} % p.a., Rückgang ${f(v.all && v.all[1])} %${k === 'h' ? '' : ', ' + f(v.py) + ' Wechsel/J.'}`).join(' · ')); }
+    if (W(1) && D.pak && (D.pak['1d'] || D.pak['4h'])) { const P = D.pak, f = x => x == null ? '–' : String(x).replace('.', ','), M = d => new Date(d * 864e5).toLocaleDateString('de-DE', {month: '2-digit', year: 'numeric'});
+      const st = x => x ? `${f(x.cagr)} % p.a., Rückgang ${f(x.dd)} %, ${x.n} Trades (${f(x.py)}/J.), Treffer ${x.win ?? '–'} %, Ø Gewinn ${f(x.avgw)} R / Ø Verlust ${f(x.avgl)} R, Profit-Faktor ${f(x.pf)}` : '–';
+      const N = {T3: 'Ziel 3R', T4: 'Ziel 4R', TC: 'ohne Ziel (nur Stopp/Trendbruch)', T3s25: 'Ziel 3R, Stopp-Verluste +0,25 R', T3x10: 'Ziel 3R, ohne die 10 % erfolgreichsten Coins'};
+      out.push(`\n## Price-Action-Test (v129, nur Auswertung): Trend = steigende Hochs und Tiefs, Kauf beim Rücksetzer in die Mitte einer Fair Value Gap, Stopp unter der mittleren Kerze, raus bei Ziel, Stopp oder Schluss unter dem letzten Tief. Ein Topf, 1 % Risiko je Trade, max. 10 Positionen, 0,1 % + 1 € je Order, OHNE Steuern (Krypto unter 1 Jahr: persönlicher Steuersatz), freies Geld 2 % Zins. Messlatte Bitcoin halten.`);
+      [['1d', 'Tageskerzen'], ['4h', '4-Stunden-Kerzen']].forEach(([k, l]) => { const T = P[k]; if (!T) return;
+        out.push(`-- ${l}: ${T.n} Coins, ${M(T.from)}–${M(T.to)}, Teilung ${M(T.mid)} --\nBitcoin halten: 1. Hälfte ${T.hold.h1 ? f(T.hold.h1.cagr) + ' % p.a. (Rückgang ' + f(T.hold.h1.dd) + ' %)' : '–'} | 2. Hälfte ${T.hold.h2 ? f(T.hold.h2.cagr) + ' % p.a. (Rückgang ' + f(T.hold.h2.dd) + ' %)' : '–'}\n`
+          + Object.keys(N).filter(x => T[x]).map(x => `${N[x]}: 1. Hälfte ${st(T[x].h1)} | 2. Hälfte ${st(T[x].h2)}`).join('\n')); }); }
     if (W(1)) { out.push('\n## Alle Coins (Kurs, 24 h, Hauptscore)');
     D.coins.slice().sort((a, b) => (a.r || 999) - (b.r || 999)).forEach(m => out.push(`${m.r || '–'} | ${m.s} | ${price(toC(m.p))} | ${pct(m.ch)} | ${sn(m.gl)}${m.idx ? ' | Index' : ''}`));
     if (D.mks && D.mks.length) { const M = D.mks, last = M[M.length - 1], at = d => { const t = last[0] - d * 86400; let r = null; for (const x of M) { if (x[0] <= t) r = x; else break; } return r; };
@@ -9804,10 +9957,10 @@ var MEMJ = {};
 var getJ = k => { if (k in MEMJ) return MEMJ[k]; try { return JSON.parse(store(k) || 'null'); } catch (e) { return null; } };
 var putJ = (k, o) => { MEMJ[k] = o; try { localStorage.setItem(k, JSON.stringify(o)); } catch (e) { cleanOld(true); try { localStorage.setItem(k, JSON.stringify(o)); } catch (e2) {} } };
 function cleanOld(hard){ try { const ks = []; for (let q = 0; q < localStorage.length; q++) ks.push(localStorage.key(q));
-  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v128|')) localStorage.removeItem(k); });
-  if (hard) ks.filter(k => k && k.startsWith('rank4|v128|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
+  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v129|')) localStorage.removeItem(k); });
+  if (hard) ks.filter(k => k && k.startsWith('rank4|v129|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
 cleanOld(false);
-const rank1KeyFor = wm => cur ? `rank4|v128|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
+const rank1KeyFor = wm => cur ? `rank4|v129|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
 let rankBusy = null, rankChart = null, rankHide = new Set();
 try { rankHide = new Set(JSON.parse(store('rankHide') || '[]')); } catch (e) {}
 let rankPending = false, rankSeen = false;
