@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Krypto-Dashboard – Version 126 – 17.12.2026 02:48
-APP_VERSION = "126 (17.12.2026 02:48)"
+# Krypto-Dashboard – Version 128 – 17.12.2026 16:02
+APP_VERSION = "128 (17.12.2026 16:02)"
 """
 Krypto-Dashboard v4 – läuft automatisch über GitHub Actions (stündlich).
 
@@ -1416,6 +1416,75 @@ def align(ct, src_t, src_v):
 
 
 
+# ------------------------------------------------------------------ v128: Trend-Varianten (vorher festgelegt, nicht optimiert)
+#   e = einfache 200-Tage-Regel · p = mit 3 % Puffer (raus erst 3 % unter, rein erst 3 % über der Linie) · b = mit Bestätigung (10 Börsentage in Folge)
+#   t = raus nur bei Trendbruch UND „teuer“ (Index: Crash-Barometer ab 60; Einzelaktie: in ihrer Verkaufszone), rein wieder über der Linie
+#   d = Dual Momentum (nur Index): monatlich – 12-Monats-Rendite besser als Tagesgeld → investiert, sonst Tagesgeld
+#   Handel am Tag nach dem Signal, 0,1 % Kosten je Wechsel, ohne Steuern und Dividenden. Bargeld mit Zins (3-Monats-Satz, sonst 2 %).
+TV_NAMES = {"h": "Halten", "e": "200-Tage-Linie", "p": "200-Tage + 3 % Puffer", "b": "200-Tage + 2 Wochen Bestätigung", "t": "Trendbruch nur wenn teuer (MVRV ab 2,4)", "d": "Dual Momentum (12 Monate gegen Tagesgeld)"}
+
+
+def tv_sim(c, days, rf_day, teuer=None, which="epbt", monthly_idx=None):
+    """c: Tagesschlusskurse (np.array), days: Tageszahl je Kurs, rf_day: Zins je Tag (array), teuer: bool-array (gleiche Länge) oder None.
+    Gibt je Variante die Wertkurve (array) und Anzahl Wechsel zurück."""
+    n = len(c); sma = pd.Series(c).rolling(200, min_periods=200).mean().values; out = {}
+    r = np.r_[0.0, c[1:] / c[:-1] - 1]
+    out["h"] = (np.cumprod(1 + r), 0)
+    def run(sig):
+        v = np.empty(n); v[0] = 1.0; pos = 0; tr = 0
+        for j in range(1, n):
+            g = r[j] if pos else rf_day[j]
+            v[j] = v[j - 1] * (1 + g)
+            new = sig(j, pos)
+            if new != pos:
+                v[j] *= 0.999; tr += 1; pos = new
+        return v, tr
+    if "e" in which:
+        out["e"] = run(lambda j, pos: (1 if c[j] > sma[j] else 0) if sma[j] == sma[j] else 1)
+    if "p" in which:
+        out["p"] = run(lambda j, pos: 1 if sma[j] != sma[j] else (0 if pos and c[j] < sma[j] * 0.97 else 1 if (not pos and c[j] > sma[j] * 1.03) else pos))
+    if "b" in which:
+        below = np.zeros(n, int); above = np.zeros(n, int)
+        for j in range(1, n):
+            if sma[j] == sma[j]:
+                below[j] = below[j - 1] + 1 if c[j] < sma[j] else 0; above[j] = above[j - 1] + 1 if c[j] > sma[j] else 0
+        out["b"] = run(lambda j, pos: 1 if sma[j] != sma[j] else (0 if pos and below[j] >= 10 else 1 if (not pos and above[j] >= 10) else pos))
+    if "t" in which and teuer is not None:
+        out["t"] = run(lambda j, pos: 1 if sma[j] != sma[j] else (0 if pos and c[j] < sma[j] and teuer[j] else 1 if (not pos and c[j] > sma[j]) else pos))
+    if "d" in which and monthly_idx is not None:
+        cash = np.cumprod(1 + rf_day); state = {"pos": 1}; mset = set(monthly_idx)
+        def dm(j, pos):
+            if j not in mset or j < 252: return pos
+            return 1 if (c[j] / c[j - 252]) > (cash[j] / cash[j - 252]) else 0
+        out["d"] = run(dm)
+    return out
+
+
+def tv_stats(v, days, a, b):
+    """CAGR, größter Rückgang zwischen Index a und b."""
+    if b - a < 252: return None
+    w = v[a:b + 1] / v[a]; yrs = (days[b] - days[a]) / 365.25
+    cagr = w[-1] ** (1 / yrs) - 1 if w[-1] > 0 else -1
+    dd = float((1 - w / np.maximum.accumulate(w)).max())
+    return [round(cagr * 100, 2), round(dd * 100, 1)]
+
+
+def tv_report(c, days, rf_day, teuer=None, which="epbt", monthly_idx=None, split=None):
+    """Ergebnis je Variante: gesamt, 1. Hälfte, 2. Hälfte (Tausch-Zähler je Abschnitt)."""
+    R = tv_sim(c, days, rf_day, teuer, which, monthly_idx); n = len(c)
+    st = next((j for j in range(n) if j >= 200), 0)          # erst ab der 200-Tage-Linie vergleichen
+    mid = split if split is not None else (st + n - 1) // 2
+    res = {}
+    for k, (v, tr) in R.items():
+        res[k] = {"all": tv_stats(v, days, st, n - 1), "h1": tv_stats(v, days, st, mid), "h2": tv_stats(v, days, mid, n - 1), "tr": tr,
+                  "py": round(tr / max(1, (days[-1] - days[st]) / 365.25), 1)}
+    return {"from": int(days[st]), "mid": int(days[mid]), "to": int(days[-1]), "res": res}
+
+
+
+TT_K = {}
+
+
 def crash_baro_k(m, btcd, oim=None):
     """v104: Crash-Risiko-Barometer für den Kryptomarkt (gemessen an Bitcoin).
     Gruppen (gleich gewichtet, nur Vorab-Signale): Bewertung (Kurs ÷ Realized Price), Langzeit-Halter im Gewinn (LTH-MVRV),
@@ -1466,6 +1535,15 @@ def crash_baro_k(m, btcd, oim=None):
         px = pd.Series(btcd["c"].values.astype(float), index=(btcd["t"].values // 86400).astype("int64"))
         ma = px.rolling(200).mean(); on = bool(px.iloc[-1] < ma.iloc[-1])
         trend = {"on": on, "t": f"Bitcoin {'unter' if on else 'über'} seiner 200-Tage-Linie ({px.iloc[-1]:,.0f} $ gegen {ma.iloc[-1]:,.0f} $)".replace(",", ".")}
+        try:   # v128: Trend-Varianten auf Bitcoin – „teuer“ = MVRV des Vortags ab 2,4 (vorher festgelegt), Bargeld 2 % Zins
+            pxd = px[~px.index.duplicated()].dropna(); pxd = pxd[pxd > 0]; dd_ = pxd.index.values.astype(int); cc = pxd.values.astype(float)
+            te = np.zeros(len(cc), bool)
+            if mv is not None and len(mv):
+                mvs = mv[~mv.index.duplicated()].sort_index(); te = (mvs.reindex(dd_ - 1, method="ffill").fillna(0).values >= 2.4)
+            rfd = np.full(len(cc), (1.02 ** (1 / 365)) - 1)
+            TT_K.clear(); TT_K.update(tv_report(cc, dd_, rfd, te, "epbt")); TT_K["src"] = "Bitcoin (Tagesschluss), MVRV von Coin Metrics, Bargeld 2 % Zins"
+        except Exception as e:
+            log(f"Trend-Varianten Bitcoin: {e}")
     ev = []
     for lab_, d in (("Juni 2011", "2011-06-08"), ("Dez. 2013", "2013-12-04"), ("Dez. 2017", "2017-12-17"), ("Juni 2019", "2019-06-26"), ("Apr. 2021", "2021-04-14"),
                     ("Nov. 2021", "2021-11-10"), ("März 2024", "2024-03-14")):
@@ -4732,7 +4810,7 @@ def run(coins_loader=load_coins, macro_loader=load_macro, html=None):
                "basew": {m: M["weights"] for m, M in MODES.items()},
                "cal": calib, "mkt": mk, "overall": OVERALL, "overall_k": OVERALL_K,
                "btcc": btc_cycle_points(btc.get("1d") if btc else None), "cycexp": cyc_expected()[0], "fx": fx, "coins": listing,
-               "srcstat": SRC_STATUS, "appver": APP_VERSION, "leadlag": LEADLAG, "baro": BARO}
+               "srcstat": SRC_STATUS, "appver": APP_VERSION, "leadlag": LEADLAG, "baro": BARO, "tvk": TT_K}
     data = json.dumps(payload, ensure_ascii=False, separators=(",", ":"), default=float).replace("</", "<\\/")
     with open(os.path.join(OUT_DIR, "index.html"), "w", encoding="utf-8") as f:
         f.write(html.replace("__DATA__", data))
@@ -4827,7 +4905,7 @@ HTML = r"""<!DOCTYPE html>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script>document.documentElement.dataset.theme="dark";</script>
-<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" type="image/png" sizes="192x192" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" type="image/png" sizes="192x192" href="/finanzen-icon-192.png"><link rel="apple-touch-icon" href="/finanzen-icon-192.png">
 <style>
 :root{--bg:#0b0e14;--card:#131821;--card2:#1a202c;--line:#242b38;--txt:#e6e9ef;--mut:#8b93a5;
 --buy:#22c55e;--sell:#ef4444;--acc:#60a5fa}
@@ -5694,6 +5772,12 @@ li.ftw{list-style:none;padding:0 10px}.ftab{width:100%;border-collapse:collapse;
 #tabtitle .khd{display:flex;align-items:center;gap:10px;min-width:0}#tabtitle .khd .brand{font-size:22px;font-weight:800;letter-spacing:-.02em;line-height:1.15;color:var(--txt)}#tabtitle{font-size:inherit!important}
 body[data-ktab]:not([data-ktab="chart"]) #detail .dh{display:none!important}#dhb:empty{display:none}#dhb{padding:10px 16px 2px}#dhb .khd{display:flex;align-items:center;gap:10px}#dhb .brand{font-size:22px;font-weight:800;letter-spacing:-.02em;line-height:1.15;color:var(--txt)}#detail .dh .hver2{display:none}
 #detail.kpark{visibility:hidden!important;pointer-events:none!important;z-index:-1!important}
+/* v127: Design-Abgleich – gleiche Grundfarben, Karten, Überschriften und Tabellenköpfe wie Finanzen und Aktien (nur App-Farbe bleibt orange) */
+:root,html[data-theme=dark],html[data-theme]{--bg:#0b0c0f;--card:#15171c;--line:rgba(255,255,255,.07);--mut:#8b919c;--txt:#f3f4f6}
+html body .card{border-radius:20px!important}
+html body h2{font-size:18px!important}
+html body th{font-size:12px;font-weight:600}
+#tabbar{background:color-mix(in srgb,var(--bg) 94%,transparent)!important}
 </style>
 </head>
 <body>
@@ -6335,7 +6419,7 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
 </script><!--/GLOSS--><style>html.locked body>*:not(#lockov){visibility:hidden!important}</style>
 <div id="splash"><div class="lg"><svg viewBox="0 0 100 100" width="46" height="46"><path d="M14 72 L38 46 L54 60 L86 26" stroke="#fff" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div><b>Krypto</b><small>Daten werden geladen …</small><div class="ld"></div></div>
 <header>
-  <div class="hrow"><h1><span class="kbi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 8h4a2 2 0 0 1 0 4h-4zm0 4h4.5a2 2 0 0 1 0 4H9.5zM9.5 6.5v11M12 6.5V8M12 16v1.5"/></svg></span><span class="khn"><span class="brand">Krypto</span><span class="hver">Version 126<span class="hvd"></span></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
+  <div class="hrow"><h1><span class="kbi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 8h4a2 2 0 0 1 0 4h-4zm0 4h4.5a2 2 0 0 1 0 4H9.5zM9.5 6.5v11M12 6.5V8M12 16v1.5"/></svg></span><span class="khn"><span class="brand">Krypto</span><span class="hver">Version 128<span class="hvd"></span></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
   <div class="mbar" id="mbar"></div>
   <input class="search" id="q" type="search" placeholder="Coin suchen (z. B. BTC, Solana)…" autocomplete="off">
   <div class="chips"><span class="lbl">Währung:</span><div class="seg cseg"><button data-c="USD">$</button><button data-c="EUR">€</button></div></div>
@@ -6362,14 +6446,14 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
 <div class="stats kbaro" id="baro"></div>
 <details id="allc" class="allc"><summary><b>Alle Coins – Top 100</b> <small class="mut">Suche, Filter und Sortierung</small></summary><div id="allf"></div><ul id="list2"></ul></details>
 <div class="sec exp" style="margin:0 10px 14px"><details><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-<footer>Keine Anlageberatung.<div class="verline">Version 126 · 17.12.2026 02:48</div></footer>
+<footer>Keine Anlageberatung.<div class="verline">Version 128 · 17.12.2026 16:02</div></footer>
 
 <div id="detail">
   <div class="dh">
     <div class="dhb" id="dhb"></div>
     <div class="top">
       <button class="back" id="back" aria-label="Zurück">‹</button>
-      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 126<span class="hvd"></span></div></div>
+      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 128<span class="hvd"></span></div></div>
       <button class="fresh" id="ref2"></button>
       <div class="sc" id="dsc"></div>
     </div>
@@ -6534,6 +6618,7 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
     <div id="rollbox" class="diag" style="margin-top:12px"></div>
     <div id="rankAll" style="margin-top:12px"></div>
   </details></div>
+  <div class="sec" id="tvbox"><details data-k="tvk"><summary>Trend-Varianten (Bitcoin)</summary><div id="tvk"></div></details></div>
   <div class="sec" id="kmore"></div>
   <div class="sec" id="opswrap"><div id="opsbox"></div></div>
   <div class="sec" id="runbox"></div>
@@ -6564,7 +6649,7 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
     <div class="exbar" id="exbar"></div>
     <div class="tw"><table id="all"></table></div><p class="note" style="margin:6px 0 0" id="allnote"></p></details></div>
   <div class="sec exp" id="expbox"><details data-k="exp"><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-  <p class="verline" id="verline2">Krypto-Dashboard Version 126 · erstellt 17.12.2026 02:48 · Daten: <span id="verdata"></span><br>Charts: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a> (Apache-2.0)</p>
+  <p class="verline" id="verline2">Krypto-Dashboard Version 128 · erstellt 17.12.2026 16:02 · Daten: <span id="verdata"></span><br>Charts: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a> (Apache-2.0)</p>
   <p class="note" id="dnote">▲ K = Kauf, ▼ V = Verkauf (mit Nummer der Tranche) laut „Signale &amp; Tranchen“. Lila Linie im Kurs-Chart = Wert der Simulation, umgerechnet auf den Kurs am Startdatum. Grüne gestrichelte Linien = Kaufzone: geschätzter Preisbereich des Tiefs, sobald sich der Score der Kaufstufe nähert (nur aus früheren Fällen berechnet). Tippe in der Indikator-Liste auf einen Indikator oder eine Gruppe für Chart und Erklärung.
   Der Score nutzt nur Daten bis zur jeweiligen Kerze. Senkrechte gestrichelte Linien = echte Hochs (rot) und Tiefs (grün),
   die erst im Nachhinein feststehen. Datenquelle: <span id="src"></span>. Keine Anlageberatung.</p>
@@ -8399,7 +8484,7 @@ function simulate(){
     `<tr><td>${fmtTrade(r[0])}</td><td class="${/^(Kauf|Sparplan|Nachkauf|Eindecken)/.test(r[1]) ? 'up' : 'dn'}">${esc(r[1])}</td><td>${r[2] == null ? '' : price(r[2])}</td>
      <td>${money(r[3])}</td><td>${r[4] == null ? '' : `<b class="${r[4] >= 0 ? 'up' : 'dn'}">${pct(r[4])}</b>`}<br><small>${esc(r[5])}</small></td></tr>`).join('')
     : '<tr><td>Keine Signale im gewählten Zeitraum.</td></tr>';
-  renderRank(); try { tpRender(); } catch (e) {}
+  renderRank(); try { tpRender(); } catch (e) {} try { tvkRender(); } catch (e) {}
 }
 
 // ---------------- Ranglisten: welche Strategie hätte am besten funktioniert?
@@ -8557,7 +8642,7 @@ function reportText(full, part){
   const now = new Date();
   if (!part) {
   L.push(`# Krypto-Dashboard Bericht (${full ? 'vollständig' : 'kurz'})`);
-  L.push(`Seite: Version 126 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
+  L.push(`Seite: Version 128 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
   L.push(`Gerät: ${innerWidth}×${innerHeight} px · ${/Mobi|Android/.test(navigator.userAgent) ? 'Handy' : 'PC'} · Design ${document.documentElement.dataset.theme} · ${pro ? 'Profi' : 'Einfach'}-Modus · Reiter ${curTab}`);
   if (full) L.push(srcStatusTxt());
   // v71: Vorlauf zwischen Coins nicht mehr im Bericht
@@ -8687,6 +8772,8 @@ async function reportAll(pk){ pk = pk || 5; const W = (...l) => pk === 5 || l.in
     out.push(`# KRYPTO SCORE – PAKET ${pk}: ${KPK[pk - 1][1]}`);
     if (W(1, 2, 3, 4)) out.push(reportText(true).split('\n## Coin')[0]);
     if (W(1)) { try { out.push('\n' + KT.text()); } catch (e) {} }
+    if (W(1) && D.tvk && D.tvk.res) { const T = D.tvk, Y = d => new Date(d * 864e5).getFullYear(), N = {h: 'Halten', e: '200-Tage', p: '200-Tage + 3 % Puffer', b: '200-Tage + 2 Wochen', t: 'Trendbruch nur wenn teuer (MVRV ≥ 2,4)'}, f = x => x == null ? '–' : String(x).replace('.', ',');
+      out.push(`\n## Trend-Varianten Bitcoin (v128, ${Y(T.from)}–${Y(T.to)}, Teilung ${Y(T.mid)}): ` + Object.entries(T.res).map(([k, v]) => `${N[k] || k}: ${f(v.h1 && v.h1[0])} | ${f(v.h2 && v.h2[0])} % p.a., Rückgang ${f(v.all && v.all[1])} %${k === 'h' ? '' : ', ' + f(v.py) + ' Wechsel/J.'}`).join(' · ')); }
     if (W(1)) { out.push('\n## Alle Coins (Kurs, 24 h, Hauptscore)');
     D.coins.slice().sort((a, b) => (a.r || 999) - (b.r || 999)).forEach(m => out.push(`${m.r || '–'} | ${m.s} | ${price(toC(m.p))} | ${pct(m.ch)} | ${sn(m.gl)}${m.idx ? ' | Index' : ''}`));
     if (D.mks && D.mks.length) { const M = D.mks, last = M[M.length - 1], at = d => { const t = last[0] - d * 86400; let r = null; for (const x of M) { if (x[0] <= t) r = x; else break; } return r; };
@@ -9526,7 +9613,7 @@ window.KT = KT;
  ['sumCard', () => sumCard, f => sumCard = f], ['indTable', () => indTable, f => indTable = f], ['drawZones', () => drawZones, f => drawZones = f], ['simCore', () => simCore, f => simCore = f], ['oneScore', () => oneScore, f => oneScore = f],
  ['paperRender', () => paperRender, f => paperRender = f], ['rankCompute', () => rankCompute, f => rankCompute = f], ['ensureInd', () => ensureInd, f => ensureInd = f], ['hitStats', () => hitStats, f => hitStats = f], ['freshness', () => freshness, f => freshness = f]
 ].forEach(([nm, get, set]) => { try { const f = get(); if (typeof f === 'function') set(KT.wrap(nm, f)); } catch (e) {} });
-const TABS = {chart: ['sumcard', 'posbox', 'slotsum', 'ibox', 'slotbox', 'rankbox'], dep: ['depbox'], paper: ['paperbox'], more: ['kmore', 'opswrap', 'runbox', 'tempobox', 'reportbox', 'allbox', 'pairbox', 'tpbox', 'statbox', 'fbox', 'livebox', 'patevbox', 'cdlbox', 'expbox', 'simbox', 'trbox', 'dnote', 'verline2']};
+const TABS = {chart: ['sumcard', 'posbox', 'slotsum', 'ibox', 'slotbox', 'rankbox', 'tvbox'], dep: ['depbox'], paper: ['paperbox'], more: ['kmore', 'opswrap', 'runbox', 'tempobox', 'reportbox', 'allbox', 'pairbox', 'tpbox', 'statbox', 'fbox', 'livebox', 'patevbox', 'cdlbox', 'expbox', 'simbox', 'trbox', 'dnote', 'verline2']};
 const TABNM = {chart: 'Strategien', dep: 'Depot', paper: 'Papierdepot', more: 'Mehr'};
 // v90: Reihenfolge der Kästen: Strategien mit Rangliste darunter; unter „Mehr“ oben die Pakete für Claude, dann Analysen, ganz unten das Archiv
 try { const par = $('slotbox') && $('slotbox').parentNode; if (par) ['slotbox', 'rankbox'].concat(TABS.more).forEach(id => { const e = $(id); if (e && e.parentNode === par) par.appendChild(e); }); } catch (e) {}
@@ -9572,6 +9659,13 @@ function confLoad(){ const key = cur.meta.f + '_' + ctf; if (confLoad.busy[key])
     .finally(() => { setTimeout(() => { confLoad.busy[key] = 0; }, 20000); }); }
 confLoad.busy = {}; confLoad.err = {};
 // v122: Stärke „2/14“ kurz auf der Preisachse hinter dem Preis – nicht im Chart; alle Linien bleiben, „Beschriftung aus“ blendet nur die Schilder aus
+// v128: Trend-Varianten auf Bitcoin – gleiche, vorher festgelegte Regeln wie bei den Aktien, in zwei Hälften geprüft
+function tvkRender(){ const el = $('tvk'), T = D.tvk; if (!el) return; if (!T || !T.res) { el.innerHTML = '<p class="note">Noch keine Daten – kommt mit dem nächsten Lauf.</p>'; return; }
+  const N = {h: 'Halten', e: '200-Tage-Linie', p: '200-Tage + 3 % Puffer', b: '200-Tage + 2 Wochen Bestätigung', t: 'Trendbruch nur wenn teuer (MVRV ab 2,4)'}, Y = d => new Date(d * 864e5).getFullYear(), H = T.res.h || {};
+  const f = x => x == null ? '–' : x.toLocaleString('de-DE', {minimumFractionDigits: 1, maximumFractionDigits: 1}), cl = (v, h) => v == null || h == null ? '' : v > h + 0.05 ? 'up' : v < h - 0.05 ? 'dn' : '';
+  el.innerHTML = `<p class="note">Vorher festgelegte Regeln, nichts nachträglich eingestellt. Rendite pro Jahr in zwei Hälften – zählt nur, was auch in der zweiten Hälfte vor „Halten“ liegt. 0,1 % Kosten je Wechsel, ohne Steuern, Bargeld 2 % Zins.</p>
+    <div class="tw"><table><tr><th>Variante</th><th class="v">${Y(T.from)}–${Y(T.mid)}</th><th class="v">${Y(T.mid)}–${Y(T.to)}</th><th class="v">gr. Rückgang</th><th class="v">Wechsel/J.</th></tr>
+    ${['h', 'e', 'p', 'b', 't'].filter(k => T.res[k]).map(k => { const v = T.res[k]; return `<tr${k === 'h' ? ' style="font-weight:700"' : ''}><td>${N[k]}</td><td class="v ${k === 'h' ? '' : cl(v.h1 && v.h1[0], H.h1 && H.h1[0])}">${f(v.h1 && v.h1[0])} %</td><td class="v ${k === 'h' ? '' : cl(v.h2 && v.h2[0], H.h2 && H.h2[0])}">${f(v.h2 && v.h2[0])} %</td><td class="v">${f(v.all && v.all[1])} %</td><td class="v">${k === 'h' ? '–' : f(v.py)}</td></tr>`; }).join('')}</table></div>`; }
 function confSfx(v){ try { const L = (G && G.confLb) || []; for (const x of L) if (Math.abs(x.p - v) <= Math.abs(v) * 1e-9 + 1e-12) return ' ' + x.t; } catch (e) {} return ''; }
 function confLblPaint(){ try { const sv0 = $('usv'), h0 = sv0 && sv0.parentNode, d0 = h0 && h0.querySelector('.kcl'); if (d0) d0.remove(); return; } catch (e) {} }
 function confLblPaint0(){ try { const sv = $('usv'), host = sv && sv.parentNode; if (!host || !G || !G.cs) return; let d = host.querySelector('.kcl');
@@ -9630,7 +9724,7 @@ if (store('optX') === '1') { $('opts').classList.add('x'); $('optMore').textCont
 $('simnote').classList.add('clamp'); $('simnote').addEventListener('click', () => $('simnote').classList.toggle('full'));
 // Übersichtskarte: Score jetzt, Zone, aktive Strategie, Ergebnis gegenüber Halten, BTC-Bestand, letztes Signal
 function verData(){ try { const e = $('verdata'), u = typeof D !== 'undefined' && D ? D.updated : null; if (u) { const d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u), t = isNaN(d) ? String(u) : d.toLocaleString('de-DE', {dateStyle: 'short', timeStyle: 'short'}) + ' Uhr';
-  if (e) e.textContent = t; document.querySelectorAll('.hvd').forEach(x => x.textContent = ' · Lauf ' + t); } } catch (x) {} }
+  if (e) e.textContent = t; const st = isNaN(d) ? String(u) : d.toLocaleString('de-DE', {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'}) + ' Uhr'; document.querySelectorAll('.hvd').forEach(x => x.textContent = ' · Stand ' + st); } } catch (x) {} }   // v127: gleiche Zeile wie Finanzen/Aktien
 setTimeout(verData, 0);
 function sumCard(o){
   const el = $('sumcard'); if (!el || !G || !G.T) return;
@@ -9710,10 +9804,10 @@ var MEMJ = {};
 var getJ = k => { if (k in MEMJ) return MEMJ[k]; try { return JSON.parse(store(k) || 'null'); } catch (e) { return null; } };
 var putJ = (k, o) => { MEMJ[k] = o; try { localStorage.setItem(k, JSON.stringify(o)); } catch (e) { cleanOld(true); try { localStorage.setItem(k, JSON.stringify(o)); } catch (e2) {} } };
 function cleanOld(hard){ try { const ks = []; for (let q = 0; q < localStorage.length; q++) ks.push(localStorage.key(q));
-  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v126|')) localStorage.removeItem(k); });
-  if (hard) ks.filter(k => k && k.startsWith('rank4|v126|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
+  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v128|')) localStorage.removeItem(k); });
+  if (hard) ks.filter(k => k && k.startsWith('rank4|v128|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
 cleanOld(false);
-const rank1KeyFor = wm => cur ? `rank4|v126|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
+const rank1KeyFor = wm => cur ? `rank4|v128|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
 let rankBusy = null, rankChart = null, rankHide = new Set();
 try { rankHide = new Set(JSON.parse(store('rankHide') || '[]')); } catch (e) {}
 let rankPending = false, rankSeen = false;
