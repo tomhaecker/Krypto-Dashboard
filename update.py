@@ -1,6 +1,131 @@
 #!/usr/bin/env python3
-# Krypto-Dashboard – Version 129 – 17.12.2026 18:13
-APP_VERSION = "129 (17.12.2026 18:13)"
+# Krypto-Dashboard – Version 130 – 18.12.2026 17:41
+APP_VERSION = "130 (18.12.2026 17:41)"
+
+# ------------------------------------------------------------------ v62/v130: Kursarchiv (Minutenkurse) – eigener kleiner Lauf, nur Python-Bordmittel
+#   Aufruf: python3 update.py --archiv <ordner>   (Steuerdatei .github/workflows/kurse.yml, einmal täglich)
+#   Speichert in den Zweig „kurse“ desselben Repos – der große Lauf holt nur „main“ und wird dadurch nicht langsamer.
+#   Aktien: 1-Minuten-Kerzen von Yahoo (bis 7 Tage zurück), eine gepackte Datei je Handelstag mit allen Werten.
+#   Krypto: 1-Minuten-Kerzen von Binance (data.binance.vision, kostenlos) – BTC und ETH ab 2017 nachgeholt, die 10 größten Coins ab jetzt.
+#   Spalten: sym,t,o,h,l,c,v (t = Unix-Sekunden, UTC). Keine Beträge, keine Depotdaten – nur öffentliche Kurse.
+import sys as _sys
+if len(_sys.argv) > 2 and _sys.argv[1] == "--archiv":
+    import os as _os, json as _js, gzip as _gz, io as _io, time as _tm, zipfile as _zf, datetime as _dt, urllib.request as _ur, urllib.error as _ue
+    _OUT = _sys.argv[2]; _REPO = _os.environ.get("GITHUB_REPOSITORY", "tomhaecker/Aktien-Dashboard"); _OWN, _RN = _REPO.split("/", 1)
+    _UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"}
+    _ST = {"run": _dt.datetime.utcnow().strftime("%Y-%m-%d %H:%M UTC"), "v": APP_VERSION, "new": 0, "bytes": 0, "err": []}
+
+    def _get(url, tries=3):
+        for k in range(tries):
+            try:
+                with _ur.urlopen(_ur.Request(url, headers=_UA), timeout=60) as r:
+                    return r.read()
+            except _ue.HTTPError as e:
+                if e.code in (400, 404): return None
+                if k == tries - 1: raise
+            except Exception:
+                if k == tries - 1: raise
+            _tm.sleep(2 + 3 * k)
+
+    def _put(path, rows):
+        full = _os.path.join(_OUT, path); _os.makedirs(_os.path.dirname(full), exist_ok=True)
+        buf = "sym,t,o,h,l,c,v\n" + "".join(",".join(map(str, r)) + "\n" for r in rows)
+        with _gz.open(full, "wb", compresslevel=9) as f: f.write(buf.encode())
+        _ST["new"] += 1; _ST["bytes"] += _os.path.getsize(full)
+
+    def _num(x):
+        return ("%.6g" % x) if x is not None else ""
+
+    if "Aktien" in _RN:
+        base = "m1"
+        try:
+            syms = _js.loads(_get(f"https://{_OWN.lower()}.github.io/{_RN}/data/syms.json") or b"[]")
+        except Exception as e:
+            syms = []; _ST["err"].append(f"Liste: {str(e)[:80]}")
+        syms = list(dict.fromkeys(["^GSPC", "^NDX", "^GDAXI", "ES=F", "NQ=F", "GC=F", "SPY", "QQQ", "URTH"] + [s for s in syms if isinstance(s, str)]))
+        days = {}
+        today = _dt.datetime.utcnow().date()
+        for sym in syms:
+            try:
+                raw = _get(f"https://query1.finance.yahoo.com/v8/finance/chart/{_ur.quote(sym)}?range=7d&interval=1m&includePrePost=false")
+                if not raw: continue
+                r = _js.loads(raw)["chart"]["result"][0]; ts = r.get("timestamp") or []; q = r["indicators"]["quote"][0]; off = int(r["meta"].get("gmtoffset") or 0)
+                for i, t in enumerate(ts):
+                    c = q["close"][i]
+                    if c is None: continue
+                    d = _dt.datetime.utcfromtimestamp(t + off).date()
+                    if d >= today: continue                       # nur abgeschlossene Tage
+                    days.setdefault(d, []).append((sym, t, _num(q["open"][i]), _num(q["high"][i]), _num(q["low"][i]), _num(c), int(q["volume"][i] or 0)))
+            except Exception as e:
+                if len(_ST["err"]) < 8: _ST["err"].append(f"{sym}: {str(e)[:60]}")
+            _tm.sleep(0.25)
+        for d, rows in sorted(days.items()):
+            p = f"{base}/{d.year}/{d:%m}/{d}.csv.gz"
+            if _os.path.exists(_os.path.join(_OUT, p)): continue
+            _put(p, sorted(rows, key=lambda x: (x[0], x[1])))
+        _ST["syms"] = len(syms)
+    else:
+        base = "k1m"; BACK = ["BTCUSDT", "ETHUSDT"]
+        TOP = BACK + ["SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT", "ADAUSDT", "LINKUSDT", "AVAXUSDT", "TRXUSDT"]
+        V = "https://data.binance.vision/data/spot"; cap = 120 * 2 ** 20; now = _dt.datetime.utcnow().date()
+        def conv(blob, sym):
+            z = _zf.ZipFile(_io.BytesIO(blob)); rows = []
+            for ln in z.read(z.namelist()[0]).decode().splitlines():
+                p = ln.split(",")
+                if len(p) < 6 or not p[0][:1].isdigit(): continue
+                t = int(p[0]); t = t // 1000000 if t > 10 ** 14 else t // 1000      # ab 2025 Mikrosekunden
+                rows.append((sym[:-4], t) + tuple((x.rstrip("0").rstrip(".") if "." in x else x) for x in p[1:6]))
+            return rows
+        first = _ST.setdefault("first", None)
+        try:
+            old = _js.load(open(_os.path.join(_OUT, base, "status.json")))
+            first = old.get("first")
+        except Exception:
+            pass
+        first = first or f"{now:%Y-%m}"; _ST["first"] = first
+        months = []
+        y, m = 2017, 8
+        while (y, m) < (now.year, now.month):
+            months.append(f"{y}-{m:02d}"); m += 1
+            if m > 12: y, m = y + 1, 1
+        for sym in TOP:
+            if _ST["bytes"] > cap: break
+            for mo in months:
+                if sym not in BACK and mo < first[:7]: continue
+                p = f"{base}/{sym[:-4]}/{mo[:4]}/{sym[:-4]}-{mo}.csv.gz"; fp = _os.path.join(_OUT, p)
+                if _os.path.exists(fp) or _ST["bytes"] > cap: continue
+                try:
+                    blob = _get(f"{V}/monthly/klines/{sym}/1m/{sym}-1m-{mo}.zip")
+                    if not blob: continue
+                    _put(p, conv(blob, sym))
+                    dd = _os.path.join(_OUT, base, sym[:-4], "tage")          # Tagesdateien dieses Monats sind jetzt doppelt
+                    if _os.path.isdir(dd):
+                        for f in _os.listdir(dd):
+                            if f.startswith(f"{sym[:-4]}-{mo}-"): _os.remove(_os.path.join(dd, f))
+                except Exception as e:
+                    if len(_ST["err"]) < 8: _ST["err"].append(f"{sym} {mo}: {str(e)[:60]}")
+            # laufender Monat: Tagesdateien bis gestern
+            d = now.replace(day=1)
+            while d < now and _ST["bytes"] <= cap:
+                p = f"{base}/{sym[:-4]}/tage/{sym[:-4]}-{d}.csv.gz"
+                if not _os.path.exists(_os.path.join(_OUT, p)) and not _os.path.exists(_os.path.join(_OUT, f"{base}/{sym[:-4]}/{d.year}/{sym[:-4]}-{d:%Y-%m}.csv.gz")):
+                    try:
+                        blob = _get(f"{V}/daily/klines/{sym}/1m/{sym}-1m-{d}.zip")
+                        if blob: _put(p, conv(blob, sym))
+                    except Exception as e:
+                        if len(_ST["err"]) < 8: _ST["err"].append(f"{sym} {d}: {str(e)[:60]}")
+                d += _dt.timedelta(days=1)
+        _ST["more"] = _ST["bytes"] > cap          # Nachholen geht beim nächsten Lauf weiter
+    # Gesamtgröße und Status
+    tot = 0; nf = 0
+    for root, _, fs in _os.walk(_os.path.join(_OUT, base)):
+        for f in fs:
+            if f.endswith(".gz"): tot += _os.path.getsize(_os.path.join(root, f)); nf += 1
+    _ST["files"] = nf; _ST["mb"] = round(tot / 2 ** 20, 1)
+    _os.makedirs(_os.path.join(_OUT, base), exist_ok=True)
+    with open(_os.path.join(_OUT, base, "status.json"), "w") as f: _js.dump(_ST, f, ensure_ascii=False, indent=1)
+    print(f"Kursarchiv: {_ST['new']} neue Datei(en), {round(_ST['bytes'] / 2 ** 20, 1)} MB neu, gesamt {_ST['files']} Dateien / {_ST['mb']} MB", *(["Fehler:"] + _ST["err"] if _ST["err"] else []))
+    raise SystemExit(0)
 """
 Krypto-Dashboard v4 – läuft automatisch über GitHub Actions (stündlich).
 
@@ -6449,13 +6574,36 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
       catch (e) { out.push(app + ': ' + errTxt(e)); } }
     ymlMsg = out.join(' · '); paint(); }
   async function pushTest(){ try { const reg = await navigator.serviceWorker.getRegistration('/'); if (!reg) throw new Error('erst einrichten');
-      await reg.showNotification('Test', {body: 'So sieht eine App-Benachrichtigung aus.', icon: '/finanzen-icon-192.png'}); pushMsg = 'Testmeldung gezeigt (nur auf diesem Handy, ohne GitHub).'; }
+      const nm = /Aktien-Dashboard/i.test(location.pathname) ? 'Aktien' : /Krypto-Dashboard/i.test(location.pathname) ? 'Krypto' : 'Finanzen';
+      if (reg.active) reg.active.postMessage({test: 1, title: 'Test · ' + nm, url: location.pathname});      // v62/130/45: sw.js 3 zeigt das Symbol des Bereichs
+      else await reg.showNotification('Test · ' + nm, {body: 'So sieht eine App-Benachrichtigung aus.', icon: '/finanzen-icon-192.png'});
+      pushMsg = 'Testmeldung gezeigt (nur auf diesem Handy, ohne GitHub).'; }
     catch (e) { pushMsg = String(e.message || e).slice(0, 120); } paint(); }
 
   // ---------- Darstellung
   let showKey = false, tokMsg = '';
   const etaTxt = j => { if (j.st !== 'run' || !j.dur || !j.rs) return ''; const left = (j.rs + j.dur * 1000 - Date.now()) / 60000;
     return left > 1.5 ? `noch ca. ${Math.round(left)} Min.` : left > -Math.max(3, j.dur / 60 * 0.25) ? 'gleich fertig' : 'dauert länger als üblich'; };
+  // v62/130/45: Kursarchiv – eigene Steuerdatei kurse.yml in beiden Repos, sammelt täglich Minutenkurse in den Zweig „kurse“
+  const KURSE_YML = "# Kursarchiv – Minutenkurse sammeln (eigener kleiner Lauf, getrennt vom großen) – Stand v62/v130\nname: Kursarchiv\n\non:\n  schedule:\n    - cron: \"41 6 * * *\"   # täglich früh (UTC), nach US-Börsenschluss\n  workflow_dispatch:\n\npermissions:\n  contents: write\n\nconcurrency:\n  group: kurse\n  cancel-in-progress: false\n\njobs:\n  archiv:\n    runs-on: ubuntu-latest\n    timeout-minutes: 30\n    steps:\n      - name: Code holen\n        uses: actions/checkout@v4\n        with:\n          path: code\n      - name: Archiv-Zweig holen\n        env:\n          TOKEN: ${{ github.token }}\n        run: |\n          URL=\"https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}\"\n          if git ls-remote --exit-code --heads \"$URL\" kurse >/dev/null 2>&1; then\n            git clone --depth 1 --branch kurse \"$URL\" data\n          else\n            mkdir data && cd data && git init -q -b kurse && git remote add origin \"$URL\"\n          fi\n      - name: Minutenkurse holen\n        run: python3 code/update.py --archiv data\n      - name: Speichern\n        run: |\n          cd data\n          git config user.name \"Kursarchiv\"\n          git config user.email \"kursarchiv@users.noreply.github.com\"\n          git add -A\n          git commit -q -m \"Kursarchiv $(date -u +%F)\" || { echo \"nichts Neues\"; exit 0; }\n          git push -q origin kurse\n";
+  let arcMsg = '', arcSt = {};
+  async function arcSetup(){ arcMsg = 'richte ein …'; paint(); const out = [];
+    for (const app of ['Aktien', 'Krypto']) { const repo = REPOS[app], path = '.github/workflows/kurse.yml';
+      try { let sha; try { const j = await gh(`/repos/${OW}/${repo}/contents/${path}`); sha = j.sha; if (ub64(j.content) === KURSE_YML) { out.push(app + ': schon aktuell ✓'); continue; } } catch (e) { if (e.status !== 404) throw e; }
+        await gh(`/repos/${OW}/${repo}/contents/${path}`, {method: 'PUT', body: Object.assign({message: 'Kursarchiv: Steuerdatei kurse.yml', content: b64(KURSE_YML)}, sha ? {sha} : {})});
+        out.push(app + ': eingerichtet ✓'); }
+      catch (e) { out.push(app + ': ' + errTxt(e)); } }
+    arcMsg = out.join(' · ') + ' – läuft täglich gegen 7:41 Uhr, oder jetzt mit „Jetzt sammeln“.'; paint(); arcLoad(); }
+  async function arcRun(){ const out = [];
+    for (const app of ['Aktien', 'Krypto']) { try { await gh(`/repos/${OW}/${REPOS[app]}/actions/workflows/kurse.yml/dispatches`, {method: 'POST', body: {ref: 'main'}}); out.push(app + ': gestartet ✓'); }
+      catch (e) { out.push(app + ': ' + (e.status === 403 ? 'Schlüssel darf keine Läufe starten (Recht „Actions: Read and write“ fehlt) – läuft dann morgen früh von selbst' : errTxt(e))); } }
+    arcMsg = out.join(' · '); paint(); }
+  async function arcLoad(){ if (!tok()) return;
+    for (const [app, base] of [['Aktien', 'm1'], ['Krypto', 'k1m']]) { try { const j = await gh(`/repos/${OW}/${REPOS[app]}/contents/${base}/status.json?ref=kurse`); arcSt[app] = JSON.parse(ub64(j.content)); }
+      catch (e) { arcSt[app] = e.status === 404 ? {none: 1} : {e: errTxt(e)}; } }
+    paint(); }
+  const arcLine = app => { const s = arcSt[app]; if (!s) return 'lädt …'; if (s.none) return 'noch nichts gesammelt'; if (s.e) return s.e;
+    return `zuletzt ${s.run} · ${s.files} Dateien, ${String(s.mb).replace('.', ',')} MB${s.more ? ' · holt noch Historie nach' : ''}${s.err && s.err.length ? ' · ' + s.err.length + ' Fehler' : ''}`; };
   window.OPS_ETA = etaTxt;
   function jobRow(j){ const s0 = ST[j.st] || ['', ''], et = etaTxt(j), s = et ? [s0[0] + ' · ' + et, s0[1]] : s0; const age = Math.round((Date.now() - (j.te || j.t)) / 60000);
     return `<div class="orow"><div class="grow"><b>${E(j.app)}</b> · ${E(j.what)}<small>${new Date(j.t).toLocaleString('de-DE', {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'})}${j.msg ? ' · ' + E(j.msg) : ''}${j.url ? ` · <a href="${E(j.url)}" target="_blank" rel="noopener">Lauf ansehen</a>` : ''}</small></div><span class="ost ${s[1]}">${s[0]}</span></div>`; }
@@ -6487,7 +6635,11 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
           <div class="obar"><button class="obtn" data-opyml>Steuerdateien ergänzen</button></div>${ymlMsg ? `<p class="note">${E(ymlMsg)}</p>` : ''}
           <p class="note">Android kann App-Benachrichtigungen im Stromsparmodus verzögern – Telegram läuft deshalb vorerst parallel weiter.</p>` : ''}`}
     </div>`;
-    return `<div id="opsbox">${up}${no}</div>`; }
+    const arc = has ? `<h2>Kursarchiv</h2><div class="card ops"><p class="note" style="margin-top:0">Sammelt jeden Tag Minutenkurse in einem eigenen kleinen Lauf – Aktien ab jetzt (Yahoo gibt nur 7 Tage her), Bitcoin und Ethereum ab 2017 nachgeholt, die 10 größten Coins ab jetzt. Liegt im Zweig „kurse“ der Repos, der große Lauf wird dadurch nicht langsamer. Nur öffentliche Kurse.</p>
+      <div class="orow"><div class="grow"><b>Aktien</b><small>${E(arcLine('Aktien'))}</small></div></div><div class="orow"><div class="grow"><b>Krypto</b><small>${E(arcLine('Krypto'))}</small></div></div>
+      <div class="obar"><button class="obtn pri" data-oparc>Einrichten</button><button class="obtn" data-oparcrun>Jetzt sammeln</button></div>${arcMsg ? `<p class="note">${E(arcMsg)}</p>` : ''}</div>` : '';
+    if (has && !arcSt.Aktien && !arcLoad._t) { arcLoad._t = 1; setTimeout(arcLoad, 300); }
+    return `<div id="opsbox">${up}${no}${arc}</div>`; }
   function paint(){ if (window.__opsPicking && Date.now() - window.__opsPicking < 120000) return; const b = document.getElementById('opsbox'); if (b) { const y = window.scrollY; b.outerHTML = html(); window.scrollTo(0, y);
       if (tok()) ['Aktien', 'Krypto'].forEach(a => { if (!NC[a] && NS[a] == null) setTimeout(() => nLoad(a), 0); }); if (window.MORE_RE) window.MORE_RE(); } pill(); }
   // v49/121/39: keine Statusleiste mehr auf allen Seiten – was läuft, steht nur unter „Mehr“ → „Update einspielen“
@@ -6505,11 +6657,11 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
       i.addEventListener('change', () => { window.__opsPicking = 0; if (i.files && i.files.length) onFiles([...i.files]); i.value = ''; }); document.body.appendChild(i); } return i; };
   document.addEventListener('click', e => { if (e.target.closest && e.target.closest('[data-opspick]')) { window.__opsPicking = Date.now(); fin().click(); } });
   window.addEventListener('focus', () => setTimeout(() => { window.__opsPicking = 0; }, 1500));
-  document.addEventListener('click', async e => { const t = e.target.closest && e.target.closest('[data-opsgo],[data-opsclr],[data-opsjc],[data-opssave],[data-opsdel],[data-opschk],[data-ont],[data-onsave],[data-opush],[data-optest],[data-opkey],[data-opcopy],[data-opyml]'); if (!t || !t.closest('.ops')) return;
+  document.addEventListener('click', async e => { const t = e.target.closest && e.target.closest('[data-opsgo],[data-opsclr],[data-opsjc],[data-opssave],[data-opsdel],[data-opschk],[data-ont],[data-onsave],[data-opush],[data-optest],[data-opkey],[data-opcopy],[data-opyml],[data-oparc],[data-oparcrun]'); if (!t || !t.closest('.ops')) return;
     const d = t.dataset;
     if (d.opsgo != null) upload();
     else if (d.opsclr != null) { pick = []; paint(); }
-    else if (d.opsjc != null) { saveJobs(jobs().filter(j => j.st === 'up' || j.st === 'pushed' || j.st === 'run')); }
+    else if (d.opsjc != null) { saveJobs(jobs().filter(j => (j.st === 'up' && Date.now() - j.t < 5 * 60e3) || j.st === 'pushed' || j.st === 'run')); }   // v62/130/45: hängengebliebene Uploads mit wegräumen
     else if (d.opssave != null) { const v = (document.querySelector('[data-opstok]') || {}).value || ''; if (!/^(github_pat_|ghp_)/.test(v.trim())) { tokMsg = 'Das sieht nicht wie ein GitHub-Schlüssel aus (beginnt mit „github_pat_“).'; paint(); return; }
       LP('gh_tok', v.trim()); tokMsg = 'gespeichert – prüfe …'; paint(); check(); }
     else if (d.opsdel != null) { if (confirm('GitHub-Schlüssel aus diesem Browser löschen?')) { LP('gh_tok', null); tokMsg = 'gelöscht'; paint(); } }
@@ -6518,6 +6670,8 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
     else if (d.onsave) nSave(d.onsave);
     else if (d.opush != null) pushSetup();
     else if (d.optest != null) pushTest();
+    else if (d.oparc != null) arcSetup();
+    else if (d.oparcrun != null) arcRun();
     else if (d.opyml != null) ymlPatch();
     else if (d.opkey != null) { showKey = !showKey; paint(); }
     else if (d.opcopy != null) { const K = JSON.parse(LG('ops_vapid') || 'null'); try { await navigator.clipboard.writeText(K.d); pushMsg = 'Wert kopiert – jetzt bei GitHub als Secret VAPID_PRIVATE einfügen.'; } catch (x) { showKey = true; pushMsg = 'Kopieren ging nicht – Wert wird angezeigt.'; } paint(); }
@@ -6525,7 +6679,14 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
   async function check(){ const ok = [];
     for (const [a, r] of Object.entries(REPOS)) { try { const j = await gh(`/repos/${OW}/${r}`); ok.push(a + (j.permissions && j.permissions.push === false ? ' (nur lesen)' : ' ✓')); } catch (e) { ok.push(a + ' ✗'); } }
     tokMsg = ok.join(' · '); paint(); }
-  setTimeout(() => { pill(); if (tok() && jobs().some(j => j.st === 'pushed' || j.st === 'run')) poll(); }, 800);
+  // v62/130/45: Upload, der beim Hochladen unterbrochen wurde (App geschlossen, Netz weg), bleibt sonst ewig auf „wird hochgeladen“ –
+  // nach 5 Minuten im Repo nachsehen: liegt die Version dort, gilt er als erledigt, sonst als unterbrochen.
+  async function staleUp(){ const J = jobs(), S = J.filter(j => j.st === 'up' && Date.now() - j.t > 5 * 60e3); if (!S.length) return;
+    for (const j of S) { let ok = false;
+      if (tok()) try { ok = true; for (const f of (j.files || [])) { if (!f.v) { ok = false; break; } const c = ident(await gh(`/repos/${OW}/${j.repo}/contents/${f.path}`, {raw: true})); if (!c || c.v < f.v) { ok = false; break; } } } catch (e) { ok = false; }
+      Object.assign(j, ok ? {st: 'ok', msg: 'Version liegt im Repo', te: Date.now()} : {st: 'bad', msg: 'Hochladen unterbrochen – Datei bitte nochmal einspielen', te: Date.now()}); }
+    saveJobs(J); }
+  setTimeout(() => { pill(); staleUp(); if (tok() && jobs().some(j => j.st === 'pushed' || j.st === 'run')) poll(); }, 800);
 })();
 </script><script>
 /* v43/v116/v34: „Mehr“ als kurze Liste – jeder Punkt öffnet seine eigene Seite (alle drei Apps gleich). Bei „Bilder für Claude“ bleibt alles aufgeklappt. */
@@ -6559,13 +6720,23 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
   window.MORE_POP = e => { if (!last) return false; const key = last[2]; if (!SS('more_' + key)) return false; if (e && e.state && e.state.moreSub === key) return false;
     SS('more_' + key, null); window.MORE_RE(); window.scrollTo(0, 0); return true; };
   window.addEventListener('popstate', e => { if (!window.MORE_POP_EXT) window.MORE_POP(e); });
+  // v62/130/45: Die Zurück-Taste bleibt in der App. Ganz unten im Verlauf liegt ein eigener Stopp („appR“), darüber ein Schutz-Schritt („appG“).
+  // Zurück auf der Startebene landet auf dem Stopp und wechselt nicht in eine andere App. Chrome zählt Verlaufsschritte nur, wenn sie nach
+  // einer Berührung entstehen – darum wird bei der ersten Berührung „scharf“ gestellt, und auch eine nach Neustart noch offene Unterseite bekommt dann ihren Schritt.
+  let armed = false;
+  const arm = () => { if (armed) return; armed = true; try { const st = history.state || {};
+      if (!st.appG && !st.moreSub) { history.replaceState(Object.assign({}, st, {appR: 1}), ''); history.pushState({appG: 1}, ''); }
+      const key = last && last[2]; if (key && SS('more_' + key) && !((history.state || {}).moreSub === key)) history.pushState(Object.assign({}, history.state || {}, {moreSub: key}), '');
+    } catch (x) {} };
+  document.addEventListener('touchend', arm, true); document.addEventListener('click', arm, true);
+  window.addEventListener('popstate', e => { if (e.state && e.state.appR) armed = false; });
   // Wer „Mehr“ über die Leiste verlässt, landet beim nächsten Mal wieder auf der Liste
   window.MORE_LEAVE = key => { SS('more_' + key, null); };
 })();
 </script><!--/GLOSS--><style>html.locked body>*:not(#lockov){visibility:hidden!important}</style>
 <div id="splash"><div class="lg"><svg viewBox="0 0 100 100" width="46" height="46"><path d="M14 72 L38 46 L54 60 L86 26" stroke="#fff" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div><b>Krypto</b><small>Daten werden geladen …</small><div class="ld"></div></div>
 <header>
-  <div class="hrow"><h1><span class="kbi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 8h4a2 2 0 0 1 0 4h-4zm0 4h4.5a2 2 0 0 1 0 4H9.5zM9.5 6.5v11M12 6.5V8M12 16v1.5"/></svg></span><span class="khn"><span class="brand">Krypto</span><span class="hver">Version 129<span class="hvd"></span></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
+  <div class="hrow"><h1><span class="kbi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 8h4a2 2 0 0 1 0 4h-4zm0 4h4.5a2 2 0 0 1 0 4H9.5zM9.5 6.5v11M12 6.5V8M12 16v1.5"/></svg></span><span class="khn"><span class="brand">Krypto</span><span class="hver">Version 130<span class="hvd"></span></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
   <div class="mbar" id="mbar"></div>
   <input class="search" id="q" type="search" placeholder="Coin suchen (z. B. BTC, Solana)…" autocomplete="off">
   <div class="chips"><span class="lbl">Währung:</span><div class="seg cseg"><button data-c="USD">$</button><button data-c="EUR">€</button></div></div>
@@ -6592,14 +6763,14 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
 <div class="stats kbaro" id="baro"></div>
 <details id="allc" class="allc"><summary><b>Alle Coins – Top 100</b> <small class="mut">Suche, Filter und Sortierung</small></summary><div id="allf"></div><ul id="list2"></ul></details>
 <div class="sec exp" style="margin:0 10px 14px"><details><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-<footer>Keine Anlageberatung.<div class="verline">Version 129 · 17.12.2026 18:13</div></footer>
+<footer>Keine Anlageberatung.<div class="verline">Version 130 · 18.12.2026 17:41</div></footer>
 
 <div id="detail">
   <div class="dh">
     <div class="dhb" id="dhb"></div>
     <div class="top">
       <button class="back" id="back" aria-label="Zurück">‹</button>
-      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 129<span class="hvd"></span></div></div>
+      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 130<span class="hvd"></span></div></div>
       <button class="fresh" id="ref2"></button>
       <div class="sc" id="dsc"></div>
     </div>
@@ -6795,7 +6966,7 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
     <div class="exbar" id="exbar"></div>
     <div class="tw"><table id="all"></table></div><p class="note" style="margin:6px 0 0" id="allnote"></p></details></div>
   <div class="sec exp" id="expbox"><details data-k="exp"><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-  <p class="verline" id="verline2">Krypto-Dashboard Version 129 · erstellt 17.12.2026 18:13 · Daten: <span id="verdata"></span><br>Charts: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a> (Apache-2.0)</p>
+  <p class="verline" id="verline2">Krypto-Dashboard Version 130 · erstellt 18.12.2026 17:41 · Daten: <span id="verdata"></span><br>Charts: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a> (Apache-2.0)</p>
   <p class="note" id="dnote">▲ K = Kauf, ▼ V = Verkauf (mit Nummer der Tranche) laut „Signale &amp; Tranchen“. Lila Linie im Kurs-Chart = Wert der Simulation, umgerechnet auf den Kurs am Startdatum. Grüne gestrichelte Linien = Kaufzone: geschätzter Preisbereich des Tiefs, sobald sich der Score der Kaufstufe nähert (nur aus früheren Fällen berechnet). Tippe in der Indikator-Liste auf einen Indikator oder eine Gruppe für Chart und Erklärung.
   Der Score nutzt nur Daten bis zur jeweiligen Kerze. Senkrechte gestrichelte Linien = echte Hochs (rot) und Tiefs (grün),
   die erst im Nachhinein feststehen. Datenquelle: <span id="src"></span>. Keine Anlageberatung.</p>
@@ -8788,7 +8959,7 @@ function reportText(full, part){
   const now = new Date();
   if (!part) {
   L.push(`# Krypto-Dashboard Bericht (${full ? 'vollständig' : 'kurz'})`);
-  L.push(`Seite: Version 129 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
+  L.push(`Seite: Version 130 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
   L.push(`Gerät: ${innerWidth}×${innerHeight} px · ${/Mobi|Android/.test(navigator.userAgent) ? 'Handy' : 'PC'} · Design ${document.documentElement.dataset.theme} · ${pro ? 'Profi' : 'Einfach'}-Modus · Reiter ${curTab}`);
   if (full) L.push(srcStatusTxt());
   // v71: Vorlauf zwischen Coins nicht mehr im Bericht
@@ -9957,10 +10128,10 @@ var MEMJ = {};
 var getJ = k => { if (k in MEMJ) return MEMJ[k]; try { return JSON.parse(store(k) || 'null'); } catch (e) { return null; } };
 var putJ = (k, o) => { MEMJ[k] = o; try { localStorage.setItem(k, JSON.stringify(o)); } catch (e) { cleanOld(true); try { localStorage.setItem(k, JSON.stringify(o)); } catch (e2) {} } };
 function cleanOld(hard){ try { const ks = []; for (let q = 0; q < localStorage.length; q++) ks.push(localStorage.key(q));
-  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v129|')) localStorage.removeItem(k); });
-  if (hard) ks.filter(k => k && k.startsWith('rank4|v129|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
+  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v130|')) localStorage.removeItem(k); });
+  if (hard) ks.filter(k => k && k.startsWith('rank4|v130|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
 cleanOld(false);
-const rank1KeyFor = wm => cur ? `rank4|v129|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
+const rank1KeyFor = wm => cur ? `rank4|v130|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
 let rankBusy = null, rankChart = null, rankHide = new Set();
 try { rankHide = new Set(JSON.parse(store('rankHide') || '[]')); } catch (e) {}
 let rankPending = false, rankSeen = false;
@@ -13567,12 +13738,13 @@ html,body{overflow-x:hidden;max-width:100%}html{touch-action:pan-x pan-y;-webkit
   if (inc) { ib.classList.add('on'); document.documentElement.classList.add('incog'); ib.title = 'Inkognito an – tippen zum Ausschalten'; }
   ib.onclick = () => { try { sessionStorage.setItem('incog', inc ? '0' : '1'); } catch (e) {} location.reload(); };
   const nav = document.querySelector(document.documentElement.dataset.nav || '#nav'); if (!nav) return;
-  const go = d => { const k = ORD[(ORD.indexOf(me) + d + 3) % 3]; nav.style.transform = `translateX(${-d * 30}%)`; nav.style.opacity = '0'; setTimeout(() => { location.href = href(k); }, 140); };
+  const go = d => { const k = ORD[(ORD.indexOf(me) + d + 3) % 3]; nav.style.transform = `translateX(${-d * 30}%)`; nav.style.opacity = '0'; setTimeout(() => { location.replace(href(k)); }, 140); };   // v62/130/45: App-Wechsel ohne Verlaufsschritt – Zurück wechselt nie die App
   let x0 = null, y0 = 0, dx = 0, sw = false;
   nav.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; sw = false; nav.classList.remove('navswipe'); }, {passive: true});
   nav.addEventListener('touchmove', e => { if (x0 == null) return; dx = e.touches[0].clientX - x0; const dy = e.touches[0].clientY - y0; if (sw || (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.4)) { sw = true; nav.style.transform = `translateX(${dx * .35}px)`; nav.style.opacity = String(Math.max(.4, 1 - Math.abs(dx) / 400)); } }, {passive: true});
   nav.addEventListener('touchend', () => { if (x0 == null) return; x0 = null; nav.classList.add('navswipe'); if (sw && Math.abs(dx) > 55) go(dx < 0 ? 1 : -1); else { nav.style.transform = ''; nav.style.opacity = ''; } });
   nav.addEventListener('click', e => { if (sw) { e.preventDefault(); e.stopPropagation(); sw = false; } }, true);
+  document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('#appsw a'); if (!a || e.defaultPrevented) return; e.preventDefault(); if (!a.classList.contains('on')) location.replace(a.href); });
   addEventListener('pageshow', () => { nav.style.transform = ''; nav.style.opacity = ''; });
 } catch (e) {} })();
 /* Banking-Ansicht am PC: Abschnitte (Überschrift + Karten) nebeneinander */
