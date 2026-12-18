@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Krypto-Dashboard – Version 132 – 18.12.2026 21:46
-APP_VERSION = "132 (18.12.2026 21:46)"
+# Krypto-Dashboard – Version 133 – 18.12.2026 22:25
+APP_VERSION = "133 (18.12.2026 22:25)"
 
 # ------------------------------------------------------------------ Kursarchiv (Minutenkurse) – eigener kleiner Lauf, nur Python-Bordmittel (v62/v130, v63/v131: Alpaca + schlanker Abruf)
 #   Aufruf: python3 update.py --archiv <ordner>   (Steuerdatei .github/workflows/kurse.yml, einmal täglich)
@@ -1727,13 +1727,17 @@ def tv_report(c, days, rf_day, teuer=None, which="epbt", monthly_idx=None, split
 
 
 
-def btc_month(cc, dd_, rf_year=0.02):
+def btc_month(cc, dd_, rf_year=0.02, L=10, only=None, anchor=None):
     """v132: Bitcoin-Monatsregel (Monatsende über/unter der 10-Monats-Linie) und 200-Tage + 3 % Puffer, vor und nach deutscher Steuer.
     Krypto: Verkauf nach über 1 Jahr Haltedauer steuerfrei; darunter persönlicher Steuersatz (gerechnet mit 35 % und 42 %), Freigrenze 1.000 €/Jahr,
     Verluste aus kurzen Verkäufen mit Gewinnen verrechnet bzw. vorgetragen. Zinsen im Bargeld: 26,375 % über 1.000 € Pauschbetrag. 0,1 % je Wechsel."""
     n = len(cc); days = dd_.astype(int); rfd = (1 + rf_year) ** (1 / 365) - 1
     dts = pd.to_datetime(days * 86400, unit="s"); me = [j for j in range(n - 1) if dts[j + 1].month != dts[j].month]
-    mc = cc[me]; m10 = pd.Series(mc).rolling(10, min_periods=10).mean().values
+    if anchor:      # v133: Stichtag statt Monatsende – erster Kurs ab dem anchor-ten des Monats (Gegenprobe, ob das Monatsende Glück war)
+        me = [j for j in range(1, n) if dts[j].day >= anchor and (dts[j - 1].day < anchor or dts[j - 1].month != dts[j].month)]
+    mc = cc[me]
+    if L == 1: m10 = np.r_[np.nan, mc[:-1]]                       # v133: 1 Monat = über dem Schluss des Vormonats
+    else: m10 = pd.Series(mc).rolling(L, min_periods=L).mean().values
     pos_m = np.ones(n, np.int8); cur = 1; mk = {j: i for i, j in enumerate(me)}
     for j in range(n):
         if j in mk and m10[mk[j]] == m10[mk[j]]: cur = 1 if mc[mk[j]] > m10[mk[j]] else 0
@@ -1782,7 +1786,8 @@ def btc_month(cc, dd_, rf_year=0.02):
     for pk, (a, b) in per.items():
         o = {}
         for key, P in (("h", np.ones(n, np.int8)), ("m", pos_m), ("p", pos_p)):
-            o[key] = {"vor": run(P, a, b, 0.0), "s35": run(P, a, b, 0.35), "s42": run(P, a, b, 0.42)}
+            if only and key not in only: continue
+            o[key] = {"vor": run(P, a, b, 0.0), "s35": run(P, a, b, 0.35)} if only else {"vor": run(P, a, b, 0.0), "s35": run(P, a, b, 0.35), "s42": run(P, a, b, 0.42)}
         out["res"][pk] = o
     out["jetzt"] = "drin" if pos_m[-1] else "draußen (Tagesgeld)"
     return out
@@ -1991,6 +1996,8 @@ def crash_baro_k(m, btcd, oim=None):
             TT_K.clear(); TT_K.update(tv_report(cc, dd_, rfd, te, "epbt")); TT_K["src"] = "Bitcoin (Tagesschluss), MVRV von Coin Metrics, Bargeld 2 % Zins"
             try:
                 TT_K["mon"] = btc_month(cc, dd_)      # v132
+                TT_K["monL"] = {str(L_): btc_month(cc, dd_, L=L_, only=("m",))["res"] for L_ in range(1, 13)}      # v133: alle Durchschnitte 1–12 Monate
+                TT_K["monA"] = {str(a_): btc_month(cc, dd_, only=("m",), anchor=a_)["res"] for a_ in (5, 10, 15, 20, 25)}      # v133: Stichtag im Monat
             except Exception as e:
                 TT_K["mon_err"] = str(e)[:120]
         except Exception as e:
@@ -6932,7 +6939,7 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
 </script><!--/GLOSS--><style>html.locked body>*:not(#lockov){visibility:hidden!important}</style>
 <div id="splash"><div class="lg"><svg viewBox="0 0 100 100" width="46" height="46"><path d="M14 72 L38 46 L54 60 L86 26" stroke="#fff" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div><b>Krypto</b><small>Daten werden geladen …</small><div class="ld"></div></div>
 <header>
-  <div class="hrow"><h1><span class="kbi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 8h4a2 2 0 0 1 0 4h-4zm0 4h4.5a2 2 0 0 1 0 4H9.5zM9.5 6.5v11M12 6.5V8M12 16v1.5"/></svg></span><span class="khn"><span class="brand">Krypto</span><span class="hver">Version 132<span class="hvd"></span></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
+  <div class="hrow"><h1><span class="kbi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 8h4a2 2 0 0 1 0 4h-4zm0 4h4.5a2 2 0 0 1 0 4H9.5zM9.5 6.5v11M12 6.5V8M12 16v1.5"/></svg></span><span class="khn"><span class="brand">Krypto</span><span class="hver">Version 133<span class="hvd"></span></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
   <div class="mbar" id="mbar"></div>
   <input class="search" id="q" type="search" placeholder="Coin suchen (z. B. BTC, Solana)…" autocomplete="off">
   <div class="chips"><span class="lbl">Währung:</span><div class="seg cseg"><button data-c="USD">$</button><button data-c="EUR">€</button></div></div>
@@ -6959,14 +6966,14 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
 <div class="stats kbaro" id="baro"></div>
 <details id="allc" class="allc"><summary><b>Alle Coins – Top 100</b> <small class="mut">Suche, Filter und Sortierung</small></summary><div id="allf"></div><ul id="list2"></ul></details>
 <div class="sec exp" style="margin:0 10px 14px"><details><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-<footer>Keine Anlageberatung.<div class="verline">Version 132 · 18.12.2026 21:46</div></footer>
+<footer>Keine Anlageberatung.<div class="verline">Version 133 · 18.12.2026 22:25</div></footer>
 
 <div id="detail">
   <div class="dh">
     <div class="dhb" id="dhb"></div>
     <div class="top">
       <button class="back" id="back" aria-label="Zurück">‹</button>
-      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 132<span class="hvd"></span></div></div>
+      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 133<span class="hvd"></span></div></div>
       <button class="fresh" id="ref2"></button>
       <div class="sc" id="dsc"></div>
     </div>
@@ -7162,7 +7169,7 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
     <div class="exbar" id="exbar"></div>
     <div class="tw"><table id="all"></table></div><p class="note" style="margin:6px 0 0" id="allnote"></p></details></div>
   <div class="sec exp" id="expbox"><details data-k="exp"><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-  <p class="verline" id="verline2">Krypto-Dashboard Version 132 · erstellt 18.12.2026 21:46 · Daten: <span id="verdata"></span><br>Charts: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a> (Apache-2.0)</p>
+  <p class="verline" id="verline2">Krypto-Dashboard Version 133 · erstellt 18.12.2026 22:25 · Daten: <span id="verdata"></span><br>Charts: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a> (Apache-2.0)</p>
   <p class="note" id="dnote">▲ K = Kauf, ▼ V = Verkauf (mit Nummer der Tranche) laut „Signale &amp; Tranchen“. Lila Linie im Kurs-Chart = Wert der Simulation, umgerechnet auf den Kurs am Startdatum. Grüne gestrichelte Linien = Kaufzone: geschätzter Preisbereich des Tiefs, sobald sich der Score der Kaufstufe nähert (nur aus früheren Fällen berechnet). Tippe in der Indikator-Liste auf einen Indikator oder eine Gruppe für Chart und Erklärung.
   Der Score nutzt nur Daten bis zur jeweiligen Kerze. Senkrechte gestrichelte Linien = echte Hochs (rot) und Tiefs (grün),
   die erst im Nachhinein feststehen. Datenquelle: <span id="src"></span>. Keine Anlageberatung.</p>
@@ -9155,7 +9162,7 @@ function reportText(full, part){
   const now = new Date();
   if (!part) {
   L.push(`# Krypto-Dashboard Bericht (${full ? 'vollständig' : 'kurz'})`);
-  L.push(`Seite: Version 132 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
+  L.push(`Seite: Version 133 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
   L.push(`Gerät: ${innerWidth}×${innerHeight} px · ${/Mobi|Android/.test(navigator.userAgent) ? 'Handy' : 'PC'} · Design ${document.documentElement.dataset.theme} · ${pro ? 'Profi' : 'Einfach'}-Modus · Reiter ${curTab}`);
   if (full) L.push(srcStatusTxt());
   // v71: Vorlauf zwischen Coins nicht mehr im Bericht
@@ -9290,6 +9297,13 @@ async function reportAll(pk){ pk = pk || 5; const W = (...l) => pk === 5 || l.in
     if (W(1) && D.tvk && D.tvk.mon) { const M = D.tvk.mon, f = x => String(x).replace('.', ','), N = {h: 'Halten', m: 'Monatsregel (10-Monats-Linie)', p: '200-Tage + 3 % Puffer'}, P = {all: 'gesamt', h1: '1. Hälfte', h2: '2. Hälfte'};
       out.push(`\n## Bitcoin-Monatsregel mit Steuer (v132, ${M.from}–${M.to}, Teilung ${M.mid}): Verkauf nach über 1 Jahr steuerfrei, sonst persönlicher Satz (35 % / 42 %), Freigrenze 1.000 €, Verlustverrechnung; Bargeld 2 % Zins (Abgeltung). Stand jetzt nach Monatsregel: ${M.jetzt}.`);
       Object.keys(P).forEach(k => { const X = M.res[k]; if (!X) return; out.push(`${P[k]}: ` + Object.keys(N).filter(v => X[v]).map(v => `${N[v]} ${f(X[v].vor.cagr)} % vor / ${f(X[v].s35.cagr)} % (35 %) / ${f(X[v].s42.cagr)} % (42 %) nach Steuer, Rückgang ${X[v].vor.dd} %, ${f(X[v].vor.swy)} Wechsel/J., steuerfreie Verkäufe ${X[v].vor.frei}`).join(' · ')); }); }
+    if (W(1) && D.tvk && D.tvk.monL) { const ML = D.tvk.monL, f = x => String(x).replace('.', ',');
+      out.push(`\n## Bitcoin-Monatsregel mit 1–12 Monaten Durchschnitt (v133, nach Steuer 35 %; 1 Monat = über dem Vormonatsschluss). Je Länge: gesamt | 1. Hälfte | 2. Hälfte – Rendite p.a. nach Steuer, Rückgang, Wechsel/J.`);
+      Object.keys(ML).forEach(L => { const R = ML[L], g = k => R[k] && R[k].m ? `${f(R[k].m.s35.cagr)} % (Rückg. ${R[k].m.vor.dd} %, ${f(R[k].m.vor.swy)}/J.)` : '–'; out.push(`${L} Mon.: ${g('all')} | ${g('h1')} | ${g('h2')}`); }); }
+    if (W(1) && D.tvk && D.tvk.monA) { const MA = D.tvk.monA, f = x => String(x).replace('.', ','), g = (R, k) => R[k] && R[k].m ? `${f(R[k].m.s35.cagr)} % (Rückg. ${R[k].m.vor.dd} %, ${f(R[k].m.vor.swy)}/J.)` : '–';
+      out.push(`\n## Gegenprobe Stichtag (v133): 10-Monats-Regel, geprüft am 5./10./15./20./25. statt am Monatsende – nach Steuer 35 %: gesamt | 1. Hälfte | 2. Hälfte`);
+      if (D.tvk.monL && D.tvk.monL['10']) out.push(`Monatsende: ${g(D.tvk.monL['10'], 'all')} | ${g(D.tvk.monL['10'], 'h1')} | ${g(D.tvk.monL['10'], 'h2')}`);
+      Object.keys(MA).forEach(a => out.push(`am ${a}.: ${g(MA[a], 'all')} | ${g(MA[a], 'h1')} | ${g(MA[a], 'h2')}`)); }
     if (W(1) && D.pak && (D.pak['1d'] || D.pak['4h'])) { const P = D.pak, f = x => x == null ? '–' : String(x).replace('.', ','), M = d => new Date(d * 864e5).toLocaleDateString('de-DE', {month: '2-digit', year: 'numeric'});
       const st = x => x ? `${f(x.cagr)} % p.a., Rückgang ${f(x.dd)} %, ${x.n} Trades (${f(x.py)}/J.), Treffer ${x.win ?? '–'} %, Ø Gewinn ${f(x.avgw)} R / Ø Verlust ${f(x.avgl)} R, Profit-Faktor ${f(x.pf)}` : '–';
       const N = {T3: 'Ziel 3R', T4: 'Ziel 4R', TC: 'ohne Ziel (nur Stopp/Trendbruch)', T3s25: 'Ziel 3R, Stopp-Verluste +0,25 R', T3x10: 'Ziel 3R, ohne die 10 % erfolgreichsten Coins'};
@@ -10327,10 +10341,10 @@ var MEMJ = {};
 var getJ = k => { if (k in MEMJ) return MEMJ[k]; try { return JSON.parse(store(k) || 'null'); } catch (e) { return null; } };
 var putJ = (k, o) => { MEMJ[k] = o; try { localStorage.setItem(k, JSON.stringify(o)); } catch (e) { cleanOld(true); try { localStorage.setItem(k, JSON.stringify(o)); } catch (e2) {} } };
 function cleanOld(hard){ try { const ks = []; for (let q = 0; q < localStorage.length; q++) ks.push(localStorage.key(q));
-  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v132|')) localStorage.removeItem(k); });
-  if (hard) ks.filter(k => k && k.startsWith('rank4|v132|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
+  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v133|')) localStorage.removeItem(k); });
+  if (hard) ks.filter(k => k && k.startsWith('rank4|v133|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
 cleanOld(false);
-const rank1KeyFor = wm => cur ? `rank4|v132|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
+const rank1KeyFor = wm => cur ? `rank4|v133|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
 let rankBusy = null, rankChart = null, rankHide = new Set();
 try { rankHide = new Set(JSON.parse(store('rankHide') || '[]')); } catch (e) {}
 let rankPending = false, rankSeen = false;
