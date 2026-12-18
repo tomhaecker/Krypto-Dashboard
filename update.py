@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Krypto-Dashboard – Version 131 – 18.12.2026 18:08
-APP_VERSION = "131 (18.12.2026 18:08)"
+# Krypto-Dashboard – Version 132 – 18.12.2026 21:46
+APP_VERSION = "132 (18.12.2026 21:46)"
 
 # ------------------------------------------------------------------ Kursarchiv (Minutenkurse) – eigener kleiner Lauf, nur Python-Bordmittel (v62/v130, v63/v131: Alpaca + schlanker Abruf)
 #   Aufruf: python3 update.py --archiv <ordner>   (Steuerdatei .github/workflows/kurse.yml, einmal täglich)
@@ -26,6 +26,7 @@ if len(_sys.argv) > 2 and _sys.argv[1] == "--archiv":
     except Exception:
         pass
     _NEW, _DEL = [], []
+    _ALP = {}
     _GIT = _os.path.isdir(_os.path.join(_OUT, ".git"))
 
     def _has(p):
@@ -45,6 +46,14 @@ if len(_sys.argv) > 2 and _sys.argv[1] == "--archiv":
         for p in _DEL: _HAVE.pop(p, None)
         _NEW.clear(); _DEL.clear()
         if final or not _GIT: return
+        try:        # v64: Zwischenstand für die Anzeige in der App (sonst erst am Ende sichtbar)
+            sb = "m1" if "Aktien" in _RN else "k1m"; _os.makedirs(_os.path.join(_OUT, sb), exist_ok=True)
+            snap = dict(_ST, files=sum(1 for k in _HAVE if k.endswith((".gz", ".xz"))), mb=round(sum(v for k, v in _HAVE.items() if k.endswith((".gz", ".xz"))) / 2 ** 20, 1), laeuft=1)
+            if "alpaca" in _ST or _ALP: snap["alpaca"] = dict(_ALP, more=True, mb=round(sum(v for k, v in _HAVE.items() if k.startswith("a1m/")) / 2 ** 20, 1))
+            with open(_os.path.join(_OUT, sb, "status.json"), "w") as f: _js.dump(snap, f, ensure_ascii=False)
+            g("add", "--", f"{sb}/status.json")
+        except Exception:
+            pass
         r = g("commit", "-q", "-m", f"Kursarchiv {_NOW:%Y-%m-%d} (Teil)")
         if r.returncode == 0:
             r = g("push", "-q", "origin", "kurse")
@@ -107,7 +116,7 @@ if len(_sys.argv) > 2 and _sys.argv[1] == "--archiv":
         _ST["syms"] = len(syms); _flush()
         # ---- Alpaca: US-Minutenhistorie ab 2016 (einmalig, in Portionen über mehrere Läufe)
         ak, asec = _os.environ.get("ALPACA_KEY", "").strip(), _os.environ.get("ALPACA_SECRET", "").strip()
-        A = {"syms": 0, "done": 0, "months": 0}
+        A = _ALP; A.update({"syms": 0, "done": 0, "months": 0})
         if not (ak and asec):
             A["info"] = "keine Secrets ALPACA_KEY / ALPACA_SECRET"
         else:
@@ -1716,6 +1725,68 @@ def tv_report(c, days, rf_day, teuer=None, which="epbt", monthly_idx=None, split
 
 
 
+
+
+def btc_month(cc, dd_, rf_year=0.02):
+    """v132: Bitcoin-Monatsregel (Monatsende über/unter der 10-Monats-Linie) und 200-Tage + 3 % Puffer, vor und nach deutscher Steuer.
+    Krypto: Verkauf nach über 1 Jahr Haltedauer steuerfrei; darunter persönlicher Steuersatz (gerechnet mit 35 % und 42 %), Freigrenze 1.000 €/Jahr,
+    Verluste aus kurzen Verkäufen mit Gewinnen verrechnet bzw. vorgetragen. Zinsen im Bargeld: 26,375 % über 1.000 € Pauschbetrag. 0,1 % je Wechsel."""
+    n = len(cc); days = dd_.astype(int); rfd = (1 + rf_year) ** (1 / 365) - 1
+    dts = pd.to_datetime(days * 86400, unit="s"); me = [j for j in range(n - 1) if dts[j + 1].month != dts[j].month]
+    mc = cc[me]; m10 = pd.Series(mc).rolling(10, min_periods=10).mean().values
+    pos_m = np.ones(n, np.int8); cur = 1; mk = {j: i for i, j in enumerate(me)}
+    for j in range(n):
+        if j in mk and m10[mk[j]] == m10[mk[j]]: cur = 1 if mc[mk[j]] > m10[mk[j]] else 0
+        pos_m[j] = cur
+    sma = pd.Series(cc).rolling(200, min_periods=200).mean().values; pos_p = np.ones(n, np.int8); cur = 1
+    for j in range(n):
+        if sma[j] == sma[j]:
+            if cur and cc[j] < sma[j] * 0.97: cur = 0
+            elif not cur and cc[j] > sma[j] * 1.03: cur = 1
+        pos_p[j] = cur
+    years = np.array([x.year for x in dts])
+    def run(P, a, b, rate):
+        V = 10000.0; inpos = P[a]; cost = V; t_buy = days[a]; cash = 0.0 if inpos else V; units = V / cc[a] if inpos else 0.0
+        so = 0.0; zins = 0.0; carry = 0.0; peak = V; dd = 0.0; sw = 0; free = 0; sales = 0
+        def ytax():
+            nonlocal so, zins, carry
+            g = so + carry; tx = 0.0
+            if g < 0: carry = g
+            else:
+                carry = 0.0
+                if g >= 1000 and rate: tx += g * rate
+            if rate: tx += max(0.0, zins - 1000) * 0.26375
+            so = 0.0; zins = 0.0; return tx
+        for j in range(a + 1, b + 1):
+            if not inpos: z = cash * rfd; cash += z; zins += z
+            if P[j] != P[j - 1]:
+                sw += 1
+                if P[j] == 0:     # verkaufen
+                    proc = units * cc[j] * 0.999; sales += 1
+                    if days[j] - t_buy > 365: free += 1
+                    else: so += proc - cost
+                    cash += proc; units = 0.0; inpos = 0
+                else:
+                    units = cash * 0.999 / cc[j]; cost = cash; cash = 0.0; t_buy = days[j]; inpos = 1
+            if years[j] != years[j - 1]:
+                tx = ytax()
+                if cash >= tx: cash -= tx
+                elif units > 0: units -= (tx - cash) / cc[j]; cash = 0.0
+            v = cash + units * cc[j]; peak = max(peak, v); dd = max(dd, 1 - v / peak)
+        if inpos and days[b] - t_buy <= 365: so += units * cc[b] * 0.999 - cost
+        end = cash + units * cc[b] - ytax()
+        yrs = (days[b] - days[a]) / 365.25
+        return {"cagr": round(((end / 10000) ** (1 / yrs) - 1) * 100, 1), "dd": round(dd * 100), "swy": round(sw / yrs, 1), "frei": f"{free}/{sales}"}
+    a0 = 250; mid = (a0 + n - 1) // 2; per = {"all": (a0, n - 1), "h1": (a0, mid), "h2": (mid, n - 1)}
+    out = {"from": str(dts[a0].year), "mid": str(dts[mid].year), "to": str(dts[-1].year), "res": {}}
+    for pk, (a, b) in per.items():
+        o = {}
+        for key, P in (("h", np.ones(n, np.int8)), ("m", pos_m), ("p", pos_p)):
+            o[key] = {"vor": run(P, a, b, 0.0), "s35": run(P, a, b, 0.35), "s42": run(P, a, b, 0.42)}
+        out["res"][pk] = o
+    out["jetzt"] = "drin" if pos_m[-1] else "draußen (Tagesgeld)"
+    return out
+
 TT_K = {}
 
 
@@ -1918,6 +1989,10 @@ def crash_baro_k(m, btcd, oim=None):
                 mvs = mv[~mv.index.duplicated()].sort_index(); te = (mvs.reindex(dd_ - 1, method="ffill").fillna(0).values >= 2.4)
             rfd = np.full(len(cc), (1.02 ** (1 / 365)) - 1)
             TT_K.clear(); TT_K.update(tv_report(cc, dd_, rfd, te, "epbt")); TT_K["src"] = "Bitcoin (Tagesschluss), MVRV von Coin Metrics, Bargeld 2 % Zins"
+            try:
+                TT_K["mon"] = btc_month(cc, dd_)      # v132
+            except Exception as e:
+                TT_K["mon_err"] = str(e)[:120]
         except Exception as e:
             log(f"Trend-Varianten Bitcoin: {e}")
     ev = []
@@ -6623,7 +6698,7 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
   // ---------- Benachrichtigungen
   const NT = {
     Aktien: [['fail', 'Lauf fehlgeschlagen', 1], ['ver', 'Update fertig (neue Version online)', 1], ['zbd', 'Depotwert oder Favorit in der Kaufzone', 1], ['crash', 'Crash-Barometer „hoch“, Trendbruch, Welt-ETF unter 10-Monats-Linie', 1],
-      ['lb', 'Kauf-Limit erreicht oder nah (Depot und Favoriten)', 1], ['ls', 'Verkaufs-Limit erreicht oder nah (nur Depot, vorerst nur zur Info)', 0], ['zba', 'Andere Aktie in der Kaufzone', 0], ['zs', 'Aktie in der Verkaufszone', 0], ['n3', 'Alle 3 Kauf-Hürden erfüllt', 0], ['week', 'Wochenbericht', 0]],
+      ['avd', 'Altersvorsorge: umschichten (Drei Stufen)', 1], ['lb', 'Kauf-Limit erreicht oder nah (Depot und Favoriten)', 1], ['ls', 'Verkaufs-Limit erreicht oder nah (nur Depot, vorerst nur zur Info)', 0], ['zba', 'Andere Aktie in der Kaufzone', 0], ['zs', 'Aktie in der Verkaufszone', 0], ['n3', 'Alle 3 Kauf-Hürden erfüllt', 0], ['week', 'Wochenbericht', 0]],
     Krypto: [['fail', 'Lauf fehlgeschlagen', 1], ['ver', 'Update fertig (neue Version online)', 1], ['sig', 'Bitcoin-Signal der Haupt-Strategie (Kauf, Verkauf, Stop, Nachkauf)', 1], ['week', 'Wochenbericht', 0]]};
   const NC = {}, NS = {};   // geladene Einstellungen je Sparte, Speicher-Status
   async function nLoad(app){ if (!tok()) return; NS[app] = 'lädt …'; paint();
@@ -6705,7 +6780,7 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
   const etaTxt = j => { if (j.st !== 'run' || !j.dur || !j.rs) return ''; const left = (j.rs + j.dur * 1000 - Date.now()) / 60000;
     return left > 1.5 ? `noch ca. ${Math.round(left)} Min.` : left > -Math.max(3, j.dur / 60 * 0.25) ? 'gleich fertig' : 'dauert länger als üblich'; };
   // v62/130/45: Kursarchiv – eigene Steuerdatei kurse.yml in beiden Repos, sammelt täglich Minutenkurse in den Zweig „kurse“
-  const KURSE_YML = "# Kursarchiv – Minutenkurse sammeln (eigener kleiner Lauf, getrennt vom großen) – Stand v63/v131\nname: Kursarchiv\n\non:\n  schedule:\n    - cron: \"41 6 * * *\"   # täglich früh (UTC), nach US-Börsenschluss\n  workflow_dispatch:\n\npermissions:\n  contents: write\n\nconcurrency:\n  group: kurse\n  cancel-in-progress: false\n\njobs:\n  archiv:\n    runs-on: ubuntu-latest\n    timeout-minutes: 340\n    steps:\n      - name: Code holen\n        uses: actions/checkout@v4\n        with:\n          path: code\n      - name: Archiv-Zweig vorbereiten (nur die Liste, ohne die Dateien herunterzuladen)\n        env:\n          TOKEN: ${{ github.token }}\n        run: |\n          URL=\"https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}\"\n          if git ls-remote --exit-code --heads \"$URL\" kurse >/dev/null 2>&1; then\n            git clone -q --depth 1 --filter=blob:none --no-checkout --branch kurse \"$URL\" data\n            cd data && git reset -q\n            git ls-tree -r -l HEAD > ../vorhanden.txt\n            git checkout HEAD -- m1/status.json 2>/dev/null || true\n            git checkout HEAD -- k1m/status.json 2>/dev/null || true\n          else\n            mkdir data && cd data && git init -q -b kurse && git remote add origin \"$URL\" && : > ../vorhanden.txt\n          fi\n          git config user.name \"Kursarchiv\"\n          git config user.email \"kursarchiv@users.noreply.github.com\"\n      - name: Minutenkurse holen und speichern\n        env:\n          ALPACA_KEY: ${{ secrets.ALPACA_KEY }}\n          ALPACA_SECRET: ${{ secrets.ALPACA_SECRET }}\n          ARCHIV_MIN: \"300\"\n        run: python3 code/update.py --archiv data\n";
+  const KURSE_YML = "# Kursarchiv – Minutenkurse sammeln (eigener kleiner Lauf, getrennt vom großen) – Stand v63/v131 · Finanzen 46: macht von selbst weiter, bis die Historie komplett ist\nname: Kursarchiv\n\non:\n  schedule:\n    - cron: \"41 6 * * *\"   # täglich früh (UTC), nach US-Börsenschluss\n  workflow_dispatch:\n\npermissions:\n  contents: write\n  actions: write      # nur um sich selbst noch einmal zu starten, solange Historie fehlt\n\nconcurrency:\n  group: kurse\n  cancel-in-progress: false\n\njobs:\n  archiv:\n    runs-on: ubuntu-latest\n    timeout-minutes: 340\n    steps:\n      - name: Code holen\n        uses: actions/checkout@v4\n        with:\n          path: code\n      - name: Archiv-Zweig vorbereiten (nur die Liste, ohne die Dateien herunterzuladen)\n        env:\n          TOKEN: ${{ github.token }}\n        run: |\n          URL=\"https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}\"\n          if git ls-remote --exit-code --heads \"$URL\" kurse >/dev/null 2>&1; then\n            git clone -q --depth 1 --filter=blob:none --no-checkout --branch kurse \"$URL\" data\n            cd data && git reset -q\n            git ls-tree -r -l HEAD > ../vorhanden.txt\n            git checkout HEAD -- m1/status.json 2>/dev/null || true\n            git checkout HEAD -- k1m/status.json 2>/dev/null || true\n          else\n            mkdir data && cd data && git init -q -b kurse && git remote add origin \"$URL\" && : > ../vorhanden.txt\n          fi\n          git config user.name \"Kursarchiv\"\n          git config user.email \"kursarchiv@users.noreply.github.com\"\n      - name: Minutenkurse holen und speichern\n        env:\n          ALPACA_KEY: ${{ secrets.ALPACA_KEY }}\n          ALPACA_SECRET: ${{ secrets.ALPACA_SECRET }}\n          ARCHIV_MIN: \"300\"\n        run: python3 code/update.py --archiv data\n      - name: Weitermachen, falls noch Historie fehlt\n        env:\n          GH_TOKEN: ${{ github.token }}\n        run: |\n          python3 -c \"import json,os,sys;L=[json.load(open(p)) for p in ('data/m1/status.json','data/k1m/status.json') if os.path.exists(p)];s=L[0] if L else {};m=s.get('more') or (s.get('alpaca') or {}).get('more');sys.exit(0 if m and s.get('new',0)>0 else 1)\" && gh workflow run kurse.yml --ref main -R \"$GITHUB_REPOSITORY\" && echo \"nächster Lauf gestartet\" || echo \"fertig – kein weiterer Lauf nötig\"\n";
   let arcMsg = '', arcSt = {};
   async function arcSetup(){ arcMsg = 'richte ein …'; paint(); const out = [];
     for (const app of ['Aktien', 'Krypto']) { const repo = REPOS[app], path = '.github/workflows/kurse.yml';
@@ -6723,7 +6798,7 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
       catch (e) { arcSt[app] = e.status === 404 ? {none: 1} : {e: errTxt(e)}; } }
     paint(); }
   const arcLine = app => { const s = arcSt[app]; if (!s) return 'lädt …'; if (s.none) return 'noch nichts gesammelt'; if (s.e) return s.e;
-    const a = s.alpaca, al = !a ? '' : a.info ? ' · Alpaca: ' + a.info : ` · Alpaca-Historie: ${a.done} von ${a.syms} Werten${a.more ? ' (geht morgen weiter)' : ' ✓'}, ${String(a.mb || 0).replace('.', ',')} MB`;
+    const a = s.alpaca, al = !a ? '' : a.info ? ' · Alpaca: ' + a.info : ` · Alpaca-Historie: ${a.done} von ${a.syms} Werten${a.more ? ' (läuft weiter)' : ' ✓'}, ${String(a.mb || 0).replace('.', ',')} MB`;
     return `zuletzt ${s.run} · ${s.files} Dateien, ${String(s.mb).replace('.', ',')} MB${s.more ? ' · holt noch Historie nach' : ''}${al}${s.err && s.err.length ? ' · ' + s.err.length + ' Hinweis(e): ' + s.err.slice(0, 2).join(' / ') : ''}`; };
   window.OPS_ETA = etaTxt;
   function jobRow(j){ const s0 = ST[j.st] || ['', ''], et = etaTxt(j), s = et ? [s0[0] + ' · ' + et, s0[1]] : s0; const age = Math.round((Date.now() - (j.te || j.t)) / 60000);
@@ -6857,7 +6932,7 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
 </script><!--/GLOSS--><style>html.locked body>*:not(#lockov){visibility:hidden!important}</style>
 <div id="splash"><div class="lg"><svg viewBox="0 0 100 100" width="46" height="46"><path d="M14 72 L38 46 L54 60 L86 26" stroke="#fff" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div><b>Krypto</b><small>Daten werden geladen …</small><div class="ld"></div></div>
 <header>
-  <div class="hrow"><h1><span class="kbi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 8h4a2 2 0 0 1 0 4h-4zm0 4h4.5a2 2 0 0 1 0 4H9.5zM9.5 6.5v11M12 6.5V8M12 16v1.5"/></svg></span><span class="khn"><span class="brand">Krypto</span><span class="hver">Version 131<span class="hvd"></span></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
+  <div class="hrow"><h1><span class="kbi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 8h4a2 2 0 0 1 0 4h-4zm0 4h4.5a2 2 0 0 1 0 4H9.5zM9.5 6.5v11M12 6.5V8M12 16v1.5"/></svg></span><span class="khn"><span class="brand">Krypto</span><span class="hver">Version 132<span class="hvd"></span></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
   <div class="mbar" id="mbar"></div>
   <input class="search" id="q" type="search" placeholder="Coin suchen (z. B. BTC, Solana)…" autocomplete="off">
   <div class="chips"><span class="lbl">Währung:</span><div class="seg cseg"><button data-c="USD">$</button><button data-c="EUR">€</button></div></div>
@@ -6884,14 +6959,14 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
 <div class="stats kbaro" id="baro"></div>
 <details id="allc" class="allc"><summary><b>Alle Coins – Top 100</b> <small class="mut">Suche, Filter und Sortierung</small></summary><div id="allf"></div><ul id="list2"></ul></details>
 <div class="sec exp" style="margin:0 10px 14px"><details><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-<footer>Keine Anlageberatung.<div class="verline">Version 131 · 18.12.2026 18:08</div></footer>
+<footer>Keine Anlageberatung.<div class="verline">Version 132 · 18.12.2026 21:46</div></footer>
 
 <div id="detail">
   <div class="dh">
     <div class="dhb" id="dhb"></div>
     <div class="top">
       <button class="back" id="back" aria-label="Zurück">‹</button>
-      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 131<span class="hvd"></span></div></div>
+      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 132<span class="hvd"></span></div></div>
       <button class="fresh" id="ref2"></button>
       <div class="sc" id="dsc"></div>
     </div>
@@ -7087,7 +7162,7 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
     <div class="exbar" id="exbar"></div>
     <div class="tw"><table id="all"></table></div><p class="note" style="margin:6px 0 0" id="allnote"></p></details></div>
   <div class="sec exp" id="expbox"><details data-k="exp"><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-  <p class="verline" id="verline2">Krypto-Dashboard Version 131 · erstellt 18.12.2026 18:08 · Daten: <span id="verdata"></span><br>Charts: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a> (Apache-2.0)</p>
+  <p class="verline" id="verline2">Krypto-Dashboard Version 132 · erstellt 18.12.2026 21:46 · Daten: <span id="verdata"></span><br>Charts: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a> (Apache-2.0)</p>
   <p class="note" id="dnote">▲ K = Kauf, ▼ V = Verkauf (mit Nummer der Tranche) laut „Signale &amp; Tranchen“. Lila Linie im Kurs-Chart = Wert der Simulation, umgerechnet auf den Kurs am Startdatum. Grüne gestrichelte Linien = Kaufzone: geschätzter Preisbereich des Tiefs, sobald sich der Score der Kaufstufe nähert (nur aus früheren Fällen berechnet). Tippe in der Indikator-Liste auf einen Indikator oder eine Gruppe für Chart und Erklärung.
   Der Score nutzt nur Daten bis zur jeweiligen Kerze. Senkrechte gestrichelte Linien = echte Hochs (rot) und Tiefs (grün),
   die erst im Nachhinein feststehen. Datenquelle: <span id="src"></span>. Keine Anlageberatung.</p>
@@ -9080,7 +9155,7 @@ function reportText(full, part){
   const now = new Date();
   if (!part) {
   L.push(`# Krypto-Dashboard Bericht (${full ? 'vollständig' : 'kurz'})`);
-  L.push(`Seite: Version 131 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
+  L.push(`Seite: Version 132 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
   L.push(`Gerät: ${innerWidth}×${innerHeight} px · ${/Mobi|Android/.test(navigator.userAgent) ? 'Handy' : 'PC'} · Design ${document.documentElement.dataset.theme} · ${pro ? 'Profi' : 'Einfach'}-Modus · Reiter ${curTab}`);
   if (full) L.push(srcStatusTxt());
   // v71: Vorlauf zwischen Coins nicht mehr im Bericht
@@ -9212,6 +9287,9 @@ async function reportAll(pk){ pk = pk || 5; const W = (...l) => pk === 5 || l.in
     if (W(1)) { try { out.push('\n' + KT.text()); } catch (e) {} }
     if (W(1) && D.tvk && D.tvk.res) { const T = D.tvk, Y = d => new Date(d * 864e5).getFullYear(), N = {h: 'Halten', e: '200-Tage', p: '200-Tage + 3 % Puffer', b: '200-Tage + 2 Wochen', t: 'Trendbruch nur wenn teuer (MVRV ≥ 2,4)'}, f = x => x == null ? '–' : String(x).replace('.', ',');
       out.push(`\n## Trend-Varianten Bitcoin (v128, ${Y(T.from)}–${Y(T.to)}, Teilung ${Y(T.mid)}): ` + Object.entries(T.res).map(([k, v]) => `${N[k] || k}: ${f(v.h1 && v.h1[0])} | ${f(v.h2 && v.h2[0])} % p.a., Rückgang ${f(v.all && v.all[1])} %${k === 'h' ? '' : ', ' + f(v.py) + ' Wechsel/J.'}`).join(' · ')); }
+    if (W(1) && D.tvk && D.tvk.mon) { const M = D.tvk.mon, f = x => String(x).replace('.', ','), N = {h: 'Halten', m: 'Monatsregel (10-Monats-Linie)', p: '200-Tage + 3 % Puffer'}, P = {all: 'gesamt', h1: '1. Hälfte', h2: '2. Hälfte'};
+      out.push(`\n## Bitcoin-Monatsregel mit Steuer (v132, ${M.from}–${M.to}, Teilung ${M.mid}): Verkauf nach über 1 Jahr steuerfrei, sonst persönlicher Satz (35 % / 42 %), Freigrenze 1.000 €, Verlustverrechnung; Bargeld 2 % Zins (Abgeltung). Stand jetzt nach Monatsregel: ${M.jetzt}.`);
+      Object.keys(P).forEach(k => { const X = M.res[k]; if (!X) return; out.push(`${P[k]}: ` + Object.keys(N).filter(v => X[v]).map(v => `${N[v]} ${f(X[v].vor.cagr)} % vor / ${f(X[v].s35.cagr)} % (35 %) / ${f(X[v].s42.cagr)} % (42 %) nach Steuer, Rückgang ${X[v].vor.dd} %, ${f(X[v].vor.swy)} Wechsel/J., steuerfreie Verkäufe ${X[v].vor.frei}`).join(' · ')); }); }
     if (W(1) && D.pak && (D.pak['1d'] || D.pak['4h'])) { const P = D.pak, f = x => x == null ? '–' : String(x).replace('.', ','), M = d => new Date(d * 864e5).toLocaleDateString('de-DE', {month: '2-digit', year: 'numeric'});
       const st = x => x ? `${f(x.cagr)} % p.a., Rückgang ${f(x.dd)} %, ${x.n} Trades (${f(x.py)}/J.), Treffer ${x.win ?? '–'} %, Ø Gewinn ${f(x.avgw)} R / Ø Verlust ${f(x.avgl)} R, Profit-Faktor ${f(x.pf)}` : '–';
       const N = {T3: 'Ziel 3R', T4: 'Ziel 4R', TC: 'ohne Ziel (nur Stopp/Trendbruch)', T3s25: 'Ziel 3R, Stopp-Verluste +0,25 R', T3x10: 'Ziel 3R, ohne die 10 % erfolgreichsten Coins'};
@@ -10249,10 +10327,10 @@ var MEMJ = {};
 var getJ = k => { if (k in MEMJ) return MEMJ[k]; try { return JSON.parse(store(k) || 'null'); } catch (e) { return null; } };
 var putJ = (k, o) => { MEMJ[k] = o; try { localStorage.setItem(k, JSON.stringify(o)); } catch (e) { cleanOld(true); try { localStorage.setItem(k, JSON.stringify(o)); } catch (e2) {} } };
 function cleanOld(hard){ try { const ks = []; for (let q = 0; q < localStorage.length; q++) ks.push(localStorage.key(q));
-  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v131|')) localStorage.removeItem(k); });
-  if (hard) ks.filter(k => k && k.startsWith('rank4|v131|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
+  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v132|')) localStorage.removeItem(k); });
+  if (hard) ks.filter(k => k && k.startsWith('rank4|v132|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
 cleanOld(false);
-const rank1KeyFor = wm => cur ? `rank4|v131|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
+const rank1KeyFor = wm => cur ? `rank4|v132|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
 let rankBusy = null, rankChart = null, rankHide = new Set();
 try { rankHide = new Set(JSON.parse(store('rankHide') || '[]')); } catch (e) {}
 let rankPending = false, rankSeen = false;
