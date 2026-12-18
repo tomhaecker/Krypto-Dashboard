@@ -1,73 +1,179 @@
 #!/usr/bin/env python3
-# Krypto-Dashboard – Version 130 – 18.12.2026 17:41
-APP_VERSION = "130 (18.12.2026 17:41)"
+# Krypto-Dashboard – Version 131 – 18.12.2026 18:08
+APP_VERSION = "131 (18.12.2026 18:08)"
 
-# ------------------------------------------------------------------ v62/v130: Kursarchiv (Minutenkurse) – eigener kleiner Lauf, nur Python-Bordmittel
+# ------------------------------------------------------------------ Kursarchiv (Minutenkurse) – eigener kleiner Lauf, nur Python-Bordmittel (v62/v130, v63/v131: Alpaca + schlanker Abruf)
 #   Aufruf: python3 update.py --archiv <ordner>   (Steuerdatei .github/workflows/kurse.yml, einmal täglich)
-#   Speichert in den Zweig „kurse“ desselben Repos – der große Lauf holt nur „main“ und wird dadurch nicht langsamer.
-#   Aktien: 1-Minuten-Kerzen von Yahoo (bis 7 Tage zurück), eine gepackte Datei je Handelstag mit allen Werten.
-#   Krypto: 1-Minuten-Kerzen von Binance (data.binance.vision, kostenlos) – BTC und ETH ab 2017 nachgeholt, die 10 größten Coins ab jetzt.
-#   Spalten: sym,t,o,h,l,c,v (t = Unix-Sekunden, UTC). Keine Beträge, keine Depotdaten – nur öffentliche Kurse.
+#   Speichert in den Zweig „kurse“ desselben Repos. Der Lauf lädt die vorhandenen Dateien NICHT herunter (nur die Liste),
+#   schreibt nur Neues und schickt es in Portionen hoch – er bleibt also schnell, egal wie groß das Archiv wird.
+#   Aktien: 1-Minuten-Kerzen von Yahoo (bis 7 Tage zurück), eine Datei je Handelstag (m1/…, Spalten sym,t,o,h,l,c,v).
+#           Dazu einmalig die US-Historie ab 2016 von Alpaca (a1m/SYM/JJJJ/SYM-JJJJ-MM.txt.xz, nur reguläre Handelszeit, platzsparend:
+#           Zeile = Minuten seit voriger Kerze, o−voriger Schluss, h−o, l−o, c−o in Cent, Volumen; Kopfzeile „#SYM,t0,p0“). Braucht die Secrets ALPACA_KEY/ALPACA_SECRET.
+#   Krypto: 1-Minuten-Kerzen von Binance (data.binance.vision, kostenlos) – BTC und ETH ab 2017, die 10 größten Coins ab Start.
+#   Nur öffentliche Kurse, keine Depotdaten.
 import sys as _sys
 if len(_sys.argv) > 2 and _sys.argv[1] == "--archiv":
-    import os as _os, json as _js, gzip as _gz, io as _io, time as _tm, zipfile as _zf, datetime as _dt, urllib.request as _ur, urllib.error as _ue
-    _OUT = _sys.argv[2]; _REPO = _os.environ.get("GITHUB_REPOSITORY", "tomhaecker/Aktien-Dashboard"); _OWN, _RN = _REPO.split("/", 1)
+    import os as _os, json as _js, gzip as _gz, lzma as _xz, io as _io, time as _tm, zipfile as _zf, datetime as _dt, subprocess as _sp, urllib.request as _ur, urllib.error as _ue, urllib.parse as _up
+    _T0 = _tm.time(); _OUT = _sys.argv[2]; _REPO = _os.environ.get("GITHUB_REPOSITORY", "tomhaecker/Aktien-Dashboard"); _OWN, _RN = _REPO.split("/", 1)
     _UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"}
-    _ST = {"run": _dt.datetime.utcnow().strftime("%Y-%m-%d %H:%M UTC"), "v": APP_VERSION, "new": 0, "bytes": 0, "err": []}
+    _NOW = _dt.datetime.now(_dt.timezone.utc)
+    _ST = {"run": _NOW.strftime("%Y-%m-%d %H:%M UTC"), "v": APP_VERSION, "new": 0, "bytes": 0, "err": []}
+    _HAVE = {}                                   # Pfad → Größe (aus „git ls-tree“, ohne Herunterladen)
+    try:
+        for ln in open(_os.path.join(_OUT, "..", "vorhanden.txt"), encoding="utf-8"):
+            meta, _, p = ln.rstrip("\n").partition("\t")
+            sz = meta.split()[-1] if meta else "0"; _HAVE[p] = int(sz) if sz.isdigit() else 0
+    except Exception:
+        pass
+    _NEW, _DEL = [], []
+    _GIT = _os.path.isdir(_os.path.join(_OUT, ".git"))
 
-    def _get(url, tries=3):
+    def _has(p):
+        return p in _HAVE or _os.path.exists(_os.path.join(_OUT, p))
+
+    def _err(m):
+        if len(_ST["err"]) < 10: _ST["err"].append(str(m)[:120])
+
+    def _flush(final=False):
+        """Neue Dateien in Portionen hochladen – so geht bei einem Abbruch nichts verloren."""
+        if not (_NEW or _DEL): return
+        if _GIT:
+            g = lambda *a: _sp.run(["git", "-C", _OUT] + list(a), capture_output=True, text=True)
+            for i in range(0, len(_NEW), 500): g("add", "--", *_NEW[i:i + 500])
+            for i in range(0, len(_DEL), 500): g("rm", "-q", "--cached", "--ignore-unmatch", "--", *_DEL[i:i + 500])
+        for p in _NEW: _HAVE[p] = _os.path.getsize(_os.path.join(_OUT, p))
+        for p in _DEL: _HAVE.pop(p, None)
+        _NEW.clear(); _DEL.clear()
+        if final or not _GIT: return
+        r = g("commit", "-q", "-m", f"Kursarchiv {_NOW:%Y-%m-%d} (Teil)")
+        if r.returncode == 0:
+            r = g("push", "-q", "origin", "kurse")
+            if r.returncode: _err("push: " + (r.stderr or "")[-100:])
+
+    def _get(url, hdr=None, tries=3):
         for k in range(tries):
             try:
-                with _ur.urlopen(_ur.Request(url, headers=_UA), timeout=60) as r:
+                with _ur.urlopen(_ur.Request(url, headers=dict(_UA, **(hdr or {}))), timeout=60) as r:
                     return r.read()
             except _ue.HTTPError as e:
                 if e.code in (400, 404): return None
-                if k == tries - 1: raise
+                if e.code in (401, 403) or k == tries - 1: raise
+                if e.code == 429: _tm.sleep(30)
             except Exception:
                 if k == tries - 1: raise
             _tm.sleep(2 + 3 * k)
 
-    def _put(path, rows):
+    def _write(path, data, gz=True):
         full = _os.path.join(_OUT, path); _os.makedirs(_os.path.dirname(full), exist_ok=True)
-        buf = "sym,t,o,h,l,c,v\n" + "".join(",".join(map(str, r)) + "\n" for r in rows)
-        with _gz.open(full, "wb", compresslevel=9) as f: f.write(buf.encode())
-        _ST["new"] += 1; _ST["bytes"] += _os.path.getsize(full)
+        if gz:
+            with _gz.open(full, "wb", compresslevel=9) as f: f.write(data)
+        else:
+            with open(full, "wb") as f: f.write(data)
+        _NEW.append(path); _ST["new"] += 1; _ST["bytes"] += _os.path.getsize(full)
+
+    def _csv(rows):
+        return ("sym,t,o,h,l,c,v\n" + "".join(",".join(map(str, r)) + "\n" for r in rows)).encode()
 
     def _num(x):
         return ("%.6g" % x) if x is not None else ""
 
+    _BUDGET = float(_os.environ.get("ARCHIV_MIN", "300")) * 60          # Minuten je Lauf (Alpaca-Nachholen), danach geht es am nächsten Tag weiter
     if "Aktien" in _RN:
         base = "m1"
         try:
             syms = _js.loads(_get(f"https://{_OWN.lower()}.github.io/{_RN}/data/syms.json") or b"[]")
         except Exception as e:
-            syms = []; _ST["err"].append(f"Liste: {str(e)[:80]}")
-        syms = list(dict.fromkeys(["^GSPC", "^NDX", "^GDAXI", "ES=F", "NQ=F", "GC=F", "SPY", "QQQ", "URTH"] + [s for s in syms if isinstance(s, str)]))
-        days = {}
-        today = _dt.datetime.utcnow().date()
+            syms = []; _err(f"Liste: {e}")
+        SECT = ["XLB", "XLE", "XLF", "XLI", "XLK", "XLP", "XLU", "XLV", "XLY", "XLRE", "XLC"]
+        syms = list(dict.fromkeys(["^GSPC", "^NDX", "^GDAXI", "ES=F", "NQ=F", "GC=F", "SPY", "QQQ", "IWM", "DIA", "URTH"] + SECT + [s for s in syms if isinstance(s, str)]))
+        days = {}; today = _NOW.date()
         for sym in syms:
             try:
-                raw = _get(f"https://query1.finance.yahoo.com/v8/finance/chart/{_ur.quote(sym)}?range=7d&interval=1m&includePrePost=false")
+                raw = _get(f"https://query1.finance.yahoo.com/v8/finance/chart/{_up.quote(sym)}?range=7d&interval=1m&includePrePost=false")
                 if not raw: continue
                 r = _js.loads(raw)["chart"]["result"][0]; ts = r.get("timestamp") or []; q = r["indicators"]["quote"][0]; off = int(r["meta"].get("gmtoffset") or 0)
                 for i, t in enumerate(ts):
                     c = q["close"][i]
                     if c is None: continue
-                    d = _dt.datetime.utcfromtimestamp(t + off).date()
-                    if d >= today: continue                       # nur abgeschlossene Tage
+                    d = _dt.datetime.fromtimestamp(t + off, _dt.timezone.utc).date()
+                    if d >= today: continue
                     days.setdefault(d, []).append((sym, t, _num(q["open"][i]), _num(q["high"][i]), _num(q["low"][i]), _num(c), int(q["volume"][i] or 0)))
             except Exception as e:
-                if len(_ST["err"]) < 8: _ST["err"].append(f"{sym}: {str(e)[:60]}")
+                _err(f"{sym}: {e}")
             _tm.sleep(0.25)
         for d, rows in sorted(days.items()):
             p = f"{base}/{d.year}/{d:%m}/{d}.csv.gz"
-            if _os.path.exists(_os.path.join(_OUT, p)): continue
-            _put(p, sorted(rows, key=lambda x: (x[0], x[1])))
-        _ST["syms"] = len(syms)
+            if not _has(p): _write(p, _csv(sorted(rows, key=lambda x: (x[0], x[1]))))
+        _ST["syms"] = len(syms); _flush()
+        # ---- Alpaca: US-Minutenhistorie ab 2016 (einmalig, in Portionen über mehrere Läufe)
+        ak, asec = _os.environ.get("ALPACA_KEY", "").strip(), _os.environ.get("ALPACA_SECRET", "").strip()
+        A = {"syms": 0, "done": 0, "months": 0}
+        if not (ak and asec):
+            A["info"] = "keine Secrets ALPACA_KEY / ALPACA_SECRET"
+        else:
+            from zoneinfo import ZoneInfo
+            NY = ZoneInfo("America/New_York"); H = {"APCA-API-KEY-ID": ak, "APCA-API-SECRET-KEY": asec}
+            us = [s.replace("-", ".") for s in syms if s and not any(ch in s for ch in "^=.")]       # nur US-Werte (ohne Börsenendung)
+            A["syms"] = len(us); last = _dt.date(today.year, today.month, 1) - _dt.timedelta(days=1)       # bis Ende Vormonat
+            mon = lambda y, m: f"{y}-{m:02d}"
+            allm = []
+            y, m = 2016, 1
+            while (y, m) <= (last.year, last.month):
+                allm.append((y, m)); m += 1
+                if m > 12: y, m = y + 1, 1
+            feed = "sip"; npage = 0; stop = False
+            for sym in us:
+                fn = sym.replace(".", "-")
+                if _has(f"a1m/{fn}/fertig-{mon(last.year, last.month)}"): A["done"] += 1; continue
+                miss = [ym for ym in allm if not _has(f"a1m/{fn}/{ym[0]}/{fn}-{mon(*ym)}.txt.xz")]
+                if not miss: A["done"] += 1; continue
+                if _tm.time() - _T0 > _BUDGET: stop = True; break
+                start = f"{miss[0][0]}-{miss[0][1]:02d}-01T00:00:00Z"; end = f"{last}T23:59:59Z"
+                tok = None; cur = {}; complete = False
+
+                def emit(ym):
+                    rows = cur.pop(ym, None); p = f"a1m/{fn}/{ym[0]}/{fn}-{mon(*ym)}.txt.xz"
+                    if not rows or _has(p): return
+                    t0, p0 = rows[0][0], rows[0][1]; prev_t, prev_c = t0, round(p0 * 100); out = [f"#{fn},{t0},{p0}"]
+                    for t, o, h, l, c, v in rows:
+                        oc, hc, lc, cc = (round(x * 100) for x in (o, h, l, c))
+                        out.append(f"{(t - prev_t) // 60},{oc - prev_c},{hc - oc},{lc - oc},{cc - oc},{v}"); prev_t, prev_c = t, cc
+                    _write(p, _xz.compress(("\n".join(out) + "\n").encode(), preset=9 | _xz.PRESET_EXTREME), gz=False); A["months"] += 1
+                while True:
+                    if _tm.time() - _T0 > _BUDGET: stop = True; break
+                    q = {"symbols": sym, "timeframe": "1Min", "start": start, "end": end, "limit": 10000, "adjustment": "split", "feed": feed}
+                    if tok: q["page_token"] = tok
+                    try:
+                        raw = _get("https://data.alpaca.markets/v2/stocks/bars?" + _up.urlencode(q), H)
+                    except _ue.HTTPError as e:
+                        if e.code == 403 and feed == "sip": feed = "iex"; _err("Alpaca: SIP nicht erlaubt, nehme IEX"); continue
+                        _err(f"Alpaca {sym}: HTTP {e.code}"); break
+                    except Exception as e:
+                        _err(f"Alpaca {sym}: {e}"); break
+                    npage += 1; _tm.sleep(0.32)                                  # unter 200 Abrufen pro Minute bleiben
+                    if not raw: complete = True; break
+                    j = _js.loads(raw); bars = (j.get("bars") or {}).get(sym) or []
+                    for b in bars:
+                        t = int(_dt.datetime.fromisoformat(b["t"].replace("Z", "+00:00")).timestamp()); ny = _dt.datetime.fromtimestamp(t, NY)
+                        if not ((ny.hour, ny.minute) >= (9, 30) and ny.hour < 16): continue          # nur reguläre Handelszeit
+                        ym = (ny.year, ny.month)
+                        for old in [k for k in cur if k < ym]: emit(old)
+                        cur.setdefault(ym, []).append((t, b["o"], b["h"], b["l"], b["c"], int(b.get("v") or 0)))
+                    tok = j.get("next_page_token")
+                    if not tok:
+                        for k in sorted(cur): emit(k)
+                        complete = True; break
+                if complete:      # Merker: dieser Wert ist bis Ende Vormonat vollständig (auch wenn es ihn früher noch nicht gab)
+                    _write(f"a1m/{fn}/fertig-{mon(last.year, last.month)}", b"", gz=False); A["done"] += 1
+                if len(_NEW) >= 200: _flush()
+                if stop: break
+            A["pages"] = npage; A["feed"] = feed; A["more"] = stop
+        _ST["alpaca"] = A
     else:
         base = "k1m"; BACK = ["BTCUSDT", "ETHUSDT"]
         TOP = BACK + ["SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT", "ADAUSDT", "LINKUSDT", "AVAXUSDT", "TRXUSDT"]
-        V = "https://data.binance.vision/data/spot"; cap = 120 * 2 ** 20; now = _dt.datetime.utcnow().date()
+        V = "https://data.binance.vision/data/spot"; cap = 150 * 2 ** 20; now = _NOW.date()
+
         def conv(blob, sym):
             z = _zf.ZipFile(_io.BytesIO(blob)); rows = []
             for ln in z.read(z.namelist()[0]).decode().splitlines():
@@ -75,11 +181,10 @@ if len(_sys.argv) > 2 and _sys.argv[1] == "--archiv":
                 if len(p) < 6 or not p[0][:1].isdigit(): continue
                 t = int(p[0]); t = t // 1000000 if t > 10 ** 14 else t // 1000      # ab 2025 Mikrosekunden
                 rows.append((sym[:-4], t) + tuple((x.rstrip("0").rstrip(".") if "." in x else x) for x in p[1:6]))
-            return rows
-        first = _ST.setdefault("first", None)
+            return _csv(rows)
+        first = None
         try:
-            old = _js.load(open(_os.path.join(_OUT, base, "status.json")))
-            first = old.get("first")
+            first = _js.load(open(_os.path.join(_OUT, base, "status.json"))).get("first")
         except Exception:
             pass
         first = first or f"{now:%Y-%m}"; _ST["first"] = first
@@ -89,42 +194,46 @@ if len(_sys.argv) > 2 and _sys.argv[1] == "--archiv":
             months.append(f"{y}-{m:02d}"); m += 1
             if m > 12: y, m = y + 1, 1
         for sym in TOP:
+            s3 = sym[:-4]
             if _ST["bytes"] > cap: break
             for mo in months:
                 if sym not in BACK and mo < first[:7]: continue
-                p = f"{base}/{sym[:-4]}/{mo[:4]}/{sym[:-4]}-{mo}.csv.gz"; fp = _os.path.join(_OUT, p)
-                if _os.path.exists(fp) or _ST["bytes"] > cap: continue
+                p = f"{base}/{s3}/{mo[:4]}/{s3}-{mo}.csv.gz"
+                if _has(p) or _ST["bytes"] > cap: continue
                 try:
                     blob = _get(f"{V}/monthly/klines/{sym}/1m/{sym}-1m-{mo}.zip")
                     if not blob: continue
-                    _put(p, conv(blob, sym))
-                    dd = _os.path.join(_OUT, base, sym[:-4], "tage")          # Tagesdateien dieses Monats sind jetzt doppelt
-                    if _os.path.isdir(dd):
-                        for f in _os.listdir(dd):
-                            if f.startswith(f"{sym[:-4]}-{mo}-"): _os.remove(_os.path.join(dd, f))
+                    _write(p, conv(blob, sym))
+                    for q in [k for k in list(_HAVE) + _NEW if k.startswith(f"{base}/{s3}/tage/{s3}-{mo}-")]:     # Tagesdateien dieses Monats sind jetzt doppelt
+                        if q in _NEW: _NEW.remove(q); _os.remove(_os.path.join(_OUT, q))
+                        else: _DEL.append(q)
                 except Exception as e:
-                    if len(_ST["err"]) < 8: _ST["err"].append(f"{sym} {mo}: {str(e)[:60]}")
-            # laufender Monat: Tagesdateien bis gestern
+                    _err(f"{sym} {mo}: {e}")
             d = now.replace(day=1)
             while d < now and _ST["bytes"] <= cap:
-                p = f"{base}/{sym[:-4]}/tage/{sym[:-4]}-{d}.csv.gz"
-                if not _os.path.exists(_os.path.join(_OUT, p)) and not _os.path.exists(_os.path.join(_OUT, f"{base}/{sym[:-4]}/{d.year}/{sym[:-4]}-{d:%Y-%m}.csv.gz")):
+                p = f"{base}/{s3}/tage/{s3}-{d}.csv.gz"
+                if not _has(p) and not _has(f"{base}/{s3}/{d.year}/{s3}-{d:%Y-%m}.csv.gz"):
                     try:
                         blob = _get(f"{V}/daily/klines/{sym}/1m/{sym}-1m-{d}.zip")
-                        if blob: _put(p, conv(blob, sym))
+                        if blob: _write(p, conv(blob, sym))
                     except Exception as e:
-                        if len(_ST["err"]) < 8: _ST["err"].append(f"{sym} {d}: {str(e)[:60]}")
+                        _err(f"{sym} {d}: {e}")
                 d += _dt.timedelta(days=1)
-        _ST["more"] = _ST["bytes"] > cap          # Nachholen geht beim nächsten Lauf weiter
+            if len(_NEW) >= 100: _flush()
+        _ST["more"] = _ST["bytes"] > cap
     # Gesamtgröße und Status
-    tot = 0; nf = 0
-    for root, _, fs in _os.walk(_os.path.join(_OUT, base)):
-        for f in fs:
-            if f.endswith(".gz"): tot += _os.path.getsize(_os.path.join(root, f)); nf += 1
-    _ST["files"] = nf; _ST["mb"] = round(tot / 2 ** 20, 1)
+    _flush(final=True)
+    tot = sum(v for k, v in _HAVE.items() if k.endswith((".gz", ".xz"))); nf = sum(1 for k in _HAVE if k.endswith((".gz", ".xz")))
+    _ST["files"] = nf; _ST["mb"] = round(tot / 2 ** 20, 1); _ST["min"] = round((_tm.time() - _T0) / 60, 1)
+    if "alpaca" in _ST:
+        _ST["alpaca"]["mb"] = round(sum(v for k, v in _HAVE.items() if k.startswith("a1m/")) / 2 ** 20, 1)
     _os.makedirs(_os.path.join(_OUT, base), exist_ok=True)
     with open(_os.path.join(_OUT, base, "status.json"), "w") as f: _js.dump(_ST, f, ensure_ascii=False, indent=1)
-    print(f"Kursarchiv: {_ST['new']} neue Datei(en), {round(_ST['bytes'] / 2 ** 20, 1)} MB neu, gesamt {_ST['files']} Dateien / {_ST['mb']} MB", *(["Fehler:"] + _ST["err"] if _ST["err"] else []))
+    if _GIT:
+        _sp.run(["git", "-C", _OUT, "add", "--", f"{base}/status.json"])
+        if _sp.run(["git", "-C", _OUT, "commit", "-q", "-m", f"Kursarchiv {_NOW:%Y-%m-%d}"]).returncode == 0:
+            if _sp.run(["git", "-C", _OUT, "push", "-q", "origin", "kurse"]).returncode: print("push am Ende fehlgeschlagen")
+    print(f"Kursarchiv: {_ST['new']} neue Datei(en), {round(_ST['bytes'] / 2 ** 20, 1)} MB neu, gesamt {_ST['files']} Dateien / {_ST['mb']} MB", _ST.get("alpaca", ""), *(["Fehler:"] + _ST["err"] if _ST["err"] else []))
     raise SystemExit(0)
 """
 Krypto-Dashboard v4 – läuft automatisch über GitHub Actions (stündlich).
@@ -6573,19 +6682,30 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
         out.push(app + ': ergänzt ✓ (Secret-Zeile, Zeitlimit 60 Min. – startet einen Lauf)'); }
       catch (e) { out.push(app + ': ' + errTxt(e)); } }
     ymlMsg = out.join(' · '); paint(); }
-  async function pushTest(){ try { const reg = await navigator.serviceWorker.getRegistration('/'); if (!reg) throw new Error('erst einrichten');
+  // v63/131/45: Test mit Prüfbericht – zeigt, woran es auf dem Handy hängt (Erlaubnis, Dienst, sw.js-Version, Anmeldung)
+  async function pushTest(){ const d = []; pushMsg = 'prüfe …'; paint();
+    try { d.push('Erlaubnis: ' + ({granted: 'ja', denied: 'BLOCKIERT', default: 'noch nicht gefragt'}[Notification.permission] || Notification.permission));
+      const reg = await navigator.serviceWorker.getRegistration('/'); if (!reg) throw new Error('kein Hintergrund-Dienst – erst „Einrichten“ tippen');
+      try { await reg.update(); } catch (x) {}
+      const sv = await fetch('/sw.js', {cache: 'no-store'}).then(r => r.ok ? r.text() : '').then(t => (t.match(/Version (\d+)/) || [])[1] || '?').catch(() => '?');
+      d.push('sw.js ' + sv + (reg.active ? '' : ' (noch nicht aktiv)'));
+      const sub = await reg.pushManager.getSubscription(); d.push(sub ? 'Handy angemeldet' : 'Handy NICHT angemeldet – „Erneut anmelden“');
+      if (Notification.permission !== 'granted') throw new Error('Benachrichtigungen erlauben: Chrome → ⋮ → Einstellungen → Website-Einstellungen → Benachrichtigungen');
       const nm = /Aktien-Dashboard/i.test(location.pathname) ? 'Aktien' : /Krypto-Dashboard/i.test(location.pathname) ? 'Krypto' : 'Finanzen';
-      if (reg.active) reg.active.postMessage({test: 1, title: 'Test · ' + nm, url: location.pathname});      // v62/130/45: sw.js 3 zeigt das Symbol des Bereichs
-      else await reg.showNotification('Test · ' + nm, {body: 'So sieht eine App-Benachrichtigung aus.', icon: '/finanzen-icon-192.png'});
-      pushMsg = 'Testmeldung gezeigt (nur auf diesem Handy, ohne GitHub).'; }
-    catch (e) { pushMsg = String(e.message || e).slice(0, 120); } paint(); }
+      const wait = ms => new Promise(r => setTimeout(r, ms));
+      if (reg.active && +sv >= 3) { reg.active.postMessage({test: 1, title: 'Test · ' + nm, url: location.pathname}); await wait(1200); }
+      let n = await reg.getNotifications({tag: 'test'});
+      if (!n.length) { await reg.showNotification('Test · ' + nm, {body: 'So sieht eine App-Benachrichtigung aus.', icon: '/finanzen-icon-192.png', tag: 'test'}); await wait(500); n = await reg.getNotifications({tag: 'test'}); }
+      d.push(n.length ? 'Meldung erzeugt ✓ – siehst du sie nicht, blockiert Android sie: Handy-Einstellungen → Apps → Chrome (bzw. Finanzen) → Benachrichtigungen, und „Nicht stören“ prüfen' : 'Meldung konnte nicht erzeugt werden');
+      pushMsg = d.join(' · '); }
+    catch (e) { pushMsg = d.concat([String(e.message || e).slice(0, 160)]).join(' · '); } paint(); }
 
   // ---------- Darstellung
   let showKey = false, tokMsg = '';
   const etaTxt = j => { if (j.st !== 'run' || !j.dur || !j.rs) return ''; const left = (j.rs + j.dur * 1000 - Date.now()) / 60000;
     return left > 1.5 ? `noch ca. ${Math.round(left)} Min.` : left > -Math.max(3, j.dur / 60 * 0.25) ? 'gleich fertig' : 'dauert länger als üblich'; };
   // v62/130/45: Kursarchiv – eigene Steuerdatei kurse.yml in beiden Repos, sammelt täglich Minutenkurse in den Zweig „kurse“
-  const KURSE_YML = "# Kursarchiv – Minutenkurse sammeln (eigener kleiner Lauf, getrennt vom großen) – Stand v62/v130\nname: Kursarchiv\n\non:\n  schedule:\n    - cron: \"41 6 * * *\"   # täglich früh (UTC), nach US-Börsenschluss\n  workflow_dispatch:\n\npermissions:\n  contents: write\n\nconcurrency:\n  group: kurse\n  cancel-in-progress: false\n\njobs:\n  archiv:\n    runs-on: ubuntu-latest\n    timeout-minutes: 30\n    steps:\n      - name: Code holen\n        uses: actions/checkout@v4\n        with:\n          path: code\n      - name: Archiv-Zweig holen\n        env:\n          TOKEN: ${{ github.token }}\n        run: |\n          URL=\"https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}\"\n          if git ls-remote --exit-code --heads \"$URL\" kurse >/dev/null 2>&1; then\n            git clone --depth 1 --branch kurse \"$URL\" data\n          else\n            mkdir data && cd data && git init -q -b kurse && git remote add origin \"$URL\"\n          fi\n      - name: Minutenkurse holen\n        run: python3 code/update.py --archiv data\n      - name: Speichern\n        run: |\n          cd data\n          git config user.name \"Kursarchiv\"\n          git config user.email \"kursarchiv@users.noreply.github.com\"\n          git add -A\n          git commit -q -m \"Kursarchiv $(date -u +%F)\" || { echo \"nichts Neues\"; exit 0; }\n          git push -q origin kurse\n";
+  const KURSE_YML = "# Kursarchiv – Minutenkurse sammeln (eigener kleiner Lauf, getrennt vom großen) – Stand v63/v131\nname: Kursarchiv\n\non:\n  schedule:\n    - cron: \"41 6 * * *\"   # täglich früh (UTC), nach US-Börsenschluss\n  workflow_dispatch:\n\npermissions:\n  contents: write\n\nconcurrency:\n  group: kurse\n  cancel-in-progress: false\n\njobs:\n  archiv:\n    runs-on: ubuntu-latest\n    timeout-minutes: 340\n    steps:\n      - name: Code holen\n        uses: actions/checkout@v4\n        with:\n          path: code\n      - name: Archiv-Zweig vorbereiten (nur die Liste, ohne die Dateien herunterzuladen)\n        env:\n          TOKEN: ${{ github.token }}\n        run: |\n          URL=\"https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}\"\n          if git ls-remote --exit-code --heads \"$URL\" kurse >/dev/null 2>&1; then\n            git clone -q --depth 1 --filter=blob:none --no-checkout --branch kurse \"$URL\" data\n            cd data && git reset -q\n            git ls-tree -r -l HEAD > ../vorhanden.txt\n            git checkout HEAD -- m1/status.json 2>/dev/null || true\n            git checkout HEAD -- k1m/status.json 2>/dev/null || true\n          else\n            mkdir data && cd data && git init -q -b kurse && git remote add origin \"$URL\" && : > ../vorhanden.txt\n          fi\n          git config user.name \"Kursarchiv\"\n          git config user.email \"kursarchiv@users.noreply.github.com\"\n      - name: Minutenkurse holen und speichern\n        env:\n          ALPACA_KEY: ${{ secrets.ALPACA_KEY }}\n          ALPACA_SECRET: ${{ secrets.ALPACA_SECRET }}\n          ARCHIV_MIN: \"300\"\n        run: python3 code/update.py --archiv data\n";
   let arcMsg = '', arcSt = {};
   async function arcSetup(){ arcMsg = 'richte ein …'; paint(); const out = [];
     for (const app of ['Aktien', 'Krypto']) { const repo = REPOS[app], path = '.github/workflows/kurse.yml';
@@ -6603,7 +6723,8 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
       catch (e) { arcSt[app] = e.status === 404 ? {none: 1} : {e: errTxt(e)}; } }
     paint(); }
   const arcLine = app => { const s = arcSt[app]; if (!s) return 'lädt …'; if (s.none) return 'noch nichts gesammelt'; if (s.e) return s.e;
-    return `zuletzt ${s.run} · ${s.files} Dateien, ${String(s.mb).replace('.', ',')} MB${s.more ? ' · holt noch Historie nach' : ''}${s.err && s.err.length ? ' · ' + s.err.length + ' Fehler' : ''}`; };
+    const a = s.alpaca, al = !a ? '' : a.info ? ' · Alpaca: ' + a.info : ` · Alpaca-Historie: ${a.done} von ${a.syms} Werten${a.more ? ' (geht morgen weiter)' : ' ✓'}, ${String(a.mb || 0).replace('.', ',')} MB`;
+    return `zuletzt ${s.run} · ${s.files} Dateien, ${String(s.mb).replace('.', ',')} MB${s.more ? ' · holt noch Historie nach' : ''}${al}${s.err && s.err.length ? ' · ' + s.err.length + ' Hinweis(e): ' + s.err.slice(0, 2).join(' / ') : ''}`; };
   window.OPS_ETA = etaTxt;
   function jobRow(j){ const s0 = ST[j.st] || ['', ''], et = etaTxt(j), s = et ? [s0[0] + ' · ' + et, s0[1]] : s0; const age = Math.round((Date.now() - (j.te || j.t)) / 60000);
     return `<div class="orow"><div class="grow"><b>${E(j.app)}</b> · ${E(j.what)}<small>${new Date(j.t).toLocaleString('de-DE', {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'})}${j.msg ? ' · ' + E(j.msg) : ''}${j.url ? ` · <a href="${E(j.url)}" target="_blank" rel="noopener">Lauf ansehen</a>` : ''}</small></div><span class="ost ${s[1]}">${s[0]}</span></div>`; }
@@ -6635,7 +6756,7 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
           <div class="obar"><button class="obtn" data-opyml>Steuerdateien ergänzen</button></div>${ymlMsg ? `<p class="note">${E(ymlMsg)}</p>` : ''}
           <p class="note">Android kann App-Benachrichtigungen im Stromsparmodus verzögern – Telegram läuft deshalb vorerst parallel weiter.</p>` : ''}`}
     </div>`;
-    const arc = has ? `<h2>Kursarchiv</h2><div class="card ops"><p class="note" style="margin-top:0">Sammelt jeden Tag Minutenkurse in einem eigenen kleinen Lauf – Aktien ab jetzt (Yahoo gibt nur 7 Tage her), Bitcoin und Ethereum ab 2017 nachgeholt, die 10 größten Coins ab jetzt. Liegt im Zweig „kurse“ der Repos, der große Lauf wird dadurch nicht langsamer. Nur öffentliche Kurse.</p>
+    const arc = has ? `<h2>Kursarchiv</h2><div class="card ops"><p class="note" style="margin-top:0">Sammelt jeden Tag Minutenkurse in einem eigenen kleinen Lauf – Aktien täglich über Yahoo, US-Aktien zusätzlich ab 2016 über Alpaca nachgeholt (Secrets ALPACA_KEY und ALPACA_SECRET im Aktien-Repo), Bitcoin und Ethereum ab 2017, die 10 größten Coins ab jetzt. Liegt im Zweig „kurse“ der Repos, der große Lauf wird dadurch nicht langsamer. Nur öffentliche Kurse.</p>
       <div class="orow"><div class="grow"><b>Aktien</b><small>${E(arcLine('Aktien'))}</small></div></div><div class="orow"><div class="grow"><b>Krypto</b><small>${E(arcLine('Krypto'))}</small></div></div>
       <div class="obar"><button class="obtn pri" data-oparc>Einrichten</button><button class="obtn" data-oparcrun>Jetzt sammeln</button></div>${arcMsg ? `<p class="note">${E(arcMsg)}</p>` : ''}</div>` : '';
     if (has && !arcSt.Aktien && !arcLoad._t) { arcLoad._t = 1; setTimeout(arcLoad, 300); }
@@ -6736,7 +6857,7 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
 </script><!--/GLOSS--><style>html.locked body>*:not(#lockov){visibility:hidden!important}</style>
 <div id="splash"><div class="lg"><svg viewBox="0 0 100 100" width="46" height="46"><path d="M14 72 L38 46 L54 60 L86 26" stroke="#fff" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div><b>Krypto</b><small>Daten werden geladen …</small><div class="ld"></div></div>
 <header>
-  <div class="hrow"><h1><span class="kbi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 8h4a2 2 0 0 1 0 4h-4zm0 4h4.5a2 2 0 0 1 0 4H9.5zM9.5 6.5v11M12 6.5V8M12 16v1.5"/></svg></span><span class="khn"><span class="brand">Krypto</span><span class="hver">Version 130<span class="hvd"></span></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
+  <div class="hrow"><h1><span class="kbi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 8h4a2 2 0 0 1 0 4h-4zm0 4h4.5a2 2 0 0 1 0 4H9.5zM9.5 6.5v11M12 6.5V8M12 16v1.5"/></svg></span><span class="khn"><span class="brand">Krypto</span><span class="hver">Version 131<span class="hvd"></span></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
   <div class="mbar" id="mbar"></div>
   <input class="search" id="q" type="search" placeholder="Coin suchen (z. B. BTC, Solana)…" autocomplete="off">
   <div class="chips"><span class="lbl">Währung:</span><div class="seg cseg"><button data-c="USD">$</button><button data-c="EUR">€</button></div></div>
@@ -6763,14 +6884,14 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
 <div class="stats kbaro" id="baro"></div>
 <details id="allc" class="allc"><summary><b>Alle Coins – Top 100</b> <small class="mut">Suche, Filter und Sortierung</small></summary><div id="allf"></div><ul id="list2"></ul></details>
 <div class="sec exp" style="margin:0 10px 14px"><details><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-<footer>Keine Anlageberatung.<div class="verline">Version 130 · 18.12.2026 17:41</div></footer>
+<footer>Keine Anlageberatung.<div class="verline">Version 131 · 18.12.2026 18:08</div></footer>
 
 <div id="detail">
   <div class="dh">
     <div class="dhb" id="dhb"></div>
     <div class="top">
       <button class="back" id="back" aria-label="Zurück">‹</button>
-      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 130<span class="hvd"></span></div></div>
+      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 131<span class="hvd"></span></div></div>
       <button class="fresh" id="ref2"></button>
       <div class="sc" id="dsc"></div>
     </div>
@@ -6966,7 +7087,7 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
     <div class="exbar" id="exbar"></div>
     <div class="tw"><table id="all"></table></div><p class="note" style="margin:6px 0 0" id="allnote"></p></details></div>
   <div class="sec exp" id="expbox"><details data-k="exp"><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-  <p class="verline" id="verline2">Krypto-Dashboard Version 130 · erstellt 18.12.2026 17:41 · Daten: <span id="verdata"></span><br>Charts: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a> (Apache-2.0)</p>
+  <p class="verline" id="verline2">Krypto-Dashboard Version 131 · erstellt 18.12.2026 18:08 · Daten: <span id="verdata"></span><br>Charts: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a> (Apache-2.0)</p>
   <p class="note" id="dnote">▲ K = Kauf, ▼ V = Verkauf (mit Nummer der Tranche) laut „Signale &amp; Tranchen“. Lila Linie im Kurs-Chart = Wert der Simulation, umgerechnet auf den Kurs am Startdatum. Grüne gestrichelte Linien = Kaufzone: geschätzter Preisbereich des Tiefs, sobald sich der Score der Kaufstufe nähert (nur aus früheren Fällen berechnet). Tippe in der Indikator-Liste auf einen Indikator oder eine Gruppe für Chart und Erklärung.
   Der Score nutzt nur Daten bis zur jeweiligen Kerze. Senkrechte gestrichelte Linien = echte Hochs (rot) und Tiefs (grün),
   die erst im Nachhinein feststehen. Datenquelle: <span id="src"></span>. Keine Anlageberatung.</p>
@@ -8959,7 +9080,7 @@ function reportText(full, part){
   const now = new Date();
   if (!part) {
   L.push(`# Krypto-Dashboard Bericht (${full ? 'vollständig' : 'kurz'})`);
-  L.push(`Seite: Version 130 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
+  L.push(`Seite: Version 131 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
   L.push(`Gerät: ${innerWidth}×${innerHeight} px · ${/Mobi|Android/.test(navigator.userAgent) ? 'Handy' : 'PC'} · Design ${document.documentElement.dataset.theme} · ${pro ? 'Profi' : 'Einfach'}-Modus · Reiter ${curTab}`);
   if (full) L.push(srcStatusTxt());
   // v71: Vorlauf zwischen Coins nicht mehr im Bericht
@@ -10128,10 +10249,10 @@ var MEMJ = {};
 var getJ = k => { if (k in MEMJ) return MEMJ[k]; try { return JSON.parse(store(k) || 'null'); } catch (e) { return null; } };
 var putJ = (k, o) => { MEMJ[k] = o; try { localStorage.setItem(k, JSON.stringify(o)); } catch (e) { cleanOld(true); try { localStorage.setItem(k, JSON.stringify(o)); } catch (e2) {} } };
 function cleanOld(hard){ try { const ks = []; for (let q = 0; q < localStorage.length; q++) ks.push(localStorage.key(q));
-  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v130|')) localStorage.removeItem(k); });
-  if (hard) ks.filter(k => k && k.startsWith('rank4|v130|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
+  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v131|')) localStorage.removeItem(k); });
+  if (hard) ks.filter(k => k && k.startsWith('rank4|v131|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
 cleanOld(false);
-const rank1KeyFor = wm => cur ? `rank4|v130|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
+const rank1KeyFor = wm => cur ? `rank4|v131|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
 let rankBusy = null, rankChart = null, rankHide = new Set();
 try { rankHide = new Set(JSON.parse(store('rankHide') || '[]')); } catch (e) {}
 let rankPending = false, rankSeen = false;
