@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Krypto-Dashboard – Version 140 – 19.12.2026 12:06
-APP_VERSION = "140 (19.12.2026 12:06)"
+# Krypto-Dashboard – Version 141 – 19.12.2026 13:35
+APP_VERSION = "141 (19.12.2026 13:35)"
 
 # ------------------------------------------------------------------ Kursarchiv (Minutenkurse) – eigener kleiner Lauf, nur Python-Bordmittel (v62/v130, v63/v131: Alpaca + schlanker Abruf)
 #   Aufruf: python3 update.py --archiv <ordner>   (Steuerdatei .github/workflows/kurse.yml, einmal täglich)
@@ -2590,6 +2590,21 @@ def eckert_krypto(loaded):
                     for h in (30, 90, 180):
                         if t + h < len(v) and v[t + h] > 0 and bb[t + h] > 0: R[g][h].append((v[t + h] / v[t] - 1) - (bb[t + h] / bb[t] - 1))
         out["ev"][str(int(th * 100))] = {g: {str(h): ({"n": len(x), "avg": round(float(np.mean(x)) * 100, 1), "med": round(float(np.median(x)) * 100, 1), "schlechter": round(float((np.array(x) < 0).mean()) * 100)} if x else None) for h, x in G.items()} for g, G in R.items()}
+    try:   # v141: Coins, die jetzt 40 % oder mehr unter ihrem 365-Tage-Hoch liegen (welche davon im Depot sind, weiß nur das Handy)
+        bnow = bool(bn.iloc[-1]); J = []
+        for sy, c in F.items():
+            if sy == "BTC": continue
+            v = c.values; pk = pd.Series(v).rolling(365, min_periods=120).max().values
+            if not (v[-1] > 0 and pk[-1] > 0): continue
+            d = v[-1] / pk[-1] - 1
+            if d <= -0.40:
+                t = len(v) - 1
+                while t > 0 and pk[t - 1] > 0 and v[t - 1] / pk[t - 1] - 1 <= -0.40: t -= 1
+                J.append([sy, round(float(d) * 100, 1), int(c.index[t]), bool(bn.reindex([c.index[t]], method="ffill").fillna(False).iloc[0])])
+        out["jetzt"] = J; out["btc_normal"] = bnow
+        x = out["ev"].get("40", {}).get("norm", {}).get("180"); out["hint"] = x
+    except Exception as e:
+        out["jetzt_err"] = str(e)[:80]
     return out
 
 
@@ -7622,7 +7637,7 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
 </style>
 <div id="splash"><div class="lg"><svg viewBox="0 0 100 100" width="46" height="46"><path d="M14 72 L38 46 L54 60 L86 26" stroke="#fff" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div><b>Krypto</b><small>Daten werden geladen …</small><div class="ld"></div></div>
 <header>
-  <div class="hrow"><h1><span class="kbi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 8h4a2 2 0 0 1 0 4h-4zm0 4h4.5a2 2 0 0 1 0 4H9.5zM9.5 6.5v11M12 6.5V8M12 16v1.5"/></svg></span><span class="khn"><span class="brand">Krypto</span><span class="hver">Version 140<span class="hvd"></span></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
+  <div class="hrow"><h1><span class="kbi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 8h4a2 2 0 0 1 0 4h-4zm0 4h4.5a2 2 0 0 1 0 4H9.5zM9.5 6.5v11M12 6.5V8M12 16v1.5"/></svg></span><span class="khn"><span class="brand">Krypto</span><span class="hver">Version 141<span class="hvd"></span></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
   <div class="mbar" id="mbar"></div>
   <input class="search" id="q" type="search" placeholder="Coin suchen (z. B. BTC, Solana)…" autocomplete="off">
   <div class="chips"><span class="lbl">Währung:</span><div class="seg cseg"><button data-c="USD">$</button><button data-c="EUR">€</button></div></div>
@@ -7649,14 +7664,14 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
 <div class="stats kbaro" id="baro"></div>
 <details id="allc" class="allc"><summary><b>Alle Coins – Top 100</b> <small class="mut">Suche, Filter und Sortierung</small></summary><div id="allf"></div><ul id="list2"></ul></details>
 <div class="sec exp" style="margin:0 10px 14px"><details><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-<footer>Keine Anlageberatung.<div class="verline">Version 140 · 19.12.2026 12:06</div></footer>
+<footer>Keine Anlageberatung.<div class="verline">Version 141 · 19.12.2026 13:35</div></footer>
 
 <div id="detail">
   <div class="dh">
     <div class="dhb" id="dhb"></div>
     <div class="top">
       <button class="back" id="back" aria-label="Zurück">‹</button>
-      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 140<span class="hvd"></span></div></div>
+      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 141<span class="hvd"></span></div></div>
       <button class="fresh" id="ref2"></button>
       <div class="sc" id="dsc"></div>
     </div>
@@ -7852,7 +7867,7 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
     <div class="exbar" id="exbar"></div>
     <div class="tw"><table id="all"></table></div><p class="note" style="margin:6px 0 0" id="allnote"></p></details></div>
   <div class="sec exp" id="expbox"><details data-k="exp"><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-  <p class="verline" id="verline2">Krypto-Dashboard Version 140 · erstellt 19.12.2026 12:06 · Daten: <span id="verdata"></span><br>Charts: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a> (Apache-2.0)</p>
+  <p class="verline" id="verline2">Krypto-Dashboard Version 141 · erstellt 19.12.2026 13:35 · Daten: <span id="verdata"></span><br>Charts: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a> (Apache-2.0)</p>
   <p class="note" id="dnote">▲ K = Kauf, ▼ V = Verkauf (mit Nummer der Tranche) laut „Signale &amp; Tranchen“. Lila Linie im Kurs-Chart = Wert der Simulation, umgerechnet auf den Kurs am Startdatum. Grüne gestrichelte Linien = Kaufzone: geschätzter Preisbereich des Tiefs, sobald sich der Score der Kaufstufe nähert (nur aus früheren Fällen berechnet). Tippe in der Indikator-Liste auf einen Indikator oder eine Gruppe für Chart und Erklärung.
   Der Score nutzt nur Daten bis zur jeweiligen Kerze. Senkrechte gestrichelte Linien = echte Hochs (rot) und Tiefs (grün),
   die erst im Nachhinein feststehen. Datenquelle: <span id="src"></span>. Keine Anlageberatung.</p>
@@ -9861,7 +9876,7 @@ function reportText(full, part){
   const now = new Date();
   if (!part) {
   L.push(`# Krypto-Dashboard Bericht (${full ? 'vollständig' : 'kurz'})`);
-  L.push(`Seite: Version 140 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
+  L.push(`Seite: Version 141 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
   L.push(`Gerät: ${innerWidth}×${innerHeight} px · ${/Mobi|Android/.test(navigator.userAgent) ? 'Handy' : 'PC'} · Design ${document.documentElement.dataset.theme} · ${pro ? 'Profi' : 'Einfach'}-Modus · Reiter ${curTab}`);
   if (full) L.push(srcStatusTxt());
   // v71: Vorlauf zwischen Coins nicht mehr im Bericht
@@ -11114,10 +11129,10 @@ var MEMJ = {};
 var getJ = k => { if (k in MEMJ) return MEMJ[k]; try { return JSON.parse(store(k) || 'null'); } catch (e) { return null; } };
 var putJ = (k, o) => { MEMJ[k] = o; try { localStorage.setItem(k, JSON.stringify(o)); } catch (e) { cleanOld(true); try { localStorage.setItem(k, JSON.stringify(o)); } catch (e2) {} } };
 function cleanOld(hard){ try { const ks = []; for (let q = 0; q < localStorage.length; q++) ks.push(localStorage.key(q));
-  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v140|')) localStorage.removeItem(k); });
-  if (hard) ks.filter(k => k && k.startsWith('rank4|v140|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
+  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v141|')) localStorage.removeItem(k); });
+  if (hard) ks.filter(k => k && k.startsWith('rank4|v141|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
 cleanOld(false);
-const rank1KeyFor = wm => cur ? `rank4|v140|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
+const rank1KeyFor = wm => cur ? `rank4|v141|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
 let rankBusy = null, rankChart = null, rankHide = new Set();
 let RANK_SER = {};
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-rksw]'); if (!b) return; e.stopPropagation(); e.preventDefault(); const st = b.dataset.rksw;
@@ -14372,6 +14387,10 @@ function depTable(L, cu){ cu = cu || 'EUR'; const nm = s => (D.coins.find(c => c
 document.addEventListener('click', e => { const h = e.target.closest('[data-ds]'); if (h) { const k = h.dataset.ds; DSORT = DSORT.k === k ? {k, d: -DSORT.d} : {k, d: k === 's' ? 1 : -1}; localStorage.setItem('kdsort', JSON.stringify(DSORT)); depRender(); return; }
   });
 let __depSig = '';
+// v141: Eckert-Alarm für Coins im Depot – 40 % oder mehr unter dem 365-Tage-Hoch, während Bitcoin normal läuft (Abgleich nur auf dem Handy)
+function eckCardK(syms){ const E = D.eck || {}, J = E.jetzt || []; const L = J.filter(x => syms.includes(x[0])).sort((a, b) => a[1] - b[1]); if (!L.length) return ''; const dd = t => new Date(t * 1000).toLocaleDateString('de-DE'), h = E.hint;
+  return `<div class="sec"><b>Eckert-Alarm</b>${L.map(x => `<div class="mrow" style="display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line,#2a2f3a)"><span>🔔 <b>${esc(x[0])}</b><small class="mut"> seit ${dd(x[2])}${x[3] ? '' : ' · Bitcoin war selbst im Abschwung'}</small></span><b class="neg">${String(x[1]).replace('.', ',')} %</b></div>`).join('')}
+    <p class="note">Liegt 40 % oder mehr unter dem Hoch der letzten 365 Tage. Fiel das, während Bitcoin normal lief, ist das ein Warnzeichen: ${h ? `im Test lagen solche Coins nach 6 Monaten im Median ${String(Math.abs(h.med)).replace('.', ',')} Prozentpunkte hinter Bitcoin, ${h.schlechter} % liefen schlechter` : 'im Test liefen solche Coins meist schlechter als Bitcoin'}. Halten, verkleinern oder in Bitcoin tauschen – deine Entscheidung (Regel, keine Empfehlung).</p></div>`; }
 function depRender(why){ const el = $('depbox'); if (!el) return;
   // v118: nur neu zeichnen, wenn sich Positionen, Kurse, Währung oder Ansicht geändert haben – Reiterwechsel ist dann sofort da
   { const sg = [(store('pos') || '').length, JSON.stringify(POS).length, D.updated, liveTs, typeof ccy !== 'undefined' ? ccy : '', document.documentElement.classList.contains('incog') ? 1 : 0, (store('kimp') || '').length].join('|');
@@ -14383,7 +14402,7 @@ function depRender(why){ const el = $('depbox'); if (!el) return;
   const BR = bgrSum(), Rc = BR.n ? toC(BR.net) : 0; T.r = 0; if (Rc) { T.g += Rc; T.r = Rc; const g = G.Bitget = G.Bitget || {c: 0, g: 0, rows: {}}; g.g += Rc; g.r = Rc; }
   const gl = (g, c, cu) => `<small class="${g >= 0 ? 'up' : 'dn'}">${moneyC(g, cu || 'EUR')}${c > 0 ? ' · ' + pcS(g / c * 100) : ''}</small><small class="alt">${moneyC(g, altC(cu || 'EUR'))}</small>`;
   const order = PVN.filter(p => G[p]).concat(Object.keys(G).filter(p => !PVN.includes(p)));
-  el.innerHTML = `<div class="sec depsec"><div class="dvl"><div><small class="mut">Gesamtdepotwert</small><div class="ptot">${moneyC(T.c + T.g - T.r, 'EUR')}</div></div><div><small class="mut">${T.r ? 'Gesamtgewinn inkl. Verkäufe' : 'Gewinn'}</small><div class="ptot"><span class="${T.g >= 0 ? 'up' : 'dn'}">${moneyC(T.g, 'EUR')}${T.c > 0 ? ' · ' + pcS(T.g / (T.c - Math.min(0, T.r)) * 100) : ''}</span></div></div></div><div class="ptot2">${moneyC(T.c + T.g - T.r, 'USD')} · ${moneyC(T.g, 'USD')}${T.r ? ` · Gewinn inkl. ${moneyC(T.r, 'EUR')} realisiert (Bitget)` : ''}</div>
+  el.innerHTML = eckCardK(syms) + `<div class="sec depsec"><div class="dvl"><div><small class="mut">Gesamtdepotwert</small><div class="ptot">${moneyC(T.c + T.g - T.r, 'EUR')}</div></div><div><small class="mut">${T.r ? 'Gesamtgewinn inkl. Verkäufe' : 'Gewinn'}</small><div class="ptot"><span class="${T.g >= 0 ? 'up' : 'dn'}">${moneyC(T.g, 'EUR')}${T.c > 0 ? ' · ' + pcS(T.g / (T.c - Math.min(0, T.r)) * 100) : ''}</span></div></div></div><div class="ptot2">${moneyC(T.c + T.g - T.r, 'USD')} · ${moneyC(T.g, 'USD')}${T.r ? ` · Gewinn inkl. ${moneyC(T.r, 'EUR')} realisiert (Bitget)` : ''}</div>
       <div class="depalloc">${order.map(p => `<i style="width:${T.c + T.g - T.r > 0 ? Math.max(0, (G[p].c + G[p].g - (G[p].r || 0)) / (T.c + T.g - T.r) * 100) : 0}%;background:${pvCol(p)}"></i>`).join('')}</div>
       <div class="depleg">${order.map(p => `<span><button class="vdot${kdvis()['p:' + p] !== 0 ? ' on' : ''}" data-kdvis="p:${esc(p)}" style="--c:${pvCol(p)}" aria-label="Linie ${esc(p)} ein/aus"></button>${esc(p)}</span>`).join('')}</div>
       ${cbarHtml(`<span class="seg">${KDPERS.map(([k, l]) => `<button data-kdper="${k}" class="${KDPER() === k ? 'on' : ''}">${l}</button>`).join('')}</span>`, `<span class="seg">${[['eur', '€'], ['pct', '%']].map(([k, l]) => `<button data-kdm="${k}" class="${KDM() === k ? 'on' : ''}">${l}</button>`).join('')}</span>`)}
