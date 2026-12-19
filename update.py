@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Krypto-Dashboard – Version 136 – 19.12.2026 02:01
-APP_VERSION = "136 (19.12.2026 02:01)"
+# Krypto-Dashboard – Version 137 – 19.12.2026 02:24
+APP_VERSION = "137 (19.12.2026 02:24)"
 
 # ------------------------------------------------------------------ Kursarchiv (Minutenkurse) – eigener kleiner Lauf, nur Python-Bordmittel (v62/v130, v63/v131: Alpaca + schlanker Abruf)
 #   Aufruf: python3 update.py --archiv <ordner>   (Steuerdatei .github/workflows/kurse.yml, einmal täglich)
@@ -12,6 +12,238 @@ APP_VERSION = "136 (19.12.2026 02:01)"
 #   Krypto: 1-Minuten-Kerzen von Binance (data.binance.vision, kostenlos) – BTC und ETH ab 2017, die 10 größten Coins ab Start.
 #   Nur öffentliche Kurse, keine Depotdaten.
 import sys as _sys
+if len(_sys.argv) > 2 and _sys.argv[1] == "--itest":
+    # v75/v137: Intraday-Test als eigener Prozess – braucht er zu viel Speicher oder Zeit, scheitert nur er, nicht der Kursarchiv-Lauf
+    import os as _os, json as _js, gzip as _gz, lzma as _xz, time as _tm, datetime as _dt, subprocess as _sp
+    _OUT = _sys.argv[2]; _REPO = _os.environ.get("GITHUB_REPOSITORY", "tomhaecker/Aktien-Dashboard"); _OWN, _RN = _REPO.split("/", 1)
+    _NOW = _dt.datetime.now(_dt.timezone.utc); _HAVE = {}
+    try:
+        for ln in open(_os.path.join(_OUT, "..", "vorhanden.txt"), encoding="utf-8"):
+            meta, _, p = ln.rstrip("\n").partition("\t"); sz = meta.split()[-1] if meta else "0"; _HAVE[p] = int(sz) if sz.isdigit() else 0
+    except Exception:
+        pass
+    _GIT = _os.path.isdir(_os.path.join(_OUT, ".git"))
+    # ---- v73/v134: Intraday-Test aus dem Kursarchiv (nur Python-Bordmittel, nur Auswertung)
+    #   Regeln aus den Trading-Videos (Henrik/TTT, Chris Kmer), so mechanisch wie möglich. Orderflow (Delta, Footprint) und Gamma gibt es in den Daten nicht.
+    #   Tag = New Yorker Handelstag, Handel 9:30–16:00 NY (Bitcoin: dieselben Uhrzeiten; „Vortag“ = die 24 Stunden davor).
+    #   Value Area = Preisbereich mit 70 % des Vortagsvolumens, POC = Preis mit dem meisten Volumen.
+    #   80-%-Regel: Eröffnung außerhalb der Value Area, dann zwei 30-Min-Schlüsse in ihr → Richtung andere Seite, Stopp hinter dem Tagesextrem.
+    #   Rand-Abpraller: Eröffnung in der Value Area, 5-Min-Kerze sticht über/unter den Rand und schließt zurück → Richtung POC, Stopp hinter der Kerze.
+    #   Ausbruch angenommen: zwei 30-Min-Schlüsse außerhalb → mitgehen, Stopp ein Viertel zurück in die Value Area, Ziel 2R.
+    #   Rücksetzer (Chris): Wert steigt (POC und VAL höher als am Tag davor), Kurs fällt in 70,5–88,6 % des Anstiegs vom Vortagstief und das liegt unter der Value Area,
+    #     5-Min-Kerze dreht dort nach oben, eine der nächsten 3 Kerzen testet höher und dreht wieder → Kauf, Stopp unter der ersten Kerze; unter 88,6 % = ungültig.
+    #     Nur 9:30–11:00 und nur bei mindestens normalem Volumen (Median der letzten 20 Tage zur gleichen Uhrzeit). Spiegelbildlich nach unten.
+    #   Kosten je Seite: Aktien-ETF 0,02 %, Krypto 0,05 % (Futures); Variante doppelte Kosten. Topf: 0,5 % Risiko je Trade, höchstens 4× Hebel, OHNE Steuern.
+    def _itest(OUT, HAVE, GIT, aktien):
+        from zoneinfo import ZoneInfo
+        import statistics as _stt, glob as _gl
+        NY = ZoneInfo("America/New_York"); T1 = _tm.time()
+        syms = ["QQQ", "SPY"] if aktien else ["BTC", "ETH"]
+        base = "a1m" if aktien else "k1m"; res = {"syms": {}, "kosten": 0.02 if aktien else 0.05}
+
+        def load(sym):
+            pre = f"{base}/{sym}/"
+            if GIT:
+                _sp.run(["git", "-C", OUT, "checkout", "HEAD", "--", f"{base}/{sym}"], capture_output=True)
+            fs = sorted(set([p for p in HAVE if p.startswith(pre) and p.endswith((".xz", ".gz"))] +
+                            [_os.path.relpath(p, OUT) for p in _gl.glob(_os.path.join(OUT, base, sym, "**", "*.*z"), recursive=True)]))
+            rows = []
+            for p in fs:
+                full = _os.path.join(OUT, p)
+                if not _os.path.exists(full): continue
+                try:
+                    if aktien:
+                        L = _xz.decompress(open(full, "rb").read()).decode().split("\n")
+                        _, t, p0 = L[0][1:].split(","); t = int(t); pc = round(float(p0) * 100)
+                        for ln in L[1:]:
+                            if not ln: continue
+                            d, do, dh, dl, dc, v = ln.split(",")
+                            t += int(d) * 60
+                            o = pc + int(do); c = o + int(dc); rows.append((t, o / 100, (o + int(dh)) / 100, (o + int(dl)) / 100, c / 100, int(v))); pc = c
+                    else:
+                        with _gz.open(full, "rt") as f:
+                            next(f)
+                            for ln in f:
+                                q = ln.split(",")
+                                rows.append((int(q[1]), float(q[2]), float(q[3]), float(q[4]), float(q[5]), float(q[6])))
+                except Exception as e:
+                    res.setdefault("fehler", []).append(f"{p}: {str(e)[:60]}")
+            rows.sort(); out = []; last = -1
+            for r in rows:
+                if r[0] != last: out.append(r); last = r[0]
+            return out
+
+        def days_of(rows):
+            # je NY-Handelstag: Vortagsprofil-Kerzen und Tageskerzen 9:30–16:00
+            D = {}; order = []
+            for r in rows:
+                ny = _dt.datetime.fromtimestamp(r[0], NY); mins = ny.hour * 60 + ny.minute; dd = ny.date()
+                if 570 <= mins < 960:
+                    if dd not in D: D[dd] = []; order.append(dd)
+                    D[dd].append((mins,) + r)
+            out = []
+            if aktien:
+                for i in range(1, len(order)):
+                    out.append((order[i], [x[1:] for x in D[order[i - 1]]], D[order[i]]))
+            else:
+                ts = [r[0] for r in rows]; import bisect as _bs
+                for dd in order:
+                    bars = D[dd]; t0 = bars[0][1] - (bars[0][0] - 570) * 60
+                    a = _bs.bisect_left(ts, t0 - 86400); b = _bs.bisect_left(ts, t0)
+                    if b - a > 1200: out.append((dd, rows[a:b], bars))
+            return out
+
+        def vprof(bars):
+            if not bars: return None
+            px = bars[-1][4]; step = max(0.01, px * 0.0005); H = {}
+            for b in bars:
+                k = int(((b[2] + b[3] + b[4]) / 3) / step); H[k] = H.get(k, 0) + b[5]
+            tot = sum(H.values())
+            if tot <= 0: return None
+            poc = max(H, key=H.get); lo = hi = poc; acc = H[poc]; ks = H.keys(); kmin, kmax = min(ks), max(ks)
+            while acc < 0.7 * tot and (lo > kmin or hi < kmax):
+                up = H.get(hi + 1, 0) if hi < kmax else -1; dn = H.get(lo - 1, 0) if lo > kmin else -1
+                if up >= dn: hi += 1; acc += max(0, up)
+                else: lo -= 1; acc += max(0, dn)
+            return {"poc": (poc + 0.5) * step, "vah": (hi + 1) * step, "val": lo * step, "hi": max(b[2] for b in bars), "lo": min(b[3] for b in bars)}
+
+        def agg(day, n):
+            # Tageskerzen (mins,t,o,h,l,c,v) → n-Minuten-Kerzen mit Index der letzten 1-Min-Kerze
+            out = []; cur = None
+            for i, b in enumerate(day):
+                k = (b[0] - 570) // n
+                if cur is None or cur[0] != k:
+                    if cur: out.append(cur)
+                    cur = [k, b[2], b[3], b[4], b[5], b[6], i, b[0]]
+                else:
+                    cur[2] = max(cur[2], b[3]); cur[3] = min(cur[3], b[4]); cur[4] = b[5]; cur[5] += b[6]; cur[6] = i
+            if cur: out.append(cur)
+            return out      # [k, o, h, l, c, v, idx1m, mins]
+
+        def run_trade(day, i0, side, entry, stop, tgt, be=None):
+            # ab der 1-Min-Kerze nach i0; Stopp vor Ziel, wenn beides in derselben Minute; Schluss 15:55
+            risk = abs(entry - stop)
+            if risk <= entry * 0.0003: return None
+            for b in day[i0 + 1:]:
+                if b[0] >= 955: return (side * (b[5] - entry) / risk, entry, risk, b[5])
+                if (side > 0 and b[4] <= stop) or (side < 0 and b[3] >= stop): return (-1.0 if not ((side > 0 and b[2] < stop) or (side < 0 and b[2] > stop)) else side * (b[2] - entry) / risk, entry, risk, stop)
+                if tgt is not None and ((side > 0 and b[3] >= tgt) or (side < 0 and b[4] <= tgt)): return (side * (tgt - entry) / risk, entry, risk, tgt)
+            b = day[-1]; return (side * (b[5] - entry) / risk, entry, risk, b[5])
+
+        def strat(days):
+            T = {k: [] for k in ("r80", "rand", "aus", "rs15", "rshi", "rsoh", "rsnv")}
+            vols = {}; prevprof = None
+            for dd, prof, day in days:
+                P = vprof(prof)
+                if not P or len(day) < 200: prevprof = P; continue
+                b5 = agg(day, 5); b30 = agg(day, 30); op = day[0][2]; vah, val, poc = P["vah"], P["val"], P["poc"]
+                # Volumen-Median je 5-Min-Platz der letzten 20 Tage
+                vmed = {}
+                for c in b5:
+                    h = vols.setdefault(c[0], []); vmed[c[0]] = _stt.median(h[-20:]) if len(h) >= 10 else None
+                # 80-%-Regel
+                if op > vah or op < val:
+                    side = -1 if op > vah else 1; ins = 0
+                    for c in b30:
+                        if c[7] >= 840: break
+                        ins = ins + 1 if val <= c[4] <= vah else 0
+                        if ins == 2:
+                            ext = max(x[3] for x in day[:c[6] + 1]) if side < 0 else min(x[4] for x in day[:c[6] + 1])
+                            r = run_trade(day, c[6], side, c[4], ext + side * -1 * c[4] * 0.0002, val if side < 0 else vah)
+                            if r: T["r80"].append((dd,) + r)
+                            break
+                else:
+                    done = set()
+                    for c in b5:
+                        if c[7] >= 840: break
+                        for side, cond in ((-1, c[2] > vah and c[4] < vah), (1, c[3] < val and c[4] > val)):
+                            if cond and side not in done and (side * (poc - c[4]) > 0):
+                                done.add(side); st = c[2] * 1.0002 if side < 0 else c[3] * 0.9998
+                                r = run_trade(day, c[6], side, c[4], st, poc)
+                                if r: T["rand"].append((dd,) + r)
+                # Ausbruch angenommen
+                out_ = 0; od = 0
+                for c in b30:
+                    if c[7] >= 840: break
+                    s = 1 if c[4] > vah else (-1 if c[4] < val else 0)
+                    out_ = out_ + 1 if s and s == od else (1 if s else 0); od = s
+                    if out_ == 2:
+                        w = vah - val; st = vah - 0.25 * w if s > 0 else val + 0.25 * w
+                        if s * (c[4] - st) > 0:
+                            e = c[4]; r = run_trade(day, c[6], s, e, st, e + s * 2 * abs(e - st))
+                            if r: T["aus"].append((dd,) + r)
+                        break
+                # Rücksetzer (Chris)
+                if prevprof:
+                    up = P["poc"] > prevprof["poc"] and P["val"] > prevprof["val"]; dn = P["poc"] < prevprof["poc"] and P["vah"] < prevprof["vah"]
+                    for side in ((1,) if up else ()) + ((-1,) if dn else ()):
+                        for key, need_va, use_vol in (("rs15", True, True), ("rshi", True, True), ("rsoh", True, False), ("rsnv", False, True)):
+                            if side > 0:
+                                L_ = P["lo"]; H_ = max(P["hi"], op); z1 = H_ - 0.705 * (H_ - L_); z2 = H_ - 0.886 * (H_ - L_)
+                                if need_va and z1 > val: continue
+                            else:
+                                H_ = P["hi"]; L_ = min(P["lo"], op); z1 = L_ + 0.705 * (H_ - L_); z2 = L_ + 0.886 * (H_ - L_)
+                                if need_va and z1 < vah: continue
+                            A = None; ext = H_ if side > 0 else L_
+                            for j, c in enumerate(b5):
+                                if c[7] >= 660: break
+                                ext = max(ext, c[2]) if side > 0 else min(ext, c[3])
+                                if side > 0:
+                                    if c[3] < z2: break
+                                    if A is None and c[3] <= z1 and c[4] > c[1] and c[4] >= c[3] + 0.5 * (c[2] - c[3]): A = (j, c); continue
+                                    ok = A and j - A[0] <= 3 and c[3] > A[1][3] and c[3] <= A[1][4] and c[4] > c[1]
+                                else:
+                                    if c[2] > z2: break
+                                    if A is None and c[2] >= z1 and c[4] < c[1] and c[4] <= c[2] - 0.5 * (c[2] - c[3]): A = (j, c); continue
+                                    ok = A and j - A[0] <= 3 and c[2] < A[1][2] and c[2] >= A[1][4] and c[4] < c[1]
+                                if A and j - A[0] > 3: A = None
+                                if ok:
+                                    if use_vol and (vmed.get(c[0]) is None or c[5] < vmed[c[0]]): break
+                                    st = A[1][3] * 0.9998 if side > 0 else A[1][2] * 1.0002; e = c[4]; rk = abs(e - st)
+                                    tgt = e + side * 1.5 * rk if key != "rshi" else (ext if side * (ext - e) > rk else e + side * 1.5 * rk)
+                                    r = run_trade(day, c[6], side, e, st, tgt)
+                                    if r: T[key].append((dd,) + r)
+                                    break
+                for c in b5: vols.setdefault(c[0], []).append(c[5])
+                prevprof = P
+            return T
+
+        def evaluate(L, cost, d0, d1, risk=0.005, lev=4.0):
+            L = [x for x in L if d0 <= x[0] <= d1]
+            if not L: return None
+            eq = 1.0; peak = 1.0; dd = 0.0; Rn = []
+            for dd_, R, e, rk, ex in L:
+                c_R = (e + ex) * cost / 100 / rk; rn = R - c_R; Rn.append(rn)
+                size = min(risk * eq / rk, lev * eq / e); eq += size * rk * rn
+                peak = max(peak, eq); dd = max(dd, 1 - eq / peak)
+            yrs = max(0.25, (d1 - d0).days / 365.25); g = sum(x for x in Rn if x > 0); l_ = -sum(x for x in Rn if x < 0)
+            return {"n": len(L), "py": round(len(L) / yrs, 1), "hit": round(100 * sum(1 for x in Rn if x > 0) / len(Rn)), "avgR": round(sum(Rn) / len(Rn), 3),
+                    "pf": round(g / l_, 2) if l_ > 0 else None, "cagr": round((max(eq, 1e-9) ** (1 / yrs) - 1) * 100, 2), "dd": round(dd * 100, 1)}
+
+        for sym in syms:
+            try:
+                rows = load(sym)
+                if len(rows) < 50000: res["syms"][sym] = {"err": f"zu wenig Minutenkurse ({len(rows)})"}; continue
+                days = days_of(rows)
+                if len(days) < 120: res["syms"][sym] = {"err": f"zu wenige Tage ({len(days)})"}; continue
+                T = strat(days); d0, d1 = days[0][0], days[-1][0]; mid = days[len(days) // 2][0]
+                def hold(a, b):
+                    A_ = [x for x in days if x[0] >= a][0][2][0][2]; B_ = [x for x in days if x[0] <= b][-1][2][-1][5]
+                    return round(((B_ / A_) ** (365.25 / max(90, (b - a).days)) - 1) * 100, 2)
+                o = {"von": str(d0), "bis": str(d1), "tage": len(days), "halten": {"all": hold(d0, d1), "h1": hold(d0, mid), "h2": hold(mid, d1)}, "s": {}}
+                for k, L in T.items():
+                    o["s"][k] = {"all": evaluate(L, res["kosten"], d0, d1), "h1": evaluate(L, res["kosten"], d0, mid), "h2": evaluate(L, res["kosten"], mid, d1),
+                                 "x2": evaluate(L, 2 * res["kosten"], d0, d1)}
+                res["syms"][sym] = o; del rows, days, T
+            except Exception as e:
+                res["syms"][sym] = {"err": str(e)[:120]}
+        res["sek"] = round(_tm.time() - T1, 1); res["stand"] = _NOW.strftime("%Y-%m-%d %H:%M UTC")
+        return res
+
+    _b = "m1" if "Aktien" in _RN else "k1m"; _os.makedirs(_os.path.join(_OUT, _b), exist_ok=True)
+    _IT = _itest(_OUT, _HAVE, _GIT, "Aktien" in _RN)
+    with open(_os.path.join(_OUT, _b, "itest.json"), "w") as f: _js.dump(_IT, f, ensure_ascii=False)
+    raise SystemExit(0)
 if len(_sys.argv) > 2 and _sys.argv[1] == "--archiv":
     import os as _os, json as _js, gzip as _gz, lzma as _xz, io as _io, time as _tm, zipfile as _zf, datetime as _dt, subprocess as _sp, urllib.request as _ur, urllib.error as _ue, urllib.parse as _up
     _T0 = _tm.time(); _OUT = _sys.argv[2]; _REPO = _os.environ.get("GITHUB_REPOSITORY", "tomhaecker/Aktien-Dashboard"); _OWN, _RN = _REPO.split("/", 1)
@@ -230,229 +462,23 @@ if len(_sys.argv) > 2 and _sys.argv[1] == "--archiv":
                 d += _dt.timedelta(days=1)
             if len(_NEW) >= 100: _flush()
         _ST["more"] = _ST["bytes"] > cap
-    # ---- v73/v134: Intraday-Test aus dem Kursarchiv (nur Python-Bordmittel, nur Auswertung)
-    #   Regeln aus den Trading-Videos (Henrik/TTT, Chris Kmer), so mechanisch wie möglich. Orderflow (Delta, Footprint) und Gamma gibt es in den Daten nicht.
-    #   Tag = New Yorker Handelstag, Handel 9:30–16:00 NY (Bitcoin: dieselben Uhrzeiten; „Vortag“ = die 24 Stunden davor).
-    #   Value Area = Preisbereich mit 70 % des Vortagsvolumens, POC = Preis mit dem meisten Volumen.
-    #   80-%-Regel: Eröffnung außerhalb der Value Area, dann zwei 30-Min-Schlüsse in ihr → Richtung andere Seite, Stopp hinter dem Tagesextrem.
-    #   Rand-Abpraller: Eröffnung in der Value Area, 5-Min-Kerze sticht über/unter den Rand und schließt zurück → Richtung POC, Stopp hinter der Kerze.
-    #   Ausbruch angenommen: zwei 30-Min-Schlüsse außerhalb → mitgehen, Stopp ein Viertel zurück in die Value Area, Ziel 2R.
-    #   Rücksetzer (Chris): Wert steigt (POC und VAL höher als am Tag davor), Kurs fällt in 70,5–88,6 % des Anstiegs vom Vortagstief und das liegt unter der Value Area,
-    #     5-Min-Kerze dreht dort nach oben, eine der nächsten 3 Kerzen testet höher und dreht wieder → Kauf, Stopp unter der ersten Kerze; unter 88,6 % = ungültig.
-    #     Nur 9:30–11:00 und nur bei mindestens normalem Volumen (Median der letzten 20 Tage zur gleichen Uhrzeit). Spiegelbildlich nach unten.
-    #   Kosten je Seite: Aktien-ETF 0,02 %, Krypto 0,05 % (Futures); Variante doppelte Kosten. Topf: 0,5 % Risiko je Trade, höchstens 4× Hebel, OHNE Steuern.
-    def _itest(OUT, HAVE, GIT, aktien):
-        from zoneinfo import ZoneInfo
-        import statistics as _stt, glob as _gl
-        NY = ZoneInfo("America/New_York"); T1 = _tm.time()
-        syms = ["QQQ", "SPY"] if aktien else ["BTC", "ETH"]
-        base = "a1m" if aktien else "k1m"; res = {"syms": {}, "kosten": 0.02 if aktien else 0.05}
-
-        def load(sym):
-            pre = f"{base}/{sym}/"
-            if GIT:
-                _sp.run(["git", "-C", OUT, "checkout", "HEAD", "--", f"{base}/{sym}"], capture_output=True)
-            fs = sorted(set([p for p in HAVE if p.startswith(pre) and p.endswith((".xz", ".gz"))] +
-                            [_os.path.relpath(p, OUT) for p in _gl.glob(_os.path.join(OUT, base, sym, "**", "*.*z"), recursive=True)]))
-            rows = []
-            for p in fs:
-                full = _os.path.join(OUT, p)
-                if not _os.path.exists(full): continue
-                try:
-                    if aktien:
-                        L = _xz.decompress(open(full, "rb").read()).decode().split("\n")
-                        _, t, p0 = L[0][1:].split(","); t = int(t); pc = round(float(p0) * 100)
-                        for ln in L[1:]:
-                            if not ln: continue
-                            d, do, dh, dl, dc, v = ln.split(",")
-                            t += int(d) * 60
-                            o = pc + int(do); c = o + int(dc); rows.append((t, o / 100, (o + int(dh)) / 100, (o + int(dl)) / 100, c / 100, int(v))); pc = c
-                    else:
-                        with _gz.open(full, "rt") as f:
-                            next(f)
-                            for ln in f:
-                                q = ln.split(",")
-                                rows.append((int(q[1]), float(q[2]), float(q[3]), float(q[4]), float(q[5]), float(q[6])))
-                except Exception as e:
-                    res.setdefault("fehler", []).append(f"{p}: {str(e)[:60]}")
-            rows.sort(); out = []; last = -1
-            for r in rows:
-                if r[0] != last: out.append(r); last = r[0]
-            return out
-
-        def days_of(rows):
-            # je NY-Handelstag: Vortagsprofil-Kerzen und Tageskerzen 9:30–16:00
-            D = {}; order = []
-            for r in rows:
-                ny = _dt.datetime.fromtimestamp(r[0], NY); mins = ny.hour * 60 + ny.minute; dd = ny.date()
-                if 570 <= mins < 960:
-                    if dd not in D: D[dd] = []; order.append(dd)
-                    D[dd].append((mins,) + r)
-            out = []
-            if aktien:
-                for i in range(1, len(order)):
-                    out.append((order[i], [x[1:] for x in D[order[i - 1]]], D[order[i]]))
-            else:
-                ts = [r[0] for r in rows]; import bisect as _bs
-                for dd in order:
-                    bars = D[dd]; t0 = bars[0][1] - (bars[0][0] - 570) * 60
-                    a = _bs.bisect_left(ts, t0 - 86400); b = _bs.bisect_left(ts, t0)
-                    if b - a > 1200: out.append((dd, rows[a:b], bars))
-            return out
-
-        def vprof(bars):
-            if not bars: return None
-            px = bars[-1][4]; step = max(0.01, px * 0.0005); H = {}
-            for b in bars:
-                k = int(((b[2] + b[3] + b[4]) / 3) / step); H[k] = H.get(k, 0) + b[5]
-            tot = sum(H.values())
-            if tot <= 0: return None
-            poc = max(H, key=H.get); lo = hi = poc; acc = H[poc]; ks = H.keys(); kmin, kmax = min(ks), max(ks)
-            while acc < 0.7 * tot and (lo > kmin or hi < kmax):
-                up = H.get(hi + 1, 0) if hi < kmax else -1; dn = H.get(lo - 1, 0) if lo > kmin else -1
-                if up >= dn: hi += 1; acc += max(0, up)
-                else: lo -= 1; acc += max(0, dn)
-            return {"poc": (poc + 0.5) * step, "vah": (hi + 1) * step, "val": lo * step, "hi": max(b[2] for b in bars), "lo": min(b[3] for b in bars)}
-
-        def agg(day, n):
-            # Tageskerzen (mins,t,o,h,l,c,v) → n-Minuten-Kerzen mit Index der letzten 1-Min-Kerze
-            out = []; cur = None
-            for i, b in enumerate(day):
-                k = (b[0] - 570) // n
-                if cur is None or cur[0] != k:
-                    if cur: out.append(cur)
-                    cur = [k, b[2], b[3], b[4], b[5], b[6], i, b[0]]
-                else:
-                    cur[2] = max(cur[2], b[3]); cur[3] = min(cur[3], b[4]); cur[4] = b[5]; cur[5] += b[6]; cur[6] = i
-            if cur: out.append(cur)
-            return out      # [k, o, h, l, c, v, idx1m, mins]
-
-        def run_trade(day, i0, side, entry, stop, tgt, be=None):
-            # ab der 1-Min-Kerze nach i0; Stopp vor Ziel, wenn beides in derselben Minute; Schluss 15:55
-            risk = abs(entry - stop)
-            if risk <= entry * 0.0003: return None
-            for b in day[i0 + 1:]:
-                if b[0] >= 955: return (side * (b[5] - entry) / risk, entry, risk, b[5])
-                if (side > 0 and b[4] <= stop) or (side < 0 and b[3] >= stop): return (-1.0 if not ((side > 0 and b[2] < stop) or (side < 0 and b[2] > stop)) else side * (b[2] - entry) / risk, entry, risk, stop)
-                if tgt is not None and ((side > 0 and b[3] >= tgt) or (side < 0 and b[4] <= tgt)): return (side * (tgt - entry) / risk, entry, risk, tgt)
-            b = day[-1]; return (side * (b[5] - entry) / risk, entry, risk, b[5])
-
-        def strat(days):
-            T = {k: [] for k in ("r80", "rand", "aus", "rs15", "rshi", "rsoh", "rsnv")}
-            vols = {}; prevprof = None
-            for dd, prof, day in days:
-                P = vprof(prof)
-                if not P or len(day) < 200: prevprof = P; continue
-                b5 = agg(day, 5); b30 = agg(day, 30); op = day[0][2]; vah, val, poc = P["vah"], P["val"], P["poc"]
-                # Volumen-Median je 5-Min-Platz der letzten 20 Tage
-                vmed = {}
-                for c in b5:
-                    h = vols.setdefault(c[0], []); vmed[c[0]] = _stt.median(h[-20:]) if len(h) >= 10 else None
-                # 80-%-Regel
-                if op > vah or op < val:
-                    side = -1 if op > vah else 1; ins = 0
-                    for c in b30:
-                        if c[7] >= 840: break
-                        ins = ins + 1 if val <= c[4] <= vah else 0
-                        if ins == 2:
-                            ext = max(x[3] for x in day[:c[6] + 1]) if side < 0 else min(x[4] for x in day[:c[6] + 1])
-                            r = run_trade(day, c[6], side, c[4], ext + side * -1 * c[4] * 0.0002, val if side < 0 else vah)
-                            if r: T["r80"].append((dd,) + r)
-                            break
-                else:
-                    done = set()
-                    for c in b5:
-                        if c[7] >= 840: break
-                        for side, cond in ((-1, c[2] > vah and c[4] < vah), (1, c[3] < val and c[4] > val)):
-                            if cond and side not in done and (side * (poc - c[4]) > 0):
-                                done.add(side); st = c[2] * 1.0002 if side < 0 else c[3] * 0.9998
-                                r = run_trade(day, c[6], side, c[4], st, poc)
-                                if r: T["rand"].append((dd,) + r)
-                # Ausbruch angenommen
-                out_ = 0; od = 0
-                for c in b30:
-                    if c[7] >= 840: break
-                    s = 1 if c[4] > vah else (-1 if c[4] < val else 0)
-                    out_ = out_ + 1 if s and s == od else (1 if s else 0); od = s
-                    if out_ == 2:
-                        w = vah - val; st = vah - 0.25 * w if s > 0 else val + 0.25 * w
-                        if s * (c[4] - st) > 0:
-                            e = c[4]; r = run_trade(day, c[6], s, e, st, e + s * 2 * abs(e - st))
-                            if r: T["aus"].append((dd,) + r)
-                        break
-                # Rücksetzer (Chris)
-                if prevprof:
-                    up = P["poc"] > prevprof["poc"] and P["val"] > prevprof["val"]; dn = P["poc"] < prevprof["poc"] and P["vah"] < prevprof["vah"]
-                    for side in ((1,) if up else ()) + ((-1,) if dn else ()):
-                        for key, need_va, use_vol in (("rs15", True, True), ("rshi", True, True), ("rsoh", True, False), ("rsnv", False, True)):
-                            if side > 0:
-                                L_ = P["lo"]; H_ = max(P["hi"], op); z1 = H_ - 0.705 * (H_ - L_); z2 = H_ - 0.886 * (H_ - L_)
-                                if need_va and z1 > val: continue
-                            else:
-                                H_ = P["hi"]; L_ = min(P["lo"], op); z1 = L_ + 0.705 * (H_ - L_); z2 = L_ + 0.886 * (H_ - L_)
-                                if need_va and z1 < vah: continue
-                            A = None; ext = H_ if side > 0 else L_
-                            for j, c in enumerate(b5):
-                                if c[7] >= 660: break
-                                ext = max(ext, c[2]) if side > 0 else min(ext, c[3])
-                                if side > 0:
-                                    if c[3] < z2: break
-                                    if A is None and c[3] <= z1 and c[4] > c[1] and c[4] >= c[3] + 0.5 * (c[2] - c[3]): A = (j, c); continue
-                                    ok = A and j - A[0] <= 3 and c[3] > A[1][3] and c[3] <= A[1][4] and c[4] > c[1]
-                                else:
-                                    if c[2] > z2: break
-                                    if A is None and c[2] >= z1 and c[4] < c[1] and c[4] <= c[2] - 0.5 * (c[2] - c[3]): A = (j, c); continue
-                                    ok = A and j - A[0] <= 3 and c[2] < A[1][2] and c[2] >= A[1][4] and c[4] < c[1]
-                                if A and j - A[0] > 3: A = None
-                                if ok:
-                                    if use_vol and (vmed.get(c[0]) is None or c[5] < vmed[c[0]]): break
-                                    st = A[1][3] * 0.9998 if side > 0 else A[1][2] * 1.0002; e = c[4]; rk = abs(e - st)
-                                    tgt = e + side * 1.5 * rk if key != "rshi" else (ext if side * (ext - e) > rk else e + side * 1.5 * rk)
-                                    r = run_trade(day, c[6], side, e, st, tgt)
-                                    if r: T[key].append((dd,) + r)
-                                    break
-                for c in b5: vols.setdefault(c[0], []).append(c[5])
-                prevprof = P
-            return T
-
-        def evaluate(L, cost, d0, d1, risk=0.005, lev=4.0):
-            L = [x for x in L if d0 <= x[0] <= d1]
-            if not L: return None
-            eq = 1.0; peak = 1.0; dd = 0.0; Rn = []
-            for dd_, R, e, rk, ex in L:
-                c_R = (e + ex) * cost / 100 / rk; rn = R - c_R; Rn.append(rn)
-                size = min(risk * eq / rk, lev * eq / e); eq += size * rk * rn
-                peak = max(peak, eq); dd = max(dd, 1 - eq / peak)
-            yrs = max(0.25, (d1 - d0).days / 365.25); g = sum(x for x in Rn if x > 0); l_ = -sum(x for x in Rn if x < 0)
-            return {"n": len(L), "py": round(len(L) / yrs, 1), "hit": round(100 * sum(1 for x in Rn if x > 0) / len(Rn)), "avgR": round(sum(Rn) / len(Rn), 3),
-                    "pf": round(g / l_, 2) if l_ > 0 else None, "cagr": round((max(eq, 1e-9) ** (1 / yrs) - 1) * 100, 2), "dd": round(dd * 100, 1)}
-
-        for sym in syms:
+    try:      # v75/v137: Intraday-Test einmal am Tag, als eigener Prozess (Speicher/Zeit begrenzt)
+        _b = "m1" if "Aktien" in _RN else "k1m"; _itp = _os.path.join(_OUT, _b, "itest.json"); _skip = False
+        try:
+            _old = _js.load(open(_itp)) if _os.path.exists(_itp) else None
+            _skip = bool(_old and str(_old.get("stand", ""))[:10] == _NOW.strftime("%Y-%m-%d"))
+        except Exception:
+            _old = None
+        if _GIT and not _os.path.exists(_itp):
+            _sp.run(["git", "-C", _OUT, "checkout", "HEAD", "--", f"{_b}/itest.json"], capture_output=True)
             try:
-                rows = load(sym)
-                if len(rows) < 50000: res["syms"][sym] = {"err": f"zu wenig Minutenkurse ({len(rows)})"}; continue
-                days = days_of(rows)
-                if len(days) < 120: res["syms"][sym] = {"err": f"zu wenige Tage ({len(days)})"}; continue
-                T = strat(days); d0, d1 = days[0][0], days[-1][0]; mid = days[len(days) // 2][0]
-                def hold(a, b):
-                    A_ = [x for x in days if x[0] >= a][0][2][0][2]; B_ = [x for x in days if x[0] <= b][-1][2][-1][5]
-                    return round(((B_ / A_) ** (365.25 / max(90, (b - a).days)) - 1) * 100, 2)
-                o = {"von": str(d0), "bis": str(d1), "tage": len(days), "halten": {"all": hold(d0, d1), "h1": hold(d0, mid), "h2": hold(mid, d1)}, "s": {}}
-                for k, L in T.items():
-                    o["s"][k] = {"all": evaluate(L, res["kosten"], d0, d1), "h1": evaluate(L, res["kosten"], d0, mid), "h2": evaluate(L, res["kosten"], mid, d1),
-                                 "x2": evaluate(L, 2 * res["kosten"], d0, d1)}
-                res["syms"][sym] = o; del rows, days, T
-            except Exception as e:
-                res["syms"][sym] = {"err": str(e)[:120]}
-        res["sek"] = round(_tm.time() - T1, 1); res["stand"] = _NOW.strftime("%Y-%m-%d %H:%M UTC")
-        return res
-
-    try:
-        _b = "m1" if "Aktien" in _RN else "k1m"; _os.makedirs(_os.path.join(_OUT, _b), exist_ok=True)
-        _IT = _itest(_OUT, _HAVE, _GIT, "Aktien" in _RN)
-        with open(_os.path.join(_OUT, _b, "itest.json"), "w") as f: _js.dump(_IT, f, ensure_ascii=False)
-        if _GIT: _sp.run(["git", "-C", _OUT, "add", "--", f"{_b}/itest.json"])
-        _ST["itest"] = _IT.get("sek")
+                _old = _js.load(open(_itp)); _skip = str(_old.get("stand", ""))[:10] == _NOW.strftime("%Y-%m-%d")
+            except Exception:
+                pass
+        if not _skip:
+            _r = _sp.run([_sys.executable, _os.path.abspath(__file__), "--itest", _OUT], capture_output=True, text=True, timeout=45 * 60)
+            if _r.returncode != 0: _err("Intraday-Test: " + ((_r.stderr or "")[-160:] or f"Abbruch (Code {_r.returncode})"))
+            elif _GIT: _sp.run(["git", "-C", _OUT, "add", "--", f"{_b}/itest.json"])
     except Exception as e:
         _err(f"Intraday-Test: {str(e)[:100]}")
     # Gesamtgröße und Status
@@ -7030,6 +7056,8 @@ a#tv-attr-logo,.tv-lightweight-charts a[href*="tradingview"]{display:none!import
     idle(); return {idle}; };
 })();
 </script><script>
+/* v74/v136/v48: Sicherheitsabfrage vor allem, was Daten, Schlüssel oder Verbindungen löscht – alle drei Apps gleich */
+window.sure = m => { try { return window.confirm(m + '\n\nDas lässt sich nicht rückgängig machen.'); } catch (e) { return false; } };
 /* v35/v108/v26: „Bilder für Claude“ – alle drei Apps gleich. Schaltet Inkognito ein (Beträge als Punkte), geht die wichtigsten Seiten durch,
    macht von jeder ein Bild und zeigt sie zuerst als Vorschau. Die Bilder entstehen nur auf diesem Gerät; erst „Teilen“ oder „Speichern“ gibt sie heraus. */
 (function(){
@@ -7371,7 +7399,7 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
     else if (d.opsjc != null) { saveJobs(jobs().filter(j => (j.st === 'up' && Date.now() - j.t < 5 * 60e3) || j.st === 'pushed' || j.st === 'run')); }   // v62/130/45: hängengebliebene Uploads mit wegräumen
     else if (d.opssave != null) { const v = (document.querySelector('[data-opstok]') || {}).value || ''; if (!/^(github_pat_|ghp_)/.test(v.trim())) { tokMsg = 'Das sieht nicht wie ein GitHub-Schlüssel aus (beginnt mit „github_pat_“).'; paint(); return; }
       LP('gh_tok', v.trim()); tokMsg = 'gespeichert – prüfe …'; paint(); check(); }
-    else if (d.opsdel != null) { if (confirm('GitHub-Schlüssel aus diesem Browser löschen?')) { LP('gh_tok', null); tokMsg = 'gelöscht'; paint(); } }
+    else if (d.opsdel != null) { if (sure('GitHub-Schlüssel aus diesem Browser löschen? Danach musst du ihn neu eingeben.')) { LP('gh_tok', null); tokMsg = 'gelöscht'; paint(); } }
     else if (d.opschk != null) check();
     else if (d.ont) { const [app, k] = d.ont.split('|'); nSet(app, k, !nGet(app, k)); }
     else if (d.onsave) nSave(d.onsave);
@@ -7443,7 +7471,7 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
 </script><!--/GLOSS--><style>html.locked body>*:not(#lockov){visibility:hidden!important}</style>
 <div id="splash"><div class="lg"><svg viewBox="0 0 100 100" width="46" height="46"><path d="M14 72 L38 46 L54 60 L86 26" stroke="#fff" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div><b>Krypto</b><small>Daten werden geladen …</small><div class="ld"></div></div>
 <header>
-  <div class="hrow"><h1><span class="kbi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 8h4a2 2 0 0 1 0 4h-4zm0 4h4.5a2 2 0 0 1 0 4H9.5zM9.5 6.5v11M12 6.5V8M12 16v1.5"/></svg></span><span class="khn"><span class="brand">Krypto</span><span class="hver">Version 136<span class="hvd"></span></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
+  <div class="hrow"><h1><span class="kbi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 8h4a2 2 0 0 1 0 4h-4zm0 4h4.5a2 2 0 0 1 0 4H9.5zM9.5 6.5v11M12 6.5V8M12 16v1.5"/></svg></span><span class="khn"><span class="brand">Krypto</span><span class="hver">Version 137<span class="hvd"></span></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
   <div class="mbar" id="mbar"></div>
   <input class="search" id="q" type="search" placeholder="Coin suchen (z. B. BTC, Solana)…" autocomplete="off">
   <div class="chips"><span class="lbl">Währung:</span><div class="seg cseg"><button data-c="USD">$</button><button data-c="EUR">€</button></div></div>
@@ -7470,14 +7498,14 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
 <div class="stats kbaro" id="baro"></div>
 <details id="allc" class="allc"><summary><b>Alle Coins – Top 100</b> <small class="mut">Suche, Filter und Sortierung</small></summary><div id="allf"></div><ul id="list2"></ul></details>
 <div class="sec exp" style="margin:0 10px 14px"><details><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-<footer>Keine Anlageberatung.<div class="verline">Version 136 · 19.12.2026 02:01</div></footer>
+<footer>Keine Anlageberatung.<div class="verline">Version 137 · 19.12.2026 02:24</div></footer>
 
 <div id="detail">
   <div class="dh">
     <div class="dhb" id="dhb"></div>
     <div class="top">
       <button class="back" id="back" aria-label="Zurück">‹</button>
-      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 136<span class="hvd"></span></div></div>
+      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 137<span class="hvd"></span></div></div>
       <button class="fresh" id="ref2"></button>
       <div class="sc" id="dsc"></div>
     </div>
@@ -7673,7 +7701,7 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
     <div class="exbar" id="exbar"></div>
     <div class="tw"><table id="all"></table></div><p class="note" style="margin:6px 0 0" id="allnote"></p></details></div>
   <div class="sec exp" id="expbox"><details data-k="exp"><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-  <p class="verline" id="verline2">Krypto-Dashboard Version 136 · erstellt 19.12.2026 02:01 · Daten: <span id="verdata"></span><br>Charts: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a> (Apache-2.0)</p>
+  <p class="verline" id="verline2">Krypto-Dashboard Version 137 · erstellt 19.12.2026 02:24 · Daten: <span id="verdata"></span><br>Charts: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a> (Apache-2.0)</p>
   <p class="note" id="dnote">▲ K = Kauf, ▼ V = Verkauf (mit Nummer der Tranche) laut „Signale &amp; Tranchen“. Lila Linie im Kurs-Chart = Wert der Simulation, umgerechnet auf den Kurs am Startdatum. Grüne gestrichelte Linien = Kaufzone: geschätzter Preisbereich des Tiefs, sobald sich der Score der Kaufstufe nähert (nur aus früheren Fällen berechnet). Tippe in der Indikator-Liste auf einen Indikator oder eine Gruppe für Chart und Erklärung.
   Der Score nutzt nur Daten bis zur jeweiligen Kerze. Senkrechte gestrichelte Linien = echte Hochs (rot) und Tiefs (grün),
   die erst im Nachhinein feststehen. Datenquelle: <span id="src"></span>. Keine Anlageberatung.</p>
@@ -9675,7 +9703,7 @@ function reportText(full, part){
   const now = new Date();
   if (!part) {
   L.push(`# Krypto-Dashboard Bericht (${full ? 'vollständig' : 'kurz'})`);
-  L.push(`Seite: Version 136 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
+  L.push(`Seite: Version 137 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
   L.push(`Gerät: ${innerWidth}×${innerHeight} px · ${/Mobi|Android/.test(navigator.userAgent) ? 'Handy' : 'PC'} · Design ${document.documentElement.dataset.theme} · ${pro ? 'Profi' : 'Einfach'}-Modus · Reiter ${curTab}`);
   if (full) L.push(srcStatusTxt());
   // v71: Vorlauf zwischen Coins nicht mehr im Bericht
@@ -10897,10 +10925,10 @@ var MEMJ = {};
 var getJ = k => { if (k in MEMJ) return MEMJ[k]; try { return JSON.parse(store(k) || 'null'); } catch (e) { return null; } };
 var putJ = (k, o) => { MEMJ[k] = o; try { localStorage.setItem(k, JSON.stringify(o)); } catch (e) { cleanOld(true); try { localStorage.setItem(k, JSON.stringify(o)); } catch (e2) {} } };
 function cleanOld(hard){ try { const ks = []; for (let q = 0; q < localStorage.length; q++) ks.push(localStorage.key(q));
-  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v136|')) localStorage.removeItem(k); });
-  if (hard) ks.filter(k => k && k.startsWith('rank4|v136|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
+  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v137|')) localStorage.removeItem(k); });
+  if (hard) ks.filter(k => k && k.startsWith('rank4|v137|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
 cleanOld(false);
-const rank1KeyFor = wm => cur ? `rank4|v136|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
+const rank1KeyFor = wm => cur ? `rank4|v137|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
 let rankBusy = null, rankChart = null, rankHide = new Set();
 try { rankHide = new Set(JSON.parse(store('rankHide') || '[]')); } catch (e) {}
 let rankPending = false, rankSeen = false;
@@ -12703,7 +12731,7 @@ const wmClick = e => { const b = e.target.closest('[data-w]'); if (!b) return;
   else if (b.dataset.w === 'psave') { const nm = ($('wpName').value || '').trim(); if (!nm) { hint('Bitte einen Namen für das Profil eingeben.'); return; }
     const list = cur.data.tf[ctf].b.filter(x => !excl.has(x[0])); wprof[nm] = wmode === 'man' && Object.keys(manW).length ? Object.assign({}, manW) : curW(list);
     store('wprof', JSON.stringify(wprof)); hint(`Profil „${nm}“ gespeichert`); }
-  else if (b.dataset.w === 'pdel') { const nm = $('wpSel').value || ($('wpName').value || '').trim(); if (!wprof[nm]) { hint('Erst ein Profil in der Liste wählen.'); return; }
+  else if (b.dataset.w === 'pdel') { const nm = $('wpSel').value || ($('wpName').value || '').trim(); if (wprof[nm] && !sure(`Profil „${nm}“ wirklich löschen?`)) return; if (!wprof[nm]) { hint('Erst ein Profil in der Liste wählen.'); return; }
     delete wprof[nm]; store('wprof', JSON.stringify(wprof)); hint(`Profil „${nm}“ gelöscht`); }
   else { wmode = b.dataset.w; store('wmode', wmode); if (wmode !== 'std' && ssrc !== 'T') hint('Hinweis: Die Gewichtung wirkt auf den Zeitrahmen-Score – Quelle „Zeitrahmen“ wählen, um sie in Signalen und Simulation zu sehen.'); }
   show(true); };
@@ -13690,7 +13718,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('#drwbar button'); if (!b) return;
   const L = DRW.lines.find(x => x.id === DRW.sel);
   if (b.dataset.dk && L) { L.k = b.dataset.dk; linesSave(DRW.lines); }
-  else if (b.dataset.da === 'del' && L) { DRW.lines = DRW.lines.filter(x => x !== L); DRW.sel = null; linesSave(DRW.lines); }
+  else if (b.dataset.da === 'del' && L) { if (!sure('Diese gezeichnete Linie wirklich löschen?')) return; DRW.lines = DRW.lines.filter(x => x !== L); DRW.sel = null; linesSave(DRW.lines); }
   else if (b.dataset.da === 'copy' && L) {   // gleich lange Linie im gleichen Winkel, etwas versetzt – dann mit dem Finger verschieben
     const l1 = liOf(L.t1), l2 = liOf(L.t2), sh = Math.max(3, (l2 - l1) * 0.5);
     const C = Object.assign({}, L, {id: Date.now().toString(36), t1: tOf(l1 + sh), t2: tOf(l2 + sh), at: Math.floor(Date.now() / 1000)});
@@ -14067,10 +14095,10 @@ document.addEventListener('click', e => { const sym = cur && cur.meta && cur.met
     const a2 = document.createElement('a'); a2.href = URL.createObjectURL(new Blob([JSON.stringify(o, null, 1)], {type: 'application/json'})); a2.download = `depot-sicherung-${new Date().toISOString().slice(0, 10)}.json`; document.body.append(a2); a2.click(); setTimeout(() => { URL.revokeObjectURL(a2.href); a2.remove(); }, 2000); hint('Sicherung gespeichert', 1800); return; }
   const d = e.target.closest('[data-pdel]'); if (d) { if (!confirmDel(d)) return; (POS[sym] || []).splice(+d.dataset.pdel, 1); if (!POS[sym].length) delete POS[sym]; posSave(); posRender(); posHome(); } });
 document.addEventListener('change', e => { if (e.target.id !== 'kfBk' || !e.target.files[0]) return; const fr = new FileReader();
-  fr.onload = () => { try { const o = JSON.parse(fr.result); Object.entries(o.data || {}).forEach(([k, v]) => { if (['pos', 'ksig', 'kimp', 'ak_pos', 'ak_imp', 'ak_tx', 'ak_inc', 'ak_favs'].includes(k)) localStorage.setItem(k, v); });
+  fr.onload = () => { try { const o = JSON.parse(fr.result); if (!sure('Sicherung wirklich einspielen? Depot und Einträge auf diesem Gerät werden durch die Sicherung ersetzt.')) return; Object.entries(o.data || {}).forEach(([k, v]) => { if (['pos', 'ksig', 'kimp', 'ak_pos', 'ak_imp', 'ak_tx', 'ak_inc', 'ak_favs'].includes(k)) localStorage.setItem(k, v); });
     POS = JSON.parse(localStorage.getItem('pos') || '{}'); KSIG = JSON.parse(localStorage.getItem('ksig') || '{}'); posRender(); posHome(); hint('Wiederhergestellt', 1800); } catch (x) { hint('Datei nicht erkannt', 2000); } };
   fr.readAsText(e.target.files[0]); e.target.value = ''; });
-function confirmDel(b){ if (b.dataset.sure) return true; b.dataset.sure = '1'; b.textContent = 'löschen?'; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = '×'; } }, 2500); return false; }
+function confirmDel(b){ return sure('Diese Position wirklich löschen?'); }
 // v91: Übersicht oben – Bitcoin und Ethereum mit Kurs in € und $, Tagesveränderung und was die drei Favoriten-Strategien sagen
 const FAVK = [['fav1', '200T + RP + Stop'], ['fav2', 'Trendfolge Plus'], ['tilt', 'Neigung']];
 let KCS = (() => { try { return JSON.parse(store('kcsig') || 'null'); } catch (e) { return null; } })(), kcBusy = false;
@@ -14243,7 +14271,7 @@ document.addEventListener('click', async e => { const b = e.target.closest('[dat
   if (k === 'run') { bgRunNow().catch(x => { BGRUN = null; hint('Bitget: ' + x.message, 3500); try { depRender(); } catch (e) {} }); return; }
   if (k === 'now') { bgFetch().then(() => hint('Bitget gelesen', 1500)).catch(x => hint('Bitget: ' + x.message, 2500)); return; }
   if (k === 'edit') { BGEDIT = true; depRender(); return; } if (k === 'cancel') { BGEDIT = false; depRender(); return; }
-  if (k === 'off') { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Wirklich trennen?'; return; } await HubLock.set('bg_cfg', null); localStorage.removeItem('bg_st'); BGST = null;
+  if (k === 'off') { if (!sure('Verbindung zu Bitget wirklich trennen? Der Zugang (Schlüssel) wird gelöscht und muss danach neu eingegeben werden.')) return; await HubLock.set('bg_cfg', null); localStorage.removeItem('bg_st'); BGST = null;
     for (const s of Object.keys(POS)) { POS[s] = (POS[s] || []).filter(t => !String(t.ref || '').startsWith('bg:')); if (!POS[s].length) delete POS[s]; } posSave(); depRender(); hint('Bitget getrennt', 1500); return; }
   if (k === 'save') { const t = ($('bgT').value || '').trim(), key = ($('bgK').value || '').trim();
     if (!/^(github_pat_|ghp_)\w{20,}$/.test(t)) { hint('GitHub-Schlüssel eintragen (beginnt mit github_pat_)', 2800); return; } if (key.length < 16) { hint('Geheimwort mit mind. 16 Zeichen eintragen', 2500); return; }
@@ -14319,7 +14347,7 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-bgx]
     localStorage.setItem('kimp', JSON.stringify(keep)); BGX = null; posSave(); hint('Bitget-Kontobewegung übernommen', 1800); depRender(); return; }
   if (k === 'ok' && BGX) { if (bgrList().some(x => x.bill)) { hint('Die genauere Kontobewegung ist schon eingelesen – der Order-Export wird nicht zusätzlich gezählt.', 3500); BGX = null; $('bgxBox').innerHTML = ''; return; } const done = JSON.parse(localStorage.getItem('kimp') || '[]'); BGX.forEach(x => done.push(`bgr:${String(x.id).replace(/\|/g, '/')}|${x.d}|${x.sym}|${+x.net.toFixed(6)}|${+x.gross.toFixed(6)}|${x.liq ? 'L' : ''}`));
     localStorage.setItem('kimp', JSON.stringify(done)); BGX = null; posSave(); hint('Bitget-Verlauf übernommen', 1800); depRender(); return; }
-  if (k === 'reset') { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Wirklich zurücksetzen?'; return; }
+  if (k === 'reset') { if (!sure('Alles Eingelesene wirklich zurücksetzen? Die eingelesenen Käufe und Verkäufe werden gelöscht.')) return;
     localStorage.setItem('kimp', JSON.stringify(JSON.parse(localStorage.getItem('kimp') || '[]').filter(r => !String(r).startsWith('bgr:')))); posSave(); hint('Bitget-Verlauf entfernt', 1800); depRender(); } });
 document.addEventListener('change', e => { if (e.target.id !== 'bgxF' || !e.target.files[0]) return; const fr = new FileReader(); fr.onload = () => bgxPreview(String(fr.result)); fr.readAsText(e.target.files[0]); e.target.value = ''; });
 // v85: Bitvavo-Datei einlesen (Transaktionshistorie als CSV) → Spot-Tranchen im Depot unter „Bitvavo“
@@ -14372,7 +14400,7 @@ function bvApply(){ if (!BVP) return; const done = new Set(JSON.parse(localStora
   localStorage.setItem('kimp', JSON.stringify([...done])); posSave(); const trn = BVP.some(x => x.pv); BVP = null; hint(trn ? 'Trade Republic übernommen' : 'Bitvavo übernommen', 1800); etpFill().catch(() => {}); try { posHome(); depRender(); } catch (e) {} }
 document.addEventListener('click', e => { const b = e.target.closest('[data-bv]'); if (!b) return; const k = b.dataset.bv;
   if (k === 'pick') { $('bvF').click(); return; } if (k === 'ok') { bvApply(); return; } if (k === 'no') { BVP = null; $('bvBox').innerHTML = ''; return; }
-  if (k === 'reset') { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Wirklich zurücksetzen?'; return; }
+  if (k === 'reset') { if (!sure('Alles Eingelesene wirklich zurücksetzen? Die eingelesenen Käufe und Verkäufe werden gelöscht.')) return;
     for (const s of Object.keys(POS)) { POS[s] = (POS[s] || []).filter(t => !String(t.ref || '').startsWith('bv:')); if (!POS[s].length) delete POS[s]; }
     localStorage.setItem('kimp', JSON.stringify(JSON.parse(localStorage.getItem('kimp') || '[]').filter(r => !String(r).startsWith('bv:')))); posSave(); hint('Bitvavo-Buchungen entfernt', 1800); depRender(); } });
 document.addEventListener('change', e => { if (e.target.id !== 'bvF' || !e.target.files[0]) return; const fr = new FileReader(); fr.onload = () => bvPreview(String(fr.result)); fr.readAsText(e.target.files[0]); e.target.value = ''; });
