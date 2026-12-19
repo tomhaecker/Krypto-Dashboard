@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Krypto-Dashboard – Version 134 – 19.12.2026 00:37
-APP_VERSION = "134 (19.12.2026 00:37)"
+# Krypto-Dashboard – Version 135 – 19.12.2026 01:05
+APP_VERSION = "135 (19.12.2026 01:05)"
 
 # ------------------------------------------------------------------ Kursarchiv (Minutenkurse) – eigener kleiner Lauf, nur Python-Bordmittel (v62/v130, v63/v131: Alpaca + schlanker Abruf)
 #   Aufruf: python3 update.py --archiv <ordner>   (Steuerdatei .github/workflows/kurse.yml, einmal täglich)
@@ -1960,12 +1960,16 @@ def btc_sav(cc, dd_, rate=150.0, rf_net=0.02 * (1 - 0.26375), tax=0.35, deep=0.5
     n = len(cc); days = dd_.astype(int); dts = pd.to_datetime(days * 86400, unit="s")
     me = [j for j in range(n - 1) if dts[j + 1].month != dts[j].month] + [n - 1]
     mc = cc[me]; m10 = pd.Series(mc).rolling(10, min_periods=10).mean().values; ath = np.maximum.accumulate(cc)[me]
+    # v134b: Staffel (Toms Idee) – Rate je nach Abstand zum Allzeithoch: unter 20 % ×0,5 · 20–50 % ×1 · 50–70 % ×2 · ab 70 % ×3.
+    #        Ohne Reserve: das Extra-Geld kommt von außen (andere Sparpläne werden umgewichtet) – deshalb zählt hier das Vielfache des Eingezahlten.
+    mult = lambda dd_x: 0.5 if dd_x < 0.2 else 1.0 if dd_x < 0.5 else 2.0 if dd_x < 0.7 else 3.0
     def sim(a, b, mode, sell):
         # mode: "immer" | "tief" (alles ansparen, im Tief alles rein) | "halb" (halb immer, halb Reserve fürs Tief) | "immer_aus" (im Tagesgeld-Modus auch Raten parken)
-        lots = []; cash = 0.0; res = 0.0; paid = 0.0; out = False; peak = 0.0; dd = 0.0; sold = 0
+        lots = []; cash = 0.0; res = 0.0; paid = 0.0; out = False; peak = 0.0; dd = 0.0; sold = 0; rb = 0.0
         for i in range(a, b + 1):
             p = mc[i]; d = days[me[i]]
-            if i > a: cash *= (1 + rf_net) ** (1 / 12); res *= (1 + rf_net) ** (1 / 12)
+            if i > a:
+                cash *= (1 + rf_net) ** (1 / 12); res *= (1 + rf_net) ** (1 / 12)
             below = m10[i] == m10[i] and p < m10[i]
             if sell:
                 if below and not out:
@@ -1977,26 +1981,27 @@ def btc_sav(cc, dd_, rate=150.0, rf_net=0.02 * (1 - 0.26375), tax=0.35, deep=0.5
                 elif not below and out:
                     if cash > 0: lots.append((d, cash * (1 - fee) / p, cash)); cash = 0.0
                     out = False
-            paid += rate; isdeep = p <= (1 - deep) * ath[i]
+            paid += rate * (mult(1 - p / ath[i]) if mode == "staffel" else 1.0); isdeep = p <= (1 - deep) * ath[i]
             if mode == "immer": inv = rate
             elif mode == "immer_aus": inv = 0.0 if (sell and out) else rate; cash += rate - inv
             elif mode == "tief": inv = 0.0; res += rate
+            elif mode == "staffel": inv = rate * mult(1 - p / ath[i])
             else: inv = rate / 2; res += rate / 2
             if mode in ("tief", "halb") and isdeep and res > 0: inv += res; res = 0.0
             if inv > 0: lots.append((d, inv * (1 - fee) / p, inv))
             v = sum(q for _, q, _ in lots) * p + cash + res; peak = max(peak, v); dd = max(dd, 1 - v / peak if peak > 0 else 0)
         p = mc[b]; d = days[me[b]]; v = sum(q for _, q, _ in lots) * p + cash + res
         tx = sum(max(0.0, q * p - c0) * tax for dl, q, c0 in lots if d - dl <= 365)
-        return {"end": int(v), "nach": int(v - tx), "paid": int(paid), "dd": round(dd * 100), "verk": sold}
-    V = {"h": ("immer", False), "hv": ("immer", True), "hva": ("immer_aus", True), "t": ("tief", False), "tv": ("tief", True), "hb": ("halb", False), "hbv": ("halb", True)}
+        return {"end": int(v), "nach": int(v - tx), "paid": int(paid), "x": round((v - tx) / paid, 2), "dd": round(dd * 100), "verk": sold}
+    V = {"h": ("immer", False), "hv": ("immer", True), "hva": ("immer_aus", True), "t": ("tief", False), "tv": ("tief", True), "hb": ("halb", False), "hbv": ("halb", True), "sf": ("staffel", False), "sfv": ("staffel", True)}
     i0 = next((i for i in range(len(me)) if dts[me[i]].year >= 2013), 10)
     out = {"ganz": {"von": str(dts[me[i0]].date()), "v": {k: sim(i0, len(me) - 1, *x) for k, x in V.items()}}}
     W = {}; ref = None; L = 60
     starts = list(range(i0, len(me) - L, 3))
     for k, x in V.items():
-        W[k] = np.array([sim(a, a + L, *x)["nach"] for a in starts], float)
+        W[k] = np.array([sim(a, a + L, *x)["x"] for a in starts], float)
     ref = W["h"]
-    out["fenster"] = {"n": len(starts), "jahre": 5, "v": {k: {"median": int(np.median(w)), "schlecht": int(w.min()), "besser": None if k == "h" else round(float((w > ref).mean() * 100))} for k, w in W.items()} if starts else {}}
+    out["fenster"] = {"n": len(starts), "jahre": 5, "v": {k: {"median": round(float(np.median(w)), 2), "schlecht": round(float(w.min()), 2), "besser": None if k == "h" else round(float((w > ref).mean() * 100))} for k, w in W.items()} if starts else {}}
     jetzt = {"unter_linie": bool(mc[-1] < m10[-1]) if m10[-1] == m10[-1] else None, "abstand_hoch": round(float(mc[-1] / ath[-1] - 1) * 100, 1)}
     out["jetzt"] = jetzt
     return out
@@ -2283,7 +2288,8 @@ def crash_baro_k(m, btcd, oim=None):
             TT_K.clear(); TT_K.update(tv_report(cc, dd_, rfd, te, "epbt")); TT_K["src"] = "Bitcoin (Tagesschluss), MVRV von Coin Metrics, Bargeld 2 % Zins"
             try:
                 TT_K["mon"] = btc_month(cc, dd_)      # v132
-                try: TT_K["bsav"] = btc_sav(cc, dd_)      # v134: Sparplan mit Verkauf nur steuerfreier Anteile
+                try:
+                    TT_K["bsav"] = btc_sav(cc, dd_)      # v134: Sparplan mit Verkauf nur steuerfreier Anteile
                 except Exception as e: log(f"Bitcoin-Sparplan-Test: {e}")
                 TT_K["monL"] = {str(L_): btc_month(cc, dd_, L=L_, only=("m",))["res"] for L_ in range(1, 13)}      # v133: alle Durchschnitte 1–12 Monate
                 TT_K["monA"] = {str(a_): btc_month(cc, dd_, only=("m",), anchor=a_)["res"] for a_ in (5, 10, 15, 20, 25)}      # v133: Stichtag im Monat
@@ -7229,7 +7235,7 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
 </script><!--/GLOSS--><style>html.locked body>*:not(#lockov){visibility:hidden!important}</style>
 <div id="splash"><div class="lg"><svg viewBox="0 0 100 100" width="46" height="46"><path d="M14 72 L38 46 L54 60 L86 26" stroke="#fff" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div><b>Krypto</b><small>Daten werden geladen …</small><div class="ld"></div></div>
 <header>
-  <div class="hrow"><h1><span class="kbi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 8h4a2 2 0 0 1 0 4h-4zm0 4h4.5a2 2 0 0 1 0 4H9.5zM9.5 6.5v11M12 6.5V8M12 16v1.5"/></svg></span><span class="khn"><span class="brand">Krypto</span><span class="hver">Version 134<span class="hvd"></span></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
+  <div class="hrow"><h1><span class="kbi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 8h4a2 2 0 0 1 0 4h-4zm0 4h4.5a2 2 0 0 1 0 4H9.5zM9.5 6.5v11M12 6.5V8M12 16v1.5"/></svg></span><span class="khn"><span class="brand">Krypto</span><span class="hver">Version 135<span class="hvd"></span></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
   <div class="mbar" id="mbar"></div>
   <input class="search" id="q" type="search" placeholder="Coin suchen (z. B. BTC, Solana)…" autocomplete="off">
   <div class="chips"><span class="lbl">Währung:</span><div class="seg cseg"><button data-c="USD">$</button><button data-c="EUR">€</button></div></div>
@@ -7256,14 +7262,14 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
 <div class="stats kbaro" id="baro"></div>
 <details id="allc" class="allc"><summary><b>Alle Coins – Top 100</b> <small class="mut">Suche, Filter und Sortierung</small></summary><div id="allf"></div><ul id="list2"></ul></details>
 <div class="sec exp" style="margin:0 10px 14px"><details><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-<footer>Keine Anlageberatung.<div class="verline">Version 134 · 19.12.2026 00:37</div></footer>
+<footer>Keine Anlageberatung.<div class="verline">Version 135 · 19.12.2026 01:05</div></footer>
 
 <div id="detail">
   <div class="dh">
     <div class="dhb" id="dhb"></div>
     <div class="top">
       <button class="back" id="back" aria-label="Zurück">‹</button>
-      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 134<span class="hvd"></span></div></div>
+      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 135<span class="hvd"></span></div></div>
       <button class="fresh" id="ref2"></button>
       <div class="sc" id="dsc"></div>
     </div>
@@ -7459,7 +7465,7 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
     <div class="exbar" id="exbar"></div>
     <div class="tw"><table id="all"></table></div><p class="note" style="margin:6px 0 0" id="allnote"></p></details></div>
   <div class="sec exp" id="expbox"><details data-k="exp"><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-  <p class="verline" id="verline2">Krypto-Dashboard Version 134 · erstellt 19.12.2026 00:37 · Daten: <span id="verdata"></span><br>Charts: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a> (Apache-2.0)</p>
+  <p class="verline" id="verline2">Krypto-Dashboard Version 135 · erstellt 19.12.2026 01:05 · Daten: <span id="verdata"></span><br>Charts: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a> (Apache-2.0)</p>
   <p class="note" id="dnote">▲ K = Kauf, ▼ V = Verkauf (mit Nummer der Tranche) laut „Signale &amp; Tranchen“. Lila Linie im Kurs-Chart = Wert der Simulation, umgerechnet auf den Kurs am Startdatum. Grüne gestrichelte Linien = Kaufzone: geschätzter Preisbereich des Tiefs, sobald sich der Score der Kaufstufe nähert (nur aus früheren Fällen berechnet). Tippe in der Indikator-Liste auf einen Indikator oder eine Gruppe für Chart und Erklärung.
   Der Score nutzt nur Daten bis zur jeweiligen Kerze. Senkrechte gestrichelte Linien = echte Hochs (rot) und Tiefs (grün),
   die erst im Nachhinein feststehen. Datenquelle: <span id="src"></span>. Keine Anlageberatung.</p>
@@ -9459,7 +9465,7 @@ function reportText(full, part){
   const now = new Date();
   if (!part) {
   L.push(`# Krypto-Dashboard Bericht (${full ? 'vollständig' : 'kurz'})`);
-  L.push(`Seite: Version 134 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
+  L.push(`Seite: Version 135 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
   L.push(`Gerät: ${innerWidth}×${innerHeight} px · ${/Mobi|Android/.test(navigator.userAgent) ? 'Handy' : 'PC'} · Design ${document.documentElement.dataset.theme} · ${pro ? 'Profi' : 'Einfach'}-Modus · Reiter ${curTab}`);
   if (full) L.push(srcStatusTxt());
   // v71: Vorlauf zwischen Coins nicht mehr im Bericht
@@ -9605,12 +9611,12 @@ async function reportAll(pk){ pk = pk || 5; const W = (...l) => pk === 5 || l.in
         Object.keys(N).filter(k => o.s[k]).forEach(k => { const x = o.s[k]; out.push(`${N[k]}: gesamt ${g(x.all)} | 1. Hälfte Ø ${x.h1 ? f(x.h1.avgR) + ' R, ' + f(x.h1.cagr) + ' %' : '–'} | 2. Hälfte Ø ${x.h2 ? f(x.h2.avgR) + ' R, ' + f(x.h2.cagr) + ' %' : '–'} | doppelte Kosten Ø ${x.x2 ? f(x.x2.avgR) + ' R' : '–'}`); }); }); }
     else if (IT && IT.err) out.push(`\n## INTRADAY-TEST (v73/v134): ${IT.err}`); }
     if (W(1) && D.tvk && D.tvk.bsav && D.tvk.bsav.ganz) { const B = D.tvk.bsav, e = x => Number(x).toLocaleString('de-DE') + ' €';
-      const N = {h: 'Sparplan immer (Messlatte)', hv: 'Sparplan immer + Verkauf nur steuerfreier Anteile (Monatsregel)', hva: 'wie davor, Raten im Tagesgeld solange „draußen“', t: 'nur im Tief kaufen (≥ 50 % unter Hoch, sonst ansparen)', tv: 'nur im Tief kaufen + Verkauf steuerfreier Anteile', hb: 'halb immer, halb Reserve fürs Tief', hbv: 'halb/halb + Verkauf steuerfreier Anteile'};
+      const N = {h: 'Sparplan immer (Messlatte)', hv: 'Sparplan immer + Verkauf nur steuerfreier Anteile (Monatsregel)', hva: 'wie davor, Raten im Tagesgeld solange „draußen“', t: 'nur im Tief kaufen (≥ 50 % unter Hoch, sonst ansparen)', tv: 'nur im Tief kaufen + Verkauf steuerfreier Anteile', hb: 'halb immer, halb Reserve fürs Tief', hbv: 'halb/halb + Verkauf steuerfreier Anteile', sf: 'Staffel nach Abstand zum Hoch: Rate ×0,5 / ×1 / ×2 / ×3 (unter 20 / 20–50 / 50–70 / ab 70 % unter Hoch), Extra-Geld von außen', sfv: 'Staffel + Verkauf steuerfreier Anteile'};
       out.push(`\n## Bitcoin-Sparplan (v134, Toms Idee): 150 € je Monatsende, Verkauf nach Monatsregel nur von Anteilen über 1 Jahr (steuerfrei), Tagesgeld 2 % vor Abgeltung, 0,1 % je Order. „nach Steuer“ = Endwert, wenn man am Ende alles verkauft (Anteile unter 1 Jahr: 35 %). Stand jetzt: Kurs ${B.jetzt.unter_linie ? 'unter' : 'über'} der 10-Monats-Linie, ${String(B.jetzt.abstand_hoch).replace('.', ',')} % vom Hoch.`);
-      out.push(`-- ab ${B.ganz.von} bis heute: Endwert / nach Steuer / eingezahlt / tiefster Rückgang / verkaufte steuerfreie Raten --`);
-      Object.keys(N).filter(k => B.ganz.v[k]).forEach(k => { const x = B.ganz.v[k]; out.push(`${N[k]}: ${e(x.end)} / ${e(x.nach)} / ${e(x.paid)} / ${x.dd} % / ${x.verk}`); });
-      const F = B.fenster || {}; if (F.v) { out.push(`-- ${F.n} Zeiträume à ${F.jahre} Jahre (Start alle 3 Monate): Median / schlechtester Fall nach Steuer / wie oft besser als Sparplan immer --`);
-        Object.keys(N).filter(k => F.v[k]).forEach(k => { const x = F.v[k]; out.push(`${N[k]}: ${e(x.median)} / ${e(x.schlecht)}${x.besser != null ? ` / ${x.besser} %` : ''}`); }); } }
+      out.push(`-- ab ${B.ganz.von} bis heute: Endwert / nach Steuer / eingezahlt / Vielfaches nach Steuer / tiefster Rückgang / verkaufte steuerfreie Raten --`);
+      Object.keys(N).filter(k => B.ganz.v[k]).forEach(k => { const x = B.ganz.v[k]; out.push(`${N[k]}: ${e(x.end)} / ${e(x.nach)} / ${e(x.paid)} / ${String(x.x).replace('.', ',')}× / ${x.dd} % / ${x.verk}`); });
+      const F = B.fenster || {}; if (F.v) { out.push(`-- ${F.n} Zeiträume à ${F.jahre} Jahre (Start alle 3 Monate): Vielfaches des Eingezahlten nach Steuer: Median / schlechtester Fall / wie oft besser als Sparplan immer --`);
+        Object.keys(N).filter(k => F.v[k]).forEach(k => { const x = F.v[k]; out.push(`${N[k]}: ${String(x.median).replace('.', ',')}× / ${String(x.schlecht).replace('.', ',')}×${x.besser != null ? ` / ${x.besser} %` : ''}`); }); } }
     if (W(1) && D.tvk && D.tvk.monA) { const MA = D.tvk.monA, f = x => String(x).replace('.', ','), g = (R, k) => R[k] && R[k].m ? `${f(R[k].m.s35.cagr)} % (Rückg. ${R[k].m.vor.dd} %, ${f(R[k].m.vor.swy)}/J.)` : '–';
       out.push(`\n## Gegenprobe Stichtag (v133): 10-Monats-Regel, geprüft am 5./10./15./20./25. statt am Monatsende – nach Steuer 35 %: gesamt | 1. Hälfte | 2. Hälfte`);
       if (D.tvk.monL && D.tvk.monL['10']) out.push(`Monatsende: ${g(D.tvk.monL['10'], 'all')} | ${g(D.tvk.monL['10'], 'h1')} | ${g(D.tvk.monL['10'], 'h2')}`);
@@ -10652,10 +10658,10 @@ var MEMJ = {};
 var getJ = k => { if (k in MEMJ) return MEMJ[k]; try { return JSON.parse(store(k) || 'null'); } catch (e) { return null; } };
 var putJ = (k, o) => { MEMJ[k] = o; try { localStorage.setItem(k, JSON.stringify(o)); } catch (e) { cleanOld(true); try { localStorage.setItem(k, JSON.stringify(o)); } catch (e2) {} } };
 function cleanOld(hard){ try { const ks = []; for (let q = 0; q < localStorage.length; q++) ks.push(localStorage.key(q));
-  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v134|')) localStorage.removeItem(k); });
-  if (hard) ks.filter(k => k && k.startsWith('rank4|v134|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
+  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v135|')) localStorage.removeItem(k); });
+  if (hard) ks.filter(k => k && k.startsWith('rank4|v135|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
 cleanOld(false);
-const rank1KeyFor = wm => cur ? `rank4|v134|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
+const rank1KeyFor = wm => cur ? `rank4|v135|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
 let rankBusy = null, rankChart = null, rankHide = new Set();
 try { rankHide = new Set(JSON.parse(store('rankHide') || '[]')); } catch (e) {}
 let rankPending = false, rankSeen = false;
