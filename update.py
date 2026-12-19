@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Krypto-Dashboard – Version 135 – 19.12.2026 01:05
-APP_VERSION = "135 (19.12.2026 01:05)"
+# Krypto-Dashboard – Version 136 – 19.12.2026 02:01
+APP_VERSION = "136 (19.12.2026 02:01)"
 
 # ------------------------------------------------------------------ Kursarchiv (Minutenkurse) – eigener kleiner Lauf, nur Python-Bordmittel (v62/v130, v63/v131: Alpaca + schlanker Abruf)
 #   Aufruf: python3 update.py --archiv <ordner>   (Steuerdatei .github/workflows/kurse.yml, einmal täglich)
@@ -1952,7 +1952,7 @@ def tv_report(c, days, rf_day, teuer=None, which="epbt", monthly_idx=None, split
 
 
 
-def btc_sav(cc, dd_, rate=150.0, rf_net=0.02 * (1 - 0.26375), tax=0.35, deep=0.5, fee=0.001):
+def btc_sav(cc, dd_, RATE=150.0, rf_net=0.02 * (1 - 0.26375), tax=0.35, deep=0.5, fee=0.001):
     """v134: Bitcoin-Sparplan (Toms Idee). Jeden Monatsletzten 150 €. Verkauft wird nach der Monatsregel (unter der 10-Monats-Linie) –
     aber NUR Anteile, die schon über 1 Jahr gehalten sind (steuerfrei). Jüngere Anteile bleiben drin. Erlös ins Tagesgeld (2 % Zins nach Abgeltung),
     Rückkauf am Monatsende über der Linie. „Tief“ = Kurs mindestens 50 % unter dem bisherigen Hoch. Alle Varianten zahlen gleich viel ein.
@@ -1963,13 +1963,47 @@ def btc_sav(cc, dd_, rate=150.0, rf_net=0.02 * (1 - 0.26375), tax=0.35, deep=0.5
     # v134b: Staffel (Toms Idee) – Rate je nach Abstand zum Allzeithoch: unter 20 % ×0,5 · 20–50 % ×1 · 50–70 % ×2 · ab 70 % ×3.
     #        Ohne Reserve: das Extra-Geld kommt von außen (andere Sparpläne werden umgewichtet) – deshalb zählt hier das Vielfache des Eingezahlten.
     mult = lambda dd_x: 0.5 if dd_x < 0.2 else 1.0 if dd_x < 0.5 else 2.0 if dd_x < 0.7 else 3.0
-    def sim(a, b, mode, sell):
-        # mode: "immer" | "tief" (alles ansparen, im Tief alles rein) | "halb" (halb immer, halb Reserve fürs Tief) | "immer_aus" (im Tagesgeld-Modus auch Raten parken)
+    # v136: Verkaufsplan bei Überhitzung (Toms Idee) – Überhitzung = Kurs ÷ 200-Tage-Linie am Monatsende.
+    #   fest: ab Schwelle T jeden Monat 10 % der steuerfreien Anteile („Plan“) bzw. beim ersten Monat in der Zone alle steuerfreien („einmal“).
+    #   wandernd: Schwelle = Quantil p aller bisherigen Tage (nur Vergangenheit, ab 2 Jahren Historie); Stufen p → 5 %, 98 % → 10 %, 99 % → 20 % je Monat.
+    #   Erlös ins Tagesgeld; zurück in Bitcoin, solange der Kurs mindestens 50 % unter dem Hoch liegt: je Monat ein Viertel des Topfs.
+    s200 = pd.Series(cc).rolling(200, min_periods=200).mean().values
+    with np.errstate(invalid="ignore", divide="ignore"): ovd = cc / s200
+    ov = ovd[me]
+    QQ = {}
+    for i, j in enumerate(me):
+        hist = ovd[:j + 1]; hist = hist[np.isfinite(hist)]
+        QQ[i] = np.quantile(hist, [0.90, 0.95, 0.98, 0.99]) if len(hist) >= 730 else None
+    def sell_frac(i, sp, prev_in):
+        o = ov[i]
+        if not (o == o): return 0.0, False
+        if sp[0] == "f":
+            inz = o >= sp[1]
+            if sp[2] == "plan": return (0.10 if inz else 0.0), inz
+            return (1.0 if inz and not prev_in else 0.0), inz
+        q = QQ.get(i)
+        if q is None: return 0.0, False
+        lo = q[0] if sp[1] == 0.90 else q[1]; inz = o >= lo
+        if sp[2] == "einmal": return (1.0 if inz and not prev_in else 0.0), inz
+        return (0.20 if o >= q[3] else 0.10 if o >= q[2] else 0.05 if inz else 0.0), inz
+    def sim(a, b, mode, sell, sp=None, rate_=None):
+        rate = rate_ if rate_ else RATE
+        pot = 0.0; pin = False; nsold = 0
         lots = []; cash = 0.0; res = 0.0; paid = 0.0; out = False; peak = 0.0; dd = 0.0; sold = 0; rb = 0.0
         for i in range(a, b + 1):
             p = mc[i]; d = days[me[i]]
             if i > a:
-                cash *= (1 + rf_net) ** (1 / 12); res *= (1 + rf_net) ** (1 / 12)
+                cash *= (1 + rf_net) ** (1 / 12); res *= (1 + rf_net) ** (1 / 12); pot *= (1 + rf_net) ** (1 / 12)
+            if sp:
+                fr, pin = sell_frac(i, sp, pin)
+                if fr > 0:
+                    keep = []
+                    for (dl, q, c0) in lots:
+                        if d - dl > 365: pot += q * fr * p * (1 - fee); nsold += 1; keep.append((dl, q * (1 - fr), c0 * (1 - fr))) if fr < 1 else None
+                        else: keep.append((dl, q, c0))
+                    lots = keep
+                if pot > 0 and p <= (1 - deep) * ath[i]:
+                    put = pot if pot < RATE else pot / 4; lots.append((d, put * (1 - fee) / p, put)); pot -= put
             below = m10[i] == m10[i] and p < m10[i]
             if sell:
                 if below and not out:
@@ -1989,21 +2023,37 @@ def btc_sav(cc, dd_, rate=150.0, rf_net=0.02 * (1 - 0.26375), tax=0.35, deep=0.5
             else: inv = rate / 2; res += rate / 2
             if mode in ("tief", "halb") and isdeep and res > 0: inv += res; res = 0.0
             if inv > 0: lots.append((d, inv * (1 - fee) / p, inv))
-            v = sum(q for _, q, _ in lots) * p + cash + res; peak = max(peak, v); dd = max(dd, 1 - v / peak if peak > 0 else 0)
-        p = mc[b]; d = days[me[b]]; v = sum(q for _, q, _ in lots) * p + cash + res
+            v = sum(q for _, q, _ in lots) * p + cash + res + pot; peak = max(peak, v); dd = max(dd, 1 - v / peak if peak > 0 else 0)
+        p = mc[b]; d = days[me[b]]; v = sum(q for _, q, _ in lots) * p + cash + res + pot
         tx = sum(max(0.0, q * p - c0) * tax for dl, q, c0 in lots if d - dl <= 365)
-        return {"end": int(v), "nach": int(v - tx), "paid": int(paid), "x": round((v - tx) / paid, 2), "dd": round(dd * 100), "verk": sold}
-    V = {"h": ("immer", False), "hv": ("immer", True), "hva": ("immer_aus", True), "t": ("tief", False), "tv": ("tief", True), "hb": ("halb", False), "hbv": ("halb", True), "sf": ("staffel", False), "sfv": ("staffel", True)}
+        return {"end": int(v), "nach": int(v - tx), "paid": int(paid), "x": round((v - tx) / paid, 2), "dd": round(dd * 100), "verk": sold + nsold}
+    V = {"h": ("immer", False), "hv": ("immer", True), "hva": ("immer_aus", True), "t": ("tief", False), "tv": ("tief", True), "hb": ("halb", False), "hbv": ("halb", True), "sf": ("staffel", False), "sfv": ("staffel", True),
+         "vF15": ("staffel", False, ("f", 1.5, "plan")), "vF20": ("staffel", False, ("f", 2.0, "plan")), "vF25": ("staffel", False, ("f", 2.5, "plan")), "vF20e": ("staffel", False, ("f", 2.0, "einmal")),
+         "vQ90": ("staffel", False, ("q", 0.90, "plan")), "vQ95": ("staffel", False, ("q", 0.95, "plan")), "vQ95e": ("staffel", False, ("q", 0.95, "einmal"))}
+    def run(a, b, x):
+        if x[0] == "fair":       # gleiche Summe wie die Staffel, aber jeden Monat gleich viel
+            ps = sim(a, b, "staffel", False)["paid"]; return sim(a, b, "immer", False, None, ps / (b - a + 1))
+        return sim(a, b, *x)
     i0 = next((i for i in range(len(me)) if dts[me[i]].year >= 2013), 10)
-    out = {"ganz": {"von": str(dts[me[i0]].date()), "v": {k: sim(i0, len(me) - 1, *x) for k, x in V.items()}}}
+    out = {"ganz": {"von": str(dts[me[i0]].date()), "v": {k: run(i0, len(me) - 1, x) for k, x in V.items()}}}
     W = {}; ref = None; L = 60
     starts = list(range(i0, len(me) - L, 3))
     for k, x in V.items():
-        W[k] = np.array([sim(a, a + L, *x)["x"] for a in starts], float)
-    ref = W["h"]
-    out["fenster"] = {"n": len(starts), "jahre": 5, "v": {k: {"median": round(float(np.median(w)), 2), "schlecht": round(float(w.min()), 2), "besser": None if k == "h" else round(float((w > ref).mean() * 100))} for k, w in W.items()} if starts else {}}
+        W[k] = np.array([run(a, a + L, x)["x"] for a in starts], float)
+    ref = W["h"]; refs = W["sf"]
+    out["fenster"] = {"n": len(starts), "jahre": 5, "v": {k: {"median": round(float(np.median(w)), 2), "schlecht": round(float(w.min()), 2), "besser": None if k == "h" else round(float((w > ref).mean() * 100)),
+                                                                   "bs": None if k in ("h", "sf") else round(float((w > refs).mean() * 100))} for k, w in W.items()} if starts else {}}
     jetzt = {"unter_linie": bool(mc[-1] < m10[-1]) if m10[-1] == m10[-1] else None, "abstand_hoch": round(float(mc[-1] / ath[-1] - 1) * 100, 1)}
     out["jetzt"] = jetzt
+    # Überhitzung je Jahr (höchster Wert Kurs ÷ 200-Tage-Linie) und die wandernde 95-%-Schwelle am Jahresende – so sieht man, ob verkauft worden wäre
+    yj = {}
+    for j in range(n):
+        if ovd[j] == ovd[j]: y = int(dts[j].year); yj[y] = max(yj.get(y, 0), float(ovd[j]))
+    q95 = {}
+    for i, j in enumerate(me):
+        if dts[j].month == 12 and QQ.get(i) is not None: q95[int(dts[j].year)] = round(float(QQ[i][1]), 2)
+    out["ovj"] = {str(y): [round(v, 2), q95.get(y - 1)] for y, v in sorted(yj.items())}
+    out["jetzt"]["ov"] = round(float(ovd[-1]), 2) if ovd[-1] == ovd[-1] else None
     return out
 
 
@@ -2227,6 +2277,155 @@ def pa_krypto(loaded):
         except Exception as e:
             log(f"Price-Action-Test {tf}: {e}")
     return out
+
+
+# ------------------------------------------------------------------ v74/v136: BNF-Test (Takashi Kotegawa) – Kauf weit unter der 25-Tage-Linie, nur Auswertung
+#   Signal: Schluss liegt weit unter der 25-Tage-Linie UND am selben Tag Volumen-Spitze (über 2× Median der 20 Tage davor) UND langer unterer Docht
+#   (Docht ≥ 40 % der Tagesspanne). Kauf zum Schluss, Stopp knapp unter dem Tagestief, raus an der 25-Tage-Linie (Wert vom Vortag) oder nach 5 Tagen zum Schluss.
+#   „Weit unter“: fest −15/−20/−25/−30 % wie BNF · nach eigener Schwankung (Abstand ≥ 2/2,5/3 × übliche Abweichung der letzten 250 Tage) ·
+#   Jahr für Jahr: je Kalenderjahr die Schwelle, die in ALLEN Jahren davor im Schnitt am meisten R brachte (nur Jahre davor, mind. 30 Trades).
+#   Topf: 1 % Risiko je Trade, max. 10 Positionen, max. 20 % je Position; Kosten und Steuer wie im übrigen Test der App.
+BNF_CAND = [("F15", "f", 0.15), ("F20", "f", 0.20), ("F25", "f", 0.25), ("F30", "f", 0.30), ("Z2", "z", 2.0), ("Z25", "z", 2.5), ("Z3", "z", 3.0)]
+
+
+def bnf_prep(o, h, l, c, v):
+    ma = pd.Series(c).rolling(25, min_periods=25).mean().values
+    dev = c / ma - 1
+    sdv = pd.Series(dev).rolling(250, min_periods=120).std().shift(1).values
+    vm = pd.Series(v).rolling(20, min_periods=10).median().shift(1).values if v is not None else None
+    rng = h - l
+    wick = np.where(rng > 0, (np.minimum(o, c) - l) / np.where(rng > 0, rng, 1), 0)
+    conf = (wick >= 0.4) & ((vm is None) | (np.nan_to_num(v) > 2 * np.nan_to_num(vm, nan=np.inf))) if v is not None else (wick >= 0.4)
+    sdr = pd.Series(np.r_[np.nan, np.diff(np.log(c))]).rolling(250, min_periods=120).std().values
+    return {"ma": ma, "dev": dev, "sdv": sdv, "conf": conf, "sdr": sdr}
+
+
+def bnf_mask(P, kind, thr, need_conf=True):
+    with np.errstate(invalid="ignore"):
+        m = (P["dev"] <= -thr) if kind == "f" else (P["dev"] <= -thr * P["sdv"])
+        m = m & np.isfinite(P["dev"]) & (np.isfinite(P["sdv"]) if kind == "z" else True)
+    return m & P["conf"] if need_conf else m
+
+
+def bnf_trade(a, j, n, slip=0.0):
+    """Einzeltrade ab Signal j (Kauf zum Schluss). Gibt (R, Haltetage) – ohne Kosten."""
+    e = a["c"][j]; st = a["l"][j] * 0.999; rk = e - st
+    if not (rk > e * 0.005): st = e * 0.97; rk = e - st
+    for k in range(j + 1, min(n, j + 6)):
+        o, h, l, c, mp = a["o"][k], a["h"][k], a["l"][k], a["c"][k], a["P"]["ma"][k - 1]
+        if not (c == c and o == o): continue
+        if o <= st: return ((o - e) / rk - slip, k - j)
+        if l <= st: return (-1.0 - slip, k - j)
+        if mp == mp and h >= mp: return ((max(o, mp) - e) / rk, k - j)
+        if k == j + 5: return ((c - e) / rk, k - j)
+    return None
+
+
+def bnf_sim(A, sigs, yr, rfb, i0, i1, slip=0.0, risk=0.01, maxpos=10, taxr=0.26375, fee=0.001, fix=1.0):
+    """sigs: sym → bool-Array der Signaltage. Topf wie im Price-Action-Test."""
+    n = len(yr); S = {}
+    for k, m in sigs.items():
+        for j in np.flatnonzero(m[i0:i1 + 1]) + i0: S.setdefault(int(j), []).append((-float(A[k]["P"]["dev"][j]), k))
+    cash = 10000.0; pos = {}; curve = np.full(n, np.nan); trades = []; yg = 0.0; carry = 0.0; taxp = 0.0
+    def close(sy, px, j):
+        nonlocal cash, yg
+        p = pos.pop(sy); proc = p["q"] * px * (1 - fee) - fix; cash += proc; g = proc - p["q"] * p["e"]; yg += g; trades.append((j, g / p["r"], g))
+    for j in range(i0, i1 + 1):
+        if j > i0 and yr[j] != yr[j - 1]:
+            base = yg + carry; tax = max(0.0, base - 1000.0) * taxr if base > 0 else 0.0; carry = min(0.0, base); cash -= tax; taxp += tax; yg = 0.0
+        if cash > 0: cash *= 1 + rfb[j]
+        for sy in list(pos):
+            a = A[sy]; p = pos[sy]; o, h, l, c = a["o"][j], a["h"][j], a["l"][j], a["c"][j]
+            if not (c == c and o == o and l == l and h == h): continue
+            p["last"] = c; mp = a["P"]["ma"][j - 1]; rk = p["e0"] - p["st"]
+            if o <= p["st"]: close(sy, o - slip * rk, j); continue
+            if l <= p["st"]: close(sy, p["st"] - slip * rk, j); continue
+            if mp == mp and h >= mp: close(sy, max(o, mp), j); continue
+            if j - p["j"] >= 5: close(sy, c, j)
+        eqv = cash + sum(p["q"] * p["last"] for p in pos.values()); curve[j] = eqv
+        if j in S and len(pos) < maxpos:
+            for _, sy in sorted(S[j], reverse=True):
+                if len(pos) >= maxpos: break
+                if sy in pos: continue
+                a = A[sy]; e = a["c"][j]; st = a["l"][j] * 0.999; rk = e - st
+                if not (rk > e * 0.005): st = e * 0.97; rk = e - st
+                q = min(risk * eqv / rk, 0.20 * eqv / e); cost = q * e * (1 + fee) + fix
+                if cost > cash or q * e < 100: continue
+                cash -= cost; ee = e * (1 + fee) + fix / q
+                pos[sy] = {"q": q, "e": ee, "e0": e, "st": st, "r": max(1e-9, q * (ee - st)), "last": e, "j": j}
+            curve[j] = cash + sum(p["q"] * p["last"] for p in pos.values())
+    return curve, trades, taxp
+
+
+def bnf_run(A, days, yr, rfb, bench, taxr=0.26375, fee=0.001, fix=1.0):
+    n = len(days); i0 = 260; mid = (i0 + n - 1) // 2
+    per = {"h1": (i0, mid), "h2": (mid, n - 1), "all": (i0, n - 1)}
+    out = {"from": float(days[i0]), "mid": float(days[mid]), "to": float(days[-1]), "n": len(A), "hold": {k: pa_hold(bench, days, *v) for k, v in per.items()}, "v": {}}
+    def perf(k):
+        c = A[k]["c"]; ok = np.flatnonzero(np.isfinite(c)); return c[ok[-1]] / c[ok[0]] if len(ok) > 1 else 1
+    ks = sorted(A, key=perf); x10 = set(ks[:int(round(len(ks) * 0.9))])
+    M = {key: {s: bnf_mask(A[s]["P"], kd, th) for s in A} for key, kd, th in BNF_CAND}
+    M["F20x"] = {s: bnf_mask(A[s]["P"], "f", 0.20, False) for s in A}
+    # Einzeltrades je Kandidat mit Jahr (für die Jahr-für-Jahr-Wahl und die Aufteilungen)
+    bma = pd.Series(bench).rolling(200, min_periods=150).mean().values
+    vols = {s: np.nanmedian(A[s]["P"]["sdr"]) for s in A}; vmed = np.nanmedian(list(vols.values()))
+    TR = {}
+    for key in M:
+        L = []
+        for s, m in M[key].items():
+            last = -10
+            for j in np.flatnonzero(m):
+                if j < i0 or j - last < 3: continue
+                r = bnf_trade(A[s], j, n)
+                if r: L.append((int(yr[j]), r[0], s, bool(bench[j] == bench[j] and bma[j] == bma[j] and bench[j] > bma[j]), vols[s] <= vmed)); last = j
+        TR[key] = L
+    # Jahr für Jahr: Schwelle aus allen Vorjahren
+    years = sorted(set(int(y) for y in yr[i0:]))
+    pick = {}; WF = {s: np.zeros(n, bool) for s in A}
+    for y in years:
+        best = None
+        for key, _, _ in BNF_CAND:
+            rs = [r for (yy, r, *_rest) in TR[key] if yy < y]
+            if len(rs) >= 30:
+                m_ = float(np.mean(rs))
+                if best is None or m_ > best[1]: best = (key, m_)
+        if best:
+            pick[y] = best[0]; sel = (yr == y)
+            for s in A: WF[s] |= M[best[0]][s] & sel
+    M["WF"] = WF; out["pick"] = {str(y): k for y, k in pick.items()}
+    for key in list(M):
+        cv, tr, tx = bnf_sim(A, M[key], yr, rfb, i0, n - 1, taxr=taxr, fee=fee, fix=fix)
+        out["v"][key] = {k: pa_stats(cv, tr, days, *v) for k, v in per.items()}
+    for key, sub, sl in (("F20x10", "x10", 0.0), ("F20s25", None, 0.25), ("WFx10", "x10", 0.0), ("WFs25", None, 0.25)):
+        base = "F20" if key.startswith("F20") else "WF"; sg = {s: m for s, m in M[base].items() if sub is None or s in x10}
+        cv, tr, tx = bnf_sim(A, sg, yr, rfb, i0, n - 1, slip=sl, taxr=taxr, fee=fee, fix=fix)
+        out["v"][key] = {k: pa_stats(cv, tr, days, *v) for k, v in per.items()}
+    # Einzeltrades: Ø R vor Kosten je Kandidat, nach Marktlage und nach Art der Werte
+    def avg(L):
+        return {"n": len(L), "r": round(float(np.mean(L)), 3) if L else None, "win": round(100 * float(np.mean([x > 0 for x in L]))) if L else None}
+    out["tr"] = {key: {"alle": avg([t[1] for t in L]), "bulle": avg([t[1] for t in L if t[3]]), "baer": avg([t[1] for t in L if not t[3]]),
+                       "ruhig": avg([t[1] for t in L if t[4]]), "wild": avg([t[1] for t in L if not t[4]])} for key, L in TR.items()}
+    return out
+
+
+BNF_K = {}
+
+
+def bnf_krypto(loaded):
+    F = {}
+    for m, _, fr in loaded:
+        if m.get("idx") or m.get("stable") or "1d" not in fr: continue
+        df = fr["1d"]
+        if df is None or len(df) < 400: continue
+        F[m["sym"]] = df.drop_duplicates("t").set_index("t")
+    if len(F) < 10 or "BTC" not in F: return {"err": "zu wenige Coins"}
+    ts = np.array(sorted(set().union(*[set(d.index) for d in F.values()])), dtype="int64"); A = {}
+    for sym, d in F.items():
+        x = d.reindex(ts); o, h, l, c = (x[k].values.astype(float) for k in "ohlc"); v = x["v"].values.astype(float) if "v" in x else None
+        if np.isfinite(c).sum() < 400: continue
+        A[sym] = {"o": o, "h": h, "l": l, "c": c, "P": bnf_prep(o, h, l, c, v if v is not None and np.isfinite(v).sum() > 300 else None)}
+    days = ts / 86400.0; yr = np.array([datetime.fromtimestamp(int(t), timezone.utc).year for t in ts]); rfb = np.full(len(ts), 0.02 / 365)
+    return bnf_run(A, days, yr, rfb, A["BTC"]["c"], taxr=0.35, fee=0.001, fix=0.0)
 
 
 def crash_baro_k(m, btcd, oim=None):
@@ -5132,6 +5331,10 @@ def run(coins_loader=load_coins, macro_loader=load_macro, html=None):
         t_pa = time.time(); PA_K.clear(); PA_K.update(pa_krypto(loaded)); log(f"Price-Action-Test: {time.time() - t_pa:.0f}s, " + ", ".join(f"{k}: {v.get('n')} Coins" for k, v in PA_K.items()))
     except Exception as e:
         log(f"Price-Action-Test: {e}")
+    try:
+        t_b = time.time(); BNF_K.clear(); BNF_K.update(bnf_krypto(loaded)); log(f"BNF-Test: {time.time() - t_b:.0f}s")
+    except Exception as e:
+        BNF_K.clear(); BNF_K["err"] = str(e)[:120]; log(f"BNF-Test: {e}")
 
     # 1a) v54: Langzeit-Auswertung der Muster (stückweise, je Lauf höchstens LONG_BUDGET Sekunden)
     try:
@@ -5568,7 +5771,7 @@ def run(coins_loader=load_coins, macro_loader=load_macro, html=None):
                "basew": {m: M["weights"] for m, M in MODES.items()},
                "cal": calib, "mkt": mk, "overall": OVERALL, "overall_k": OVERALL_K,
                "btcc": btc_cycle_points(btc.get("1d") if btc else None), "cycexp": cyc_expected()[0], "fx": fx, "coins": listing,
-               "srcstat": SRC_STATUS, "appver": APP_VERSION, "leadlag": LEADLAG, "baro": BARO, "tvk": TT_K, "pak": PA_K}
+               "srcstat": SRC_STATUS, "appver": APP_VERSION, "leadlag": LEADLAG, "baro": BARO, "tvk": TT_K, "pak": PA_K, "bnf": BNF_K}
     data = json.dumps(payload, ensure_ascii=False, separators=(",", ":"), default=float).replace("</", "<\\/")
     with open(os.path.join(OUT_DIR, "index.html"), "w", encoding="utf-8") as f:
         f.write(html.replace("__DATA__", data))
@@ -6855,6 +7058,10 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
         // v45/118: auch keine feste Höhe – sonst ragt die Tabelle über den Text darunter (Krypto „Meine Transaktionen“)
         if (cs.maxHeight !== 'none') n.style.setProperty('max-height', 'none', 'important'); if (n.style.height || /px$/.test(cs.height) && n.scrollHeight > n.clientHeight + 2) n.style.setProperty('height', 'auto', 'important');
         undo.push(() => { n.style.overflow = o0; n.style.maxWidth = m0; n.style.maxHeight = h0; n.style.height = hh; }); } } }); }
+    // v74/v136/v48: Charts (Canvas) vorher als Bild einsetzen – sonst fehlen sie auf dem Bild
+    el.querySelectorAll('canvas').forEach(cv => { try { const r = cv.getBoundingClientRect(); if (!r.width || !r.height) return; const url = cv.toDataURL('image/png'); if (!url || url.length < 200) return;
+      const im = document.createElement('img'); im.src = url; im.style.cssText = cv.style.cssText; im.style.width = r.width + 'px'; im.style.height = r.height + 'px'; im.width = cv.width; im.height = cv.height;
+      cv.before(im); const d0 = cv.style.display; cv.style.display = 'none'; undo.push(() => { im.remove(); cv.style.display = d0; }); } catch (e) {} });
     try { await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
     const H = full ? document.documentElement.scrollHeight : el.scrollHeight, W = (full ? document.documentElement.clientWidth : el.clientWidth) + Math.min(900, ex);
     const pr = Math.max(0.6, Math.min(1.5, 15000 / Math.max(1, H)));
@@ -6873,6 +7080,7 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
         ov.style.visibility = ''; }
       try { const s0 = (window.SHOT_DONE || (() => {})); await s0(); } catch (e) {}
     } catch (e) { out.push({nm: 'Start', err: String(e && e.message || e)}); }
+    for (const x of out) { if (x.url) { try { x.blob = await (await fetch(x.url)).blob(); x.burl = URL.createObjectURL(x.blob); } catch (e) {} } }   // v74/v136/v48: Speichern über Blob – große Bilder klappen so auch am PC
     const ok = out.filter(x => x.url), ts = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
     const app = (document.title || 'App').split(/[ ·–-]/)[0].toLowerCase();
     ov.innerHTML = `<b style="font-size:17px">Bilder für Claude</b>
@@ -6881,10 +7089,10 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
         <button id="shsh" style="padding:10px 14px;border-radius:12px;border:0;background:#60a5fa;color:#071018;font-weight:700">Teilen</button>
         <button id="shsv" style="padding:10px 14px;border-radius:12px;border:1px solid #333a46;background:#1c1f26;color:#e6e9ef;font-weight:700">Speichern</button>
         <button id="shcl" style="padding:10px 14px;border-radius:12px;border:1px solid #333a46;background:#1c1f26;color:#e6e9ef;font-weight:700">Schließen</button></div>
-      ${out.map((x, i) => `<p style="margin:14px 0 6px"><b>${i + 1}. ${x.nm}</b>${x.err ? ` <span style="color:#ef4444">– fehlgeschlagen: ${x.err.replace(/</g, '&lt;')}</span>` : ''}</p>${x.url ? `<img src="${x.url}" style="width:100%;border:1px solid #333a46;border-radius:10px"><a href="${x.url}" download="${app}-${ts}-${i + 1}.png" style="display:inline-block;margin:6px 0 0;color:#60a5fa;font-weight:700">⤓ Dieses Bild speichern</a>` : ''}`).join('')}`;
-    const files = async () => Promise.all(ok.map(async (x, i) => new File([await (await fetch(x.url)).blob()], `${app}-${ts}-${i + 1}.png`, {type: 'image/png'})));
+      ${out.map((x, i) => `<p style="margin:14px 0 6px"><b>${i + 1}. ${x.nm}</b>${x.err ? ` <span style="color:#ef4444">– fehlgeschlagen: ${x.err.replace(/</g, '&lt;')}</span>` : ''}</p>${x.url ? `<img src="${x.url}" style="width:100%;border:1px solid #333a46;border-radius:10px"><a href="${x.burl || x.url}" download="${app}-${ts}-${i + 1}.png" style="display:inline-block;margin:6px 0 0;color:#60a5fa;font-weight:700">⤓ Dieses Bild speichern</a>` : ''}`).join('')}`;
+    const files = async () => Promise.all(ok.map(async (x, i) => new File([x.blob || await (await fetch(x.url)).blob()], `${app}-${ts}-${i + 1}.png`, {type: 'image/png'})));
     document.getElementById('shsh').onclick = async () => { try { const f = await files(); if (navigator.canShare && navigator.canShare({files: f})) await navigator.share({files: f, title: 'Bilder für Claude'}); else alert('Teilen geht hier nicht – bitte „Speichern“.'); } catch (e) {} };
-    document.getElementById('shsv').onclick = async () => { for (const [i, x] of ok.entries()) { const a = document.createElement('a'); a.href = x.url; a.download = `${app}-${ts}-${i + 1}.png`; document.body.appendChild(a); a.click(); a.remove(); await sleep(450); } };
+    document.getElementById('shsv').onclick = async () => { for (const [i, x] of ok.entries()) { const a = document.createElement('a'); a.href = x.burl || x.url; a.download = `${app}-${ts}-${i + 1}.png`; document.body.appendChild(a); a.click(); a.remove(); await sleep(450); } };
     document.getElementById('shcl').onclick = () => { const p = SS('shots_prev'); SS('incog', p === '1' ? '1' : null); SS('shots_prev', null); location.reload(); }; }
   window.addEventListener('load', () => { if (SS('shots') !== '1') return; SS('shots', null); setTimeout(run, 2500); });
   document.addEventListener('click', e => { if (e.target.closest && e.target.closest('[data-shots]')) window.claudeShots(); });
@@ -7235,7 +7443,7 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
 </script><!--/GLOSS--><style>html.locked body>*:not(#lockov){visibility:hidden!important}</style>
 <div id="splash"><div class="lg"><svg viewBox="0 0 100 100" width="46" height="46"><path d="M14 72 L38 46 L54 60 L86 26" stroke="#fff" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div><b>Krypto</b><small>Daten werden geladen …</small><div class="ld"></div></div>
 <header>
-  <div class="hrow"><h1><span class="kbi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 8h4a2 2 0 0 1 0 4h-4zm0 4h4.5a2 2 0 0 1 0 4H9.5zM9.5 6.5v11M12 6.5V8M12 16v1.5"/></svg></span><span class="khn"><span class="brand">Krypto</span><span class="hver">Version 135<span class="hvd"></span></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
+  <div class="hrow"><h1><span class="kbi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 8h4a2 2 0 0 1 0 4h-4zm0 4h4.5a2 2 0 0 1 0 4H9.5zM9.5 6.5v11M12 6.5V8M12 16v1.5"/></svg></span><span class="khn"><span class="brand">Krypto</span><span class="hver">Version 136<span class="hvd"></span></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
   <div class="mbar" id="mbar"></div>
   <input class="search" id="q" type="search" placeholder="Coin suchen (z. B. BTC, Solana)…" autocomplete="off">
   <div class="chips"><span class="lbl">Währung:</span><div class="seg cseg"><button data-c="USD">$</button><button data-c="EUR">€</button></div></div>
@@ -7262,14 +7470,14 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
 <div class="stats kbaro" id="baro"></div>
 <details id="allc" class="allc"><summary><b>Alle Coins – Top 100</b> <small class="mut">Suche, Filter und Sortierung</small></summary><div id="allf"></div><ul id="list2"></ul></details>
 <div class="sec exp" style="margin:0 10px 14px"><details><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-<footer>Keine Anlageberatung.<div class="verline">Version 135 · 19.12.2026 01:05</div></footer>
+<footer>Keine Anlageberatung.<div class="verline">Version 136 · 19.12.2026 02:01</div></footer>
 
 <div id="detail">
   <div class="dh">
     <div class="dhb" id="dhb"></div>
     <div class="top">
       <button class="back" id="back" aria-label="Zurück">‹</button>
-      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 135<span class="hvd"></span></div></div>
+      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 136<span class="hvd"></span></div></div>
       <button class="fresh" id="ref2"></button>
       <div class="sc" id="dsc"></div>
     </div>
@@ -7465,7 +7673,7 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
     <div class="exbar" id="exbar"></div>
     <div class="tw"><table id="all"></table></div><p class="note" style="margin:6px 0 0" id="allnote"></p></details></div>
   <div class="sec exp" id="expbox"><details data-k="exp"><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-  <p class="verline" id="verline2">Krypto-Dashboard Version 135 · erstellt 19.12.2026 01:05 · Daten: <span id="verdata"></span><br>Charts: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a> (Apache-2.0)</p>
+  <p class="verline" id="verline2">Krypto-Dashboard Version 136 · erstellt 19.12.2026 02:01 · Daten: <span id="verdata"></span><br>Charts: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a> (Apache-2.0)</p>
   <p class="note" id="dnote">▲ K = Kauf, ▼ V = Verkauf (mit Nummer der Tranche) laut „Signale &amp; Tranchen“. Lila Linie im Kurs-Chart = Wert der Simulation, umgerechnet auf den Kurs am Startdatum. Grüne gestrichelte Linien = Kaufzone: geschätzter Preisbereich des Tiefs, sobald sich der Score der Kaufstufe nähert (nur aus früheren Fällen berechnet). Tippe in der Indikator-Liste auf einen Indikator oder eine Gruppe für Chart und Erklärung.
   Der Score nutzt nur Daten bis zur jeweiligen Kerze. Senkrechte gestrichelte Linien = echte Hochs (rot) und Tiefs (grün),
   die erst im Nachhinein feststehen. Datenquelle: <span id="src"></span>. Keine Anlageberatung.</p>
@@ -7887,6 +8095,8 @@ async function refresh(){
 $('ref').addEventListener('click', refresh);
 $('ref2').addEventListener('click', refresh);
 
+// v136: Vorsprung-Fenster standardmäßig zu; Strategie-Linie im Kurs ein-/ausblendbar und im Bild gehalten
+let vsOn = (() => { try { return localStorage.getItem('vsOn') === '1'; } catch (e) { return false; } })(), simLn = (() => { try { return localStorage.getItem('simLn') !== '0'; } catch (e) { return true; } })();
 const NATIVE = ['1m', '5m', '15m', '30m', '1h', '4h', '1d', '1w', '1M'];
 async function loadIntraK(tf){   // v134: kurze Kerzen für den Chart, nur Kurs (kein Score)
   const sym = cur.meta.s + 'USDT';
@@ -9465,7 +9675,7 @@ function reportText(full, part){
   const now = new Date();
   if (!part) {
   L.push(`# Krypto-Dashboard Bericht (${full ? 'vollständig' : 'kurz'})`);
-  L.push(`Seite: Version 135 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
+  L.push(`Seite: Version 136 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
   L.push(`Gerät: ${innerWidth}×${innerHeight} px · ${/Mobi|Android/.test(navigator.userAgent) ? 'Handy' : 'PC'} · Design ${document.documentElement.dataset.theme} · ${pro ? 'Profi' : 'Einfach'}-Modus · Reiter ${curTab}`);
   if (full) L.push(srcStatusTxt());
   // v71: Vorlauf zwischen Coins nicht mehr im Bericht
@@ -9603,6 +9813,16 @@ async function reportAll(pk){ pk = pk || 5; const W = (...l) => pk === 5 || l.in
     if (W(1) && D.tvk && D.tvk.monL) { const ML = D.tvk.monL, f = x => String(x).replace('.', ',');
       out.push(`\n## Bitcoin-Monatsregel mit 1–12 Monaten Durchschnitt (v133, nach Steuer 35 %; 1 Monat = über dem Vormonatsschluss). Je Länge: gesamt | 1. Hälfte | 2. Hälfte – Rendite p.a. nach Steuer, Rückgang, Wechsel/J.`);
       Object.keys(ML).forEach(L => { const R = ML[L], g = k => R[k] && R[k].m ? `${f(R[k].m.s35.cagr)} % (Rückg. ${R[k].m.vor.dd} %, ${f(R[k].m.vor.swy)}/J.)` : '–'; out.push(`${L} Mon.: ${g('all')} | ${g('h1')} | ${g('h2')}`); }); }
+    if (W(1)) { const B = D.bnf; if (B && B.v) { const N = {F15: 'fest −15 %', F20: 'fest −20 % (wie BNF)', F25: 'fest −25 %', F30: 'fest −30 %', Z2: 'nach Schwankung 2×', Z25: 'nach Schwankung 2,5×', Z3: 'nach Schwankung 3×', F20x: 'fest −20 % OHNE Docht/Volumen', WF: 'Jahr für Jahr gewählt (nur aus Vorjahren)', F20x10: '−20 % ohne die 10 % besten Werte', F20s25: '−20 %, Stopps +0,25 R teurer', WFx10: 'Jahr für Jahr, ohne die 10 % besten', WFs25: 'Jahr für Jahr, Stopps +0,25 R teurer'}, f = x => x == null ? '–' : String(x).replace('.', ','), Y = d => new Date(d * 864e5).getUTCFullYear();
+    const st = x => x ? `${f(x.cagr)} % p.a., Rückg. ${f(x.dd)} %, ${x.n} Trades (${f(x.py)}/J.), Treffer ${x.win ?? '–'} %, Ø ${f(x.avgw)} / ${f(x.avgl)} R, PF ${f(x.pf)}` : '–', H = B.hold || {};
+    out.push(`\n## BNF-TEST (v74/v136, Kauf weit unter der 25-Tage-Linie bei Docht + Volumen-Spitze, Stopp unter Tagestief, raus an der 25-Tage-Linie oder nach 5 Tagen; 1 % Risiko, max. 10 Positionen, mit Kosten und Steuer) – ${B.n} Werte, ${Y(B.from)}–${Y(B.to)}, Teilung ${Y(B.mid)}`);
+    out.push(`Messlatte halten: 1. Hälfte ${H.h1 ? f(H.h1.cagr) + ' %' : '–'} | 2. Hälfte ${H.h2 ? f(H.h2.cagr) + ' %' : '–'} | gesamt ${H.all ? f(H.all.cagr) + ' % (Rückg. ' + f(H.all.dd) + ' %)' : '–'}`);
+    Object.keys(N).filter(k => B.v[k]).forEach(k => { const x = B.v[k]; out.push(`${N[k]}: 1. Hälfte ${st(x.h1)} | 2. Hälfte ${st(x.h2)} | gesamt ${st(x.all)}`); });
+    if (B.pick) out.push(`Jahr für Jahr gewählte Schwelle: ${Object.entries(B.pick).map(([y, k]) => y + ' ' + k).join(', ')}`);
+    if (B.tr) { out.push('Einzeltrades vor Kosten, Ø R (Anzahl, Treffer): alle | Messlatte über 200-Tage-Linie (Bulle) | darunter (Bär) | ruhige Werte | wilde Werte');
+      const a = x => x && x.n ? `${f(x.r)} R (${x.n}, ${x.win} %)` : '–';
+      Object.keys(B.tr).forEach(k => { const t = B.tr[k]; out.push(`${N[k] || k}: ${a(t.alle)} | ${a(t.bulle)} | ${a(t.baer)} | ${a(t.ruhig)} | ${a(t.wild)}`); }); } }
+  else if (B && B.err) out.push(`\n## BNF-TEST (v74/v136): ${B.err}`); }
     if (W(1)) { const IT = D.tvk && D.tvk.itest; if (IT && IT.syms) { const N = {r80: '80-%-Regel (Henrik/Value Area)', rand: 'Rand-Abpraller an der Value Area', aus: 'Ausbruch angenommen (2× 30 Min außerhalb)', rs15: 'Rücksetzer Chris, Ziel 1,5R', rshi: 'Rücksetzer Chris, Ziel Hoch', rsoh: 'Rücksetzer Chris ohne Volumenfilter', rsnv: 'Rücksetzer Chris ohne Value-Area-Bedingung'}, f = x => String(x).replace('.', ','),
       g = x => x ? `${x.n} Trades (${f(x.py)}/J.), Treffer ${x.hit} %, Ø ${f(x.avgR)} R, PF ${x.pf == null ? '–' : f(x.pf)}, Topf ${f(x.cagr)} % p.a., Rückg. ${f(x.dd)} %` : '–';
       out.push(`\n## INTRADAY-TEST aus dem Kursarchiv (v73/v134, Regeln aus den Trading-Videos, nur Auswertung, OHNE Steuern) – Stand ${IT.stand || '?'}, Kosten je Seite ${f(IT.kosten)} %, Topf 0,5 % Risiko je Trade`);
@@ -9611,12 +9831,14 @@ async function reportAll(pk){ pk = pk || 5; const W = (...l) => pk === 5 || l.in
         Object.keys(N).filter(k => o.s[k]).forEach(k => { const x = o.s[k]; out.push(`${N[k]}: gesamt ${g(x.all)} | 1. Hälfte Ø ${x.h1 ? f(x.h1.avgR) + ' R, ' + f(x.h1.cagr) + ' %' : '–'} | 2. Hälfte Ø ${x.h2 ? f(x.h2.avgR) + ' R, ' + f(x.h2.cagr) + ' %' : '–'} | doppelte Kosten Ø ${x.x2 ? f(x.x2.avgR) + ' R' : '–'}`); }); }); }
     else if (IT && IT.err) out.push(`\n## INTRADAY-TEST (v73/v134): ${IT.err}`); }
     if (W(1) && D.tvk && D.tvk.bsav && D.tvk.bsav.ganz) { const B = D.tvk.bsav, e = x => Number(x).toLocaleString('de-DE') + ' €';
-      const N = {h: 'Sparplan immer (Messlatte)', hv: 'Sparplan immer + Verkauf nur steuerfreier Anteile (Monatsregel)', hva: 'wie davor, Raten im Tagesgeld solange „draußen“', t: 'nur im Tief kaufen (≥ 50 % unter Hoch, sonst ansparen)', tv: 'nur im Tief kaufen + Verkauf steuerfreier Anteile', hb: 'halb immer, halb Reserve fürs Tief', hbv: 'halb/halb + Verkauf steuerfreier Anteile', sf: 'Staffel nach Abstand zum Hoch: Rate ×0,5 / ×1 / ×2 / ×3 (unter 20 / 20–50 / 50–70 / ab 70 % unter Hoch), Extra-Geld von außen', sfv: 'Staffel + Verkauf steuerfreier Anteile'};
+      const N = {h: 'Sparplan immer (Messlatte)', hv: 'Sparplan immer + Verkauf nur steuerfreier Anteile (Monatsregel)', hva: 'wie davor, Raten im Tagesgeld solange „draußen“', t: 'nur im Tief kaufen (≥ 50 % unter Hoch, sonst ansparen)', tv: 'nur im Tief kaufen + Verkauf steuerfreier Anteile', hb: 'halb immer, halb Reserve fürs Tief', hbv: 'halb/halb + Verkauf steuerfreier Anteile', sf: 'Staffel nach Abstand zum Hoch: Rate ×0,5 / ×1 / ×2 / ×3 (unter 20 / 20–50 / 50–70 / ab 70 % unter Hoch), Extra-Geld von außen', sfv: 'Staffel + Verkauf steuerfreier Anteile (10-Monats-Regel)', vF15: 'Staffel + Verkaufsplan ab 1,5× über 200-Tage-Linie (10 %/Monat)', vF20: 'Staffel + Verkaufsplan ab 2× (10 %/Monat)', vF25: 'Staffel + Verkaufsplan ab 2,5× (10 %/Monat)', vF20e: 'Staffel + Verkauf auf einmal ab 2×', vQ90: 'Staffel + Verkaufsplan, wandernde Schwelle: höchste 10 % (5/10/20 %/Monat)', vQ95: 'Staffel + Verkaufsplan, wandernde Schwelle: höchste 5 % (5/10/20 %/Monat)', vQ95e: 'Staffel + Verkauf auf einmal, wandernde Schwelle höchste 5 %'};
       out.push(`\n## Bitcoin-Sparplan (v134, Toms Idee): 150 € je Monatsende, Verkauf nach Monatsregel nur von Anteilen über 1 Jahr (steuerfrei), Tagesgeld 2 % vor Abgeltung, 0,1 % je Order. „nach Steuer“ = Endwert, wenn man am Ende alles verkauft (Anteile unter 1 Jahr: 35 %). Stand jetzt: Kurs ${B.jetzt.unter_linie ? 'unter' : 'über'} der 10-Monats-Linie, ${String(B.jetzt.abstand_hoch).replace('.', ',')} % vom Hoch.`);
       out.push(`-- ab ${B.ganz.von} bis heute: Endwert / nach Steuer / eingezahlt / Vielfaches nach Steuer / tiefster Rückgang / verkaufte steuerfreie Raten --`);
       Object.keys(N).filter(k => B.ganz.v[k]).forEach(k => { const x = B.ganz.v[k]; out.push(`${N[k]}: ${e(x.end)} / ${e(x.nach)} / ${e(x.paid)} / ${String(x.x).replace('.', ',')}× / ${x.dd} % / ${x.verk}`); });
-      const F = B.fenster || {}; if (F.v) { out.push(`-- ${F.n} Zeiträume à ${F.jahre} Jahre (Start alle 3 Monate): Vielfaches des Eingezahlten nach Steuer: Median / schlechtester Fall / wie oft besser als Sparplan immer --`);
-        Object.keys(N).filter(k => F.v[k]).forEach(k => { const x = F.v[k]; out.push(`${N[k]}: ${String(x.median).replace('.', ',')}× / ${String(x.schlecht).replace('.', ',')}×${x.besser != null ? ` / ${x.besser} %` : ''}`); }); } }
+      const F = B.fenster || {}; if (F.v) { out.push(`-- ${F.n} Zeiträume à ${F.jahre} Jahre (Start alle 3 Monate): Vielfaches des Eingezahlten nach Steuer: Median / schlechtester Fall / wie oft besser als Sparplan immer / wie oft besser als Staffel allein (v136) --`);
+        Object.keys(N).filter(k => F.v[k]).forEach(k => { const x = F.v[k]; out.push(`${N[k]}: ${String(x.median).replace('.', ',')}× / ${String(x.schlecht).replace('.', ',')}×${x.besser != null ? ` / ${x.besser} %` : ''}${x.bs != null ? ` / ${x.bs} %` : ''}`); }); }
+      out.push('Hinweis: Das Vielfache hängt nicht von der Höhe der Rate ab – der Vergleich Staffel gegen Sparplan immer ist also schon der faire Vergleich mit gleicher Summe.');
+      if (B.ovj) out.push('Überhitzung je Jahr (höchster Wert Kurs ÷ 200-Tage-Linie | wandernde 95-%-Schwelle aus den Jahren davor): ' + Object.entries(B.ovj).map(([y, v]) => `${y} ${String(v[0]).replace('.', ',')}×${v[1] ? ' | ' + String(v[1]).replace('.', ',') + '×' : ''}`).join(' · ') + (B.jetzt && B.jetzt.ov ? ` · jetzt ${String(B.jetzt.ov).replace('.', ',')}×` : '')); }
     if (W(1) && D.tvk && D.tvk.monA) { const MA = D.tvk.monA, f = x => String(x).replace('.', ','), g = (R, k) => R[k] && R[k].m ? `${f(R[k].m.s35.cagr)} % (Rückg. ${R[k].m.vor.dd} %, ${f(R[k].m.vor.swy)}/J.)` : '–';
       out.push(`\n## Gegenprobe Stichtag (v133): 10-Monats-Regel, geprüft am 5./10./15./20./25. statt am Monatsende – nach Steuer 35 %: gesamt | 1. Hälfte | 2. Hälfte`);
       if (D.tvk.monL && D.tvk.monL['10']) out.push(`Monatsende: ${g(D.tvk.monL['10'], 'all')} | ${g(D.tvk.monL['10'], 'h1')} | ${g(D.tvk.monL['10'], 'h2')}`);
@@ -9657,7 +9879,7 @@ async function reportAll(pk){ pk = pk || 5; const W = (...l) => pk === 5 || l.in
     if (W(3)) say('Prüfung über die großen Coins …'); if (W(3))
     try { out.push('\n\n## Prüfung über die großen Coins (Tageschart)\n' + await crossText(m => say(m))); } catch (e) { out.push('\nPrüfung über die großen Coins fehlgeschlagen: ' + e); }
     if (W(1)) say('Papierdepot …'); if (W(1))
-    try { out.push('\n\n## Papierdepot (11 feste Strategien, Bitcoin Tages- und Wochenchart, ohne Rückblick)\n' + paperTable(await paperCalc(), true)); } catch (e) { out.push('\nPapierdepot: ' + e); }
+    try { out.push('\n\n## Papierdepot (feste Strategien und Sparpläne, Bitcoin Tages- und Wochenchart, ohne Rückblick)\n' + paperTable(await paperCalc(), true)); } catch (e) { out.push('\nPapierdepot: ' + e); }
     if (W(3)) try { if (D.rpstats && D.rpstats.length) out.push('\n\n## Realized Price – frühere Unterschreitungen (nach mind. 90 Tagen darüber)\nDatum | Ereignis | Kurs | nach 90 Tagen | nach 1 Jahr | tiefster Kurs im Jahr danach\n' +
         D.rpstats.map(([t, nm, p, r90, r365, mn]) => `${fmtDate(t)} | ${nm} | ${price(p)} | ${r90 == null ? '–' : (r90 >= 0 ? '+' : '') + Math.round(r90 * 100) + ' %'} | ${r365 == null ? '–' : (r365 >= 0 ? '+' : '') + Math.round(r365 * 100) + ' %'} | ${mn == null ? '–' : Math.round(mn * 100) + ' %'}`).join('\n')); } catch (e) {}
     if (W(3)) say('Harte Prüfung der Favoriten …'); if (W(3))
@@ -10008,7 +10230,7 @@ const PAPER = [['hold', 'Halten (Messlatte)', {}], ['cashrf', 'Bargeld mit Zins'
   ['r200s', '200-Tage + RP + sanfter Stop (halb raus, Rückkauf +10 %, ab v89)', {rp: 1, trail: 1, half: 1, rebuy: 0.1, txH: 1, rate: 0}],
   ['r200f', '200-Tage + RP + Stop + Fear & Greed unter 10 (ab v89)', {rp: 1, trail: 1, fng: 10, txH: 1, rate: 0}]];
 // v91: Warum läuft welche Strategie im Papierdepot? (beim Antippen)
-const PAPER_WHY = {hold: 'Messlatte: Jede Strategie muss Bitcoin-Halten schlagen, sonst lohnt sie sich nicht.', cashrf: 'Messlatte ohne Risiko: zeigt, ob sich das Risiko überhaupt lohnt.',
+const PAPER_WHY = {spn: 'Messlatte für die Sparpläne: jeden Monat gleich viel Bitcoin.', sps: 'Toms Idee (v136): Rate nach Abstand zum Allzeithoch – nahe am Hoch halbe Rate, ab 50 % darunter doppelt, ab 70 % dreifach. Im Test in 83 % der 5-Jahres-Zeiträume besser als der normale Sparplan.', spv: 'Toms Idee (v136): Staffel plus Verkaufsplan – in starker Überhitzung jeden Monat einen Teil der steuerfreien Anteile verkaufen, nach einem tiefen Absturz zurückkaufen.', hold: 'Messlatte: Jede Strategie muss Bitcoin-Halten schlagen, sonst lohnt sie sich nicht.', cashrf: 'Messlatte ohne Risiko: zeigt, ob sich das Risiko überhaupt lohnt.',
   trendx: 'Lag in den frühen Tests (bis v60) vorn: Trendfolge Plus mit Zyklus-Filter.', trendxn: 'Gegenprobe zu Trendfolge Plus: dieselbe Regel ohne Zyklus-Filter – bringt der Filter etwas?',
   trendxw: 'Gegenprobe: dieselbe Regel im Wochenchart – hängt das Ergebnis am Zeitrahmen?', mix: 'Prüft, ob ein monatlicher Wechsel zwischen den Besten mehr bringt als eine einzelne Strategie.',
   combo: 'Prüft, ob der Live-Score selbst als Kauf-/Verkaufssignal taugt.', r200: 'Einfache Regel ohne Stop als Gegenprobe zu den Favoriten (ab v66).',
@@ -10057,6 +10279,23 @@ async function paperCalc(){
       if (is < 0 || is >= n - 1) { out.res.push({st: x.base, nm, v: 10000, btc: 0, tr: 0, rows: [], note: 'startet mit dem nächsten abgeschlossenen Tag', add: x}); continue; }
       MCTX = {ind: ind1d, pre: X.pre || 0, lv: (j, v) => v}; let R; try { R = simCore(c, Z50, is, n - 1, Object.assign({}, base, x.sp, {strat: x.base, start: x.since})); } finally { MCTX = keepM; }
       const v = R.eq[n - 1], hv = c[n - 1][4] / c[is][4]; out.res.push({st: x.base, nm, v, btc: (v / 10000 / hv - 1) * 100, tr: R.rows.length, rows: R.rows.slice(-4), note: 'Vergleich mit Halten ab demselben Tag', add: x}); } catch (e) { out.res.push({st: x.base, nm: x.nm, err: String(e)}); } }
+  // v136: Sparpläne (Toms Idee) – 150 € je Monatsende ab Start: normal · Staffel nach Abstand zum Hoch (×0,5/1/2/3) · Staffel + Verkaufsplan bei Überhitzung
+  //   (nur Anteile über 1 Jahr, Schwelle = höchste 5 % aller bisherigen Tage von Kurs ÷ 200-Tage-Linie; Erlös zurück, wenn 50 % unter dem Hoch). Vergleich: Wert ÷ eingezahlt.
+  try { const cl = c.map(k => k[4]), ath = [], ovd = []; let mx = 0, s = 0; for (let j = 0; j < n; j++) { mx = Math.max(mx, cl[j]); ath.push(mx); s += cl[j]; if (j >= 200) s -= cl[j - 200]; ovd.push(j >= 199 ? cl[j] / (s / 200) : null); }
+    const mult = d => d < 0.2 ? 0.5 : d < 0.5 ? 1 : d < 0.7 ? 2 : 3, isME = j => new Date(((j === n - 1 ? c[j][0] + 86400 : c[j + 1][0])) * 1000).getUTCMonth() !== new Date(c[j][0] * 1000).getUTCMonth();
+    const q = (j, p) => { const h = ovd.slice(0, j + 1).filter(x => x != null).sort((a, b) => a - b); return h.length >= 730 ? h[Math.min(h.length - 1, Math.floor(p * h.length))] : null; };
+    const P = {n: {lots: [], paid: 0, pot: 0}, s: {lots: [], paid: 0, pot: 0}, v: {lots: [], paid: 0, pot: 0, sold: 0}};
+    for (let j = i0; j < n; j++) { if (!isME(j)) continue; const p = cl[j], dd = 1 - p / ath[j], t = c[j][0];
+      const buy = (o, amt) => { o.lots.push([t, amt * 0.999 / p, amt]); };
+      P.n.paid += 150; buy(P.n, 150); const r = 150 * mult(dd); P.s.paid += r; buy(P.s, r); P.v.paid += r; buy(P.v, r);
+      const q95 = q(j, 0.95), q98 = q(j, 0.98), q99 = q(j, 0.99), o = ovd[j];
+      const fr = q95 == null || o == null ? 0 : o >= q99 ? 0.2 : o >= q98 ? 0.1 : o >= q95 ? 0.05 : 0;
+      if (fr > 0) P.v.lots = P.v.lots.map(L => { if (t - L[0] > 365 * 86400) { P.v.pot += L[1] * fr * p * 0.999; P.v.sold++; return [L[0], L[1] * (1 - fr), L[2] * (1 - fr)]; } return L; });
+      if (P.v.pot > 0 && dd >= 0.5) { const put = P.v.pot < 150 ? P.v.pot : P.v.pot / 4; buy(P.v, put); P.v.pot -= put; } }
+    const last = cl[n - 1], val = o => o.lots.reduce((a, L) => a + L[1] * last, 0) + o.pot, xN = P.n.paid ? val(P.n) / P.n.paid : null;
+    [['spn', 'Sparplan Bitcoin 150 €/Monat (Messlatte für die Sparpläne, ab v136)', P.n], ['sps', 'Staffel-Sparplan nach Abstand zum Hoch (ab v136)', P.s], ['spv', 'Staffel-Sparplan + Verkaufsplan bei Überhitzung (ab v136)', P.v]].forEach(([st, nm, o]) => {
+      const x = o.paid ? val(o) / o.paid : null; out.res.push({st, nm, v: val(o), btc: null, tr: o.lots.length, rows: [], sp: 1,
+        note: o.paid ? `eingezahlt ${Math.round(o.paid).toLocaleString('de-DE')} €, Vielfaches ${x.toFixed(2).replace('.', ',')}×${st !== 'spn' && xN ? ` (Sparplan normal ${xN.toFixed(2).replace('.', ',')}×)` : ''}${o.sold ? `, ${o.sold} Verkäufe` : ''}` : 'startet am nächsten Monatsende'}); }); } catch (e) { out.res.push({st: 'sps', nm: 'Staffel-Sparplan', err: String(e)}); }
   return out; }
 function paperTable(o, txt){
   if (!o) return txt ? 'keine Daten' : '<p class="note">Keine Daten.</p>';
@@ -10658,10 +10897,10 @@ var MEMJ = {};
 var getJ = k => { if (k in MEMJ) return MEMJ[k]; try { return JSON.parse(store(k) || 'null'); } catch (e) { return null; } };
 var putJ = (k, o) => { MEMJ[k] = o; try { localStorage.setItem(k, JSON.stringify(o)); } catch (e) { cleanOld(true); try { localStorage.setItem(k, JSON.stringify(o)); } catch (e2) {} } };
 function cleanOld(hard){ try { const ks = []; for (let q = 0; q < localStorage.length; q++) ks.push(localStorage.key(q));
-  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v135|')) localStorage.removeItem(k); });
-  if (hard) ks.filter(k => k && k.startsWith('rank4|v135|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
+  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v136|')) localStorage.removeItem(k); });
+  if (hard) ks.filter(k => k && k.startsWith('rank4|v136|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
 cleanOld(false);
-const rank1KeyFor = wm => cur ? `rank4|v135|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
+const rank1KeyFor = wm => cur ? `rank4|v136|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
 let rankBusy = null, rankChart = null, rankHide = new Set();
 try { rankHide = new Set(JSON.parse(store('rankHide') || '[]')); } catch (e) {}
 let rankPending = false, rankSeen = false;
@@ -11883,9 +12122,13 @@ function kbarRender(){ const el = $('kbar'); if (!el) return; const on = id => {
       + vwTog('data-ksb="arr"', showArr, 'Pfeile im Chart') + vwRow('Beschriftung', `<span class="seg">${['wenig', 'viel', 'aus'].map(k => `<button data-klbl="${k}" class="${LBLM === k ? 'on' : ''}">${k}</button>`).join('')}</span>`)
       + vwTog('data-kconf="1"', confOn, 'Starke Unterstützungen & Widerstände', 'Waagerechte Linien, wo mehrere Methoden zusammentreffen (nur Bitcoin, ab Tageskerzen)' + (confOn && window.__kconfInfo ? ' · jetzt: ' + window.__kconfInfo : ''))
       + tg('tgBZ', 'Kaufzone') + tg('tgSZ', 'Verkaufszone') + tg('tgZw', 'Score-Fenster') + tg('tgCyc', '₿-Zyklus') + tg('tgPiv', 'Hochs und Tiefs')
+      + vwTog('data-ksimln="1"', simLn, 'Strategie-Linie im Kurs', 'Wert der gewählten Strategie, umgerechnet auf den Kurs am Start: grün = läuft gerade besser als Bitcoin, rot = fällt zurück, grau = gleich')
+      + vwTog('data-kvs="1"', vsOn, 'Vorsprung-Fenster', 'Unter dem Kurs: wie viel % die Strategie vor (über 0) oder hinter (unter 0) einfachem Halten liegt')
       + vwTog('data-kc="tgDraw"', !!(DRW && DRW.on), 'Zeichnen', 'Linien von Hand in den Chart')
       + `<div class="vrow"><button class="vopt" data-kc="addp">＋ Indikator hinzufügen</button></div><div class="vrow"><button class="vopt" data-kgear="1">⚙ Weitere Einstellungen</button></div>`), 0); try { simSwSync(); } catch (e) {} }
-document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('[data-kr],[data-kint],[data-kline],[data-kc],[data-ksb],[data-klbl],[data-kgear],[data-kconf],[data-slexp]'); if (!t) return;
+document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('[data-kr],[data-kint],[data-kline],[data-kc],[data-ksb],[data-klbl],[data-kgear],[data-kconf],[data-slexp],[data-ksimln],[data-kvs]'); if (!t) return;
+  if (t.dataset.ksimln || t.dataset.kvs) { e.preventDefault(); const keep = window.__VWO; if (t.dataset.ksimln) { simLn = !simLn; try { localStorage.setItem('simLn', simLn ? '1' : '0'); } catch (x) {} } else { vsOn = !vsOn; try { localStorage.setItem('vsOn', vsOn ? '1' : '0'); } catch (x) {} }
+    try { show(true); } catch (x) {} window.__VWO = keep; setTimeout(kbarRender, 40); return; }
   if (t.dataset.slexp) { e.preventDefault(); const keep = window.__VWO; slExp = !slExp; store('slexp', slExp ? '1' : '0'); window.__VWO = keep; kbarRender(); return; }
   if (t.dataset.kconf) { const keep = window.__VWO; confOn = !confOn; store('conf', confOn ? '1' : '0'); try { confDraw(); } catch (x) {} hint(confOn ? 'Starke Unterstützungen und Widerstände: ' + (window.__kconfInfo || 'eingeblendet') : 'Unterstützungen und Widerstände ausgeblendet', 2200); window.__VWO = keep; setTimeout(kbarRender, 40); return; }
   if (t.dataset.kr) { krange = t.dataset.kr; store('krange', krange); if (!(kint === 'auto' && kGoTf(KAUTO[krange]))) { const v = G && kRangeView(G.n); if (v) { view = v; clampView(); applyView(); } } kbarRender(); return; }
@@ -12599,7 +12842,7 @@ function draw(T, ind){
   noLogo(); const L = window.LightweightCharts, Z = zArr(T), hasZ = !!Z, pre = T.pre || 0;
   const wrap = $('cwrap');
   const list = [{kind: 'price'}];
-  if (hasZ && zWin) list.push({kind: 'score'}); else if (hasZ && simOn) list.push({kind: 'vs', name: 'Vorsprung gegen Halten'});
+  if (hasZ && zWin) list.push({kind: 'score'}); else if (hasZ && simOn && vsOn) list.push({kind: 'vs', name: 'Vorsprung der Strategie gegen Halten (über 0 = Strategie vorn)'});
   const low = list.length > 1;
   activePanes().forEach(name => { if (name === 'Zyklen' ? cycFits().length : ind && ind.v && ind.v[name]) list.push({kind: 'ind', name}); });
   const H = heights(list.length - 1 - (low ? 1 : 0), low);
@@ -12842,8 +13085,8 @@ function slotsPaint(R0, i0){ if (!G || !G.T) return; slotsClear(); G.slotS = [];
   const res = SLOTS.map((s, q) => { if (!s.on && q !== 0) return null; try { return slotRun(s.k, T, ind, ctf, i0, budget, s.k === 'own' ? R0 : null); } catch (e) { console.log('slot', s.k, e); return null; } });
   G.slotRes = res; G.slotI0 = i0;
   const okS = q => q >= 0 && SLOTS[q] && SLOTS[q].on && res[q] && SLOTS[q].k !== 'hold', mi0 = okS(slotOpen) ? slotOpen : SLOTS.findIndex((s, q) => okS(q));
-  SLOTS.forEach((s, q) => { const r = res[q]; if (!s.on || !r) return;
-    const ls = G.pc.addLineSeries({color: SLOT_COL[q], lineWidth: q === 0 ? 2 : 1.5, priceLineVisible: false, lastValueVisible: true, title: '', crosshairMarkerVisible: false});
+  SLOTS.forEach((s, q) => { const r = res[q]; if (!s.on || !r || !simLn) return;
+    const ls = G.pc.addLineSeries({color: SLOT_COL[q], lineWidth: q === 0 ? 2 : 1.5, priceLineVisible: false, lastValueVisible: true, title: q === mi0 ? 'Strategie' : '', crosshairMarkerVisible: false, _main: q === mi0});
     // Platz 1 wie bisher abschnittsweise eingefärbt: grün = schlägt den Kurs (letzte 20 Kerzen ≥ 2 % besser), rot = fällt zurück, grau = läuft gleich
     const rel = j => { const k0 = j - 20; if (q !== mi0 || k0 < i0 || r.eq[j] == null || !(r.eq[k0] > 0)) return null; return Math.log(r.eq[j] / r.eq[k0]) - Math.log(c[j][4] / c[k0][4]); };
     ls.setData(c.map((k, j) => { if (r.eq[j] == null) return {time: k[0]}; const x = rel(j); return {time: k[0], value: r.eq[j] / budget * p0, color: x == null ? SLOT_COL[q] : x > 0.02 ? '#22c55e' : x < -0.02 ? '#ef4444' : '#94a3b8'}; })); G.slotS.push([G.pc, ls]); });
@@ -13676,7 +13919,8 @@ function bindTouch(){
       ['pointerup', 'pointercancel'].forEach(ev => el.addEventListener(ev, e => { if (DRW.on) { drwUp(); return; } gestUp(e); fingers.delete(e.pointerId); fpos.delete(e.pointerId);
         if (M && M.drag && fingers.size === 0) { M.drag = null; M.off = null; drawM(); } }));
       el.addEventListener('pointerleave', () => { if (M && M.hover) { M = null; drawM(); $('mres').innerHTML = ''; } });
-      el.addEventListener('wheel', e => { if (!G) return; e.preventDefault(); const r0 = $('ch0').getBoundingClientRect(), f = e.deltaY > 0 ? 0.87 : 1.15;
+      el.addEventListener('wheel', e => { if (!G) return; if (!(e.ctrlKey || e.shiftKey || e.altKey)) return;   // v136: wie bei den Aktien – Mausrad über dem Chart scrollt die Seite; mit Strg/Umschalt/Alt zoomen
+        e.preventDefault(); const r0 = $('ch0').getBoundingClientRect(), f = e.deltaY > 0 ? 0.87 : 1.15;
         if (e.shiftKey || e.altKey) priceZoom(f, e.clientY - r0.top); else timeZoom(f, e.clientX - r0.left); }, {passive: false});
     } else {
       const mv = e => {
@@ -13700,7 +13944,9 @@ function bindTouch(){
       const now = Date.now(); if (now - lastTap < 320) { prOv = null; picSync(); try { G.pc.priceScale('right').applyOptions({autoScale: true}); } catch (x) {} applyView(); lastTap = 0; pd = null; return; }
       lastTap = now; const B = baseRange(), R = curRange(); pd = {y: e.clientY, B, h: R ? R[2] : 300}; });
     // v103: wie bei den Aktien: ziehen = Preise hoch/runter verschieben, Mausrad = zoomen, Doppelklick = automatisch
-    ps.addEventListener('pointermove', e => { if (!pd || !pd.B || (e.pointerType === 'mouse' && !e.buttons)) return; const [lo, hi] = pd.B, sh = (e.clientY - pd.y) / pd.h * (hi - lo) * 1.25; if (lo + sh > 0) setPr(lo + sh, hi + sh); });
+    ps.addEventListener('pointermove', e => { if (!pd || !pd.B || (e.pointerType === 'mouse' && !e.buttons)) return; const [lo, hi] = pd.B;   // v136: wie bei den Aktien – an der Preisachse ziehen = Preis zoomen
+      { const k = Math.exp((e.clientY - pd.y) / pd.h * 2), mid = (lo + hi) / 2, half = (hi - lo) / 2 * k; if (mid - half > 0) { setPr(mid - half, mid + half); return; } }
+      const sh = (e.clientY - pd.y) / pd.h * (hi - lo) * 1.25; if (lo + sh > 0) setPr(lo + sh, hi + sh); });
     ps.addEventListener('pointerup', () => pd = null);
     ps.addEventListener('dblclick', () => { prOv = null; picSync(); try { G.pc.priceScale('right').applyOptions({autoScale: true}); } catch (e) {} applyView(); }); }
   [$('axt'), $('axtop')].forEach(ax => { if (ax && !ax._b) { ax._b = 1; bindAx(ax); } }); axTop();
