@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Krypto-Dashboard – Version 146 – 19.12.2026 22:40
-APP_VERSION = "146 (19.12.2026 22:40)"
+# Krypto-Dashboard – Version 147 – 21.12.2026 23:50
+APP_VERSION = "147 (21.12.2026 23:50)"
 
 # ------------------------------------------------------------------ Kursarchiv (Minutenkurse) – eigener kleiner Lauf, nur Python-Bordmittel (v62/v130, v63/v131: Alpaca + schlanker Abruf)
 #   Aufruf: python3 update.py --archiv <ordner>   (Steuerdatei .github/workflows/kurse.yml, einmal täglich)
@@ -2566,6 +2566,92 @@ def kls_test(loaded):
 # ------------------------------------------------------------------ v139: ECKERT-TEST für Coins (nur Auswertung): Coin fällt weit unter sein Jahreshoch, während Bitcoin normal läuft
 #   „Bitcoin normal“ = Bitcoin höchstens 20 % unter seinem 365-Tage-Hoch. Danach: Coin minus Bitcoin nach 30/90/180 Tagen. Schwellen 40/50/60 %.
 ECKK = {}
+
+
+# ------------------------------------------------------------------ v147: Saisonalität und Fibonacci-Rücksetzer (wie Aktien 88)
+X88K = {}
+FIB_L = [0.236, 0.382, 0.5, 0.618, 0.786]          # Fibonacci-Stufen
+CTL_L = [0.30, 0.45, 0.55, 0.70]                   # Gegenprobe: beliebige andere Stufen
+
+
+def fibo_trades(c, lv, up=0.20, look=126, cost=0.001, maxd=60):
+    """Nach einem klaren Anstieg (neues 6-Monats-Hoch, mind. +20 % vom Tief davor) auf den Rücksetzer zur Stufe lv warten.
+    Einstieg am Tag nach der ersten Drehung (Schlusskurs höher als am Vortag) im Bereich der Stufe, solange das Tief hält.
+    Ausstieg: altes Hoch erreicht (Ziel), Tief unterschritten (Stopp) oder nach 60 Tagen. 0,1 % Kosten je Kauf und Verkauf."""
+    c = np.asarray(c, float); n = len(c); T = []; j = look
+    H = L = None; touched = False
+    while j < n - 2:
+        x = c[j]
+        if not (x > 0): j += 1; continue
+        w = c[j - look:j]; w = w[w > 0]
+        if len(w) > look // 2 and x >= w.max():                          # neues 6-Monats-Hoch
+            lo = w.min()
+            if x / lo - 1 >= up: H, L, touched = x, lo, False
+            else: H = None
+            j += 1; continue
+        if H is None: j += 1; continue
+        lvl = H - lv * (H - L)
+        if x <= L: H = None; j += 1; continue                            # Tief gebrochen – Bewegung vorbei
+        if not touched and x <= lvl: touched = True
+        if touched and x > c[j - 1] and x <= lvl * 1.03:                  # Drehung nahe der Stufe
+            e = c[j + 1]; k = j + 1
+            while k < min(n - 1, j + 1 + maxd):
+                k += 1
+                if c[k] >= H or c[k] <= L: break
+            if e > 0 and c[k] > 0: T.append((c[k] / e - 1 - 2 * cost, k - j - 1))
+            H = None; j = k + 1; continue
+        if touched and x > lvl * 1.03: touched = False if x > lvl * 1.08 else touched
+        j += 1
+    return T
+
+
+def fibo_stats(series_list, levels):
+    """series_list: Liste von Kursreihen. Je Stufe: Zahl der Trades, Ø Ergebnis, Trefferquote, Ø Tage, Vorsprung vor Halten in derselben Zeit."""
+    drift = []
+    for c in series_list:
+        c = np.asarray(c, float); c = c[c > 0]
+        if len(c) > 300: drift.append(np.log(c[-1] / c[0]) / len(c))
+    dr = float(np.mean(drift)) if drift else 0.0
+    out = {}
+    for lv in levels:
+        T = [t for c in series_list for t in fibo_trades(c, lv)]
+        if not T: out[str(lv)] = {"n": 0}; continue
+        r = np.array([t[0] for t in T]); d = np.array([t[1] for t in T], float)
+        out[str(lv)] = {"n": len(T), "avg": round(float(r.mean()) * 100, 2), "hit": round(float((r > 0).mean()) * 100), "tage": round(float(d.mean()), 1),
+                        "vorsprung": round(float(r.mean() - (np.exp(dr * d.mean()) - 1)) * 100, 2)}
+    return out
+
+
+
+def x88_krypto(loaded):
+    F = {}
+    for m, _, fr in loaded:
+        if not m.get("idx") and "1d" in fr and fr["1d"] is not None and len(fr["1d"]) > 1400:
+            F[m["sym"]] = fr["1d"].drop_duplicates("t").sort_values("t")
+    if "BTC" not in F: return {"err": "keine Bitcoin-Tageskerzen"}
+    out = {"saison": {}, "fibo": {}}; MN = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"]
+    for sym in ("BTC", "ETH"):
+        if sym not in F: continue
+        df = F[sym]; t = pd.to_datetime(df["t"].values.astype("int64"), unit="s"); c = df["c"].values.astype(float); ok = np.isfinite(c) & (c > 0); t, c = t[ok], c[ok]
+        r = c[1:] / c[:-1] - 1; ix = t[1:]
+        mo = pd.Series(1 + r, index=ix).groupby([ix.year, ix.month]).prod() - 1; M = {}
+        for m in range(1, 13):
+            v = mo[mo.index.get_level_values(1) == m].values
+            if len(v): M[MN[m - 1]] = {"avg": round(float(v.mean()) * 100, 1), "med": round(float(np.median(v)) * 100, 1), "pos": round(float((v > 0).mean()) * 100), "n": int(len(v))}
+        wd = np.array([d.weekday() for d in ix]); W = {}
+        for k, nm in enumerate(["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]):
+            v = r[wd == k]; W[nm] = {"avg": round(float(v.mean()) * 100, 3), "pos": round(float((v > 0).mean()) * 100)}
+        mm = np.array([d.month for d in ix]); inv = np.isin(mm, [11, 12, 1, 2, 3, 4]); inv_ = np.r_[True, inv[:-1]]; sw = np.r_[0, np.abs(np.diff(inv_.astype(int)))]
+        rf = 0.02 / 365; yrs = len(r) / 365
+        def cd(eq):
+            pk = np.maximum.accumulate(eq); return round(float(eq[-1] ** (1 / yrs) - 1) * 100, 1), round(float((eq / pk - 1).min()) * 100)
+        e1 = np.cumprod(1 + r); e2 = np.cumprod(1 + np.where(inv_, r, rf) - sw * 0.002)
+        out["saison"][sym] = {"von": str(t[0].date()), "bis": str(t[-1].date()), "monate": M, "tage": W, "halten": cd(e1), "sim": cd(e2)}
+        out["fibo"][sym] = {"fib": fibo_stats([c], FIB_L), "ctl": fibo_stats([c], CTL_L), "von": str(t[0].year)}
+    L = [F[k]["c"].values.astype(float) for k in F if k not in ("BTC", "ETH")]
+    L = [x[np.isfinite(x) & (x > 0)] for x in L]
+    if len(L) >= 5: out["fibo"]["alle"] = {"fib": fibo_stats(L, FIB_L), "ctl": fibo_stats(L, CTL_L), "n": len(L)}
+    return out
 
 
 def eckert_krypto(loaded):
@@ -5519,6 +5605,10 @@ def run(coins_loader=load_coins, macro_loader=load_macro, html=None):
         t_e = time.time(); ECKK.clear(); ECKK.update(eckert_krypto(loaded)); log(f"Eckert-Test: {time.time() - t_e:.0f}s")
     except Exception as e:
         ECKK.clear(); ECKK["err"] = str(e)[:120]; log(f"Eckert-Test: {e}")
+    try:   # v147: Saisonalität und Fibonacci
+        t_x = time.time(); X88K.clear(); X88K.update(x88_krypto(loaded)); log(f"Saison-/Fibonacci-Test: {time.time() - t_x:.0f}s")
+    except Exception as e:
+        X88K.clear(); X88K["err"] = str(e)[:120]; log(f"Saison-/Fibonacci-Test: {e}")
     try:   # v138: Long/Short- und Hebel-Test (Futures auf Bitcoin und Ether)
         t_k = time.time(); KLS.clear(); KLS.update(kls_test(loaded)); log(f"Long/Short-Test: {time.time() - t_k:.0f}s")
     except Exception as e:
@@ -5959,7 +6049,7 @@ def run(coins_loader=load_coins, macro_loader=load_macro, html=None):
                "basew": {m: M["weights"] for m, M in MODES.items()},
                "cal": calib, "mkt": mk, "overall": OVERALL, "overall_k": OVERALL_K,
                "btcc": btc_cycle_points(btc.get("1d") if btc else None), "cycexp": cyc_expected()[0], "fx": fx, "coins": listing,
-               "srcstat": SRC_STATUS, "appver": APP_VERSION, "leadlag": LEADLAG, "baro": BARO, "tvk": TT_K, "pak": PA_K, "bnf": BNF_K, "kls": KLS, "eck": ECKK}
+               "srcstat": SRC_STATUS, "appver": APP_VERSION, "leadlag": LEADLAG, "baro": BARO, "tvk": TT_K, "pak": PA_K, "bnf": BNF_K, "kls": KLS, "eck": ECKK, "x88": X88K}
     data = json.dumps(payload, ensure_ascii=False, separators=(",", ":"), default=float).replace("</", "<\\/")
     with open(os.path.join(OUT_DIR, "index.html"), "w", encoding="utf-8") as f:
         f.write(html.replace("__DATA__", data))
@@ -7514,7 +7604,7 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
       o[a] = x; }
     RS = o; RSt = Date.now(); RSbusy = false; paint(); }
   const rsRow = a => { const x = (RS || {})[a]; if (!x) return `<div class="orow"><div class="grow"><b>${a}</b><small>lädt …</small></div></div>`; const R = x.run, when = R && R.t ? new Date(R.t).toLocaleString('de-DE', {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'}) : '';
-    return `<div class="orow"><div class="grow"><b>${a}</b> · ${x.v ? 'Version ' + x.v : E(x.err || '–')}<small>${R ? (R.st !== 'completed' ? 'Lauf läuft gerade' : R.c === 'success' ? 'letzter Lauf erfolgreich' : 'letzter Lauf: ' + E(R.c || '?')) + ' · ' + when + ' · ' + E(R.nm || '') : a === 'Finanzen' ? 'Seite ohne eigenen Lauf' : ''}</small></div><span class="ost ${R && R.st === 'completed' && R.c !== 'success' ? 'bad' : 'ok'}">${R && R.st === 'completed' && R.c === 'success' ? '✓' : R && R.st !== 'completed' ? '…' : R ? '✗' : ''}</span></div>`; };
+    return `<div class="orow"><div class="grow"><b>${a}</b> · ${x.v ? 'Version ' + x.v : E(x.err || '–')}<small>${R ? (R.st !== 'completed' ? 'Lauf läuft gerade' : R.c === 'success' ? 'letzter Lauf erfolgreich' : 'letzter Lauf: ' + E(R.c || '?')) + ' · ' + when + ' · ' + E(R.nm || '') : a === 'Finanzen' ? 'Seite ohne eigenen Lauf · online' : ''}</small></div>${R ? `<span class="ost ${R.st === 'completed' && R.c !== 'success' ? 'bad' : 'ok'}">${R.st === 'completed' && R.c === 'success' ? '✓' : R.st !== 'completed' ? '…' : '✗'}</span>` : x.v ? '<span class="ost ok">✓</span>' : ''}</div>`; };
   function html(){ const has = !!tok(), J = jobs().slice().reverse(), K = JSON.parse(LG('ops_vapid') || 'null'); if (has) setTimeout(repoStat, 0);
     const up = `<h2>Update einspielen</h2><div class="card ops">
       ${has ? `<p class="note" style="margin-top:0">Neue Dateien von Claude hier auswählen – auch mehrere auf einmal. Die App erkennt an der ersten Zeile, wohin jede Datei gehört, und lädt nur neuere Versionen hoch.</p>
@@ -7650,7 +7740,7 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
 </style>
 <div id="splash"><div class="lg"><svg viewBox="0 0 100 100" width="46" height="46"><path d="M14 72 L38 46 L54 60 L86 26" stroke="#fff" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div><b>Krypto</b><small>Daten werden geladen …</small><div class="ld"></div></div>
 <header>
-  <div class="hrow"><h1><span class="kbi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 8h4a2 2 0 0 1 0 4h-4zm0 4h4.5a2 2 0 0 1 0 4H9.5zM9.5 6.5v11M12 6.5V8M12 16v1.5"/></svg></span><span class="khn"><span class="brand">Krypto</span><span class="hver">Version 146<span class="hvd"></span></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
+  <div class="hrow"><h1><span class="kbi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 8h4a2 2 0 0 1 0 4h-4zm0 4h4.5a2 2 0 0 1 0 4H9.5zM9.5 6.5v11M12 6.5V8M12 16v1.5"/></svg></span><span class="khn"><span class="brand">Krypto</span><span class="hver">Version 147<span class="hvd"></span></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
   <div class="mbar" id="mbar"></div>
   <input class="search" id="q" type="search" placeholder="Coin suchen (z. B. BTC, Solana)…" autocomplete="off">
   <div class="chips"><span class="lbl">Währung:</span><div class="seg cseg"><button data-c="USD">$</button><button data-c="EUR">€</button></div></div>
@@ -7677,14 +7767,14 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
 <div class="stats kbaro" id="baro"></div>
 <details id="allc" class="allc"><summary><b>Alle Coins – Top 100</b> <small class="mut">Suche, Filter und Sortierung</small></summary><div id="allf"></div><ul id="list2"></ul></details>
 <div class="sec exp" style="margin:0 10px 14px"><details><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-<footer>Keine Anlageberatung.<div class="verline">Version 146 · 19.12.2026 22:40</div></footer>
+<footer>Keine Anlageberatung.<div class="verline">Version 147 · 21.12.2026 23:50</div></footer>
 
 <div id="detail">
   <div class="dh">
     <div class="dhb" id="dhb"></div>
     <div class="top">
       <button class="back" id="back" aria-label="Zurück">‹</button>
-      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 146<span class="hvd"></span></div></div>
+      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 147<span class="hvd"></span></div></div>
       <button class="fresh" id="ref2"></button>
       <div class="sc" id="dsc"></div>
     </div>
@@ -7880,7 +7970,7 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
     <div class="exbar" id="exbar"></div>
     <div class="tw"><table id="all"></table></div><p class="note" style="margin:6px 0 0" id="allnote"></p></details></div>
   <div class="sec exp" id="expbox"><details data-k="exp"><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-  <p class="verline" id="verline2">Krypto-Dashboard Version 146 · erstellt 19.12.2026 22:40 · Daten: <span id="verdata"></span><br>Charts: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a> (Apache-2.0)</p>
+  <p class="verline" id="verline2">Krypto-Dashboard Version 147 · erstellt 21.12.2026 23:50 · Daten: <span id="verdata"></span><br>Charts: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a> (Apache-2.0)</p>
   <p class="note" id="dnote">▲ K = Kauf, ▼ V = Verkauf (mit Nummer der Tranche) laut „Signale &amp; Tranchen“. Lila Linie im Kurs-Chart = Wert der Simulation, umgerechnet auf den Kurs am Startdatum. Grüne gestrichelte Linien = Kaufzone: geschätzter Preisbereich des Tiefs, sobald sich der Score der Kaufstufe nähert (nur aus früheren Fällen berechnet). Tippe in der Indikator-Liste auf einen Indikator oder eine Gruppe für Chart und Erklärung.
   Der Score nutzt nur Daten bis zur jeweiligen Kerze. Senkrechte gestrichelte Linien = echte Hochs (rot) und Tiefs (grün),
   die erst im Nachhinein feststehen. Datenquelle: <span id="src"></span>. Keine Anlageberatung.</p>
@@ -9895,7 +9985,7 @@ function reportText(full, part){
   const now = new Date();
   if (!part) {
   L.push(`# Krypto-Dashboard Bericht (${full ? 'vollständig' : 'kurz'})`);
-  L.push(`Seite: Version 146 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
+  L.push(`Seite: Version 147 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
   L.push(`Gerät: ${innerWidth}×${innerHeight} px · ${/Mobi|Android/.test(navigator.userAgent) ? 'Handy' : 'PC'} · Design ${document.documentElement.dataset.theme} · ${pro ? 'Profi' : 'Einfach'}-Modus · Reiter ${curTab}`);
   if (full) L.push(srcStatusTxt());
   // v71: Vorlauf zwischen Coins nicht mehr im Bericht
@@ -10040,6 +10130,15 @@ async function reportAll(pk){ pk = pk || 5; const W = (...l) => pk === 5 || l.in
         out.push(`Halten: ${st(C.hold.all)} | ${st(C.hold.h1)} | ${st(C.hold.h2)}`);
         Object.keys(C.v).forEach(k => { const [s, m] = k.split('_'), x = C.v[k]; out.push(`${NS[s] || s}, ${NM[m] || m}: ${st(x.all)} | ${st(x.h1)} | ${st(x.h2)} (${x.all.n})`); }); }); }
     else if (W(1) && D.kls && D.kls.err) out.push(`\n## LONG/SHORT- UND HEBEL-TEST (v138): ${D.kls.err}`);
+    if (W(1) && D.x88) { const X = D.x88, f = x => x == null ? '–' : String(x).replace('.', ','), L = [`\n## SAISONALITÄT UND FIBONACCI (v147, nur Auswertung)`];
+      if (X.err) L.push(X.err);
+      Object.keys(X.saison || {}).forEach(sym => { const A = X.saison[sym]; L.push(`-- ${sym} ${A.von} bis ${A.bis} · Monate (Ø / Median / Anteil im Plus / Anzahl): ` + Object.keys(A.monate).map(m => `${m} ${f(A.monate[m].avg)} / ${f(A.monate[m].med)} % / ${A.monate[m].pos} % / ${A.monate[m].n}`).join(' · '));
+        L.push(`   Wochentage (Ø Tagesrendite / Anteil im Plus): ` + Object.keys(A.tage).map(d => `${d} ${f(A.tage[d].avg)} % / ${A.tage[d].pos} %`).join(' · '));
+        L.push(`   „Sell in May“ (Nov–Apr drin, Mai–Okt raus, 0,2 % je Wechsel, ohne Steuer): ${f(A.sim[0])} % p.a. (Rückg. ${A.sim[1]} %) · Halten: ${f(A.halten[0])} % p.a. (Rückg. ${A.halten[1]} %)`); });
+      const row = Lv => Object.keys(Lv).map(l => { const x = Lv[l]; return x.n ? `${f(+l * 100)} %: ${x.n} Trades, Ø ${f(x.avg)} %, ${x.hit} % Treffer, Ø ${f(x.tage)} Tage, gegenüber Halten ${x.vorsprung > 0 ? '+' : ''}${f(x.vorsprung)} Pkt.` : `${f(+l * 100)} %: keine Trades`; }).join(' · ');
+      if (X.fibo) { L.push(`-- Fibonacci-Rücksetzer (nach +20 % auf ein 6-Monats-Hoch: Einstieg bei Drehung an der Stufe, Ziel altes Hoch, Stopp unter dem Tief, max. 60 Tage, 0,1 % Kosten je Seite). Gegenprobe: beliebige andere Stufen`);
+        Object.keys(X.fibo).forEach(k => { const A = X.fibo[k]; L.push(`${k === 'alle' ? `alle anderen Coins (${A.n})` : k}${A.von ? ' ab ' + A.von : ''} – Fibonacci: ${row(A.fib)}\n   Gegenprobe: ${row(A.ctl)}`); }); }
+      out.push(L.join('\n')); }
     if (W(1) && D.kls && D.kls.coins && Object.values(D.kls.coins).some(C => C.spot)) { const f = x => String(x).replace('.', ','), P = {all: 'gesamt', h1: '1. Hälfte', h2: '2. Hälfte', p18: 'ab 2018'}, st = x => x ? `${f(x.cagr)} % (Rückg. ${x.dd} %)` : '–';
       const NK = k => k === 'e35' ? 'Mehrheit 3 von 5 Längen (20/40/60/90/120 Tage)' : k === 'e35l' ? 'Mehrheit 3 von 5, einen Tag später gehandelt' : k === 'e47' ? 'Mehrheit 4 von 7 Längen (15–75 Tage)' : `nur eine Länge: ${k.slice(1)} Tage`;
       out.push(`\n## MEHRHEITS-MOMENTUM am Spotmarkt (v138, ohne Hebel, ohne Short, nur Auswertung): drin, wenn der Kurs über dem von vor N Tagen liegt – bei der Mehrheit mehrerer Längen; sonst Tagesgeld 2 %. Steuer 35 % auf jeden Gewinn, 0,2 % je Order. Messlatte: halten (steuerfrei nach 1 Jahr).`);
@@ -11155,10 +11254,10 @@ var MEMJ = {};
 var getJ = k => { if (k in MEMJ) return MEMJ[k]; try { return JSON.parse(store(k) || 'null'); } catch (e) { return null; } };
 var putJ = (k, o) => { MEMJ[k] = o; try { localStorage.setItem(k, JSON.stringify(o)); } catch (e) { cleanOld(true); try { localStorage.setItem(k, JSON.stringify(o)); } catch (e2) {} } };
 function cleanOld(hard){ try { const ks = []; for (let q = 0; q < localStorage.length; q++) ks.push(localStorage.key(q));
-  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v146|')) localStorage.removeItem(k); });
-  if (hard) ks.filter(k => k && k.startsWith('rank4|v146|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
+  ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v147|')) localStorage.removeItem(k); });
+  if (hard) ks.filter(k => k && k.startsWith('rank4|v147|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
 cleanOld(false);
-const rank1KeyFor = wm => cur ? `rank4|v146|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
+const rank1KeyFor = wm => cur ? `rank4|v147|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
 let rankBusy = null, rankChart = null, rankHide = new Set();
 let RANK_SER = {};
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-rksw]'); if (!b) return; e.stopPropagation(); e.preventDefault(); const st = b.dataset.rksw;
