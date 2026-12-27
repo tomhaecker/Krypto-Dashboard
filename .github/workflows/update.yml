@@ -1,4 +1,4 @@
-# Krypto-Dashboard Steuerdatei – Version 2 – 27.12.2026 (neu: eigener Stundenlauf für Hyperliquid, Zweig „hl-daten“)
+# Krypto-Dashboard Steuerdatei – Version 3 – 28.12.2026 (mehr Zeit: großer Lauf 45, Hyperliquid-Stundenlauf 15 Minuten)
 name: Krypto Dashboard Update
 
 on:
@@ -14,7 +14,7 @@ jobs:
   build-and-deploy:
     if: github.event.schedule != '37 * * * *'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45        # v152: war 30 – einzelne Läufe brauchten schon über 30 Minuten
     permissions:
       contents: read
       pages: write
@@ -95,7 +95,7 @@ jobs:
   hyperliquid:
     if: github.event.schedule == '37 * * * *' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15        # v152: rund 800–1.000 Konten statt 160, üblich 2–4 Minuten
     permissions:
       contents: write
     concurrency:
