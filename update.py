@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Krypto-Dashboard – Version 151 – 27.12.2026 20:52
-APP_VERSION = "151 (27.12.2026 20:52)"
+# Krypto-Dashboard – Version 152 – 28.12.2026 00:06
+APP_VERSION = "152 (28.12.2026 00:06)"
 
 # ------------------------------------------------------------------ Kursarchiv (Minutenkurse) – eigener kleiner Lauf, nur Python-Bordmittel (v62/v130, v63/v131: Alpaca + schlanker Abruf)
 #   Aufruf: python3 update.py --archiv <ordner>   (Steuerdatei .github/workflows/kurse.yml, einmal täglich)
@@ -4753,6 +4753,10 @@ HLG_N = {"mon": "beste im letzten Monat", "all": "beste insgesamt", "wal": "grö
 HL_N429 = [0, 0.0]        # v151: Anzahl „zu viele Anfragen“ und gewartete Sekunden in diesem Lauf
 HL_BR = {}                # Dateien aus dem Zweig hl-daten (je Lauf nur einmal geholt)
 HL_HOURLY = [False]
+HL_PAUSE = [0.0]          # v152: bis dahin fragt niemand an (nach einer 429 warten alle gleichzeitigen Abfragen)
+HL_GRP_V = 152            # v152: ändert sich die Zusammenstellung der Gruppen, wird die Liste einmal außer der Reihe neu geholt
+HL_SIZE = {"mon": 400, "all": 400, "wal": 150, "verl": 100, "fonds": 20}
+HL_MAX_S = 240            # höchstens so lange Konten lesen (Sekunden), der Rest fällt in diesem Lauf aus
 
 
 def hl_post(body, timeout=20):
@@ -4762,8 +4766,46 @@ def hl_post(body, timeout=20):
         if r.status_code != 429: break
         HL_N429[0] += 1
         if w is None or HL_N429[1] + w > 180: break
-        HL_N429[1] += w; time.sleep(w)
+        HL_N429[1] += w; HL_PAUSE[0] = max(HL_PAUSE[0], time.time() + w); time.sleep(w)
     r.raise_for_status(); return r.json()
+
+
+def hl_konten(ids, A, read):
+    """v152: Positionen vieler Konten holen – 4 gleichzeitig, aber alle 0,16 s höchstens eine neue Abfrage (≈ 375 je Minute, die Grenze liegt
+    bei 600). Reihenfolge = Wichtigkeit: Reicht die Zeit nicht, fehlen die letzten. Ergebnis {Konto: Antwort von read}."""
+    import threading
+    from concurrent.futures import ThreadPoolExecutor
+    lk = threading.Lock(); nxt = [time.time()]; end = time.time() + HL_MAX_S; out = {}
+    def one(i):
+        with lk:
+            while True:
+                t_ = time.time()
+                if t_ > end: return
+                w = max(nxt[0], HL_PAUSE[0]) - t_
+                if w <= 0: break
+                time.sleep(min(w, 1))
+            nxt[0] = time.time() + 0.16
+        try:
+            out[i] = read(hl_post({"type": "clearinghouseState", "user": A[i]}))
+        except Exception:
+            pass
+    with ThreadPoolExecutor(4) as ex: list(ex.map(one, ids))
+    return out
+
+
+def hl_gruppen(rows):
+    """v152: Gruppen aus der Bestenliste, Mindestkonto 100.000 $. Bei den Besten zuerst Trader, die dauerhaft im Plus sind (Monat im Plus UND
+    schon vor diesem Monat insgesamt im Plus) und in der letzten Woche gehandelt haben; nur wenn die nicht reichen, wird aufgefüllt.
+    Zusätzlich die 40 für die alte Kurzform (Indikator „Top-Trader“) – Auswahl unverändert wie vor v152."""
+    R = []
+    for r in rows:
+        w = {x[0]: x[1] for x in r.get("windowPerformances", [])}; f = lambda k, q: float((w.get(k) or {}).get(q, 0) or 0)
+        if r.get("ethAddress"): R.append((f("month", "pnl"), f("allTime", "pnl"), float(r.get("accountValue", 0) or 0), r["ethAddress"], f("week", "vlm") > 0))
+    R = [x for x in R if x[2] > 1e5]; gut = lambda x: x[0] > 0 and x[1] > x[0] and x[4]
+    top = lambda L, key, n: [x[3] for x in sorted(L, key=key)[:n]]
+    P = [x for x in R if x[0] > 0 and x[1] > 0]
+    return {"mon": top(P, lambda x: (not gut(x), -x[0]), HL_SIZE["mon"]), "all": top([x for x in R if x[1] > 0], lambda x: (not gut(x), -x[1]), HL_SIZE["all"]),
+            "wal": top([x for x in R if x[1] > 0], lambda x: -x[2], HL_SIZE["wal"]), "verl": top([x for x in R if x[0] < 0], lambda x: x[0], HL_SIZE["verl"])}, [x[3] for x in sorted(P, key=lambda x: x[:4], reverse=True)[:40]]
 
 
 def hl_file(path):
@@ -4817,7 +4859,7 @@ def hl_fund_update(doc):
 def hl_runs_info(own):
     """v151: Stundenläufe der letzten 24 Stunden für den Bericht."""
     R = (hl_file("data/hl/runs.json") or {}).get("r") or []; t = time.time(); r24 = [x for x in R if t - x["t"] < 86400]; bad = [x for x in r24 if x.get("err")]
-    return {"da": bool(R), "n": len(r24), "bad": len(bad), "errs": [[x["t"], x["err"]] for x in bad[-3:]], "last": R[-1]["t"] if R else None, "n429": sum(x.get("n429", 0) for x in r24), "selbst": own}
+    return {"da": bool(R), "n": len(r24), "bad": len(bad), "errs": [[x["t"], x["err"]] for x in bad[-3:]], "last": R[-1]["t"] if R else None, "s": R[-1].get("s") if R else None, "lok": [R[-1].get("ok"), R[-1].get("n")] if R else None, "n429": sum(x.get("n429", 0) for x in r24), "selbst": own}
 
 
 def hl_gvl(cp, t, ctx, GV, ok):
@@ -4855,18 +4897,10 @@ def hl_collect(prev_old, keep):
         if a not in AI: AI[a] = len(A); A.append(a)
         return AI[a]
     grp = st.get("grp") or {}
-    if st.get("day") != today or not grp or "verl" not in grp:
+    if st.get("day") != today or not grp or st.get("gv") != HL_GRP_V:
         try:
             lb = http_get("https://stats-data.hyperliquid.xyz/Mainnet/leaderboard", tries=2, timeout=120)
-            rows = lb.get("leaderboardRows", lb) if isinstance(lb, dict) else lb; R = []
-            for r in rows:
-                perf = {w[0]: w[1] for w in r.get("windowPerformances", [])}
-                R.append((float(perf.get("month", {}).get("pnl", 0) or 0), float(perf.get("allTime", {}).get("pnl", 0) or 0), float(r.get("accountValue", 0) or 0), r.get("ethAddress")))
-            R = [x for x in R if x[3]]
-            g = {"mon": [x[3] for x in sorted([x for x in R if x[0] > 0 and x[1] > 0 and x[2] > 1e5], reverse=True)[:80]],
-                 "all": [x[3] for x in sorted([x for x in R if x[1] > 0 and x[2] > 1e5], key=lambda x: -x[1])[:80]],
-                 "wal": [x[3] for x in sorted([x for x in R if x[1] > 0], key=lambda x: -x[2])[:60]],
-                 "verl": [x[3] for x in sorted([x for x in R if x[0] < 0 and x[2] > 1e5], key=lambda x: x[0])[:20]]}      # v151: größte Verlierer des Monats
+            g, k40 = hl_gruppen(lb.get("leaderboardRows", lb) if isinstance(lb, dict) else lb)
             try:
                 vs = http_get("https://stats-data.hyperliquid.xyz/Mainnet/vaults", tries=2, timeout=60) or []
                 vv = []
@@ -4874,12 +4908,14 @@ def hl_collect(prev_old, keep):
                     sm = v.get("summary", v)
                     if sm.get("isClosed"): continue
                     vv.append((float(sm.get("tvl", 0) or 0), sm.get("vaultAddress"), sm.get("name", "")))
-                g["fonds"] = [a for _, a, _ in sorted(vv, reverse=True)[:20] if a]
-                st["vname"] = {a: nm for _, a, nm in sorted(vv, reverse=True)[:20] if a}
+                g["fonds"] = [a for _, a, _ in sorted(vv, reverse=True)[:HL_SIZE["fonds"]] if a]
+                st["vname"] = {a: nm for _, a, nm in sorted(vv, reverse=True)[:HL_SIZE["fonds"]] if a}
             except Exception as e:
                 g["fonds"] = ["0xdfc24b077bc1425ad1dea75bcb6f8158e10df303"]; st["vname"] = {"0xdfc24b077bc1425ad1dea75bcb6f8158e10df303": "HLP"}
                 log("Hyperliquid-Fonds:", str(e)[:80])
-            grp = {k: [idx(a) for a in v] for k, v in g.items()}
+            if not g["mon"]: raise RuntimeError("Bestenliste leer")
+            st["i40"] = [idx(a) for a in k40]; grp = {k: [idx(a) for a in v] for k, v in g.items()}
+            if st.get("gv") != HL_GRP_V: st["gv"] = HL_GRP_V; st["gt"] = t      # ab hier größere Gruppen – Vergleiche nur ab diesem Zeitpunkt
             st["day"] = today; L_ = st.setdefault("lists", {}); L_[today] = grp
             for d in sorted(L_)[:-400]: L_.pop(d, None)
             log(f"Hyperliquid: {', '.join(f'{len(v)} {k}' for k, v in grp.items())}")
@@ -4896,21 +4932,22 @@ def hl_collect(prev_old, keep):
     except Exception as e:
         log("Hyperliquid-Marktdaten:", str(e)[:80])
     # Positionen aller beobachteten Trader
-    who = sorted({i for v in grp.values() for i in v}); POSN = {}; AV = {}
-    for i in who:
-        try:
-            j = hl_post({"type": "clearinghouseState", "user": A[i]}); AV[i] = float((j.get("marginSummary") or {}).get("accountValue") or 0); P_ = {}
-            for ap in j.get("assetPositions", []):
-                p = ap.get("position", {}); cn = str(p.get("coin", "")).upper(); cn = cn[1:] if cn.startswith("K") and cn[1:] in keep else cn
-                szi = float(p.get("szi", 0) or 0)
-                if not szi: continue
-                lv = p.get("leverage") or {}
-                P_[cn] = [szi, float(p.get("entryPx") or 0), abs(float(p.get("positionValue") or 0)), float(p.get("unrealizedPnl") or 0), float(lv.get("value") or 1), float(p.get("liquidationPx") or 0)]
-            POSN[i] = P_; time.sleep(0.12)
-        except Exception:
-            continue
+    ids40 = st.get("i40") or grp.get("mon", [])[:40]; who = list(dict.fromkeys(ids40)); POSN = {}; AV = {}
+    for k in range(max(map(len, grp.values()), default=0)): who += [v[k] for v in grp.values() if k < len(v)]      # reihum aus jeder Gruppe, die Wichtigsten zuerst
+    who = list(dict.fromkeys(who))
+    def read(j):
+        P_ = {}
+        for ap in j.get("assetPositions", []):
+            p = ap.get("position", {}); cn = str(p.get("coin", "")).upper(); cn = cn[1:] if cn.startswith("K") and cn[1:] in keep else cn
+            szi = float(p.get("szi", 0) or 0)
+            if not szi: continue
+            lv = p.get("leverage") or {}
+            P_[cn] = [szi, float(p.get("entryPx") or 0), abs(float(p.get("positionValue") or 0)), float(p.get("unrealizedPnl") or 0), float(lv.get("value") or 1), float(p.get("liquidationPx") or 0)]
+        return float((j.get("marginSummary") or {}).get("accountValue") or 0), P_
+    got = hl_konten(who, A, read)
+    for i in sorted(got): AV[i], POSN[i] = got[i]
     # v151: Wer nur in der Verlierer-Gruppe steht, zählt bei allem Bisherigen nicht mit (Trades, Trefferquote, Kopie, Liquidationen, Nettokäufe bleiben wie vorher)
-    nur_v = set(grp.get("verl", [])) - {i for g, v in grp.items() if g != "verl" for i in v}
+    nur_v = set(grp.get("verl", [])) - set(ids40) - {i for g, v in grp.items() if g != "verl" for i in v}
     # Veränderungen je Trader → Trades (eröffnet, geschlossen, gedreht) mit Einstiegsart
     last = {int(k): v for k, v in (st.get("last") or {}).items()}; trades = st.get("trades") or []; px7 = st.get("px7") or {}
     for cn, x in ctx.items():
@@ -4944,7 +4981,7 @@ def hl_collect(prev_old, keep):
                 P_[cn] = n_ + [o[2] if len(o) > 2 else t, o[3] if len(o) > 3 else "?"]
         last[i] = {cn: [v[0], v[1], v[6], v[7]] for cn, v in P_.items()}
     # last speichert [szi, entry, t_open, art]; Trades: [trader, coin, Seite, t_auf, t_zu, Einstieg, Ausstieg, Wert $, Gewinn $, Art]
-    trades = trades[-30000:]
+    trades = trades[-60000:]      # v152: doppelt so viel Platz, weil rund fünfmal so viele Konten beobachtet werden
     # je Coin und Gruppe: Long-/Short-Beträge, Anzahl, Ø Hebel, offener Gewinn
     G = {}
     for g, ids in grp.items():
@@ -5024,7 +5061,7 @@ def hl_collect(prev_old, keep):
         nt, L, S, nl, ns = net_of(cn, top_ids)
         if nt is None: continue
         h = hist6.setdefault(cn, []); h.append([t, round(nt, 3)]); del h[:-12]
-        old = [x for x in h if t - x[0] >= 5 * 3600]
+        old = [x for x in h if t - x[0] >= 5 * 3600 and x[0] >= (st.get("gt") or 0)]      # v152: nicht mit der alten, kleineren Gruppe vergleichen
         if old:
             o = old[-1][1]
             if abs(nt - o) >= 0.4 and (nt * o < 0 or abs(nt) >= 0.3) and t - (st.get("alert", {}).get(cn) or 0) >= 12 * 3600:
@@ -5046,7 +5083,7 @@ def hl_collect(prev_old, keep):
     for i, rs in byT.items():
         if len(rs) < 10 or rs[-1][4] - rs[0][4] < 14 * 86400: continue
         h_ = len(rs) // 2; a, b = tstats(rs[:h_]), tstats(rs[h_:]); s_ = tstats(rs)
-        LBT.append({"i": i, "a": A[i][:6] + "…" + A[i][-4:], "g": [g for g, v in grp.items() if i in v], **s_, "h1": a["pnl"], "h2": b["pnl"], "ok": a["pnl"] > 0 and b["pnl"] > 0 and s_["hit"] >= 50})
+        LBT.append({"i": i, "a": A[i][:6] + "…" + A[i][-4:], "g": [g for g, v in grp.items() if i in v] or ["alte 40" if i in ids40 else "nicht mehr dabei"], **s_, "h1": a["pnl"], "h2": b["pnl"], "ok": a["pnl"] > 0 and b["pnl"] > 0 and s_["hit"] >= 50})
     LBT.sort(key=lambda x: (-x["ok"], -x["ret"]))
     cp = st.get("copy") or {"eq": 10000.0, "pos": {}, "mk": {}, "t0": t, "btc0": (ctx.get("BTC") or [0])[0], "hist": [], "tr": 0}
     eq = cp["eq"]
@@ -5073,7 +5110,7 @@ def hl_collect(prev_old, keep):
     st.update(A=A, grp=grp, last={str(k): v for k, v in last.items()}, trades=trades, px7=px7, copy=cp, gvl=gl, at=now, since=st.get("since") or t)
     save_json("data/hl/state.json", st)
     # altes Format (Indikator): Netto der 40 Besten des Monats je Coin
-    prev_old = prev_old or {}; hist = prev_old.get("h") or {"t": [], "net": {}}; ids40 = grp.get("mon", [])[:40]
+    prev_old = prev_old or {}; hist = prev_old.get("h") or {"t": [], "net": {}}
     if POSN and (not hist["t"] or hist["t"][-1] != t):
         hist["t"].append(t); coins = set(c for i in ids40 for c in (POSN.get(i) or {}))
         for cn in set(hist["net"]) | coins:
@@ -5089,7 +5126,7 @@ def hl_collect(prev_old, keep):
     for r in rows24:
         for c, v in (r.get("fl") or {}).items(): fl24[c] = fl24.get(c, 0) + v
     summ = {"at": now, "fl1": {c: round(v) for c, v in FL.items()}, "fl24": {c: round(v) for c, v in fl24.items()}, "h24": len(rows24),
-            "since": st["since"], "since_old": hist["t"][0] if hist["t"] else None, "hours_old": len(hist["t"]), "rows_month": len(H["rows"]), "trader": len(who), "ok": len(POSN),
+            "since": st["since"], "since_old": hist["t"][0] if hist["t"] else None, "hours_old": len(hist["t"]), "rows_month": len(H["rows"]), "trader": len(who), "ok": len(POSN), "k40": len(ids40), "gt": st.get("gt"),
             "grp": {g: len(v) for g, v in grp.items()}, "G": {g: {c: G[g][c] for c in ("BTC", "ETH", "SOL", "HYPE") if c in G.get(g, {})} for g in G},
             "lq": LQ, "w": W, "p": PR, "dv": {c: v for c, v in DV.items() if v[2] or c in ("BTC", "ETH")}, "lb": LBT[:15], "nlb": len(LBT), "kd": KD, "ntr": len(trades), "ev": ev,
             "copy": {"eq": cp["eq"], "t0": cp["t0"], "btc0": cp["btc0"], "tr": cp["tr"], "picks": cp.get("picks", []), "pos": dict(sorted(cp["pos"].items(), key=lambda x: -abs(x[1]))[:6])},
@@ -6647,9 +6684,84 @@ def run(coins_loader=load_coins, macro_loader=load_macro, html=None):
         print("Symbol:", _e)
     with open(os.path.join(OUT_DIR, "meta.json"), "w") as f:
         json.dump({"updated": payload["updated"]}, f)
+    try:
+        live_strat()                # v152
+    except Exception as e:
+        log("Live-Mitschrift:", str(e)[:150])
     with open(os.path.join(OUT_DIR, "calib.json"), "w") as f:
         json.dump(calib, f, default=float)
     log(f"Fertig: {len(listing)} Coins in {time.time() - started:.0f}s")
+
+
+def live_strat_ok(old, new):
+    """Neuer Stand der Live-Mitschrift darf nur dazukommen: kein Tag, keine Strategie, keine Einstellung darf fehlen oder anders sein."""
+    if not isinstance(new, dict) or new.get("v") != 1 or not isinstance(new.get("s"), dict): return "unvollständiges Ergebnis"
+    o = old or {}
+    if (new.get("t") or [])[:len(o.get("t") or [])] != (o.get("t") or []): return "Tage geändert"
+    for part in ("s", "h"):
+        for k, a in (o.get(part) or {}).items():
+            b = (new.get(part) or {}).get(k)
+            if not b or any(b.get(q) != a.get(q) for q in ("t0", "cfg")) or any((b.get(q) or [])[:len(a.get(q) or [])] != (a.get(q) or []) for q in ("a", "e")): return f"alter Stand von {k} geändert"
+    return None
+
+
+def live_strat(max_s=300):
+    """v152: Live-Mitschrift aller Strategien der Rangliste. Die Rechnung steckt in der Seite selbst (lsUpdate) – damit dieselben Regeln gelten wie in
+    der Rangliste, öffnet der Lauf die fertige Seite einmal in einem Browser ohne Bildschirm (auf den GitHub-Rechnern ist Chrome vorhanden) und
+    speichert das Ergebnis. Klappt etwas nicht, bleibt der alte Stand; fehlende Tage werden beim nächsten Lauf nachgetragen."""
+    import http.server, shutil, subprocess, tempfile, threading
+    P = "data/livestrat.json"; old = None; url = pages_url(P)
+    for k in range(4 if url else 0):                       # nur bei „gibt es nicht“ (404) neu anfangen
+        try:
+            r = SESSION.get(url, params={"t": int(time.time())}, timeout=40)
+            if r.status_code == 404: break
+            r.raise_for_status(); old = r.json(); break
+        except Exception as e:
+            log("Live-Mitschrift, alter Stand:", str(e)[:80]); time.sleep(5 * (k + 1))
+    if not isinstance(old, dict) or old.get("v") != 1: old = None
+    if old: old.pop("lauf", None); save_json(P, old)
+    day = int(time.time()) // 86400 * 86400 - 86400        # letzter abgeschlossener Tag
+    if old and old.get("t") and old["t"][-1] >= day and old.get("ver") == APP_VERSION and not old.get("err"):
+        log("Live-Mitschrift: schon auf dem neuesten Stand"); return
+    res = {}; done = threading.Event(); root = os.path.abspath(OUT_DIR)
+
+    class H_(http.server.SimpleHTTPRequestHandler):
+        def __init__(self, *a, **k): super().__init__(*a, directory=root, **k)
+        def log_message(self, *a): pass
+        def do_POST(self):
+            b = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+            if self.path == "/__livestrat":
+                try: res["j"] = json.loads(b)
+                except Exception as e: res["j"] = {"fehler": str(e)}
+            self.send_response(204); self.end_headers()
+            if self.path == "/__livestrat": done.set()
+    t0 = time.time(); err = None; pr = srv = tmp = None
+    try:
+        exe = next((x for x in (os.environ.get("CHROME_BIN"), *map(shutil.which, ("google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "chrome"))) if x), None)
+        if not exe: raise RuntimeError("kein Chrome auf diesem Rechner")
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H_); threading.Thread(target=srv.serve_forever, daemon=True).start(); tmp = tempfile.mkdtemp()
+        pr = subprocess.Popen([exe, "--headless=new", "--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage", "--no-first-run", "--disable-extensions", "--disable-background-timer-throttling",
+                               "--disable-renderer-backgrounding", "--user-data-dir=" + tmp, "--window-size=412,900", f"http://127.0.0.1:{srv.server_address[1]}/index.html?livecalc=1"],
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env={k: v for k, v in os.environ.items() if k not in ("TELEGRAM_TOKEN", "TELEGRAM_CHAT", "VAPID_PRIVATE", "APP_KEY", "GH_TOKEN")})
+        while not done.wait(1):
+            if pr.poll() is not None: raise RuntimeError(f"Chrome hat sich beendet ({pr.returncode})")
+            if time.time() - t0 > max_s: raise RuntimeError(f"nach {max_s} Sekunden nicht fertig")
+        new = res["j"]; err = new.get("fehler") or live_strat_ok(old, new)
+        if not err:
+            new["ver"] = APP_VERSION; save_json(P, new)
+            log(f"Live-Mitschrift: {len(new['s'])} Strategien, {len(new.get('t') or [])} Tage, {time.time() - t0:.0f}s" + (f" · {new['err']}" if new.get("err") else "") + (" · wartet auf den Stichtag" if new.get("wait") else ""))
+    except Exception as e:
+        err = str(e)
+    finally:
+        if pr and pr.poll() is None:
+            pr.terminate()
+            try: pr.wait(10)
+            except Exception: pr.kill()
+        if srv: srv.shutdown()
+        if tmp: shutil.rmtree(tmp, ignore_errors=True)
+    if err:
+        log("Live-Mitschrift:", err[:200]); print(f"::warning::Live-Mitschrift: {err[:200]}")
+        o = old or {"v": 1, "start": 1798416000, "t": [], "z": {}, "s": {}, "h": {}, "at": int(time.time()), "wait": 1}; o["lauf"] = err[:200]; save_json(P, o)
 
 
 def tg_send(title):
@@ -7413,6 +7525,7 @@ h1 .brand{background:var(--grad);-webkit-background-clip:text;background-clip:te
 .zbtn{top:auto!important;bottom:8px}
 .hpaper{margin:4px 12px 12px!important}
 .arch{margin-top:12px}.arch summary{font-size:14px;color:var(--mut)}
+table.cards td[data-ls]{grid-column:1/-1}
 select.tosim{background:var(--card2);color:var(--txt);border:1px solid var(--line2);border-radius:10px;padding:5px 6px;font:inherit;font-size:12px}
 .slw summary{font-size:17px;font-weight:800}
 .slist{display:grid;gap:8px;margin-top:6px}
@@ -8014,7 +8127,7 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
   css.textContent = `button, .btn, .chip, .pic, .pbt, [role="button"] { transition: filter .3s ease, transform .3s ease, background-color .3s ease; -webkit-tap-highlight-color: transparent; }
 button:active, .btn:active, .chip:active, .pic:active, .pbt:active, [role="button"]:active { filter: brightness(1.35); transform: scale(.97); transition: none; }
 .ops .orow{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid rgba(255,255,255,.07);font-size:13.5px}.ops .orow:last-child{border-bottom:0}
-.ops .orow b{font-weight:700}.ops .orow small{display:block;color:var(--mut,#8b919c);font-size:11.5px;margin-top:1px}.ops .orow .grow{flex:1;min-width:0}
+.ops .orow b{font-weight:700}.ops .orow small{display:block;color:var(--mut,#8b919c);font-size:11.5px;margin-top:1px}.ops .orow .grow{flex:1;min-width:0}.ops .ojob{flex-wrap:wrap}.ops .ojob .grow{flex:1 1 200px}
 .ops .ost{font-size:12px;font-weight:700;white-space:nowrap;padding:3px 8px;border-radius:999px;background:rgba(255,255,255,.08)}.ops .ost.ok{background:rgba(34,197,94,.18);color:#86efac}.ops .ost.bad{background:rgba(239,68,68,.18);color:#fca5a5}.ops .ost.run{background:rgba(96,165,250,.16);color:#93c5fd}
 .ops .obtn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:var(--txt,#e6e9ef);border-radius:12px;padding:10px 14px;font:inherit;font-weight:700;font-size:14px;cursor:pointer}
 .ops .obtn.pri{background:var(--acc,#60a5fa);border-color:transparent;color:#0b0c0f}.ops .obtn:disabled{opacity:.45}.ops .obar{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 2px}
@@ -8046,9 +8159,9 @@ button:active, .btn:active, .chip:active, .pic:active, .pbt:active, [role="butto
 
   // ---------- Aufträge (bleiben gespeichert, damit jede App den Stand zeigt)
   const JK = 'ops_jobs';
-  const jobs = () => { try { return JSON.parse(LG(JK) || '[]').filter(j => !(['up', 'pushed', 'run', 'wait'].includes(j.st) && Date.now() - (j.t || 0) > 60 * 60e3)); } catch (e) { return []; } };   // v55: über 1 Stunde „läuft“ = nicht mehr verfolgt → weg
+  const jobs = () => { try { return JSON.parse(LG(JK) || '[]').filter(j => !(['up', 'pushed', 'run', 'wait'].includes(j.st) && Date.now() - (j.t || 0) > 60 * 60e3) && !(j.st === 'ok' && Date.now() - (j.te || j.t || 0) > 60 * 60e3)); } catch (e) { return []; } };   // v55: über 1 Stunde „läuft“ = nicht mehr verfolgt → weg
   const saveJobs = J => { LP(JK, JSON.stringify(J.slice(-12))); paint(); };
-  const ST = {wait: ['erkannt', ''], up: ['wird hochgeladen …', 'run'], pushed: ['hochgeladen · Lauf startet …', 'run'], run: ['GitHub-Lauf läuft …', 'run'], ok: ['fertig ✓', 'ok'], bad: ['Fehler ✗', 'bad'], skip: ['schon drauf', ''], old: ['älter – nicht hochgeladen', 'bad']};
+  const ST = {wait: ['erkannt', ''], up: ['wird hochgeladen …', 'run'], pushed: ['hochgeladen · Lauf startet …', 'run'], run: ['GitHub-Lauf läuft …', 'run'], q: ['wartet auf GitHub …', 'run'], pub: ['wird veröffentlicht …', 'run'], ok: ['fertig ✓', 'ok'], bad: ['Fehler ✗', 'bad'], skip: ['schon drauf', ''], old: ['älter – nicht hochgeladen', 'bad']};
   let pick = [];   // ausgewählte Dateien, noch nicht hochgeladen
 
   async function onFiles(list){ pick = []; paint();
@@ -8089,6 +8202,42 @@ button:active, .btn:active, .chip:active, .pic:active, .pbt:active, [role="butto
     poll(); }
   function setJob(id, o){ const J = jobs(), j = J.find(x => x.id === id); if (j) Object.assign(j, o); saveJobs(J); }
 
+  // v152: übliche Dauer = Median der letzten 10 erfolgreichen Läufe derselben Art – gleicher Ablauf UND gleicher Auslöser,
+  // sonst drücken die kurzen Stundenläufe derselben Steuerdatei den Wert. Von Hand gestartet und noch keine 3 Läufe: Wert der Uploads nehmen.
+  async function runDur(repo, run){ try { const C = JSON.parse(LG('ops_dur') || '{}'), one = async ev => { const k = repo + '|' + run.workflow_id + '|' + ev; let d = C[k];
+        if (!d || Date.now() - d.at > 6 * 3600e3) { const q = await gh(`/repos/${OW}/${repo}/actions/workflows/${run.workflow_id}/runs?event=${ev}&status=success&per_page=10`);
+          const L = (q.workflow_runs || []).map(x => (Date.parse(x.updated_at) - Date.parse(x.run_started_at || x.created_at)) / 1000).filter(x => x > 5 && x < 4 * 3600).sort((a, b) => a - b), h = L.length >> 1;
+          d = {s: L.length ? (L.length % 2 ? L[h] : (L[h - 1] + L[h]) / 2) : null, n: L.length, at: Date.now()}; C[k] = d; LP('ops_dur', JSON.stringify(C)); }
+        return d; };
+      let d = await one(run.event || 'push'); if (run.event === 'workflow_dispatch' && d.n < 3) { const p = await one('push'); if (p.s) d = p; } return d.s; } catch (e) { return null; } }
+
+  // v152: Läufe nach dem Zusammenführen in GitHub (oder von Hand gestartet) in derselben Liste zeigen – in allen drei Apps gleich.
+  // Nur ansehen: keine Meldung über neue Vorschläge und kein Zusammenführen-Knopf (von Tom so gewollt).
+  let AL = [], alT = 0, alBusy = false, alTm = null;
+  const verAt = async (app, repo, sha) => { const k = repo + '|' + sha, C = JSON.parse(LG('ops_rv') || '{}'); if (C[k]) return C[k]; const path = app === 'Finanzen' ? 'index.html' : 'update.py', o = {t: Date.now()};
+    const c = ident(await gh(`/repos/${OW}/${repo}/contents/${path}?ref=${sha}`, {raw: true})); o.v = c ? c.v : null;
+    if (app === 'Finanzen') { const m = await gh(`/repos/${OW}/${repo}/commits/${sha}`); o.neu = (m.files || []).some(f => f.filename === 'index.html') ? 1 : 0; }      // sonst hat sich nur eine Datendatei geändert
+    C[k] = o; LP('ops_rv', JSON.stringify(Object.fromEntries(Object.entries(C).sort((a, b) => b[1].t - a[1].t).slice(0, 30)))); return o; };
+  async function actLoad(){ if (alBusy || !tok()) return; alBusy = true; clearTimeout(alTm); const out = [], own = new Set(jobs().map(j => j.sha).filter(Boolean)), off = +LG('ops_runoff') || 0, H = 60 * 60e3, now = Date.now(); let fail = 0;
+    for (const [app, repo] of Object.entries(REPOS)) { try { const q = await gh(`/repos/${OW}/${repo}/actions/runs?per_page=30`), fin = app === 'Finanzen';
+        // nur Hochladen/Zusammenführen („push“) oder von Hand gestartet; Finanzen: der Veröffentlichungs-Lauf von GitHub Pages („dynamic“)
+        const R = (q.workflow_runs || []).filter(r => (r.event === 'push' || r.event === 'workflow_dispatch' || (fin && r.event === 'dynamic' && /pages/i.test((r.name || '') + (r.path || '')))) && !(r.event === 'workflow_dispatch' && /\[bot\]$/.test((r.triggering_actor || r.actor || {}).login || '')) && !/bitget/i.test(r.path || ''));
+        for (const [ix, r] of R.entries()) { const t = Date.parse(r.created_at), te = Date.parse(r.updated_at), end = r.status === 'completed';
+          if (t <= off || own.has(r.head_sha) || (end ? now - te > (r.conclusion === 'success' ? H : 24 * H) : now - t > 6 * H)) continue; if (end && r.conclusion === 'cancelled' && ix > 0) continue;      // abgelöst durch einen neueren Lauf
+          const main = fin || /\/update\.ya?ml/.test(r.path || ''), j = {app, repo, t, url: r.html_url, git: 1}; let V = null; if (main) { try { V = await verAt(app, repo, r.head_sha); } catch (e) {} if (fin && V && !V.neu) continue; }
+          j.what = main ? (V && V.v ? 'Version ' + V.v : 'Version ?') : (r.name || 'Lauf'); j.msg = fin ? 'neue Version im Repo' : r.event === 'push' ? 'in GitHub zusammengeführt oder hochgeladen' : 'von Hand gestartet';
+          if (end) { j.st = r.conclusion === 'success' ? 'ok' : 'bad'; j.te = te; if (j.st === 'bad') j.msg += r.conclusion === 'cancelled' ? ' · abgebrochen' : ' · Lauf ' + (r.conclusion === 'failure' ? 'fehlgeschlagen' : r.conclusion === 'timed_out' ? 'dauerte zu lange' : r.conclusion); }
+          else { j.st = r.status === 'in_progress' ? (fin ? 'pub' : 'run') : 'q'; j.rs = Date.parse(r.run_started_at || r.created_at) || null; j.dur = await runDur(repo, r); }
+          out.push(j); }
+        if (fin && !R.length) { const m = (await gh(`/repos/${OW}/${repo}/commits?per_page=1`))[0], t = m ? Date.parse(m.commit.committer.date) : 0;      // kein Pages-Lauf sichtbar: nach dem letzten Stand im Repo gehen
+          if (m && now - t < H && t > off && !own.has(m.sha)) { const V = await verAt(app, repo, m.sha); if (V.neu) out.push({app, repo, t, url: m.html_url, git: 1, what: 'Version ' + (V.v || '?'), msg: 'neue Version im Repo', st: now - t < 3 * 60e3 ? 'pub' : 'ok', te: t + 3 * 60e3}); } }
+      } catch (e) { fail = 1; out.push(...AL.filter(j => j.app === app && j.t > off)); } }
+    AL = out; alT = Date.now(); alBusy = false; paint(); }
+  const actBusy = () => AL.some(j => ['q', 'run', 'pub'].includes(j.st));
+  // solange der Bereich offen ist: läuft etwas, alle 15 Sekunden nachsehen, sonst jede Minute
+  function actSoon(){ clearTimeout(alTm); if (!tok()) return; const w = Math.max(0, alT + (actBusy() ? 15e3 : 60e3) - Date.now());
+    alTm = setTimeout(() => { const b = document.getElementById('opsbox'); if (!b) return; if (document.visibilityState !== 'visible' || !b.offsetParent) { alTm = setTimeout(actSoon, 5000); return; } actLoad(); }, w); }
+
   let pt = null;
   async function poll(){ clearTimeout(pt); const J = jobs(), act = J.filter(j => j.sha && (j.st === 'pushed' || j.st === 'run'));
     if (!act.length || !tok()) return;
@@ -8100,11 +8249,7 @@ button:active, .btn:active, .chip:active, .pic:active, .pbt:active, [role="butto
         if (!run) { if (Date.now() - (j.tp || j.t) > 6 * 60e3) setJob(j.id, {st: 'ok', msg: 'kein Lauf nötig'}); continue; }
         if (run.status !== 'completed') { const o = {st: 'run', url: run.html_url, rs: Date.parse(run.run_started_at || run.created_at) || null};
           // v47/120/38: geschätzte Restzeit aus der Dauer der letzten erfolgreichen Läufe desselben Ablaufs (Median)
-          try { const k = j.repo + '|' + run.workflow_id, C = JSON.parse(LG('ops_dur') || '{}'); let d = C[k];
-            if (!d || Date.now() - d.at > 6 * 3600e3) { const q = await gh(`/repos/${OW}/${j.repo}/actions/workflows/${run.workflow_id}/runs?status=success&per_page=8`);
-              const L = (q.workflow_runs || []).map(x => (Date.parse(x.updated_at) - Date.parse(x.run_started_at || x.created_at)) / 1000).filter(x => x > 20 && x < 4 * 3600).sort((a, b) => a - b);
-              d = {s: L.length ? L[Math.floor(L.length / 2)] : null, at: Date.now()}; C[k] = d; localStorage.setItem('ops_dur', JSON.stringify(C)); }
-            if (d && d.s) o.dur = d.s; } catch (e) {}
+          const du = await runDur(j.repo, run); if (du) o.dur = du;
           setJob(j.id, o); }
         else setJob(j.id, {st: run.conclusion === 'success' ? 'ok' : 'bad', url: run.html_url, msg: run.conclusion === 'success' ? '' : 'Lauf: ' + run.conclusion, te: Date.now()});
       } catch (e) {} }
@@ -8193,8 +8338,8 @@ button:active, .btn:active, .chip:active, .pic:active, .pbt:active, [role="butto
 
   // ---------- Darstellung
   let showKey = false, tokMsg = '';
-  const etaTxt = j => { if (j.st !== 'run' || !j.dur || !j.rs) return ''; const left = (j.rs + j.dur * 1000 - Date.now()) / 60000;
-    return left > 1.5 ? `noch ca. ${Math.round(left)} Min.` : left > -Math.max(3, j.dur / 60 * 0.25) ? 'gleich fertig' : 'dauert länger als üblich'; };
+  const etaTxt = j => { if (!['run', 'pub'].includes(j.st) || !j.dur || !j.rs) return ''; const left = (j.rs + j.dur * 1000 - Date.now()) / 60000;
+    return left < 0 ? 'dauert länger als sonst' : left < 1 ? 'noch ca. 1 Min.' : `noch ca. ${Math.round(left)} Min.`; };
   // v62/130/45: Kursarchiv – eigene Steuerdatei kurse.yml in beiden Repos, sammelt täglich Minutenkurse in den Zweig „kurse“
   const KURSE_YML = "# Kursarchiv – Minutenkurse sammeln (eigener kleiner Lauf, getrennt vom großen) – Stand v63/v131 · Finanzen 46: macht von selbst weiter, bis die Historie komplett ist · Finanzen 55: 240 Min statt 300, damit GitHub den Lauf nicht abbricht\nname: Kursarchiv\n\non:\n  schedule:\n    - cron: \"41 6 * * *\"   # täglich früh (UTC), nach US-Börsenschluss\n  workflow_dispatch:\n\npermissions:\n  contents: write\n  actions: write      # nur um sich selbst noch einmal zu starten, solange Historie fehlt\n\nconcurrency:\n  group: kurse\n  cancel-in-progress: false\n\njobs:\n  archiv:\n    runs-on: ubuntu-latest\n    timeout-minutes: 340\n    steps:\n      - name: Code holen\n        uses: actions/checkout@v4\n        with:\n          path: code\n      - name: Archiv-Zweig vorbereiten (nur die Liste, ohne die Dateien herunterzuladen)\n        env:\n          TOKEN: ${{ github.token }}\n        run: |\n          URL=\"https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}\"\n          if git ls-remote --exit-code --heads \"$URL\" kurse >/dev/null 2>&1; then\n            git clone -q --depth 1 --filter=blob:none --no-checkout --branch kurse \"$URL\" data\n            cd data && git reset -q\n            git ls-tree -r -l HEAD > ../vorhanden.txt\n            git checkout HEAD -- m1/status.json 2>/dev/null || true\n            git checkout HEAD -- k1m/status.json 2>/dev/null || true\n          else\n            mkdir data && cd data && git init -q -b kurse && git remote add origin \"$URL\" && : > ../vorhanden.txt\n          fi\n          git config user.name \"Kursarchiv\"\n          git config user.email \"kursarchiv@users.noreply.github.com\"\n      - name: Minutenkurse holen und speichern\n        env:\n          ALPACA_KEY: ${{ secrets.ALPACA_KEY }}\n          ALPACA_SECRET: ${{ secrets.ALPACA_SECRET }}\n          ARCHIV_MIN: \"240\"\n        run: python3 code/update.py --archiv data\n      - name: Weitermachen, falls noch Historie fehlt\n        env:\n          GH_TOKEN: ${{ github.token }}\n        run: |\n          python3 -c \"import json,os,sys;L=[json.load(open(p)) for p in ('data/m1/status.json','data/k1m/status.json') if os.path.exists(p)];s=L[0] if L else {};m=s.get('more') or (s.get('alpaca') or {}).get('more');sys.exit(0 if m and s.get('new',0)>0 else 1)\" && gh workflow run kurse.yml --ref main -R \"$GITHUB_REPOSITORY\" && echo \"nächster Lauf gestartet\" || echo \"fertig – kein weiterer Lauf nötig\"\n";
   let arcMsg = '', arcSt = {};
@@ -8219,7 +8364,7 @@ button:active, .btn:active, .chip:active, .pic:active, .pbt:active, [role="butto
     return `${stale}zuletzt ${s.run} · ${s.files} Dateien, ${String(s.mb).replace('.', ',')} MB${s.more ? ' · holt noch Historie nach' : ''}${al}${s.err && s.err.length ? ' · ' + s.err.length + ' Hinweis(e): ' + s.err.slice(0, 2).join(' / ') : ''}`; };
   window.OPS_ETA = etaTxt;
   function jobRow(j){ const s0 = ST[j.st] || ['', ''], et = etaTxt(j), s = et ? [s0[0] + ' · ' + et, s0[1]] : s0; const age = Math.round((Date.now() - (j.te || j.t)) / 60000);
-    return `<div class="orow"><div class="grow"><b>${E(j.app)}</b> · ${E(j.what)}<small>${new Date(j.t).toLocaleString('de-DE', {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'})}${j.msg ? ' · ' + E(j.msg) : ''}${j.url ? ` · <a href="${E(j.url)}" target="_blank" rel="noopener">Lauf ansehen</a>` : ''}</small></div><span class="ost ${s[1]}">${s[0]}</span></div>`; }
+    return `<div class="orow ojob"><div class="grow"><b>${E(j.app)}</b> · ${E(j.what)}<small>${new Date(j.t).toLocaleString('de-DE', {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'})}${j.msg ? ' · ' + E(j.msg) : ''}${j.url ? ` · <a href="${E(j.url)}" target="_blank" rel="noopener">Lauf ansehen</a>` : ''}</small></div><span class="ost ${s[1]}">${s[0]}</span></div>`; }
   // v87 (Hub 53): Stand im Repo – Version und letzter Lauf je App direkt von GitHub (auch auf Geräten ohne eigene Upload-Liste)
   let RS = null, RSt = 0, RSbusy = false;
   async function repoStat(){ if (RSbusy || !tok() || (RS && Date.now() - RSt < 5 * 60e3)) return; RSbusy = true; const o = {};
@@ -8230,14 +8375,14 @@ button:active, .btn:active, .chip:active, .pic:active, .pbt:active, [role="butto
     RS = o; RSt = Date.now(); RSbusy = false; paint(); }
   const rsRow = a => { const x = (RS || {})[a]; if (!x) return `<div class="orow"><div class="grow"><b>${a}</b><small>lädt …</small></div></div>`; const R = x.run, when = R && R.t ? new Date(R.t).toLocaleString('de-DE', {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'}) : '';
     return `<div class="orow"><div class="grow"><b>${a}</b> · ${x.v ? 'Version ' + x.v : E(x.err || '–')}<small>${R ? (R.st !== 'completed' ? 'Lauf läuft gerade' : R.c === 'success' ? 'letzter Lauf erfolgreich' : 'letzter Lauf: ' + E(R.c || '?')) + ' · ' + when + ' · ' + E(R.nm || '') : a === 'Finanzen' ? 'Seite ohne eigenen Lauf · online' : ''}</small></div>${R ? `<span class="ost ${R.st === 'completed' && R.c !== 'success' ? 'bad' : 'ok'}">${R.st === 'completed' && R.c === 'success' ? '✓' : R.st !== 'completed' ? '…' : '✗'}</span>` : x.v ? '<span class="ost ok">✓</span>' : ''}</div>`; };
-  function html(){ const has = !!tok(), J = jobs().slice().reverse(), K = JSON.parse(LG('ops_vapid') || 'null'); if (has) setTimeout(repoStat, 0);
+  function html(){ const has = !!tok(), own = jobs(), J = own.concat(AL).sort((a, b) => b.t - a.t), K = JSON.parse(LG('ops_vapid') || 'null'); if (has) { setTimeout(repoStat, 0); setTimeout(actSoon, 0); }
     const up = `<h2>Update einspielen</h2><div class="card ops">
       ${has ? `<p class="note" style="margin-top:0">Neue Dateien von Claude hier auswählen – auch mehrere auf einmal. Die App erkennt an der ersten Zeile, wohin jede Datei gehört, und lädt nur neuere Versionen hoch.</p>
         <div class="obar"><button class="obtn pri" data-opspick>Dateien auswählen</button></div>
         ${pick.length ? pick.map(p => `<div class="orow"><div class="grow"><b>${E(p.app || p.name)}</b>${p.what ? ' · ' + E(p.what) : ''}<small>${E(p.name)}</small></div><span class="ost ${p.bad || p.err || (p.cur && p.v <= p.cur) ? 'bad' : p.go ? 'ok' : ''}">${E(p.bad || p.chk || '')}</span></div>`).join('')
           + `<div class="obar"><button class="obtn pri" data-opsgo ${pick.some(p => p.go) ? '' : 'disabled'}>Hochladen (${pick.filter(p => p.go).length})</button><button class="obtn" data-opsclr>Abbrechen</button></div>` : ''}
         <div class="ohd">Stand im Repo</div>${['Finanzen', 'Aktien', 'Krypto'].map(rsRow).join('')}
-        ${J.length ? `<div class="ohd">Uploads von diesem Gerät</div>${J.slice(0, 6).map(jobRow).join('')}<div class="obar"><button class="obtn" data-opsjc>Liste leeren</button></div>` : ''}`
+        ${J.length ? `<div class="ohd">Uploads von diesem Gerät und Läufe nach dem Zusammenführen</div>${J.slice(0, 8).map(jobRow).join('')}<div class="obar"><button class="obtn" data-opsjc>Liste leeren</button></div>` : ''}`
       : `<p class="note" style="margin-top:0">Dafür braucht die App einmal einen eigenen GitHub-Schlüssel („Fine-grained token“). Er bleibt nur in diesem Browser.</p>`}
       <div class="ohd">GitHub-Schlüssel</div>
       ${has ? `<div class="orow"><div class="grow">Schlüssel gespeichert<small>gilt in allen drei Apps · ${E(tokMsg)}</small></div><button class="obtn" data-opschk>Prüfen</button><button class="obtn" data-opsdel>Löschen</button></div>`
@@ -8286,7 +8431,7 @@ button:active, .btn:active, .chip:active, .pic:active, .pbt:active, [role="butto
     const d = t.dataset;
     if (d.opsgo != null) upload();
     else if (d.opsclr != null) { pick = []; paint(); }
-    else if (d.opsjc != null) { saveJobs(jobs().filter(j => j.st === 'up' && Date.now() - j.t < 5 * 60e3)); }   // v55: alles weg außer einem Upload, der gerade wirklich läuft   // v62/130/45: hängengebliebene Uploads mit wegräumen
+    else if (d.opsjc != null) { LP('ops_runoff', String(Date.now())); AL = []; saveJobs(jobs().filter(j => j.st === 'up' && Date.now() - j.t < 5 * 60e3)); }   // v55: alles weg außer einem Upload, der gerade wirklich läuft   // v62/130/45: hängengebliebene Uploads mit wegräumen
     else if (d.opssave != null) { const v = (document.querySelector('[data-opstok]') || {}).value || ''; if (!/^(github_pat_|ghp_)/.test(v.trim())) { tokMsg = 'Das sieht nicht wie ein GitHub-Schlüssel aus (beginnt mit „github_pat_“).'; paint(); return; }
       LP('gh_tok', v.trim()); tokMsg = 'gespeichert – prüfe …'; paint(); check(); }
     else if (d.opsdel != null) { if (sure('GitHub-Schlüssel aus diesem Browser löschen? Danach musst du ihn neu eingeben.')) { LP('gh_tok', null); tokMsg = 'gelöscht'; paint(); } }
@@ -10758,10 +10903,10 @@ async function reportAll(pk){ pk = pk || 5; const W = (...l) => pk === 5 || l.in
     if (W(1) && D.hl2) { const H = D.hl2, f = x => x == null ? '–' : String(x).replace('.', ','), M = x => x == null ? '–' : (Math.abs(x) >= 1e6 ? f(Math.round(x / 1e5) / 10) + ' Mio $' : Math.round(x / 1e3) + ' Tsd $'), tm = t => t ? new Date(t * 1000).toLocaleString('de-DE', {timeZone: 'Europe/Berlin'}) : '–';
       const pr = x => x == null ? '–' : f(+(+x).toPrecision(5)), L = [`\n## HYPERLIQUID – WAS DIE GROSSEN TRADER MACHEN (v149, nur Beobachtung, kein Signal)`];
       if (H.runs) { const R = H.runs; L.push(!R.da ? 'Stundenläufe: noch keiner gespeichert (der Zweig „hl-daten“ fehlt oder ist leer) – der große Lauf hat selbst abgefragt.'
-        : `Stundenläufe der letzten 24 Std.: ${R.n} von 24 · ${R.bad ? `${R.bad} mit Fehler (${R.errs.map(e => `${tm(e[0])}: ${e[1]}`).join(' | ')})` : 'keiner mit Fehler'} · „zu viele Anfragen“: ${R.n429}× · letzter ${tm(R.last)}${R.selbst ? ' · Achtung: Daten waren älter als 3 Std., der große Lauf hat selbst abgefragt' : ''}`); }
+        : `Stundenläufe der letzten 24 Std.: ${R.n} von 24 · ${R.bad ? `${R.bad} mit Fehler (${R.errs.map(e => `${tm(e[0])}: ${e[1]}`).join(' | ')})` : 'keiner mit Fehler'} · „zu viele Anfragen“: ${R.n429}× · letzter ${tm(R.last)}${R.s != null ? `, Dauer ${Math.floor(R.s / 60)} Min. ${R.s % 60} Sek., ${R.lok[0]} von ${R.lok[1]} Konten gelesen` : ''}${R.selbst ? ' · Achtung: Daten waren älter als 3 Std., der große Lauf hat selbst abgefragt' : ''}`); }
       if (H.err) L.push('Fehler im letzten Lauf: ' + H.err);
       else { L.push(`Ausführlich gesammelt seit ${tm(H.since)} · alte Kurzform (40 Beste, nur Richtung) seit ${tm(H.since_old)} (${H.hours_old} Stunden) · Stunden in diesem Monat: ${H.rows_month}`);
-        L.push(`Beobachtet: ${H.trader} Konten (davon ${H.ok} in diesem Lauf gelesen) – ` + Object.keys(H.grp || {}).map(g => `${({mon: 'beste im Monat', all: 'beste insgesamt', wal: 'größte Konten', fonds: 'Profi-Fonds', verl: 'größte Verlierer im Monat'})[g] || g} ${H.grp[g]}`).join(', ') + ` · Trades erkannt: ${H.ntr} (neu in dieser Stunde: ${H.ev})`);
+        L.push(`Beobachtet: ${H.trader} Konten (davon ${H.ok} in diesem Lauf gelesen) – ` + Object.keys(H.grp || {}).map(g => `${({mon: 'beste im Monat', all: 'beste insgesamt', wal: 'größte Konten', fonds: 'Profi-Fonds', verl: 'größte Verlierer im Monat („Dumb Money“)'})[g] || g} ${H.grp[g]}`).join(', ') + `${H.k40 ? `, alte Kurzform ${H.k40}` : ''} (wer in mehreren Gruppen steht, zählt einmal)${H.gt ? ` · größere Gruppen seit ${tm(H.gt)}, Beträge davor nicht direkt vergleichbar` : ''}` + ` · Trades erkannt: ${H.ntr} (neu in dieser Stunde: ${H.ev})`);
         L.push('-- Positionen je Gruppe (Long | Short | Anzahl long/short | Ø Hebel | offener Gewinn) --');
         Object.keys(H.G || {}).forEach(g => Object.keys(H.G[g]).forEach(c => { const a = H.G[g][c], n = a[0] + a[1] ? Math.round((a[0] - a[1]) / (a[0] + a[1]) * 100) : 0; L.push(`${g} ${c}: ${M(a[0])} | ${M(a[1])} | ${a[2]}/${a[3]} | ${f(a[4])}× | ${M(a[5])} · netto ${n > 0 ? '+' : ''}${n} %`); }));
         if (H.dv) { L.push('-- Profis gegen die Masse (Netto der Besten gegen Funding p. a.; „warn“ = Profis short und Funding über 25 % p. a. – 11 % sind bei Hyperliquid der normale Sockel; „gut“ = Profis long und Funding negativ) --');
@@ -10779,7 +10924,7 @@ async function reportAll(pk){ pk = pk || 5; const W = (...l) => pk === 5 || l.in
         if (H.copy) { const C = H.copy; L.push(`-- Papierdepot „Kopie der besten Trader“ (2–3 stabile Trader, stündlich nachgebaut, höchstens 2× Hebel, 0,05 % Kosten je Umschichtung, Funding abgezogen; kein echtes Geld) --`);
           L.push(`Start ${tm(C.t0)} mit 10.000 $ → jetzt ${f(Math.round(C.eq))} $ (${f(Math.round((C.eq / 10000 - 1) * 1000) / 10)} %) · Umschichtungen ${C.tr} · kopiert: ${C.picks.length ? C.picks.join(', ') : 'noch niemand – es gibt noch keine stabilen Trader'} · Positionen: ${Object.keys(C.pos).map(k => `${k} ${C.pos[k] > 0 ? 'long' : 'short'} ${Math.round(Math.abs(C.pos[k]))} $`).join(', ') || 'keine'}`); }
         if (H.gv) { const np = x => `${x > 0 ? '+' : ''}${Math.round(x * 100)} %`, ks = Object.keys(H.gv);
-          L.push(`-- Gewinner gegen Verlierer (v151; beste im Monat + insgesamt gegen die 20 größten Verlierer des Monats, Netto mit unterschiedlichem Vorzeichen, je mind. 20 %): ${H.ngv} Coins${H.ngv > ks.length ? `, die ${ks.length} größten` : ''}${H.ov ? ` · ${H.ov} Konten stehen in beiden Gruppen` : ''} --`);
+          L.push(`-- Gewinner gegen Verlierer (v151; beste im Monat + insgesamt gegen die ${(H.grp || {}).verl || 100} größten Verlierer des Monats, Netto mit unterschiedlichem Vorzeichen, je mind. 20 %): ${H.ngv} Coins${H.ngv > ks.length ? `, die ${ks.length} größten` : ''}${H.ov ? ` · ${H.ov} Konten stehen in beiden Gruppen` : ''} --`);
           ks.forEach(c => { const a = H.gv[c]; L.push(`${c}: Gewinner ${np(a[0])} (${M(a[2])}, ${a[3]} long/${a[4]} short) · Verlierer ${np(a[1])} (${M(a[5])}, ${a[6]} long/${a[7]} short)`); });
           if (!ks.length) L.push('Zurzeit kein Coin mit so einem Gegensatz.'); }
         if (H.gvl) { const C = H.gvl; L.push(`-- Papierdepot „Gewinner gegen Verlierer“ (v151; nur Coins mit Gegensatz, Richtung der Gewinner, je Coin 25 % des Kapitals, zusammen höchstens 2×, 0,05 % Kosten je Umschichtung, Funding abgezogen; kein echtes Geld) --`);
@@ -10902,7 +11047,8 @@ async function reportAll(pk){ pk = pk || 5; const W = (...l) => pk === 5 || l.in
     if (W(3)) say('Prüfung über die großen Coins …'); if (W(3))
     try { out.push('\n\n## Prüfung über die großen Coins (Tageschart)\n' + await crossText(m => say(m))); } catch (e) { out.push('\nPrüfung über die großen Coins fehlgeschlagen: ' + e); }
     if (W(1)) say('Papierdepot …'); if (W(1))
-    try { out.push('\n\n## Papierdepot (feste Strategien und Sparpläne, Bitcoin Tages- und Wochenchart, ohne Rückblick)\n' + paperTable(await paperCalc(), true)); } catch (e) { out.push('\nPapierdepot: ' + e); }
+    try { await lsLoad(); out.push('\n' + lsReport()); } catch (e) { out.push('\nLive-Mitschrift: ' + e); }
+    if (W(1)) try { out.push('\n\n## Papierdepot (feste Strategien und Sparpläne, Bitcoin Tages- und Wochenchart, ohne Rückblick)\n' + paperTable(await paperCalc(), true)); } catch (e) { out.push('\nPapierdepot: ' + e); }
     if (W(3)) try { if (D.rpstats && D.rpstats.length) out.push('\n\n## Realized Price – frühere Unterschreitungen (nach mind. 90 Tagen darüber)\nDatum | Ereignis | Kurs | nach 90 Tagen | nach 1 Jahr | tiefster Kurs im Jahr danach\n' +
         D.rpstats.map(([t, nm, p, r90, r365, mn]) => `${fmtDate(t)} | ${nm} | ${price(p)} | ${r90 == null ? '–' : (r90 >= 0 ? '+' : '') + Math.round(r90 * 100) + ' %'} | ${r365 == null ? '–' : (r365 >= 0 ? '+' : '') + Math.round(r365 * 100) + ' %'} | ${mn == null ? '–' : Math.round(mn * 100) + ' %'}`).join('\n')); } catch (e) {}
     if (W(3)) say('Harte Prüfung der Favoriten …'); if (W(3))
@@ -10978,17 +11124,101 @@ document.addEventListener('click', e => { const th = e.target.closest && e.targe
   const d = tb.dataset.sc == ci && tb.dataset.sd === '-1' ? 1 : -1; tb.dataset.sc = ci; tb.dataset.sd = d; tb.querySelectorAll('th').forEach(x => x.textContent = x.textContent.replace(/ [▲▼]$/, '')); th.textContent += d > 0 ? ' ▲' : ' ▼';
   rows.sort((a, b) => { if (ci === 0) return (a.cells[0].innerText.localeCompare(b.cells[0].innerText)) * d; const x = num(a.cells[ci]), y = num(b.cells[ci]); if (x == null && y == null) return 0; if (x == null) return 1; if (y == null) return -1; return (x - y) * d; });
   const ms = rows.filter(r => r.classList.contains('mess')); ms.concat(rows.filter(r => !r.classList.contains('mess'))).forEach(r => tb.appendChild(r.parentNode.tagName === 'TBODY' ? r : r)); }, true);
+// ================= v152: LIVE-MITSCHRIFT – wie schlägt sich jede Strategie der Rangliste ab dem Stichtag wirklich? (Bitcoin, Tageschart)
+// Der Rechenteil lsUpdate läuft nur im GitHub-Lauf (dort öffnet sich diese Seite einmal ohne Bildschirm) und speichert nach data/livestrat.json.
+// Die Einstellungen je Strategie werden an ihrem ersten Tag mit den Daten bis dahin gewählt (genau wie in der Rangliste) und danach nie mehr geändert.
+// Je abgeschlossenem Tag kommt ein Wert dazu (100 = Start), alte Werte werden nie überschrieben: a = nach Steuern (wie in der Rangliste), e = vor Steuern.
+const LS_DAY = 86400, LS_START = Date.UTC(2026, 11, 28) / 1000, LS_EX = ['carry', 'sma200', 'r200t', 'tilt', 'r200', 'kiss', 'phw', 'mix', 'mixd', 'mixk'];
+const LS_CALC = location.hostname === '127.0.0.1' && /[?&]livecalc=1/.test(location.search);
+let LS = null, LS_P = null;
+if (LS_CALC) { const nix = async () => {}; openCoin = nix; show = nix; homeCalc = nix; homeCalcSoon = () => {}; kcCalc = nix; renderRank = () => {}; optimize = nix; simulate = () => {}; }   // im Rechenlauf darf nichts anderes dazwischenfunken
+async function lsUpdate(P){
+  const m = D.coins.find(x => x.s === 'BTC'); if (!m) throw new Error('Bitcoin fehlt'); ctf = '1d';
+  if (!cache[m.f]) { const r = await fetch('data/' + m.f + '.json'); if (!r.ok) throw new Error('Bitcoin-Daten fehlen'); cache[m.f] = await r.json(); }
+  cur = {meta: m, data: cache[m.f]}; const T0 = cur.data.tf['1d'], ik = m.f + '_1d'; ensureTR();
+  const ri = await fetch('data/ind/' + ik + '.json'); if (!ri.ok) throw new Error('Indikatoren fehlen'); const ind = await ri.json(); indCache[ik] = ind; try { patTP(ind, T0); } catch (e) {}
+  recompute(T0, ind); G = {T: T0}; const keepM = MCTX; MCTX = {ind, pre: T0.pre || 0, lv: (j, v) => v};
+  try {
+    // nur abgeschlossene Tage
+    const upd = Date.parse(D.updated) / 1000; let n = T0.c.length; while (n && T0.c[n - 1][0] + LS_DAY > upd) n--;
+    const c = T0.c.slice(0, n), i0 = c.findIndex(k => k[0] >= LS_START - LS_DAY), at = Math.round(Date.now() / 1000);
+    if (i0 < 0) return Object.assign({v: 1, start: LS_START, t: [], z: {}, s: {}, h: {}}, P || {}, {at, wait: 1});
+    const doc = P && P.v === 1 && P.t ? P : {v: 1, start: LS_START, t: [], z: {}, s: {}, h: {}}; delete doc.wait; delete doc.err; doc.at = at;
+    if (!doc.sim) { doc.sim = Object.assign({}, SIM); doc.tr = JSON.parse(JSON.stringify(TR)); } else { Object.assign(SIM, doc.sim); Object.assign(TR, JSON.parse(JSON.stringify(doc.tr))); }
+    // Score jedes Tages so festhalten, wie er damals berechnet wurde
+    const Zf = zArr(T0) || [], Z = Zf.slice(0, n); for (let j = i0; j < n; j++) { const t = c[j][0]; if (doc.z[t] === undefined) doc.z[t] = Z[j] == null ? null : +(+Z[j]).toFixed(2); Z[j] = doc.z[t]; }
+    for (let j = i0 + 1; j < n; j++) if (!doc.t.length || c[j][0] > doc.t[doc.t.length - 1]) doc.t.push(c[j][0]);
+    const TT = (len, ls) => Object.assign({}, T0, {c: c.slice(0, len), _ls: ls}), KEYS = RANK_S.flatMap(st => st === 'tranche' || st === 'combo' ? [st, st + 'V'] : [st]);
+    // 1) neue Strategien: Einstellungen aus den Daten bis zum ersten Tag wählen und einfrieren
+    const first = !doc.s.hold, o = first ? i0 : n - 1, miss = KEYS.filter(st => !doc.s[st]), missX = LS_EX.filter(st => !doc.s[st]);
+    if (miss.length || missX.length) { const ct = c.slice(0, o + 1), Zt = Z.slice(0, o + 1), a0 = Zt.findIndex(v => v != null); let res = [];
+      if (first) res = await rankCoin(ct, Zt) || [];
+      else for (const b of new Set(miss.map(st => st.replace(/V$/, '')))) { const R = await rankStrat(ct, Zt, b, a0, null); if (R) res.push(R);
+        if (miss.includes(b + 'V')) { const V = await rankStrat(ct, cycAmp(ct, Zt), b, a0, null); if (V) { V.st = b + 'V'; res.push(V); } } }
+      if (first && !res.length) throw new Error('Rangliste nicht berechenbar');
+      for (const r of res) if (!doc.s[r.st] && miss.includes(r.st)) doc.s[r.st] = {t0: c[o][0], cfg: (r.cfgs || []).filter(Boolean).pop() || {tr: {}, sp: {}, lev: null}, a: [], e: []};
+      if (first) { try { const K = await kissStair('1d'); doc.kr = K ? K.rules : []; } catch (e) { doc.kr = []; }
+        KISS_OK['1d'] = doc.kr; indCache[ik] = ind; const ls = {}; await extraStrats(TT(o + 1, ls), res); doc.ph = ls.out || null; }
+      missX.forEach(st => { doc.s[st] = {t0: c[o][0], e: []}; }); }
+    KISS_OK['1d'] = doc.kr || [];
+    // 2) fehlende Tage nachtragen – jeder Tag nur mit Daten bis zu diesem Tag, ab dem Start der Strategie ohne Position
+    const B = +SIM.budget, r2 = x => x == null || !isFinite(x) ? null : +Math.max(0, x / B * 100).toFixed(2), pos = new Map(c.map((k, j) => [k[0], j])), ZV = cycAmp(c, Z);
+    const sim = (st, a, d) => { const S = doc.s[st], cfg = S.cfg || {tr: {}, sp: {}, lev: null}, V = /V$/.test(st), ns = st === 'rand' ? NSEED : 1; let af = 0, e = null;
+      for (let q = 1; q <= ns; q++) { const R = runCfg(c, V ? ZV : Z, a, d, V ? st.slice(0, -1) : st, cfg, q); af += R.after / ns; e = R.eq.map((v, j) => ((e && e[j]) || 0) + (v ?? B) / ns); }
+      return {af, e}; };
+    const starts = [...new Set(Object.values(doc.s).map(S => S.t0))]; let bad = [];
+    for (const t0 of starts) { const a = pos.get(t0), days = doc.t.filter(t => t > t0); if (a == null || !days.length) continue;
+      const mine = Object.keys(doc.s).filter(st => doc.s[st].t0 === t0);
+      const H = t0 === doc.s.hold.t0 ? null : (doc.h[t0] = doc.h[t0] || {a: [], e: []});      // später dazugekommen: eigenes „Halten“ ab demselben Tag
+      const fill = (S, st, tax) => { for (let k = S.e.length; k < days.length; k++) { const d = pos.get(days[k]); let R = null; try { R = d == null ? null : sim(st, a, d); } catch (e) { bad.push(st + ': ' + e); } S.e.push(R ? r2(R.e[d]) : null); if (tax) S.a.push(R ? r2(R.af) : null); } };
+      if (H) fill(H, 'hold', true);
+      for (const st of mine) if (KEYS.includes(st)) fill(doc.s[st], st, true);
+      const ex = mine.filter(st => LS_EX.includes(st) && doc.s[st].e.length < days.length);
+      if (ex.length) { const mk = KEYS.filter(st => doc.s[st]).map(st => { const e = sim(st, a, n - 1).e; return {st, split: c[a][0], curve: c.map((k, j) => j < a ? null : e[j] / B * 100)}; });
+        indCache[ik] = ind; const X = await extraStrats(TT(n, {ph: doc.ph}), mk);
+        ex.forEach(st => { const q = X.curves[st], S = doc.s[st]; for (let k = S.e.length; k < days.length; k++) { const d = pos.get(days[k]); S.e.push(q && d != null && q[d] != null && q[a] ? +(q[d] / q[a] * 100).toFixed(2) : null); } }); } }
+    if (bad.length) doc.err = bad.slice(0, 3).join(' | ').slice(0, 300);
+    return doc;
+  } finally { MCTX = keepM; } }
+async function lsCalcMain(){ let P = null, out; try { const r = await fetch('data/livestrat.json'); if (r.ok) P = await r.json(); } catch (e) {}
+  try { out = await lsUpdate(P); } catch (e) { out = {fehler: String(e && e.stack || e).slice(0, 600)}; }
+  await fetch('/__livestrat', {method: 'POST', body: JSON.stringify(out)}); }
+// Anzeige: Stand je Strategie und „Halten“ im selben Zeitraum – Strategien nach Steuern gegen Halten nach Steuern, eigene Rechnungen vor Steuern gegen Halten vor Steuern
+const lsLast = A => { for (let k = (A || []).length - 1; k >= 0; k--) if (A[k] != null) return [A[k], k]; return null; };
+function lsRow(st){ const S = LS && LS.s && LS.s[st]; if (!S || !LS.s.hold) return null; const tax = !!S.a, v = lsLast(tax ? S.a : S.e), HS = S.t0 === LS.s.hold.t0 ? LS.s.hold : (LS.h || {})[S.t0], from = S.t0 + LS_DAY;
+  if (!v || !HS) return {from, n: 0}; const h = (tax ? HS.a : HS.e)[v[1]]; if (h == null) return {from, n: 0};
+  return {from, n: v[1] + 1, v: v[0] - 100, h: h - 100, d: goalBTC() ? (v[0] / h - 1) * 100 : v[0] - h, tax, to: LS.t[LS.t.findIndex(t => t > S.t0) + v[1]]}; }
+const lsP = x => `${x > 0.049 ? '+' : x < -0.049 ? '−' : '±'}${Math.abs(x).toFixed(1).replace('.', ',')}`;
+function lsLoad(){ if (!LS_P) LS_P = fetch('data/livestrat.json?v=' + encodeURIComponent(D.updated)).then(r => r.ok ? r.json() : null).catch(() => null).then(x => { LS = x; if (!x) LS_P = null; return x; }); return LS_P; }
+const lsShow = many => !many && !!cur && !!cur.meta && cur.meta.s === 'BTC';
+const lsHead = () => `<th title="Ohne Rückblick ab dem Stichtag mitgeschrieben (Bitcoin, Tageschart), Einstellungen seit dem ersten Tag fest">live seit ${fmtDate(LS_START)}</th>`;
+const lsTd = st => `<td data-ls="${esc(st)}">${lsTxt(st)}</td>`;
+function lsTxt(st){ const r = lsRow(st); if (!r) return `<span class="mut">${LS_P || LS ? 'noch kein Eintrag' : 'lädt …'}</span>`; if (!r.n) return `<span class="mut">startet ${fmtDate(r.from)}</span>`;
+  const cl = x => x > 0.049 ? 'up' : x < -0.049 ? 'dn' : '';
+  return `<b class="${cl(r.v)}">${lsP(r.v)} %</b><br><small class="mut">${sBase(st) === 'hold' ? 'Messlatte' : `gegen Halten <b class="${cl(r.d)}">${lsP(r.d)}</b> ${goalBTC() ? '% BTC' : 'Punkte'}`}${r.from !== LS_START ? ` · seit ${fmtDate(r.from)}` : ''}${r.tax ? '' : ' · vor Steuern'}</small>`; }
+function lsPaint(){ lsLoad().then(() => document.querySelectorAll('[data-ls]').forEach(td => { td.innerHTML = lsTxt(td.dataset.ls); })); }
+const lsNote = () => `<p class="note">„Live seit ${fmtDate(LS_START)}“: Hier gibt es keinen Rückblick. Jede Strategie wurde am Stichtag mit den damals bekannten Daten eingestellt und läuft seitdem unverändert mit (Bitcoin, Tageschart, 10.000 Startbudget, gleiche Kosten, Steuern wie in der Tabelle mit den Grundeinstellungen). Aussagekräftig erst nach vielen Monaten.</p>`;
+function lsReport(){ const L = [`\n## LIVE-MITSCHRIFT ALLER STRATEGIEN (v152, ab ${fmtDate(LS_START)}, Bitcoin Tageschart, ohne Rückblick, kein Handel)`];
+  if (!LS) { L.push('Noch keine Daten – der erste Eintrag kommt mit dem ersten großen Lauf nach dem Stichtag.'); return L.join('\n'); }
+  L.push(`Einstellungen je Strategie am ersten Tag aus den Daten bis dahin gewählt und seitdem fest; 10.000 Startbudget, Kosten wie in der Rangliste. Mitgeschriebene Tage: ${LS.t.length}${LS.t.length ? ` (bis ${fmtDate(LS.t[LS.t.length - 1])})` : ''} · zuletzt gerechnet ${new Date(LS.at * 1000).toLocaleString('de-DE', {timeZone: 'Europe/Berlin'})}`);
+  if (LS.err || LS.lauf) L.push('Hinweis aus dem Lauf: ' + [LS.err, LS.lauf].filter(Boolean).join(' · ')); if (LS.wait || !LS.s || !LS.s.hold) { L.push('Startet mit dem ersten großen Lauf nach dem Stichtag.'); return L.join('\n'); }
+  L.push('Strategie | live % | Halten im selben Zeitraum % | Unterschied (Punkte) | Unterschied in Bitcoin %');
+  const R = Object.keys(LS.s).map(st => [st, lsRow(st)]), g = R.filter(x => x[1] && x[1].n).sort((a, b) => (b[1].v - b[1].h) - (a[1].v - a[1].h));
+  g.forEach(([st, r]) => L.push(`${sName(st)}${RANK_IN.has(sBase(st)) ? '' : ' (Archiv)'}${BASES.has(sBase(st)) ? ' (Messlatte)' : ''} | ${lsP(r.v)} | ${lsP(r.h)} | ${lsP(r.v - r.h)} | ${lsP(((100 + r.v) / (100 + r.h) - 1) * 100)}${r.tax ? '' : ' | vor Steuern'}${r.from !== LS_START ? ` | erst seit ${fmtDate(r.from)}` : ''}`));
+  const w = R.filter(x => x[1] && !x[1].n); if (w.length) L.push(`Noch ohne abgeschlossenen Tag: ${w.length === R.length ? 'alle ' + w.length : w.map(x => sName(x[0])).join(', ')}`);
+  const nb = g.filter(([st]) => !BASES.has(sBase(st))); if (nb.length) L.push(`Vor „Halten“ liegen ${nb.filter(x => x[1].v - x[1].h > 0.049).length} von ${nb.length} Strategien (ohne Messlatten). Bei weniger als ein paar Monaten ist das Zufall.`);
+  return L.join('\n'); }
 function rankTable(rows, many){ const all = rows.filter(r => RANK_IN.has(sBase(r.st))), arch = rows.filter(r => !RANK_IN.has(sBase(r.st)));
   return rankTable0(all, many) + (arch.length ? `<details class="arch"><summary>Archiv: weitere und durchgefallene Strategien (${arch.length})</summary>${rankTable0(arch, many)}</details>` : ''); }
 function rankTable0(rows, many){
   rows = rows.slice().sort((a, b) => rankSort === 'steady' ? ((b.st2 ?? -99) - (a.st2 ?? -99)) : b.oos - a.oos); { const h = rows.filter(r => sBase(r.st) === 'hold'); rows = h.concat(rows.filter(r => sBase(r.st) !== 'hold')); }   // v145: Messlatte „Bitcoin halten“ immer oben
   const best = rows.find(r => !BASES.has(sBase(r.st)));
-  return `<div class="tradew"><table class="rank rk1"><tr><th>Strategie</th><th>${goalBTC() ? 'mehr BTC als Halten (Prüfung)' : 'Prüfung gesamt'}</th><th title="Monate vor dem Kurs im Prüfzeitraum · Gleichmäßigkeit = mittlerer Vorsprung / Schwankung des Vorsprungs">Monate vorn</th><th>max. Rückgang</th><th>Ertrag je Risiko</th><th>Gewinn : Verlust</th><th>Treffer</th><th>investiert</th><th>Trades</th><th>Kosten</th><th>schlägt Halten</th><th></th></tr>` +
+  return `<div class="tradew"><table class="rank rk1"><tr><th>Strategie</th><th>${goalBTC() ? 'mehr BTC als Halten (Prüfung)' : 'Prüfung gesamt'}</th><th title="Monate vor dem Kurs im Prüfzeitraum · Gleichmäßigkeit = mittlerer Vorsprung / Schwankung des Vorsprungs">Monate vorn</th><th>max. Rückgang</th><th>Ertrag je Risiko</th><th>Gewinn : Verlust</th><th>Treffer</th><th>investiert</th><th>Trades</th><th>Kosten</th><th>schlägt Halten</th>${lsShow(many) ? lsHead() : ''}<th></th></tr>` +
     rows.map((r, k) => `<tr class="${BASES.has(sBase(r.st)) ? 'base' : ''}${r === best ? ' best' : ''}${sBase(r.st) === 'hold' ? ' mess mlast' : ''}">
       <td class="rnm"><button class="lsw${rankHide.has(r.st) ? '' : ' on'}" data-rksw="${esc(r.st)}" style="--c:${sCol(r.st)}" title="Linie im Chart" aria-label="Linie im Chart"></button>${sBase(r.st) === 'hold' ? '<span class="ptag" style="position:static">Messlatte</span> ' : (rows[0] && sBase(rows[0].st) === 'hold' ? k : k + 1) + '. '}${esc(sName(r.st))}${paperHas(r.st) ? ' <span class="ptag">im Papierdepot</span>' : ''}${r.note ? `<br><small class="mut">${esc(r.note)}</small>` : ''}${rowFlag(r) ? `<br><small class="mut">⚠ ${esc(rowFlag(r))}</small>` : ''}${sBase(r.st) === 'combo' && r.cfg ? `<br><small class="mut">${esc(comboTxt(Object.assign({}, SIM, r.cfg.sp || {})))}</small>` : ''}${r.cfg && r.cfg.sp && +r.cfg.sp.sTp ? '<br><small class="mut">Verkauf an der Wendepunkt-Schwelle (mit Bestätigung)</small>' : ''}${sBase(r.st) === 'dual' && r.cfg && r.cfg.sp ? `<br><small class="mut">${(r.cfg.sp.dsF || SIM.dsF) === 'good' ? 'nur bewährte Muster' : 'alle Muster'} · Einsatz ${r.cfg.sp.dsS || SIM.dsS} % · ${+(r.cfg.sp.dsRt ?? SIM.dsRt) ? 'mit' : 'ohne'} Retest · Hebel ${r.cfg.sp.dsL || SIM.dsL}</small>` : ''}${sBase(r.st) === 'cyc' && r.cfg && r.cfg.sp ? `<br><small class="mut">${{trend: 'Trend fortgeschrieben', avg: 'Durchschnitt', last: 'letzter Zyklus'}[r.cfg.sp.cyM || SIM.cyM]} · Stufen ×${String(r.cfg.sp.cyG || SIM.cyG).replace('.', ',')} · Start ${r.cfg.sp.cyS != null ? r.cfg.sp.cyS : SIM.cyS} % BTC</small>` : ''}${sBase(r.st) === 'grid' && r.cfg && r.cfg.sp ? `<br><small class="mut">Abstand ${String(r.cfg.sp.gStep || SIM.gStep).replace('.', ',')} % · ${r.cfg.sp.gN || SIM.gN} Stufen · ${(r.cfg.sp.gRe || SIM.gRe) === 'no' ? 'bleibt stehen' : 'wandert mit'}</small>` : ''}${sBase(r.st) === 'trendf' && r.cfg && r.cfg.sp ? `<br><small class="mut">Filter: ${esc(r.cfg.sp.fInd || SIM.fInd)} · ${r.cfg.sp.trN || SIM.trN}er-Ø · ${(r.cfg.sp.fMode || SIM.fMode) === 'both' ? 'Ein- und Ausstieg' : 'nur Einstieg'}</small>` : ''}${many ? '' : (r.cfg || /^(hold|dca|rand)$/.test(sBase(r.st)) ? `<br><button class="chip sm rapply" data-st="${r.st}">Anwenden</button>` : '')}${r.cfg && r.cfg.sp && r.cfg.sp.re > 0 ? `<br><small class="mut">mit Wiedereinstieg ab +${r.cfg.sp.re} %</small>` : ''}${r.cfg && r.cfg.sp && (r.cfg.sp.bBase && r.cfg.sp.bBase !== 'start' || r.cfg.sp.bGrow > 1) ? `<br><small class="mut">Tranchen ${{equity: 'vom Vermögen', cash: 'vom Bargeld', start: 'vom Start'}[r.cfg.sp.bBase || 'start']}${r.cfg.sp.bGrow > 1 ? ', ×' + String(r.cfg.sp.bGrow).replace('.', ',') + ' tiefer' : ''}</small>` : ''}${r.cfg && r.cfg.sp && r.cfg.sp.cn ? `<br><small class="mut">mit Crash-Netz (${r.cfg.sp.cnX === 'h' ? 'Halten' : 'Rückprall'}${r.cn != null ? ', griff ' + Math.round(r.cn) + '×' : ''})</small>` : ''}</td>
       <td>${r.trades === 0 && !BASES.has(sBase(r.st)) ? '<span class="mut">keine Signale</span>' : pc1(r.oos)}</td><td>${r.st1 == null ? '–' : `<b class="${r.st1 >= 50 ? 'up' : 'dn'}">${Math.round(r.st1)} %</b><br><small class="mut">${f1(r.st2)}</small>`}</td><td>−${Math.round(r.dd)} %</td><td>${ratio(r)}</td><td>${r.pay == null ? '–' : f1(r.pay) + ' : 1'}</td><td>${r.hit == null ? '–' : Math.round(r.hit) + ' %'}</td>
       <td>${r.inv == null ? '–' : Math.round(r.inv) + ' %'}</td><td>${Math.round(r.trades)}</td><td>${f1(r.cost)} %</td>
-      <td>${r.win}/${r.nf}${many ? '' : ' Fenster'}</td><td>${toSlotKey(r.st) ? `<select class="tosim" data-tosim="${esc(r.st)}"><option value="">→ Simulation</option>${[0, 1, 2, 3, 4].map(q => `<option value="${q}">Platz ${q + 1}</option>`).join('')}</select>` : ''}</td></tr>`).join('') + '</table></div>';
+      <td>${r.win}/${r.nf}${many ? '' : ' Fenster'}</td>${lsShow(many) ? lsTd(r.st) : ''}<td>${toSlotKey(r.st) ? `<select class="tosim" data-tosim="${esc(r.st)}"><option value="">→ Simulation</option>${[0, 1, 2, 3, 4].map(q => `<option value="${q}">Platz ${q + 1}</option>`).join('')}</select>` : ''}</td></tr>`).join('') + '</table></div>';
 }
 // ---------------- Großer Knopf: alles auf die beste Einstellung (persönliche Angaben wie Budget, Startdatum und Steuern bleiben)
 async function bestAll(){
@@ -12434,8 +12664,8 @@ async function extraStrats(T, res, msg){
   const c = T.c, n = c.length, H = res.find(r => r.st === 'hold'); if (!H) return {rows: [], curves: {}, phTab: null};
   const j0 = H.curve.findIndex(v => v != null), split = res[0].split, js = Math.max(j0, c.findIndex(k => k[0] >= split)); if (j0 < 0 || js < 0) return {rows: [], curves: {}, phTab: null};
   const cpd = 86400 / (SEC[ctf] || 86400), base = H.curve[j0], curves = {}, extraInfo = {};
-  // --- Rotation
-  try {
+  // --- Rotation (v152: nicht in der Live-Mitschrift, T._ls ist nur dort gesetzt)
+  if (!T._ls) try {
     const coins = D.coins.filter(m => !m.idx).slice().sort((a, b) => (a.r || 999) - (b.r || 999)).slice(0, 10), px = [];
     for (const m of coins) { try { if (!cache[m.f]) { msg && msg(`Rotation: lade ${m.s} …`); const r = await fetch('data/' + m.f + '.json?v=' + encodeURIComponent(D.updated)); if (!r.ok) continue; cache[m.f] = await r.json(); }
         const X = cache[m.f].tf && cache[m.f].tf[ctf]; if (!X || !X.c) continue; const mp = new Map(X.c.map(k => [k[0], k[4]])); px.push({s: m.s, a: c.map(k => mp.get(k[0]) ?? null)}); } catch (e) {} }
@@ -12490,11 +12720,13 @@ async function extraStrats(T, res, msg){
     // v52: Bilanz je Phase erst ab der Prüfmarke sammeln – die Kurven davor sind mit Rückblick eingestellt und würden die Wahl schönen.
     // Bis eine Phase mindestens 30 Tage Prüf-Erfahrung hat, wird in ihr einfach gehalten.
     const minN = Math.max(10, Math.round(30 * cpd)), seen = {u: 0, s: 0, d: 0};
+    if (T._ls && T._ls.ph) for (const p of ['u', 's', 'd']) { seen[p] = T._ls.ph.seen[p] || 0; cand.forEach((r, q) => { acc[p][q] = (T._ls.ph.acc[p] || {})[r.st] || 0; }); }   // v152: Live-Mitschrift – Erfahrung bis zum Stichtag
     for (let j = j0 + 1; j < n; j++) { const p = ph[j - 1], A = acc[p]; let w = hi, bv = -Infinity; A.forEach((x, q) => { if (x > bv + 1e-12) { bv = x; w = q; } }); if (!A.some(x => x !== 0) || seen[p] < minN) w = hi;
       if (prevW >= 0 && w !== prevW && (A[w] - A[prevW] < 0.1 || j - lastSw < Math.max(3, Math.round(7 * cpd)))) w = prevW;   // nur wechseln, wenn klar (> 10 %) vorn und frühestens nach 7 Tag
       if (w !== prevW) lastSw = j;
       if (w !== prevW && prevW >= 0) { v *= 1 - 0.002; if (j >= js) { turns++; phFees += 0.002; } } prevW = w; v *= Math.exp(ret(cand[w], j)); eq[j] = v;
       if (j >= js) { cand.forEach((r, q) => { const x = ret(r, j); A[q] += x; tst[p][q] += x; }); cnt[p]++; seen[p]++; } }
+    if (T._ls) T._ls.out = {seen, acc: Object.fromEntries(['u', 's', 'd'].map(p => [p, Object.fromEntries(cand.map((r, q) => [r.st, +acc[p][q].toFixed(5)]))]))};
     curves.phw = eq; extraInfo.phw = {trades: turns, fees: phFees, inv: null, txt: 'je Marktphase die bis dahin beste Strategie – Bilanz erst ab der Prüfmarke gesammelt (ohne Rückblick), vorher und bis 30 Tage Erfahrung je Phase wird gehalten'};
     phTab = ['u', 's', 'd'].map(p => ({p, n: cnt[p], top: cand.map((r, q) => [r.st, (Math.exp(tst[p][q]) - 1) * 100]).sort((a, b) => b[1] - a[1]).slice(0, 3)}));
   } catch (e) { console.log('phw', e); }
@@ -12569,6 +12801,7 @@ function rankShow1(o){ paperFromRank(o);
     (${fmtDate(o.split)}–${fmtDate(o.to)}, nach Steuern).
     <div class="chips" style="margin:6px 0"><span class="lbl">Sortieren nach:</span><button class="chip sm${rankSort === 'oos' ? ' on' : ''}" data-rs="oos">höchstem Gewinn</button><button class="chip sm${rankSort === 'steady' ? ' on' : ''}" data-rs="steady">gleichmäßigem Vorsprung</button></div>
     ${rankTable(o.rows)}
+    ${lsShow() ? lsNote() : `<p class="note">Die Spalte „live seit ${fmtDate(LS_START)}“ gibt es nur bei Bitcoin.</p>`}
     ${o.rotInfo ? `<p class="note">Rotation Top 10 (nicht in der Rangliste): Prüfung ${pc1(o.rotInfo.oos)}, max. Rückgang −${Math.round(o.rotInfo.dd)} %. ${esc(o.rotInfo.note)}</p>` : ''}
     <div class="chips" style="margin:6px 0 2px"><button class="chip sm" id="rkTop5">Top 5 + Bitcoin</button><button class="chip sm" id="rkAll">Alle</button><button class="chip sm" id="rkFit">Alles zeigen</button><span class="mut" style="font-size:11px">zwei Finger = zoomen, ein Finger = schieben</span></div>
     <div id="rankChart" class="rankc"></div><div class="chips" id="rankLeg"></div>
@@ -12578,7 +12811,7 @@ function rankShow1(o){ paperFromRank(o);
     rechts nur Prüffenster. Grau = Messlatten (Trendfolge, Zufall, Sparplan, Kaufen &amp; Halten). Ertrag je Risiko = Prüfungs-Ertrag geteilt durch den größten Rückgang.
     Kosten = Gebühren, Schlupf und Finanzierung je Fenster in % des Budgets. Gerechnet am ${new Date(o.at).toLocaleDateString('de-DE')}, 7 Tage gemerkt.</span>
     <button class="chip sm" id="rank1Go">Neu rechnen</button>${periodHtml(o)}${modesHtml(o.modes)}${diagHtml(o.diag)}`;
-  rankDraw(o);
+  rankDraw(o); if (lsShow()) lsPaint();
 }
 function rankDraw(o){
   if (rankChart) { try { rankChart.remove(); } catch (e) {} rankChart = null; }
@@ -15552,6 +15785,7 @@ async function depChart(){ const el = $('depc'); if (!el) return; const my = ++d
     ${undated ? `<p class="note">${undated} Kauf/Käufe ohne Datum fehlen im Verlauf.</p>` : ''}`; }
 function kdvis(){ try { return Object.assign({d: 1, b: 1, i: 1}, JSON.parse(store('kdvis') || '{}')); } catch (e) { return {d: 1, b: 1, i: 1}; } }
 document.addEventListener('click', e => { const b = e.target.closest('[data-kdvis]'); if (!b) return; const v = kdvis(), k = b.dataset.kdvis; v[k] = v[k] === 0 ? 1 : k.startsWith('p:') ? 0 : v[k] ? 0 : 1; store('kdvis', JSON.stringify(v)); if (k.startsWith('p:')) b.classList.toggle('on', v[k] !== 0); depChart(); });
+if (LS_CALC) setTimeout(lsCalcMain, 1500);
 })();
 </script>
 <!--APPBAR-->

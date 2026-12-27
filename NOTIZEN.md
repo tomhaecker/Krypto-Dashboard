@@ -1,4 +1,4 @@
-# Wunschliste Dashboards – Stand 27.12.2026, 20:52
+# Wunschliste Dashboards – Stand 28.12.2026, 00:06
 
 ## Krypto – nächstes Update
 - ✅ erledigt (v151): Bitcoin-ETF-Flüsse: täglich, wie viel Geld bei BlackRock & Co. rein- oder rausfließt (öffentliche Zahlen) – als Beobachtung im Bericht
@@ -8,8 +8,18 @@
 
 - ✅ erledigt (v151): sechs Tests aus den Videos (Paket 1), Hyperliquid „Gewinner gegen Verlierer“ mit eigenem Papierdepot, Knöpfe reagieren sichtbar
 
+## Krypto v152
+- ✅ erledigt (v152): Hyperliquid auf größere Gruppen erweitert (400 / 400 / 150 / 100 + Fonds; wegen Überschneidungen zusammen rund 750–1.000 Konten)
+- ✅ erledigt (v152): Live-Mitschrift aller Strategien ab 28.12.2026 (Spalte in der Rangliste, Abschnitt in Paket 1, Datei data/livestrat.json)
+- ✅ erledigt (v152): Läufe nach dem Zusammenführen unter „Update einspielen“ sichtbar
+
+## Neu aufgefallen (v152)
+- Der gemeinsame Teil „Update einspielen“ (Lauf-Anzeige, Restzeit) muss genauso noch in Aktien und Finanzen; die Live-Mitschrift noch in Aktien.
+- Rangliste (schon seit v121): In „ensureInd“ steht Code versehentlich hinter einem Kommentar. Dadurch fehlen der Rangliste auf manchen Geräten Zusatzdaten (z. B. Realized Price). Nicht angefasst, weil sich sonst Rückblick-Werte ändern – Tom entscheiden lassen.
+- Rangliste auf dem Handy: Das Schild „im Papierdepot“ liegt bei langen Namen über dem Text.
+
 ## Neu aufgefallen (v151)
-- Stundenlauf „hyperliquid“: bis 27.12., 20:47 Uhr noch kein einziges Mal von GitHub gestartet, der Zweig „hl-daten“ fehlt. Die 429 kam vom großen Lauf selbst (holte jedes Mal das ganze Funding seit 2023). Nach v151 im Bericht (Paket 1) prüfen, ob Stundenläufe ankommen.
+- ✅ erledigt (v152 geprüft): Der Stundenlauf „hyperliquid“ läuft seit dem 27.12. abends, Zweig „hl-daten“ ist da.
 - „Gewinner gegen Verlierer“: Bei kleinen Coins steht oft nur ein Verlierer mit sehr kleinem Betrag dagegen – Mindestbetrag einführen?
 - Knöpfe: gleicher Baustein muss noch in Aktien und Finanzen. Graue Knöpfe werden damit nur wenig heller (durchsichtiger Hintergrund) – zusätzlich helleren Hintergrund beim Drücken?
 
@@ -20,4 +30,4 @@
 
 ## Wartet auf Daten
 - Aktien-Paket 3 nach dem Lauf von Version 89
-- Krypto-Paket 1 in ein paar Tagen: ob der Stundenlauf jede Stunde Daten liefert
+- Krypto-Paket 1 ab 29.12. morgens: Hyperliquid-Gruppen, Laufdauer, erste Tage der Live-Mitschrift
