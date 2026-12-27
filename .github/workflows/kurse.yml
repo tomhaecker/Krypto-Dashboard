@@ -1,4 +1,4 @@
-# Kursarchiv – Minutenkurse sammeln (eigener kleiner Lauf, getrennt vom großen) – Stand v63/v131
+# Kursarchiv – Minutenkurse sammeln (eigener kleiner Lauf, getrennt vom großen) – Stand v63/v131 · Finanzen 46: macht von selbst weiter, bis die Historie komplett ist · Finanzen 55: 240 Min statt 300, damit GitHub den Lauf nicht abbricht
 name: Kursarchiv
 
 on:
@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: write
+  actions: write      # nur um sich selbst noch einmal zu starten, solange Historie fehlt
 
 concurrency:
   group: kurse
@@ -42,5 +43,10 @@ jobs:
         env:
           ALPACA_KEY: ${{ secrets.ALPACA_KEY }}
           ALPACA_SECRET: ${{ secrets.ALPACA_SECRET }}
-          ARCHIV_MIN: "300"
+          ARCHIV_MIN: "240"
         run: python3 code/update.py --archiv data
+      - name: Weitermachen, falls noch Historie fehlt
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 -c "import json,os,sys;L=[json.load(open(p)) for p in ('data/m1/status.json','data/k1m/status.json') if os.path.exists(p)];s=L[0] if L else {};m=s.get('more') or (s.get('alpaca') or {}).get('more');sys.exit(0 if m and s.get('new',0)>0 else 1)" && gh workflow run kurse.yml --ref main -R "$GITHUB_REPOSITORY" && echo "nächster Lauf gestartet" || echo "fertig – kein weiterer Lauf nötig"
