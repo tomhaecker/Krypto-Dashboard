@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Krypto-Dashboard – Version 149 – 25.12.2026 10:49
-APP_VERSION = "149 (25.12.2026 10:49)"
+# Krypto-Dashboard – Version 150 – 27.12.2026 17:40
+APP_VERSION = "150 (27.12.2026 17:40)"
 
 # ------------------------------------------------------------------ Kursarchiv (Minutenkurse) – eigener kleiner Lauf, nur Python-Bordmittel (v62/v130, v63/v131: Alpaca + schlanker Abruf)
 #   Aufruf: python3 update.py --archiv <ordner>   (Steuerdatei .github/workflows/kurse.yml, einmal täglich)
@@ -4557,6 +4557,21 @@ def hl_post(body, timeout=20):
     r = SESSION.post(HL_API, json=body, timeout=timeout); r.raise_for_status(); return r.json()
 
 
+def hl_branch():
+    """v150: Ergebnis des eigenen Stundenlaufs (Zweig hl-daten) – nur wenn höchstens 3 Stunden alt."""
+    repo = os.environ.get("GITHUB_REPOSITORY", "")
+    if "/" not in repo:
+        return None
+    try:
+        base = f"https://raw.githubusercontent.com/{repo}/hl-daten/data/"
+        sm = http_get(base + "hl/summ.json", tries=2, timeout=30); old = http_get(base + "hyperliquid.json", tries=2, timeout=30)
+        if isinstance(sm, dict) and isinstance(old, dict) and time.time() - (sm.get("at") or 0) < 3 * 3600:
+            return old, sm
+    except Exception as e:
+        log("Hyperliquid-Zweig:", str(e)[:80])
+    return None
+
+
 def hl_month_file(t):
     return f"data/hl/h-{datetime.fromtimestamp(t, timezone.utc).strftime('%Y-%m')}.json"
 
@@ -4635,9 +4650,14 @@ def hl_collect(prev_old, keep):
         hi, lo = max(h), min(h)
         if side > 0: return "Ausbruch" if p >= hi * 0.98 else "Rücksetzer" if p <= hi * 0.92 else "Mitte"
         return "Ausbruch" if p <= lo * 1.02 else "Rücksetzer" if p >= lo * 1.08 else "Mitte"
-    ev = 0; flips = []
+    ev = 0; flips = []; FL = {}      # v150: Nettokäufe der beobachteten Trader je Coin (Positionsänderung × Kurs)
     for i, P_ in POSN.items():
         old = last.get(i) or {}
+        if old or i in last:
+            for cn in set(old) | set(P_):
+                if cn not in ("BTC", "ETH", "SOL", "HYPE") or cn not in ctx: continue
+                d_ = (P_[cn][0] if cn in P_ else 0) - (old[cn][0] if cn in old else 0)
+                if d_: FL[cn] = FL.get(cn, 0) + d_ * ctx[cn][0]
         for cn, o in old.items():
             n_ = P_.get(cn); mk = (ctx.get(cn) or [0])[0]
             if (n_ is None or (n_[0] > 0) != (o[0] > 0)) and mk > 0 and o[1] > 0:
@@ -4709,12 +4729,12 @@ def hl_collect(prev_old, keep):
     for cn in cset:
         nt, L, S, nl, ns = net_of(cn, top_ids); fu = ctx[cn][1] * 24 * 365 * 100 if cn in ctx else None
         if nt is None or fu is None: continue
-        DV[cn] = [round(nt, 3), round(fu, 1), "warn" if nt <= -0.3 and fu > 10 else "gut" if nt >= 0.3 and fu < 0 else ""]
+        DV[cn] = [round(nt, 3), round(fu, 1), "warn" if nt <= -0.3 and fu > 25 else "gut" if nt >= 0.3 and fu < 0 else ""]
     # Stundenzeile in die Monatsdatei
     mf = hl_month_file(t); H = prev_json(mf) or {"rows": []}
     if not H["rows"] or H["rows"][-1].get("t") != t:
         H["rows"].append({"t": t, "g": {g: {c: v for c, v in G[g].items() if c in cset} for g in G}, "x": {c: [ctx[c][0], round(ctx[c][1] * 1e6, 2), round(ctx[c][2])] for c in cset if c in ctx},
-                          "w": W, "p": PR, "dv": DV, "lq": {c: [sum(v[0] for k, v in L_["b"].items() if -5 <= int(k) < 0), sum(v[1] for k, v in L_["b"].items() if 0 <= int(k) < 5)] for c, L_ in LQ.items()}})
+                          "w": W, "p": PR, "dv": DV, "fl": {c: round(v) for c, v in FL.items()}, "lq": {c: [sum(v[0] for k, v in L_["b"].items() if -5 <= int(k) < 0), sum(v[1] for k, v in L_["b"].items() if 0 <= int(k) < 5)] for c, L_ in LQ.items()}})
     save_json(mf, H)
     # Meldung: Top-Trader drehen stark bei Bitcoin/Ether (gegenüber vor 6 Stunden)
     hist6 = st.get("net6") or {}
@@ -4775,7 +4795,18 @@ def hl_collect(prev_old, keep):
         hist["t"].append(t); coins = set(c for i in ids40 for c in (POSN.get(i) or {}))
         for cn in set(hist["net"]) | coins:
             arr = hist["net"].setdefault(cn, [None] * (len(hist["t"]) - 1)); nt = net_of(cn, ids40)[0]; arr.append(round(nt, 3) if nt is not None else None)
-    summ = {"since": st["since"], "since_old": hist["t"][0] if hist["t"] else None, "hours_old": len(hist["t"]), "rows_month": len(H["rows"]), "trader": len(who), "ok": len(POSN),
+    rows24 = [r for r in H["rows"] if r.get("t", 0) > t - 86400]
+    if len(rows24) < 24:
+        try:
+            Hp = prev_json(hl_month_file(t - 86400)) if hl_month_file(t - 86400) != mf else None
+            rows24 = [r for r in (Hp or {}).get("rows", []) if r.get("t", 0) > t - 86400] + rows24
+        except Exception:
+            pass
+    fl24 = {}
+    for r in rows24:
+        for c, v in (r.get("fl") or {}).items(): fl24[c] = fl24.get(c, 0) + v
+    summ = {"at": now, "fl1": {c: round(v) for c, v in FL.items()}, "fl24": {c: round(v) for c, v in fl24.items()}, "h24": len(rows24),
+            "since": st["since"], "since_old": hist["t"][0] if hist["t"] else None, "hours_old": len(hist["t"]), "rows_month": len(H["rows"]), "trader": len(who), "ok": len(POSN),
             "grp": {g: len(v) for g, v in grp.items()}, "G": {g: {c: G[g][c] for c in ("BTC", "ETH", "SOL", "HYPE") if c in G.get(g, {})} for g in G},
             "lq": LQ, "w": W, "p": PR, "dv": {c: v for c, v in DV.items() if v[2] or c in ("BTC", "ETH")}, "lb": LBT[:15], "nlb": len(LBT), "kd": KD, "ntr": len(trades), "ev": ev,
             "copy": {"eq": cp["eq"], "t0": cp["t0"], "btc0": cp["btc0"], "tr": cp["tr"], "picks": cp.get("picks", []), "pos": dict(sorted(cp["pos"].items(), key=lambda x: -abs(x[1]))[:6])},
@@ -5896,7 +5927,13 @@ def run(coins_loader=load_coins, macro_loader=load_macro, html=None):
     try:
         keep = {m["sym"] for m, s, f in loaded}
         try:
-            hl, _h2 = hl_collect(prev_json("data/hyperliquid.json"), keep); HL2.clear(); HL2.update(_h2)     # v149: ausführlich
+            save_json("data/hl/keep.json", sorted(keep))     # v150: für den eigenen Stundenlauf
+            _b = hl_branch()
+            if _b:
+                hl, _h2 = _b; log("Hyperliquid: aus dem Stundenlauf (Zweig hl-daten)")
+            else:
+                hl, _h2 = hl_collect(prev_json("data/hyperliquid.json"), keep)
+            HL2.clear(); HL2.update(_h2)     # v149: ausführlich
         except Exception as e:
             log("Hyperliquid ausführlich:", str(e)[:120]); HL2.clear(); HL2["err"] = str(e)[:120]
             hl = hyperliquid_snapshot(prev_json("data/hyperliquid.json"))
@@ -6373,6 +6410,27 @@ def tg_send(title):
 
 if len(sys.argv) > 1 and sys.argv[1] == "--telegram":
     tg_send(sys.argv[2] if len(sys.argv) > 2 else "Dashboard")
+    sys.exit(0)
+
+if len(sys.argv) > 2 and sys.argv[1] == "--hl":
+    # v150: eigener Stundenlauf nur für Hyperliquid (Steuerdatei, Teil „hyperliquid“) – Daten im Zweig hl-daten.
+    #   Liest den eigenen letzten Stand aus dem Ordner; fehlt eine Datei, einmalig vom veröffentlichten Stand (Übernahme).
+    OUT_DIR = sys.argv[2]; _pj_pages = prev_json
+
+    def prev_json(path):
+        try:
+            with open(os.path.join(OUT_DIR, path), encoding="utf-8") as f:
+                return json.load(f)
+        except Exception:
+            return _pj_pages(path)
+    _keep = set(_pj_pages("data/hl/keep.json") or [])
+    _old, _sm = hl_collect(prev_json("data/hyperliquid.json"), _keep)
+    save_json("data/hyperliquid.json", _old); save_json("data/hl/summ.json", _sm)
+    print(f"Hyperliquid: {_sm.get('ok')} Konten gelesen, {_sm.get('hours_old')} Stunden, {len(HL_ALERTS)} Meldung(en)")
+    if HL_ALERTS and notify_on("hl"):
+        with open("tg_out.json", "w", encoding="utf-8") as f:
+            json.dump({"msgs": [t_ for k_, t_ in HL_ALERTS]}, f, ensure_ascii=False)
+        tg_send("Krypto-Dashboard")
     sys.exit(0)
 
 
@@ -10383,13 +10441,15 @@ async function reportAll(pk){ pk = pk || 5; const W = (...l) => pk === 5 || l.in
         L.push(`Beobachtet: ${H.trader} Konten (davon ${H.ok} in diesem Lauf gelesen) – ` + Object.keys(H.grp || {}).map(g => `${({mon: 'beste im Monat', all: 'beste insgesamt', wal: 'größte Konten', fonds: 'Profi-Fonds'})[g] || g} ${H.grp[g]}`).join(', ') + ` · Trades erkannt: ${H.ntr} (neu in dieser Stunde: ${H.ev})`);
         L.push('-- Positionen je Gruppe (Long | Short | Anzahl long/short | Ø Hebel | offener Gewinn) --');
         Object.keys(H.G || {}).forEach(g => Object.keys(H.G[g]).forEach(c => { const a = H.G[g][c], n = a[0] + a[1] ? Math.round((a[0] - a[1]) / (a[0] + a[1]) * 100) : 0; L.push(`${g} ${c}: ${M(a[0])} | ${M(a[1])} | ${a[2]}/${a[3]} | ${f(a[4])}× | ${M(a[5])} · netto ${n > 0 ? '+' : ''}${n} %`); }));
-        if (H.dv) { L.push('-- Profis gegen die Masse (Netto der Besten gegen Funding p. a.; „warn“ = Profis short, Masse zahlt für long; „gut“ = umgekehrt) --');
+        if (H.dv) { L.push('-- Profis gegen die Masse (Netto der Besten gegen Funding p. a.; „warn“ = Profis short und Funding über 25 % p. a. – 11 % sind bei Hyperliquid der normale Sockel; „gut“ = Profis long und Funding negativ) --');
           L.push(Object.keys(H.dv).map(c => `${c} ${H.dv[c][0] > 0 ? '+' : ''}${Math.round(H.dv[c][0] * 100)} % / ${f(H.dv[c][1])} %${H.dv[c][2] ? ' ' + H.dv[c][2] : ''}`).join(' · ')); }
         Object.keys(H.lq || {}).forEach(c => { const Q = H.lq[c], b = Object.keys(Q.b).map(Number).sort((x, y) => x - y), dn = b.filter(k => k < 0), up = b.filter(k => k >= 0), sm = (ks, i) => ks.reduce((s, k) => s + Q.b[k][i], 0);
           const big = b.slice().sort((x, y) => (Q.b[y][0] + Q.b[y][1]) - (Q.b[x][0] + Q.b[x][1])).slice(0, 3);
           L.push(`Liquidationen ${c} (Kurs ${pr(Q.px)}): Longs darunter ${M(sm(dn, 0))} · Shorts darüber ${M(sm(up, 1))} · größte Häufungen: ${big.map(k => `${k > 0 ? '+' : ''}${k} % (${M(Q.b[k][0] + Q.b[k][1])})`).join(', ') || '–'}`); });
         Object.keys(H.w || {}).forEach(c => { const w = H.w[c]; L.push(`Orderbuch ${c}: größte Kaufwand ${pr(w[0])} (${M(w[1])}) · größte Verkaufswand ${pr(w[2])} (${M(w[3])}) · Summe Kauf ${M(w[4])} / Verkauf ${M(w[5])}`); });
-        Object.keys(H.p || {}).forEach(c => { const p = H.p[c]; L.push(`Kauf-/Verkaufsdruck ${c} (letzte ${p[5]} Trades, ${f(p[4])} Min.): gekauft ${M(p[0])} · verkauft ${M(p[1])} · große Orders ab 100 Tsd $: ${p[2]} Käufe / ${p[3]} Verkäufe`); });
+        if (H.fl24) L.push(`Nettokäufe der beobachteten Trader (Positionsänderungen × Kurs; plus = gekauft): letzte Stunde ` + (Object.keys(H.fl1 || {}).map(c => `${c} ${H.fl1[c] > 0 ? '+' : ''}${M(H.fl1[c])}`).join(' · ') || '–') + ` | letzte 24 Std. (${H.h24} Läufe) ` + (Object.keys(H.fl24).map(c => `${c} ${H.fl24[c] > 0 ? '+' : ''}${M(H.fl24[c])}`).join(' · ') || '–'));
+        if (H.at) L.push(`Letzter Hyperliquid-Lauf: ${tm(H.at)}`);
+        Object.keys(H.p || {}).forEach(c => { const p = H.p[c]; L.push(`Momentaufnahme Kauf-/Verkaufsdruck ${c} (letzte ${p[5]} Trades, ${f(p[4])} Min.): gekauft ${M(p[0])} · verkauft ${M(p[1])} · große Orders ab 100 Tsd $: ${p[2]} Käufe / ${p[3]} Verkäufe`); });
         if (H.kd) L.push('Einstiegsart der Großen (Anzahl / Treffer / Ø Ergebnis je Trade): ' + Object.keys(H.kd).map(k => `${k === '?' ? 'unbekannt' : k} ${H.kd[k].n} / ${H.kd[k].hit} % / ${f(H.kd[k].ret)} %`).join(' · '));
         L.push(`-- Trefferquote je Trader (mind. 10 Trades über 14 Tage; „stabil“ = in beiden Hälften im Plus und mind. 50 % Treffer). ${H.nlb} Trader bewertbar --`);
         (H.lb || []).forEach(x => L.push(`${x.a} [${x.g.join('/')}]: ${x.n} Trades, ${x.hit} % Treffer, Ergebnis ${M(x.pnl)} (${f(x.ret)} % je eingesetztem $), Gewinnfaktor ${f(x.pf)}, 1. Hälfte ${M(x.h1)} · 2. Hälfte ${M(x.h2)}${x.ok ? ' · stabil' : ''}`));

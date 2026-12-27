@@ -1,27 +1,27 @@
-# Krypto-Dashboard Steuerdatei – Stand 04.12.2026 20:40 (Telegram erst am Ende, 2. Veröffentlichungsversuch)
+# Krypto-Dashboard Steuerdatei – Version 2 – 27.12.2026 (neu: eigener Stundenlauf für Hyperliquid, Zweig „hl-daten“)
 name: Krypto Dashboard Update
 
 on:
   schedule:
-    - cron: "7 */4 * * *"   # alle 4 Stunden (UTC), kurz nach Kerzenschluss
-  workflow_dispatch:          # Knopf "Run workflow" zum manuellen Starten
+    - cron: "7 */4 * * *"   # großer Lauf alle 4 Stunden (UTC), kurz nach Kerzenschluss
+    - cron: "37 * * * *"    # v150: kleiner Lauf jede Stunde – nur Hyperliquid (große Trader)
+  workflow_dispatch:          # Knopf "Run workflow" zum manuellen Starten (startet beide)
   push:
     branches: [main]
     paths: ["update.py", "requirements.txt", ".github/workflows/update.yml"]
 
-permissions:
-  contents: read
-  pages: write
-  id-token: write
-
-concurrency:
-  group: pages
-  cancel-in-progress: false
-
 jobs:
   build-and-deploy:
+    if: github.event.schedule != '37 * * * *'
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -89,3 +89,48 @@ jobs:
           S_DEPLOY: ${{ steps.deployment.outcome == 'success' && 'success' || steps.deployment2.outcome }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: python update.py --telegram "Krypto-Dashboard" || true
+
+  # v150: kleiner Stundenlauf – liest nur Hyperliquid, speichert im Zweig „hl-daten“ (nur der letzte Stand, ohne Verlauf),
+  #       schickt die Meldung „Top-Trader drehen“ sofort. Der große Lauf übernimmt die Werte von dort.
+  hyperliquid:
+    if: github.event.schedule == '37 * * * *' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency:
+      group: hyperliquid
+      cancel-in-progress: false
+    steps:
+      - name: Code holen
+        uses: actions/checkout@v4
+
+      - name: Python einrichten
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Pakete installieren
+        run: pip install -r requirements.txt
+
+      - name: Hyperliquid lesen und speichern
+        shell: bash
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          VAPID_PRIVATE: ${{ secrets.VAPID_PRIVATE }}
+          TELEGRAM_CHAT: ${{ secrets.TELEGRAM_CHAT }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          mkdir -p hl
+          if git fetch -q --depth 1 origin hl-daten 2>/dev/null; then
+            git --work-tree=hl checkout FETCH_HEAD -- . && git reset -q
+          fi
+          rm -rf hl/.github hl/*.py hl/*.txt hl/*.json 2>/dev/null || true
+          python update.py --hl hl
+          cd hl
+          git init -q && git checkout -q -b hl-daten
+          git add -A
+          git -c user.name="hyperliquid-lauf" -c user.email="actions@github.com" commit -q -m "Hyperliquid $(date -u +%Y-%m-%dT%H:%M)"
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" hl-daten
