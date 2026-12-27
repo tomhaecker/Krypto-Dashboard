@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Krypto-Dashboard – Version 150 – 27.12.2026 17:40
-APP_VERSION = "150 (27.12.2026 17:40)"
+# Krypto-Dashboard – Version 151 – 27.12.2026 20:52
+APP_VERSION = "151 (27.12.2026 20:52)"
 
 # ------------------------------------------------------------------ Kursarchiv (Minutenkurse) – eigener kleiner Lauf, nur Python-Bordmittel (v62/v130, v63/v131: Alpaca + schlanker Abruf)
 #   Aufruf: python3 update.py --archiv <ordner>   (Steuerdatei .github/workflows/kurse.yml, einmal täglich)
@@ -1757,21 +1757,21 @@ SRC_STATUS = {}      # Abruf-Ergebnis je Datenquelle (für den Bericht auf der S
 
 
 def funding_hl_daily():
-    """Ersatz: Funding-Rate von Hyperliquid (stündlich, seit 2023), auf 8 Stunden hochgerechnet, als Tagesmittel."""
-    rows, start = [], 1672531200000
-    for _ in range(80):
-        r = SESSION.post("https://api.hyperliquid.xyz/info", json={"type": "fundingHistory", "coin": "BTC", "startTime": start}, timeout=30)
-        r.raise_for_status()
-        d = r.json()
-        if not d:
-            break
-        rows += [(int(x["time"]) // 1000, float(x["fundingRate"]) * 8) for x in d]
-        if len(d) < 400:
-            break
-        start = int(d[-1]["time"]) + 1
-        time.sleep(0.25)
-    s = pd.Series([r[1] for r in rows], index=np.array([r[0] for r in rows], dtype="int64"))
-    return s.groupby((s.index // 86400) * 86400).mean()
+    """Ersatz: Funding-Rate von Hyperliquid (stündlich, seit 2023), auf 8 Stunden hochgerechnet, als Tagesmittel.
+    v151: aus dem Stundenlauf (Zweig hl-daten); nur wenn der nicht frisch ist, fragt der große Lauf selbst – und dann nur die fehlenden Stunden."""
+    F = [x for x in ((hl_file("data/hl/fund.json")), prev_json("data/hl/fund.json")) if isinstance(x, dict) and x.get("last") and x.get("d")]
+    doc = max(F, key=lambda x: x["last"]) if F else {}; age = lambda: time.time() - doc.get("last", 0) / 1000; src = "Stundenlauf"
+    if age() > 12 * 3600 or (age() > 4 * 3600 and not hl_branch()):
+        src = "selbst nachgeladen"
+        try:
+            hl_fund_update(doc)
+        except Exception as e:
+            log("Hyperliquid-Funding:", str(e)[:100])
+            if age() > 3 * 86400:
+                if doc.get("d"): save_json("data/hl/fund.json", doc)      # Teilstand behalten, der nächste Lauf macht dort weiter
+                raise
+    save_json("data/hl/fund.json", doc); log(f"Hyperliquid-Funding: {src}, {len(doc['d'])} Tage")
+    return pd.Series({int(d): v[0] / v[1] for d, v in doc["d"].items() if v[1]}, dtype=float).sort_index()
 
 
 def hy_proxy_daily():
@@ -2654,6 +2654,203 @@ def x88_krypto(loaded):
     L = [x[np.isfinite(x) & (x > 0)] for x in L]
     if len(L) >= 5: out["fibo"]["alle"] = {"fib": fibo_stats(L, FIB_L), "ctl": fibo_stats(L, CTL_L), "n": len(L)}
     return out
+
+
+# ------------------------------------------------------------------ v151: sechs Tests aus den Videos (nur Auswertung, keine Strategie)
+VT_H = {"1": 30, "3": 91, "6": 182, "12": 365}      # Monate → Tage
+VTK = {}
+
+
+def vt_stats(c, days, idx, d0, lag=0):
+    """Ergebnis nach 1/3/6/12 Monaten ab den Signaltagen idx (Positionen in c), dazu der Durchschnitt aller Tage ab Tag d0 und
+    dieselbe Rechnung in zwei gleich langen Zeithälften. lag = so viele Tage später wird gekauft (Daten erst am Folgetag bekannt).
+    ph = getrennte Phasen (mind. 90 Tage Abstand) – Fälle kurz hintereinander sind keine unabhängigen Belege."""
+    n = len(c); i0 = int(np.searchsorted(days, d0)); im = (i0 + n - 1) // 2
+    ix = np.array(sorted(i + lag for i in idx if i0 <= i and i + lag < n), dtype=int)
+
+    def part(a, b):
+        sel = ix[(ix >= a) & (ix < b)]; out = {"n": int(len(sel)), "ph": 0, "h": {}}; last = -10 ** 6
+        for i in sel:
+            if i - last >= 90: out["ph"] += 1
+            last = i
+        for k, h in VT_H.items():
+            al = np.arange(a, min(b, n - h)); s_ = sel[sel + h < n]
+            if not len(al): continue
+            ba = c[al + h] / c[al] - 1; q = {"b": [round(float(ba.mean()) * 100, 1), round(float(np.median(ba)) * 100, 1), round(float((ba > 0).mean()) * 100)], "n": int(len(s_))}
+            if len(s_):
+                r = c[s_ + h] / c[s_] - 1; ph = 0; last = -10 ** 6
+                for i in s_:
+                    if i - last >= 90: ph += 1
+                    last = i
+                q.update(avg=round(float(r.mean()) * 100, 1), med=round(float(np.median(r)) * 100, 1), pos=round(float((r > 0).mean()) * 100), min=round(float(r.min()) * 100, 1), ph=ph)
+            out["h"][k] = q
+        return out
+    iso = lambda i: datetime.fromtimestamp(int(days[i]) * 86400, timezone.utc).strftime("%Y-%m-%d")
+    return {"all": part(i0, n), "h1": part(i0, im), "h2": part(im, n), "von": iso(i0), "mid": iso(im), "bis": iso(n - 1), "last": iso(ix[-1]) if len(ix) else None}
+
+
+def vt_verdict(x):
+    """In beiden Hälften nach 6 UND 12 Monaten besser (+1) oder schlechter (−1) als der Durchschnitt aller Tage, sonst 0; None = eine Hälfte ohne Fälle.
+    Zweiter Wert: genug Fälle (je Hälfte mind. 3 getrennte Phasen)."""
+    d, m = [], 10 ** 6
+    for p in ("h1", "h2"):
+        for k in ("6", "12"):
+            q = x[p]["h"].get(k) or {}
+            if q.get("avg") is None: return None, False
+            d.append(q["avg"] - q["b"][0]); m = min(m, q["ph"])
+    return (1 if min(d) > 0 else -1 if max(d) < 0 else 0), m >= 3
+
+
+def vt_run(loaded, macro):
+    fr = next((f["1d"] for m, _, f in loaded if m["sym"] == "BTC" and "1d" in f), None)
+    if fr is None: return {"err": "keine Bitcoin-Tageskerzen"}
+    now = time.time(); DAY = 86400
+
+    def daily(df):       # lückenlose Tagesreihe, nur abgeschlossene Tage
+        x = df[df["t"] + DAY <= now]; k = x["t"].values.astype("int64") // DAY
+        s = pd.DataFrame({"c": x["c"].values.astype(float), "l": x["l"].values.astype(float)}, index=k)
+        s = s[(s["c"] > 0) & ~s.index.duplicated(keep="last")].sort_index(); s["l"] = np.where(s["l"] > 0, np.minimum(s["l"], s["c"]), s["c"])
+        r = s.reindex(np.arange(s.index[0], s.index[-1] + 1)); r["c"] = r["c"].ffill(); r["l"] = r["l"].fillna(r["c"]); return r
+    B = daily(fr); D = B.index.values; c = B["c"].values; lo = B["l"].values; n = len(c)
+    d0 = int(pd.Timestamp("2011-01-01").value // 86_400_000_000_000); iso = lambda d: datetime.fromtimestamp(int(d) * DAY, timezone.utc).strftime("%Y-%m-%d")
+
+    def mser(k):         # Makro-Reihe je Tag; ein Wert vom Tag d ist erst nach Tagesschluss bekannt → unten mit lag=1 gehandelt
+        if k not in macro: return None
+        s = macro[k][0].dropna(); s = pd.Series(s.values.astype(float), index=np.asarray(s.index, dtype="int64") // DAY); return s[~s.index.duplicated(keep="last")].sort_index()
+    T = {}; miss = {}
+    # a) Kapitulationswoche
+    sma = pd.Series(c).rolling(200).mean().values; ath = np.maximum.accumulate(c)
+    we = np.array([i for i in range(n) if (int(D[i]) + 3) % 7 == 6]); wr = np.full(len(we), np.nan); wr[1:] = c[we[1:]] / c[we[:-1]] - 1     # Sonntagsschlüsse (Tag 0 = Donnerstag)
+    ev, rows = [], []
+    for j in range(1, len(we)):
+        i = we[j]
+        if D[i] < d0 or not np.isfinite(sma[i]) or c[i] >= sma[i] or c[i] > 0.6 * ath[i] or wr[j] > -0.15: continue
+        if wr[j] > np.nanmin(wr[max(1, j - 51):j + 1]): continue
+        ev.append(i); w0 = i - 6; wl = lo[w0:i + 1].min(); fut = lo[i + 1:i + 366]; full = i + 365 < n; k = int(np.argmin(fut)) if len(fut) else None
+        under = k is not None and fut[k] < wl
+        rows.append([iso(D[i]), round(wr[j] * 100, 1), round((c[i] / ath[i] - 1) * 100), (k + 1) if under else 0, round((fut[k] / wl - 1) * 100, 1) if under else 0.0,
+                     [round((c[i + h] / c[i] - 1) * 100, 1) if i + h < n else None for h in VT_H.values()], 1 if full else 0])
+    T["a"] = dict(vt_stats(c, D, ev, d0), nm="Kapitulationswoche"); fr_ = [r for r in rows if r[6]]
+    T["a"]["rows"] = rows; T["a"]["tief"] = {"n": len(fr_), "tage": round(float(np.median([r[3] for r in fr_]))), "unter": round(float(np.median([r[4] for r in fr_])), 1), "max": min(r[4] for r in fr_)} if fr_ else None
+    # b) Bergleute geben auf
+    hs = mser("hash")
+    if hs is not None and len(hs) > 400:
+        h = hs.reindex(np.arange(hs.index[0], hs.index[-1] + 1)).ffill(limit=7); a_, b_ = h.rolling(30).mean(), h.rolling(60).mean(); x = (a_ < b_) & b_.notna(); p = x.shift(1, fill_value=False); v = b_.shift(1).notna()
+        pos = {int(d): i for i, d in enumerate(D)}
+        st = [pos[int(d)] for d in h.index[x & ~p & v] if int(d) in pos]; en = [pos[int(d)] for d in h.index[~x & p & v] if int(d) in pos]
+        T["b1"] = dict(vt_stats(c, D, st, d0, 1), nm="Bergleute geben auf – Start"); T["b2"] = dict(vt_stats(c, D, en, d0, 1), nm="Bergleute geben auf – Ende"); T["b1"]["jetzt"] = bool(x.iloc[-1])
+    else: miss["b"] = "keine Rechenleistungs-Daten"
+    # c) Extreme Angst (Wert steht schon am Morgen fest → Schlusskurs desselben Tages)
+    fg = mser("fng")
+    if fg is not None and len(fg) > 400:
+        f = fg.reindex(D).values; run_ = 0; hit = {3: [], 7: [], 14: []}
+        for i in range(n):
+            run_ = run_ + 1 if np.isfinite(f[i]) and f[i] <= 10 else 0
+            if run_ in hit: hit[run_].append(i)
+        for k in hit: T[f"c{k}"] = dict(vt_stats(c, D, hit[k], int(fg.index[0])), nm=f"Extreme Angst, {k} Tage in Folge")
+        T["c3"]["jetzt"] = run_
+    else: miss["c"] = "keine Angst-und-Gier-Daten"
+    # d) Wochenschluss unter dem Realized Price (Realized Price vom Vortag – der war beim Wochenschluss bekannt)
+    mv = mser("mvrv")
+    if mv is not None and len(mv) > 400:
+        m_ = mv.reindex(D).values; rp = pd.Series(np.where(m_ > 0, c / m_, np.nan)).ffill(limit=10).shift(1).values; w_ = [i for i in we if np.isfinite(rp[i])]
+        ev = [i for i in w_ if c[i] < rp[i]]; T["d"] = dict(vt_stats(c, D, ev, max(d0, int(mv.index[0]))), nm="Wochenschluss unter dem Realized Price")
+        lw = [float(lo[i + 1:i + 366].min() / c[i] - 1) for i in ev if i + 365 < n and D[i] >= max(d0, int(mv.index[0]))]
+        T["d"]["tiefst"] = {"n": len(lw), "avg": round(float(np.mean(lw)) * 100, 1), "med": round(float(np.median(lw)) * 100, 1), "min": round(min(lw) * 100, 1)} if lw else None
+        T["d"]["jetzt"] = bool(w_ and c[w_[-1]] < rp[w_[-1]])
+    else: miss["d"] = "kein MVRV / Realized Price"
+    # e) Starker Dollar: Monats-MACD kreuzt nach oben (nur abgeschlossene Monate, Handel am Folgetag)
+    dx = mser("dxy")
+    if dx is not None and len(dx) > 1200:
+        t_ = pd.to_datetime(dx.index.values * DAY, unit="s"); g = pd.DataFrame({"v": dx.values, "d": dx.index.values, "p": t_.year * 12 + t_.month}).groupby("p").last()
+        tn = datetime.now(timezone.utc); g = g[g.index < tn.year * 12 + tn.month]
+        ml = g["v"].ewm(span=12, adjust=False).mean() - g["v"].ewm(span=26, adjust=False).mean(); sg = ml.ewm(span=9, adjust=False).mean(); up = (ml > sg) & (ml.shift(1) <= sg.shift(1)); up.iloc[:35] = False
+        dd = [int(x) for x in g["d"][up]]; start = int(g["d"].iloc[min(35, len(g) - 1)])
+        e_ = next((f_["1d"] for m, _, f_ in loaded if m["sym"] == "ETH" and "1d" in f_), None)
+        for key, nm, S_ in (("e1", "Bitcoin", B), ("e2", "Ether", daily(e_) if e_ is not None and len(e_) > 500 else None)):
+            if S_ is None: miss["e2"] = "keine Ether-Kurse"; continue
+            i0 = max(d0, start, int(S_.index[0])); T[key] = dict(vt_stats(S_["c"].values, S_.index.values, [x - int(S_.index[0]) for x in dd if x >= i0 and x <= S_.index[-1]], i0, 1), nm=f"Starker Dollar – {nm}")
+            T[key]["tage"] = [iso(x) for x in dd if x >= i0]
+        if "e1" in T: T["e1"]["jetzt"] = bool(ml.iloc[-1] > sg.iloc[-1])
+    else: miss["e"] = "kein Dollar-Index"
+    # f) Stablecoin-Anteil in den obersten 10 % seiner bisherigen Werte (nur Werte bis zum jeweiligen Tag)
+    sb, mc = mser("stable"), mser("mcap")
+    if sb is not None and mc is not None and len(sb) > 500:
+        s_ = sb.reindex(D).ffill(limit=5); m0 = mc.reindex(D).ffill(limit=5); alt = np.zeros(n)
+        for m, _, f_ in loaded:      # übrige Coins: heutige Umlaufmenge × damaliger Kurs (Näherung, ältere Umlaufmengen gibt es nicht kostenlos)
+            if m["sym"] == "BTC" or m.get("idx") or not m.get("mcap") or "1d" not in f_: continue
+            y = daily(f_["1d"])
+            if len(y): alt += (y["c"] * float(m["mcap"]) / float(y["c"].iloc[-1])).reindex(D).ffill(limit=5).fillna(0).values
+        for key, nm, tot in (("f1", "Stablecoin-Anteil hoch (ganzer Markt, genähert)", m0 + s_ + alt), ("f2", "Stablecoin-Anteil hoch (nur gegen Bitcoin, echte Zahlen)", m0 + s_)):
+            sh = (s_ / tot).dropna()
+            if len(sh) < 500: miss[key] = "zu kurze Reihe"; continue
+            rk = sh.expanding(min_periods=365).rank(pct=True); z = (rk > 0.9).reindex(D, fill_value=False).values; ev = []; last = -10 ** 6
+            for i in range(n):
+                if z[i]:
+                    if i - last > 30: ev.append(i)
+                    last = i
+            T[key] = dict(vt_stats(c, D, ev, int(sh.index[364]), 1), nm=nm); T[key]["jetzt"] = bool(z[-1]); T[key]["anteil"] = round(float(sh.iloc[-1]) * 100, 1)
+            zt = vt_stats(c, D, [i for i in range(n) if z[i]], int(sh.index[364]), 1); T[key]["zone"] = zt["all"]
+    else: miss["f"] = "keine Stablecoin- oder Marktkapitalisierungs-Daten"
+    # Fazit: nach 6 und 12 Monaten in beiden Hälften besser als der Durchschnitt aller Tage
+    G = {"gut": [], "wenig": [], "schlecht": [], "offen": []}
+    for k, x in T.items():
+        v, ok = vt_verdict(x); x["urteil"] = v; x["genug"] = ok
+        if v is None: G["offen"].append(x["nm"])
+        elif v > 0: G["gut" if ok else "wenig"].append(x["nm"])
+        elif v < 0: G["schlecht"].append(x["nm"] + ("" if ok else " (wenig Fälle)"))
+    j = lambda L: ", ".join(L)
+    s1 = f"Nach 6 und 12 Monaten in BEIDEN Hälften besser als der Durchschnitt aller Tage, mit genug Fällen (mind. 3 getrennte Phasen je Hälfte): {j(G['gut']) or 'keiner'}."
+    s2 = f"Ebenfalls in beiden Hälften besser, aber mit zu wenigen Fällen für eine Aussage: {j(G['wenig']) or 'keiner'}."
+    s3 = f"In beiden Hälften schlechter: {j(G['schlecht']) or 'keiner'}." + (f" Noch nicht prüfbar, weil in einer Hälfte kein Fall vorkommt, der schon 12 Monate alt ist: {j(G['offen'])}." if G["offen"] else "")
+    return {"t": T, "miss": miss, "fazit": [s1, s2, s3], "at": int(now)}
+
+
+# ------------------------------------------------------------------ v151: US-Bitcoin-ETF-Flüsse (nur Beobachtung)
+ETF_K = {}
+
+
+def etf_flows(btcd=None):
+    """Netto-Zufluss aller US-Bitcoin-ETFs je Handelstag (BGeometrics, kostenlos ohne Schlüssel; dort sind nur wenige Abrufe am Tag erlaubt,
+    deshalb höchstens alle 10 Stunden neu). Eigener Verlauf in data/etf.json: [Tag, Bitcoin]. Dollar = Bitcoin × Tagesschlusskurs."""
+    P = prev_json("data/etf.json") or {}; R = {int(d): float(v) for d, v in P.get("r", [])}; at = P.get("at") or 0; err = None
+    if time.time() - at > 10 * 3600 or not R:
+        try:
+            j = http_get("https://bitcoin-data.com/v1/etf-flow-btc", tries=1, timeout=40); k0 = len(R); got = 0
+            for x in j if isinstance(j, list) else []:
+                d, v = x.get("d"), x.get("etfFlow")
+                if not d or v in (None, ""): continue
+                try: R[int(pd.Timestamp(str(d)[:10]).value // 86_400_000_000_000)] = float(v); got += 1
+                except (TypeError, ValueError): continue
+            if not got: raise RuntimeError("Antwort ohne lesbare Werte" + (f" (Felder: {', '.join(list(j[0])[:6])})" if isinstance(j, list) and j and isinstance(j[0], dict) else ""))
+            at = int(time.time()); log(f"ETF-Flüsse: {got} Tage (+{len(R) - k0} neu)"); SRC_STATUS["etf"] = f"ok ({len(R)})"
+        except Exception as e:
+            err = str(e)[:120]; log("ETF-Flüsse:", err); SRC_STATUS["etf"] = f"Fehler: {err}"
+    else:
+        SRC_STATUS["etf"] = f"ok ({len(R)}, gespeichert)"
+    if R: save_json("data/etf.json", {"at": at, "r": [[d, R[d]] for d in sorted(R)]})
+    return etf_summary(R, btcd, err)
+
+
+def etf_summary(R, btcd=None, err=None, today=None):
+    ds = sorted(d for d in R if R[d] != 0)       # 0 = Wochenende/Feiertag oder noch nicht gemeldet
+    if not ds: return {"err": err or "keine Daten"}
+    px = {}
+    if btcd is not None and len(btcd): px = dict(zip((btcd["t"].values // 86400).astype(int).tolist(), btcd["c"].values.astype(float).tolist()))
+    today = today or int(time.time() // 86400); L = ds[-1]
+
+    def summ(a, b):      # Tage a … b
+        q = [d for d in ds if a <= d <= b]; u = [R[d] * px[d] for d in q if d in px]
+        return [round(sum(R[d] for d in q)), round(sum(u)) if q and len(u) == len(q) else None, len(q)]
+    wk = lambda d: (d + 3) // 7                   # Montag … Sonntag
+    W = {}
+    for d in ds: W[wk(d)] = W.get(wk(d), 0) + R[d]
+    cur = wk(today); full = sorted(w for w in W if w < cur); n = 0; sg = 0
+    for w in reversed(full):
+        s = 1 if W[w] > 0 else -1
+        if n and (s != sg or w != last - 1): break
+        sg = s; n += 1; last = w
+    return {"tag": L, "d1": summ(L, L), "w": summ(L - 6, L), "m": summ(L - 29, L), "serie": [n, sg], "lauf": round(W[cur]) if cur in W else None, "von": ds[0], "n": len(ds), "alt": today - L, "err": err}
 
 
 def eckert_krypto(loaded):
@@ -4525,8 +4722,8 @@ def hyperliquid_snapshot(prev):
     long_, short_ = {}, {}
     for a in addrs:
         try:
-            r = SESSION.post("https://api.hyperliquid.xyz/info", json={"type": "clearinghouseState", "user": a}, timeout=20)
-            for ap in r.json().get("assetPositions", []):
+            r = hl_post({"type": "clearinghouseState", "user": a})
+            for ap in r.get("assetPositions", []):
                 p = ap.get("position", {})
                 szi, val = float(p.get("szi", 0) or 0), abs(float(p.get("positionValue", 0) or 0))
                 coin = str(p.get("coin", "")).upper().lstrip("K") if str(p.get("coin", "")).startswith("k") else str(p.get("coin", "")).upper()
@@ -4550,26 +4747,98 @@ def hyperliquid_snapshot(prev):
 # ------------------------------------------------------------------ v149: Hyperliquid ausführlich – ~200 Trader in Gruppen, Beträge, Hebel, Einzelpositionen, Trefferquote, Kopie, Liquidationen, Orderbuch, Druck, Fonds
 HL_API = "https://api.hyperliquid.xyz/info"
 HL_ALERTS = []
-HLG_N = {"mon": "beste im letzten Monat", "all": "beste insgesamt", "wal": "größte Konten", "fonds": "Profi-Fonds (Vaults)"}
+HLG_N = {"mon": "beste im letzten Monat", "all": "beste insgesamt", "wal": "größte Konten", "fonds": "Profi-Fonds (Vaults)", "verl": "größte Verlierer im letzten Monat"}
+
+
+HL_N429 = [0, 0.0]        # v151: Anzahl „zu viele Anfragen“ und gewartete Sekunden in diesem Lauf
+HL_BR = {}                # Dateien aus dem Zweig hl-daten (je Lauf nur einmal geholt)
+HL_HOURLY = [False]
 
 
 def hl_post(body, timeout=20):
-    r = SESSION.post(HL_API, json=body, timeout=timeout); r.raise_for_status(); return r.json()
+    """v151: bei „zu viele Anfragen“ (429) bis zu 3 Wiederholungen nach 2, 5 und 10 Sekunden – zusammen höchstens 3 Minuten Wartezeit je Lauf."""
+    for w in (2, 5, 10, None):
+        r = SESSION.post(HL_API, json=body, timeout=timeout)
+        if r.status_code != 429: break
+        HL_N429[0] += 1
+        if w is None or HL_N429[1] + w > 180: break
+        HL_N429[1] += w; time.sleep(w)
+    r.raise_for_status(); return r.json()
+
+
+def hl_file(path):
+    """Eine Datei aus dem Zweig hl-daten (oder None)."""
+    repo = os.environ.get("GITHUB_REPOSITORY", "")
+    if "/" not in repo:
+        return None
+    if path not in HL_BR:
+        try:
+            HL_BR[path] = http_get(f"https://raw.githubusercontent.com/{repo}/hl-daten/{path}", tries=2, timeout=30)
+        except Exception as e:
+            log(f"Hyperliquid-Zweig ({path}):", str(e)[:80]); HL_BR[path] = None
+    return HL_BR[path]
 
 
 def hl_branch():
     """v150: Ergebnis des eigenen Stundenlaufs (Zweig hl-daten) – nur wenn höchstens 3 Stunden alt."""
-    repo = os.environ.get("GITHUB_REPOSITORY", "")
-    if "/" not in repo:
-        return None
-    try:
-        base = f"https://raw.githubusercontent.com/{repo}/hl-daten/data/"
-        sm = http_get(base + "hl/summ.json", tries=2, timeout=30); old = http_get(base + "hyperliquid.json", tries=2, timeout=30)
-        if isinstance(sm, dict) and isinstance(old, dict) and time.time() - (sm.get("at") or 0) < 3 * 3600:
-            return old, sm
-    except Exception as e:
-        log("Hyperliquid-Zweig:", str(e)[:80])
+    sm = hl_file("data/hl/summ.json")
+    if isinstance(sm, dict) and time.time() - (sm.get("at") or 0) < 3 * 3600:
+        old = hl_file("data/hyperliquid.json")
+        if isinstance(old, dict): return old, sm
     return None
+
+
+def hl_prev(path):
+    """v151: letzter Stand für hl_collect. Der Stundenlauf nimmt seinen Ordner. Springt der große Lauf ein, nimmt er den neueren Stand
+    aus Zweig oder Seite – sonst fingen Verlauf und Papierdepots dort wieder bei null an."""
+    a = prev_json(path)
+    if HL_HOURLY[0]: return a
+    b = hl_file(path)
+
+    def age(o):
+        if not isinstance(o, dict): return -1
+        return max([o.get("at") or 0] + [x[-1][0] for x in (o.get("net6") or {}).values() if x] + [x.get("t", 0) for x in (o.get("rows") or [])[-1:]] + ((o.get("h") or {}).get("t") or [])[-1:])
+    return b if age(b) > age(a) else a
+
+
+def hl_fund_update(doc):
+    """v151: stündliches Bitcoin-Funding fortschreiben – nur die fehlenden Stunden holen statt jedes Mal alles seit 2023 (das löste die 429 aus).
+    doc = {"last": ms, "d": {Tag: [Summe der auf 8 Std. hochgerechneten Sätze, Anzahl]}}, wird direkt geändert."""
+    doc.setdefault("last", 1672531200000 - 1); D = doc.setdefault("d", {})
+    for k in range(80):
+        if k: time.sleep(0.6)
+        j = hl_post({"type": "fundingHistory", "coin": "BTC", "startTime": doc["last"] + 1}, 30); new = sorted((x for x in j or [] if int(x["time"]) > doc["last"]), key=lambda x: int(x["time"]))
+        for x in new:
+            a = D.setdefault(str(int(x["time"]) // 86400000 * 86400), [0.0, 0]); a[0] = round(a[0] + float(x["fundingRate"]) * 8, 12); a[1] += 1; doc["last"] = int(x["time"])
+        if not new or len(j) < 400: break
+    return doc
+
+
+def hl_runs_info(own):
+    """v151: Stundenläufe der letzten 24 Stunden für den Bericht."""
+    R = (hl_file("data/hl/runs.json") or {}).get("r") or []; t = time.time(); r24 = [x for x in R if t - x["t"] < 86400]; bad = [x for x in r24 if x.get("err")]
+    return {"da": bool(R), "n": len(r24), "bad": len(bad), "errs": [[x["t"], x["err"]] for x in bad[-3:]], "last": R[-1]["t"] if R else None, "n429": sum(x.get("n429", 0) for x in r24), "selbst": own}
+
+
+def hl_gvl(cp, t, ctx, GV, ok):
+    """v151: Papier-Strategie „Gewinner gegen Verlierer“ – nur Coins, bei denen die Besten und die Verlierer gegeneinander stehen, Richtung der Gewinner.
+    Je Coin 25 % des Kapitals, zusammen höchstens das 2-fache. 0,05 % Kosten je Umschichtung, Funding für die vergangenen Stunden abgezogen.
+    ok = False (Marktdaten oder Positionen fehlen): bewerten, aber nichts umschichten."""
+    cp = cp or {"eq": 10000.0, "pos": {}, "mk": {}, "t0": t, "t": t, "btc0": (ctx.get("BTC") or [0])[0], "hist": [], "tr": 0}
+    eq, pos, mk = cp["eq"], dict(cp["pos"]), dict(cp["mk"]); hrs = max(0, (t - cp["t"]) / 3600)
+    if eq > 0:
+        for cn, ex in list(pos.items()):
+            if cn not in ctx or not mk.get(cn): continue
+            g = ex * (ctx[cn][0] / mk[cn] - 1); eq += g - ex * ctx[cn][1] * hrs; pos[cn] = ex + g; mk[cn] = ctx[cn][0]
+        if eq <= 0: eq, pos, mk = 0.0, {}, {}
+    if ok and eq > 0:
+        w = min(0.25, 2 / max(1, len(GV))); tgt = {cn: (1 if v[0] > 0 else -1) * w * eq for cn, v in GV.items() if cn in ctx}
+        ch = sum(abs(tgt.get(k, 0) - pos.get(k, 0)) for k in set(tgt) | set(pos))
+        gross = sum(abs(v) for v in pos.values())
+        if set(tgt) != set(pos) or any(tgt[k] * pos[k] < 0 for k in tgt if k in pos) or ch > eq * 0.1 or gross > 2 * eq:      # sonst laufen lassen (spart Kosten)
+            eq -= ch * 0.0005; pos = tgt; mk = {k: ctx[k][0] for k in tgt}; cp["tr"] += 1 if ch > 0 else 0
+    cp.update(eq=round(eq, 2), pos={k: round(v, 2) for k, v in pos.items()}, mk=mk, t=t); cp["hist"].append([t, round(eq, 2)]); cp["hist"] = cp["hist"][-24 * 400:]
+    return cp
 
 
 def hl_month_file(t):
@@ -4579,14 +4848,14 @@ def hl_month_file(t):
 def hl_collect(prev_old, keep):
     """Ein Lauf (stündlich): Liste der Trader einmal am Tag, dann Positionen aller Trader, Marktdaten, Orderbuch, Druck. Ergebnis:
     (altes Format für den Indikator, Zusammenfassung für die App)."""
-    st = prev_json("data/hl/state.json") or {}
+    st = hl_prev("data/hl/state.json") or {}
     now = int(time.time()); t = now // 3600 * 3600; today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     A = st.get("A") or []; AI = {a: i for i, a in enumerate(A)}
     def idx(a):
         if a not in AI: AI[a] = len(A); A.append(a)
         return AI[a]
     grp = st.get("grp") or {}
-    if st.get("day") != today or not grp:
+    if st.get("day") != today or not grp or "verl" not in grp:
         try:
             lb = http_get("https://stats-data.hyperliquid.xyz/Mainnet/leaderboard", tries=2, timeout=120)
             rows = lb.get("leaderboardRows", lb) if isinstance(lb, dict) else lb; R = []
@@ -4596,7 +4865,8 @@ def hl_collect(prev_old, keep):
             R = [x for x in R if x[3]]
             g = {"mon": [x[3] for x in sorted([x for x in R if x[0] > 0 and x[1] > 0 and x[2] > 1e5], reverse=True)[:80]],
                  "all": [x[3] for x in sorted([x for x in R if x[1] > 0 and x[2] > 1e5], key=lambda x: -x[1])[:80]],
-                 "wal": [x[3] for x in sorted([x for x in R if x[1] > 0], key=lambda x: -x[2])[:60]]}
+                 "wal": [x[3] for x in sorted([x for x in R if x[1] > 0], key=lambda x: -x[2])[:60]],
+                 "verl": [x[3] for x in sorted([x for x in R if x[0] < 0 and x[2] > 1e5], key=lambda x: x[0])[:20]]}      # v151: größte Verlierer des Monats
             try:
                 vs = http_get("https://stats-data.hyperliquid.xyz/Mainnet/vaults", tries=2, timeout=60) or []
                 vv = []
@@ -4639,6 +4909,8 @@ def hl_collect(prev_old, keep):
             POSN[i] = P_; time.sleep(0.12)
         except Exception:
             continue
+    # v151: Wer nur in der Verlierer-Gruppe steht, zählt bei allem Bisherigen nicht mit (Trades, Trefferquote, Kopie, Liquidationen, Nettokäufe bleiben wie vorher)
+    nur_v = set(grp.get("verl", [])) - {i for g, v in grp.items() if g != "verl" for i in v}
     # Veränderungen je Trader → Trades (eröffnet, geschlossen, gedreht) mit Einstiegsart
     last = {int(k): v for k, v in (st.get("last") or {}).items()}; trades = st.get("trades") or []; px7 = st.get("px7") or {}
     for cn, x in ctx.items():
@@ -4652,6 +4924,7 @@ def hl_collect(prev_old, keep):
         return "Ausbruch" if p <= lo * 1.02 else "Rücksetzer" if p >= lo * 1.08 else "Mitte"
     ev = 0; flips = []; FL = {}      # v150: Nettokäufe der beobachteten Trader je Coin (Positionsänderung × Kurs)
     for i, P_ in POSN.items():
+        if i in nur_v: continue
         old = last.get(i) or {}
         if old or i in last:
             for cn in set(old) | set(P_):
@@ -4683,13 +4956,14 @@ def hl_collect(prev_old, keep):
                 a[4] += v[4] * v[2]; a[5] += v[3]
     for g in G:
         for cn, a in G[g].items(): a[4] = round(a[4] / max(1, a[0] + a[1]), 1); a[0], a[1], a[5] = round(a[0]), round(a[1]), round(a[5])
-    top = sorted(ctx, key=lambda c: -sum((G.get(g, {}).get(c, [0, 0])[0] + G.get(g, {}).get(c, [0, 0])[1]) for g in G))[:20]
+    top = sorted(ctx, key=lambda c: -sum((G.get(g, {}).get(c, [0, 0])[0] + G.get(g, {}).get(c, [0, 0])[1]) for g in G if g != "verl"))[:20]
     cset = set(top) | ({"BTC", "ETH"} & set(ctx))
     # Liquidations-Landkarte (alle beobachteten Trader): Beträge je 1 % Abstand zum Kurs
     LQ = {}
     for cn in [c for c in ("BTC", "ETH", "SOL", "HYPE", "XRP") if c in ctx]:
         mk = ctx[cn][0]; b = {}
-        for P_ in POSN.values():
+        for i_, P_ in POSN.items():
+            if i_ in nur_v: continue
             v = P_.get(cn)
             if not v or not v[5] > 0: continue
             d = int(np.floor((v[5] / mk - 1) * 100))
@@ -4730,11 +5004,19 @@ def hl_collect(prev_old, keep):
         nt, L, S, nl, ns = net_of(cn, top_ids); fu = ctx[cn][1] * 24 * 365 * 100 if cn in ctx else None
         if nt is None or fu is None: continue
         DV[cn] = [round(nt, 3), round(fu, 1), "warn" if nt <= -0.3 and fu > 25 else "gut" if nt >= 0.3 and fu < 0 else ""]
+    # v151: Gewinner (mon + all) und Verlierer genau gegeneinander – Netto mit unterschiedlichem Vorzeichen, je mind. 20 %
+    GV = {}; vids = grp.get("verl", [])
+    for cn in {c for i in vids for c in (POSN.get(i) or {})} & set(ctx):
+        a, b = net_of(cn, top_ids), net_of(cn, vids)
+        if a[0] is None or b[0] is None or a[0] * b[0] >= 0 or min(abs(a[0]), abs(b[0])) < 0.2: continue
+        GV[cn] = [round(a[0], 3), round(b[0], 3), round(a[1] + a[2]), a[3], a[4], round(b[1] + b[2]), b[3], b[4]]
+    GV = dict(sorted(GV.items(), key=lambda x: -(x[1][2] + x[1][5])))
+    rd = lambda ids: sum(1 for i in ids if i in POSN) >= 0.7 * len(ids) if ids else False
     # Stundenzeile in die Monatsdatei
-    mf = hl_month_file(t); H = prev_json(mf) or {"rows": []}
+    mf = hl_month_file(t); H = hl_prev(mf) or {"rows": []}
     if not H["rows"] or H["rows"][-1].get("t") != t:
         H["rows"].append({"t": t, "g": {g: {c: v for c, v in G[g].items() if c in cset} for g in G}, "x": {c: [ctx[c][0], round(ctx[c][1] * 1e6, 2), round(ctx[c][2])] for c in cset if c in ctx},
-                          "w": W, "p": PR, "dv": DV, "fl": {c: round(v) for c, v in FL.items()}, "lq": {c: [sum(v[0] for k, v in L_["b"].items() if -5 <= int(k) < 0), sum(v[1] for k, v in L_["b"].items() if 0 <= int(k) < 5)] for c, L_ in LQ.items()}})
+                          "w": W, "p": PR, "dv": DV, "gv": {c: v[:2] for c, v in GV.items()}, "fl": {c: round(v) for c, v in FL.items()}, "lq": {c: [sum(v[0] for k, v in L_["b"].items() if -5 <= int(k) < 0), sum(v[1] for k, v in L_["b"].items() if 0 <= int(k) < 5)] for c, L_ in LQ.items()}})
     save_json(mf, H)
     # Meldung: Top-Trader drehen stark bei Bitcoin/Ether (gegenüber vor 6 Stunden)
     hist6 = st.get("net6") or {}
@@ -4782,12 +5064,13 @@ def hl_collect(prev_old, keep):
     if ch > eq * 0.01: eq -= ch * 0.0005; cp["tr"] += 1
     cp.update(eq=round(eq, 2), pos={k: round(v, 2) for k, v in tgt.items() if abs(v) > 1}, mk={k: ctx[k][0] for k in tgt if k in ctx}, picks=[A[i][:6] + "…" + A[i][-4:] for i in picks])
     cp["hist"].append([t, round(eq, 2)]); cp["hist"] = cp["hist"][-24 * 400:]
+    gl = hl_gvl(st.get("gvl"), t, ctx, GV, bool(ctx) and rd(top_ids) and rd(vids))      # v151: neue Papier-Strategie daneben
     # Wie steigen die Großen ein? (Rücksetzer / Ausbruch / Mitte) und was kam dabei heraus
     KD = {}
     for r in trades:
         k = KD.setdefault(r[9], [0, 0, 0.0]); k[0] += 1; k[1] += r[8] > 0; k[2] += r[8] / max(1, r[7])
     KD = {k: {"n": v[0], "hit": round(v[1] / v[0] * 100), "ret": round(v[2] / v[0] * 100, 2)} for k, v in KD.items() if v[0]}
-    st.update(A=A, grp=grp, last={str(k): v for k, v in last.items()}, trades=trades, px7=px7, copy=cp, since=st.get("since") or t)
+    st.update(A=A, grp=grp, last={str(k): v for k, v in last.items()}, trades=trades, px7=px7, copy=cp, gvl=gl, at=now, since=st.get("since") or t)
     save_json("data/hl/state.json", st)
     # altes Format (Indikator): Netto der 40 Besten des Monats je Coin
     prev_old = prev_old or {}; hist = prev_old.get("h") or {"t": [], "net": {}}; ids40 = grp.get("mon", [])[:40]
@@ -4798,7 +5081,7 @@ def hl_collect(prev_old, keep):
     rows24 = [r for r in H["rows"] if r.get("t", 0) > t - 86400]
     if len(rows24) < 24:
         try:
-            Hp = prev_json(hl_month_file(t - 86400)) if hl_month_file(t - 86400) != mf else None
+            Hp = hl_prev(hl_month_file(t - 86400)) if hl_month_file(t - 86400) != mf else None
             rows24 = [r for r in (Hp or {}).get("rows", []) if r.get("t", 0) > t - 86400] + rows24
         except Exception:
             pass
@@ -4810,6 +5093,8 @@ def hl_collect(prev_old, keep):
             "grp": {g: len(v) for g, v in grp.items()}, "G": {g: {c: G[g][c] for c in ("BTC", "ETH", "SOL", "HYPE") if c in G.get(g, {})} for g in G},
             "lq": LQ, "w": W, "p": PR, "dv": {c: v for c, v in DV.items() if v[2] or c in ("BTC", "ETH")}, "lb": LBT[:15], "nlb": len(LBT), "kd": KD, "ntr": len(trades), "ev": ev,
             "copy": {"eq": cp["eq"], "t0": cp["t0"], "btc0": cp["btc0"], "tr": cp["tr"], "picks": cp.get("picks", []), "pos": dict(sorted(cp["pos"].items(), key=lambda x: -abs(x[1]))[:6])},
+            "gv": dict(list(GV.items())[:25]), "ngv": len(GV), "ov": len(set(vids) & set(top_ids)), "ctx": len(ctx),
+            "gvl": {"eq": gl["eq"], "t0": gl["t0"], "btc0": gl["btc0"], "btc": (ctx.get("BTC") or [None])[0], "tr": gl["tr"], "pos": dict(sorted(gl["pos"].items(), key=lambda x: -abs(x[1]))[:8]), "npos": len(gl["pos"])},
             "vn": st.get("vname", {}), "fonds": {A[i][:6] + "…" + A[i][-4:]: {c: [round(v[0] / abs(v[0])), round(v[2])] for c, v in sorted((POSN.get(i) or {}).items(), key=lambda x: -x[1][2])[:3]} for i in grp.get("fonds", [])[:8] if i in POSN}}
     return {"addrs": [A[i] for i in ids40], "addr_day": today, "h": hist}, summ
 
@@ -5886,6 +6171,15 @@ def run(coins_loader=load_coins, macro_loader=load_macro, html=None):
     except Exception as e:
         KLS.clear(); KLS["err"] = str(e)[:120]; log(f"Long/Short-Test: {e}")
 
+    try:   # v151: sechs Tests aus den Videos
+        t_v = time.time(); VTK.clear(); VTK.update(vt_run(loaded, macro)); log(f"Tests aus den Videos: {time.time() - t_v:.0f}s")
+    except Exception as e:
+        VTK.clear(); VTK["err"] = str(e)[:120]; log(f"Tests aus den Videos: {e}")
+    try:   # v151: Bitcoin-ETF-Flüsse
+        ETF_K.clear(); ETF_K.update(etf_flows(next((f["1d"] for m, _, f in loaded if m["sym"] == "BTC" and "1d" in f), None)))
+    except Exception as e:
+        ETF_K.clear(); ETF_K["err"] = str(e)[:120]; log(f"ETF-Flüsse: {e}")
+
     # 1a) v54: Langzeit-Auswertung der Muster (stückweise, je Lauf höchstens LONG_BUDGET Sekunden)
     try:
         pdoc = prev_json("data/patlong.json") or {}
@@ -5926,17 +6220,22 @@ def run(coins_loader=load_coins, macro_loader=load_macro, html=None):
             log(f"  Futures-Kennzahlen {sym}: {e}")
     try:
         keep = {m["sym"] for m, s, f in loaded}
+        _b = None
         try:
             save_json("data/hl/keep.json", sorted(keep))     # v150: für den eigenen Stundenlauf
             _b = hl_branch()
             if _b:
                 hl, _h2 = _b; log("Hyperliquid: aus dem Stundenlauf (Zweig hl-daten)")
             else:
-                hl, _h2 = hl_collect(prev_json("data/hyperliquid.json"), keep)
+                hl, _h2 = hl_collect(hl_prev("data/hyperliquid.json"), keep)
             HL2.clear(); HL2.update(_h2)     # v149: ausführlich
         except Exception as e:
             log("Hyperliquid ausführlich:", str(e)[:120]); HL2.clear(); HL2["err"] = str(e)[:120]
-            hl = hyperliquid_snapshot(prev_json("data/hyperliquid.json"))
+            hl = hyperliquid_snapshot(hl_prev("data/hyperliquid.json"))
+        try:
+            HL2["runs"] = hl_runs_info(not _b)     # v151
+        except Exception as e:
+            log("Stundenläufe:", str(e)[:80])
         hl["h"]["net"] = {k: v for k, v in hl["h"]["net"].items() if k in keep}
         save_json("data/hyperliquid.json", hl)
         log(f"Hyperliquid: {len(hl['h']['t'])} Stunden Historie")
@@ -6331,10 +6630,11 @@ def run(coins_loader=load_coins, macro_loader=load_macro, html=None):
                "basew": {m: M["weights"] for m, M in MODES.items()},
                "cal": calib, "mkt": mk, "overall": OVERALL, "overall_k": OVERALL_K,
                "btcc": btc_cycle_points(btc.get("1d") if btc else None), "cycexp": cyc_expected()[0], "fx": fx, "coins": listing,
-               "srcstat": SRC_STATUS, "appver": APP_VERSION, "leadlag": LEADLAG, "baro": BARO, "tvk": TT_K, "pak": PA_K, "bnf": BNF_K, "kls": KLS, "eck": ECKK, "x88": X88K, "hl2": HL2 or None}
+               "srcstat": SRC_STATUS, "appver": APP_VERSION, "leadlag": LEADLAG, "baro": BARO, "tvk": TT_K, "pak": PA_K, "bnf": BNF_K, "kls": KLS, "eck": ECKK, "x88": X88K, "hl2": HL2 or None, "vt": VTK or None, "etf": ETF_K or None}
     data = json.dumps(payload, ensure_ascii=False, separators=(",", ":"), default=float).replace("</", "<\\/")
     with open(os.path.join(OUT_DIR, "index.html"), "w", encoding="utf-8") as f:
-        f.write(html.replace("__DATA__", data))
+        _v = re.match(r"(\d+) \((.+)\)", APP_VERSION)      # v151: Anzeige immer aus APP_VERSION, nichts fest im HTML
+        f.write(html.replace("__APPV__", _v.group(1)).replace("__APPT__", _v.group(2)).replace("__DATA__", data))
     try:   # v72: App-Symbol und Manifest für „Zum Startbildschirm hinzufügen“
         import base64 as _b64
         for _nm, _b in KICONS.items():
@@ -6415,18 +6715,40 @@ if len(sys.argv) > 1 and sys.argv[1] == "--telegram":
 if len(sys.argv) > 2 and sys.argv[1] == "--hl":
     # v150: eigener Stundenlauf nur für Hyperliquid (Steuerdatei, Teil „hyperliquid“) – Daten im Zweig hl-daten.
     #   Liest den eigenen letzten Stand aus dem Ordner; fehlt eine Datei, einmalig vom veröffentlichten Stand (Übernahme).
-    OUT_DIR = sys.argv[2]; _pj_pages = prev_json
+    #   v151: fehlt eine Datei im Ordner, erst im Zweig nachsehen (falls das Auschecken klemmte), dann beim veröffentlichten Stand.
+    #   Jeder Lauf wird in data/hl/runs.json vermerkt – auch ein Fehlschlag (dann bleiben die alten Daten unverändert).
+    OUT_DIR = sys.argv[2]; _pj_pages = prev_json; HL_HOURLY[0] = True
 
     def prev_json(path):
         try:
             with open(os.path.join(OUT_DIR, path), encoding="utf-8") as f:
                 return json.load(f)
         except Exception:
-            return _pj_pages(path)
-    _keep = set(_pj_pages("data/hl/keep.json") or [])
-    _old, _sm = hl_collect(prev_json("data/hyperliquid.json"), _keep)
-    save_json("data/hyperliquid.json", _old); save_json("data/hl/summ.json", _sm)
-    print(f"Hyperliquid: {_sm.get('ok')} Konten gelesen, {_sm.get('hours_old')} Stunden, {len(HL_ALERTS)} Meldung(en)")
+            return hl_file(path) or _pj_pages(path)
+    _t0 = time.time(); _err = None; _sm = {}
+    try:
+        _keep = set(_pj_pages("data/hl/keep.json") or [])
+        _old, _sm = hl_collect(prev_json("data/hyperliquid.json"), _keep)
+        if not _sm.get("ok") or not _sm.get("ctx"):
+            _err = "keine Positionen gelesen" if not _sm.get("ok") else "keine Marktdaten"
+        elif _sm["ok"] < 0.7 * _sm["trader"]:
+            _err = f"nur {_sm['ok']} von {_sm['trader']} Konten gelesen"
+        if _sm.get("ok") and _sm.get("ctx"):
+            save_json("data/hyperliquid.json", _old); save_json("data/hl/summ.json", _sm)
+    except Exception as e:
+        _err = f"{type(e).__name__}: {e}"[:120]
+    try:
+        _fd = prev_json("data/hl/fund.json") or {}
+        try:
+            hl_fund_update(_fd)
+        finally:
+            if _fd.get("d"): save_json("data/hl/fund.json", _fd)
+    except Exception as e:
+        _err = (f"{_err} · " if _err else "") + f"Funding: {e}"[:100]
+    _rn = prev_json("data/hl/runs.json") or {}; _rl = (_rn.get("r") or []) + [{"t": int(_t0), "ok": _sm.get("ok") or 0, "n": _sm.get("trader") or 0, "s": round(time.time() - _t0), "n429": HL_N429[0], "err": _err}]
+    save_json("data/hl/runs.json", {"r": _rl[-24 * 14:]})
+    if _err: print(f"::warning::Hyperliquid-Stundenlauf: {_err}")
+    print(f"Hyperliquid: {_sm.get('ok')} Konten gelesen, {_sm.get('hours_old')} Stunden, {len(HL_ALERTS)} Meldung(en), {HL_N429[0]}× zu viele Anfragen")
     if HL_ALERTS and notify_on("hl"):
         with open("tg_out.json", "w", encoding="utf-8") as f:
             json.dump({"msgs": [t_ for k_, t_ in HL_ALERTS]}, f, ensure_ascii=False)
@@ -6766,8 +7088,6 @@ b.lv{color:#22d3ee}b.lz{color:#94a3b8}b.lh{color:#fb923c}
 .rank.per td,.rank.per th{padding:3px 4px;font-size:11.5px}.rank.per td small{font-size:9.5px;opacity:.8}
 .ph{position:relative;z-index:6}.ph .pbt{touch-action:manipulation}
 .rollsvg{width:100%;max-width:520px;height:auto;display:block;margin:6px 0}.rollw{margin:4px 0}
-button,.chip,.pic,.pbt{transition:transform .08s ease,filter .12s ease,background-color .2s}
-button:active,.chip:active,.pic:active,.pbt:active{transform:scale(.94);filter:brightness(1.35)}
 .fbok{background:#16a34a!important;color:#fff!important;border-color:#16a34a!important}
 /* deutliche Rückmeldung: blinkender Rahmen beim Drücken, dauerhaft markierter Zustand */
 @keyframes fbBlink{0%{box-shadow:0 0 0 0 rgba(250,204,21,.9)}50%{box-shadow:0 0 0 4px rgba(250,204,21,.55)}100%{box-shadow:0 0 0 0 rgba(250,204,21,0)}}
@@ -6840,8 +7160,7 @@ li.row:active{transform:scale(.985)}
 .cat{background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
 .cat b{font-size:19px;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 .sec>details>summary{font-size:15px;font-weight:700;letter-spacing:-.01em}
-.chip{background:var(--card2);border-color:var(--line2);color:var(--txt);transition:background .2s,transform .1s}
-.chip:active{transform:scale(.96)}
+.chip{background:var(--card2);border-color:var(--line2);color:var(--txt)}
 .chip.on:not([style*="--c"]){background:var(--grad);color:var(--onacc);border-color:transparent;box-shadow:var(--glow);outline:none}
 .seg{background:var(--card2);border-color:var(--line)}
 .seg button.on{background:var(--grad);color:var(--onacc);box-shadow:var(--glow)}
@@ -6859,7 +7178,7 @@ input:focus,select:focus{outline:2px solid var(--acc);outline-offset:1px}
 .sbar{height:10px;border-radius:999px}
 .sbar i{width:6px;height:20px;top:-5px;border-radius:4px;background:var(--txt);box-shadow:0 0 0 3px var(--bg),0 0 14px var(--acc)}
 .tabbar{background:var(--hdr)!important;backdrop-filter:saturate(1.6) blur(18px);-webkit-backdrop-filter:saturate(1.6) blur(18px);border-top:1px solid var(--line)}
-.tabbar button{border-radius:14px;transition:color .2s,background .2s}
+.tabbar button{border-radius:14px}
 .tabbar button.on{background:transparent;color:var(--txt)}
 .tabbar button.on i{filter:none;opacity:1;transform:translateY(-1px)}
 .tabbar button.on::after{content:'';display:block;width:22px;height:3px;border-radius:3px;background:var(--grad);margin-top:2px}
@@ -7009,7 +7328,6 @@ html,body{font-size:15px}
 .chip{background:var(--card2)!important;border:1px solid transparent!important;color:var(--txt)!important;font-weight:600;border-radius:999px!important}
 .chip.on{background:var(--acc)!important;color:#fff!important;box-shadow:var(--glow)}
 .chip.on[style*="--c"]{background:color-mix(in srgb,var(--c) 22%,var(--card2))!important;color:var(--txt)!important;box-shadow:none;border-color:var(--c)!important}
-.chip:active{transform:scale(.96)}
 summary{font-weight:700;font-size:16px}
 .tabbar button.on{color:var(--acc)!important}
 .tabbar button.on i{transform:translateY(-1px) scale(1.08)}
@@ -7692,7 +8010,10 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
   const E = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
   const tok = () => LG('gh_tok') || '';
   const css = document.createElement('style');
-  css.textContent = `.ops .orow{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid rgba(255,255,255,.07);font-size:13.5px}.ops .orow:last-child{border-bottom:0}
+  // Knöpfe sichtbar drücken – in allen drei Apps gleich (heller und minimal kleiner, danach 0,3 s Nachleuchten)
+  css.textContent = `button, .btn, .chip, .pic, .pbt, [role="button"] { transition: filter .3s ease, transform .3s ease, background-color .3s ease; -webkit-tap-highlight-color: transparent; }
+button:active, .btn:active, .chip:active, .pic:active, .pbt:active, [role="button"]:active { filter: brightness(1.35); transform: scale(.97); transition: none; }
+.ops .orow{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid rgba(255,255,255,.07);font-size:13.5px}.ops .orow:last-child{border-bottom:0}
 .ops .orow b{font-weight:700}.ops .orow small{display:block;color:var(--mut,#8b919c);font-size:11.5px;margin-top:1px}.ops .orow .grow{flex:1;min-width:0}
 .ops .ost{font-size:12px;font-weight:700;white-space:nowrap;padding:3px 8px;border-radius:999px;background:rgba(255,255,255,.08)}.ops .ost.ok{background:rgba(34,197,94,.18);color:#86efac}.ops .ost.bad{background:rgba(239,68,68,.18);color:#fca5a5}.ops .ost.run{background:rgba(96,165,250,.16);color:#93c5fd}
 .ops .obtn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:var(--txt,#e6e9ef);border-radius:12px;padding:10px 14px;font:inherit;font-weight:700;font-size:14px;cursor:pointer}
@@ -8044,7 +8365,7 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
 </style>
 <div id="splash"><div class="lg"><svg viewBox="0 0 100 100" width="46" height="46"><path d="M14 72 L38 46 L54 60 L86 26" stroke="#fff" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div><b>Krypto</b><small>Daten werden geladen …</small><div class="ld"></div></div>
 <header>
-  <div class="hrow"><h1><span class="kbi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 8h4a2 2 0 0 1 0 4h-4zm0 4h4.5a2 2 0 0 1 0 4H9.5zM9.5 6.5v11M12 6.5V8M12 16v1.5"/></svg></span><span class="khn"><span class="brand">Krypto</span><span class="hver">Version 149<span class="hvd"></span></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
+  <div class="hrow"><h1><span class="kbi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 8h4a2 2 0 0 1 0 4h-4zm0 4h4.5a2 2 0 0 1 0 4H9.5zM9.5 6.5v11M12 6.5V8M12 16v1.5"/></svg></span><span class="khn"><span class="brand">Krypto</span><span class="hver">Version __APPV__<span class="hvd"></span></span></span></h1><div class="hr"><button class="thbtn" data-theme-tg aria-label="Hell/Dunkel umschalten">◐</button><button class="fresh" id="ref"></button></div></div>
   <div class="mbar" id="mbar"></div>
   <input class="search" id="q" type="search" placeholder="Coin suchen (z. B. BTC, Solana)…" autocomplete="off">
   <div class="chips"><span class="lbl">Währung:</span><div class="seg cseg"><button data-c="USD">$</button><button data-c="EUR">€</button></div></div>
@@ -8071,14 +8392,14 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
 <div class="stats kbaro" id="baro"></div>
 <details id="allc" class="allc"><summary><b>Alle Coins – Top 100</b> <small class="mut">Suche, Filter und Sortierung</small></summary><div id="allf"></div><ul id="list2"></ul></details>
 <div class="sec exp" style="margin:0 10px 14px"><details><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-<footer>Keine Anlageberatung.<div class="verline">Version 149 · 25.12.2026 10:49</div></footer>
+<footer>Keine Anlageberatung.<div class="verline">Version __APPV__ · __APPT__</div></footer>
 
 <div id="detail">
   <div class="dh">
     <div class="dhb" id="dhb"></div>
     <div class="top">
       <button class="back" id="back" aria-label="Zurück">‹</button>
-      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version 149<span class="hvd"></span></div></div>
+      <div class="t"><b id="dt"></b><div id="ds"></div><div class="hver2">Version __APPV__<span class="hvd"></span></div></div>
       <button class="fresh" id="ref2"></button>
       <div class="sc" id="dsc"></div>
     </div>
@@ -8274,7 +8595,7 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
     <div class="exbar" id="exbar"></div>
     <div class="tw"><table id="all"></table></div><p class="note" style="margin:6px 0 0" id="allnote"></p></details></div>
   <div class="sec exp" id="expbox"><details data-k="exp"><summary>Wie entsteht der Score?</summary><div class="expc"></div></details></div>
-  <p class="verline" id="verline2">Krypto-Dashboard Version 149 · erstellt 25.12.2026 10:49 · Daten: <span id="verdata"></span><br>Charts: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a> (Apache-2.0)</p>
+  <p class="verline" id="verline2">Krypto-Dashboard Version __APPV__ · erstellt __APPT__ · Daten: <span id="verdata"></span><br>Charts: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a> (Apache-2.0)</p>
   <p class="note" id="dnote">▲ K = Kauf, ▼ V = Verkauf (mit Nummer der Tranche) laut „Signale &amp; Tranchen“. Lila Linie im Kurs-Chart = Wert der Simulation, umgerechnet auf den Kurs am Startdatum. Grüne gestrichelte Linien = Kaufzone: geschätzter Preisbereich des Tiefs, sobald sich der Score der Kaufstufe nähert (nur aus früheren Fällen berechnet). Tippe in der Indikator-Liste auf einen Indikator oder eine Gruppe für Chart und Erklärung.
   Der Score nutzt nur Daten bis zur jeweiligen Kerze. Senkrechte gestrichelte Linien = echte Hochs (rot) und Tiefs (grün),
   die erst im Nachhinein feststehen. Datenquelle: <span id="src"></span>. Keine Anlageberatung.</p>
@@ -10289,7 +10610,7 @@ function reportText(full, part){
   const now = new Date();
   if (!part) {
   L.push(`# Krypto-Dashboard Bericht (${full ? 'vollständig' : 'kurz'})`);
-  L.push(`Seite: Version 149 · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
+  L.push(`Seite: Version __APPV__ · Daten berechnet: ${(() => { try { const u = D.updated, d = new Date(typeof u === 'number' && u < 1e12 ? u * 1000 : u); return isNaN(d) ? u : d.toLocaleString('de-DE'); } catch (e) { return '?'; } })()} · Bericht: ${now.toLocaleString('de-DE')}`);
   L.push(`Gerät: ${innerWidth}×${innerHeight} px · ${/Mobi|Android/.test(navigator.userAgent) ? 'Handy' : 'PC'} · Design ${document.documentElement.dataset.theme} · ${pro ? 'Profi' : 'Einfach'}-Modus · Reiter ${curTab}`);
   if (full) L.push(srcStatusTxt());
   // v71: Vorlauf zwischen Coins nicht mehr im Bericht
@@ -10436,9 +10757,11 @@ async function reportAll(pk){ pk = pk || 5; const W = (...l) => pk === 5 || l.in
     else if (W(1) && D.kls && D.kls.err) out.push(`\n## LONG/SHORT- UND HEBEL-TEST (v138): ${D.kls.err}`);
     if (W(1) && D.hl2) { const H = D.hl2, f = x => x == null ? '–' : String(x).replace('.', ','), M = x => x == null ? '–' : (Math.abs(x) >= 1e6 ? f(Math.round(x / 1e5) / 10) + ' Mio $' : Math.round(x / 1e3) + ' Tsd $'), tm = t => t ? new Date(t * 1000).toLocaleString('de-DE', {timeZone: 'Europe/Berlin'}) : '–';
       const pr = x => x == null ? '–' : f(+(+x).toPrecision(5)), L = [`\n## HYPERLIQUID – WAS DIE GROSSEN TRADER MACHEN (v149, nur Beobachtung, kein Signal)`];
+      if (H.runs) { const R = H.runs; L.push(!R.da ? 'Stundenläufe: noch keiner gespeichert (der Zweig „hl-daten“ fehlt oder ist leer) – der große Lauf hat selbst abgefragt.'
+        : `Stundenläufe der letzten 24 Std.: ${R.n} von 24 · ${R.bad ? `${R.bad} mit Fehler (${R.errs.map(e => `${tm(e[0])}: ${e[1]}`).join(' | ')})` : 'keiner mit Fehler'} · „zu viele Anfragen“: ${R.n429}× · letzter ${tm(R.last)}${R.selbst ? ' · Achtung: Daten waren älter als 3 Std., der große Lauf hat selbst abgefragt' : ''}`); }
       if (H.err) L.push('Fehler im letzten Lauf: ' + H.err);
       else { L.push(`Ausführlich gesammelt seit ${tm(H.since)} · alte Kurzform (40 Beste, nur Richtung) seit ${tm(H.since_old)} (${H.hours_old} Stunden) · Stunden in diesem Monat: ${H.rows_month}`);
-        L.push(`Beobachtet: ${H.trader} Konten (davon ${H.ok} in diesem Lauf gelesen) – ` + Object.keys(H.grp || {}).map(g => `${({mon: 'beste im Monat', all: 'beste insgesamt', wal: 'größte Konten', fonds: 'Profi-Fonds'})[g] || g} ${H.grp[g]}`).join(', ') + ` · Trades erkannt: ${H.ntr} (neu in dieser Stunde: ${H.ev})`);
+        L.push(`Beobachtet: ${H.trader} Konten (davon ${H.ok} in diesem Lauf gelesen) – ` + Object.keys(H.grp || {}).map(g => `${({mon: 'beste im Monat', all: 'beste insgesamt', wal: 'größte Konten', fonds: 'Profi-Fonds', verl: 'größte Verlierer im Monat'})[g] || g} ${H.grp[g]}`).join(', ') + ` · Trades erkannt: ${H.ntr} (neu in dieser Stunde: ${H.ev})`);
         L.push('-- Positionen je Gruppe (Long | Short | Anzahl long/short | Ø Hebel | offener Gewinn) --');
         Object.keys(H.G || {}).forEach(g => Object.keys(H.G[g]).forEach(c => { const a = H.G[g][c], n = a[0] + a[1] ? Math.round((a[0] - a[1]) / (a[0] + a[1]) * 100) : 0; L.push(`${g} ${c}: ${M(a[0])} | ${M(a[1])} | ${a[2]}/${a[3]} | ${f(a[4])}× | ${M(a[5])} · netto ${n > 0 ? '+' : ''}${n} %`); }));
         if (H.dv) { L.push('-- Profis gegen die Masse (Netto der Besten gegen Funding p. a.; „warn“ = Profis short und Funding über 25 % p. a. – 11 % sind bei Hyperliquid der normale Sockel; „gut“ = Profis long und Funding negativ) --');
@@ -10455,7 +10778,35 @@ async function reportAll(pk){ pk = pk || 5; const W = (...l) => pk === 5 || l.in
         (H.lb || []).forEach(x => L.push(`${x.a} [${x.g.join('/')}]: ${x.n} Trades, ${x.hit} % Treffer, Ergebnis ${M(x.pnl)} (${f(x.ret)} % je eingesetztem $), Gewinnfaktor ${f(x.pf)}, 1. Hälfte ${M(x.h1)} · 2. Hälfte ${M(x.h2)}${x.ok ? ' · stabil' : ''}`));
         if (H.copy) { const C = H.copy; L.push(`-- Papierdepot „Kopie der besten Trader“ (2–3 stabile Trader, stündlich nachgebaut, höchstens 2× Hebel, 0,05 % Kosten je Umschichtung, Funding abgezogen; kein echtes Geld) --`);
           L.push(`Start ${tm(C.t0)} mit 10.000 $ → jetzt ${f(Math.round(C.eq))} $ (${f(Math.round((C.eq / 10000 - 1) * 1000) / 10)} %) · Umschichtungen ${C.tr} · kopiert: ${C.picks.length ? C.picks.join(', ') : 'noch niemand – es gibt noch keine stabilen Trader'} · Positionen: ${Object.keys(C.pos).map(k => `${k} ${C.pos[k] > 0 ? 'long' : 'short'} ${Math.round(Math.abs(C.pos[k]))} $`).join(', ') || 'keine'}`); }
+        if (H.gv) { const np = x => `${x > 0 ? '+' : ''}${Math.round(x * 100)} %`, ks = Object.keys(H.gv);
+          L.push(`-- Gewinner gegen Verlierer (v151; beste im Monat + insgesamt gegen die 20 größten Verlierer des Monats, Netto mit unterschiedlichem Vorzeichen, je mind. 20 %): ${H.ngv} Coins${H.ngv > ks.length ? `, die ${ks.length} größten` : ''}${H.ov ? ` · ${H.ov} Konten stehen in beiden Gruppen` : ''} --`);
+          ks.forEach(c => { const a = H.gv[c]; L.push(`${c}: Gewinner ${np(a[0])} (${M(a[2])}, ${a[3]} long/${a[4]} short) · Verlierer ${np(a[1])} (${M(a[5])}, ${a[6]} long/${a[7]} short)`); });
+          if (!ks.length) L.push('Zurzeit kein Coin mit so einem Gegensatz.'); }
+        if (H.gvl) { const C = H.gvl; L.push(`-- Papierdepot „Gewinner gegen Verlierer“ (v151; nur Coins mit Gegensatz, Richtung der Gewinner, je Coin 25 % des Kapitals, zusammen höchstens 2×, 0,05 % Kosten je Umschichtung, Funding abgezogen; kein echtes Geld) --`);
+          L.push(`Start ${tm(C.t0)} mit 10.000 $ → jetzt ${f(Math.round(C.eq))} $ (${f(Math.round((C.eq / 10000 - 1) * 1000) / 10)} %)${C.btc0 && C.btc ? ` · Bitcoin halten im selben Zeitraum ${f(Math.round((C.btc / C.btc0 - 1) * 1000) / 10)} %` : ''} · Umschichtungen ${C.tr} · Positionen (${C.npos}): ${Object.keys(C.pos).map(k => `${k} ${C.pos[k] > 0 ? 'long' : 'short'} ${Math.round(Math.abs(C.pos[k]))} $`).join(', ') || 'keine'}`); }
         const F = Object.keys(H.fonds || {}); if (F.length) L.push('Profi-Fonds (größte Positionen, Richtung und Wert): ' + F.map(a => `${H.vn && Object.keys(H.vn).find(k => k.startsWith(a.slice(0, 6))) ? H.vn[Object.keys(H.vn).find(k => k.startsWith(a.slice(0, 6)))] : a}: ${Object.keys(H.fonds[a]).map(c => `${c} ${H.fonds[a][c][0] > 0 ? 'long' : 'short'} ${M(H.fonds[a][c][1])}`).join(', ') || 'nichts offen'}`).join(' · ')); }
+      out.push(L.join('\n')); }
+    if (W(1) && D.etf) { const X = D.etf, z = x => Math.round(x).toLocaleString('de-DE'), g = a => `${a[0] > 0 ? '+' : ''}${z(a[0])} BTC${a[1] == null ? '' : ` (${a[1] > 0 ? '+' : ''}${(a[1] / 1e6).toLocaleString('de-DE', {maximumFractionDigits: 0})} Mio $)`}`, dt_ = d => new Date(d * 864e5).toLocaleDateString('de-DE', {timeZone: 'UTC'});
+      const L = [`\n## BITCOIN-ETF-FLÜSSE USA (v151, nur Beobachtung, kein Signal)`];
+      if (X.d1) { L.push(`Netto aller US-Bitcoin-ETFs, plus = Geld fließt hinein: letzter Tag (${dt_(X.tag)}) ${g(X.d1)} · letzte Woche (7 Tage, ${X.w[2]} Handelstage) ${g(X.w)} · letzter Monat (30 Tage, ${X.m[2]} Handelstage) ${g(X.m)}`);
+        L.push(`Serie: ${X.serie[0]} ${X.serie[0] === 1 ? 'abgeschlossene Woche' : 'abgeschlossene Wochen in Folge'} ${X.serie[1] > 0 ? 'Zufluss' : 'Abfluss'}${X.lauf == null ? '' : ` · laufende Woche bisher ${X.lauf > 0 ? '+' : ''}${z(X.lauf)} BTC`} · Daten seit ${dt_(X.von)} (${X.n} Handelstage), Quelle BGeometrics; Dollar = Bitcoin × Tagesschlusskurs`);
+        if (X.alt > 5) L.push(`Achtung: letzter Wert ist ${X.alt} Tage alt.`); }
+      if (X.err) L.push('Abruf: ' + X.err); out.push(L.join('\n')); }
+    if (W(1) && D.vt) { const X = D.vt, f = x => x == null ? '–' : String(x).replace('.', ','), pp = x => x == null ? '–' : `${x > 0 ? '+' : ''}${f(x)} %`, L = [`\n## TESTS AUS DEN VIDEOS (v151, nur Auswertung, keine Strategie; Bitcoin, wo nicht anders genannt)`];
+      if (X.err) L.push(X.err);
+      else { L.push('Je Zeitraum: Ø / Median / Anteil im Plus / schlechtester Fall (Fälle) gegen Ø / Median / Anteil im Plus ALLER Tage im selben Zeitraum. „Phasen“ = Fälle mit mind. 90 Tagen Abstand; Fälle kurz hintereinander sind kein eigener Beleg. Ohne Kosten und Steuern.');
+        const MN = {1: '1 Mon.', 3: '3 Mon.', 6: '6 Mon.', 12: '12 Mon.'}, row = P => Object.keys(MN).filter(k => P.h[k]).map(k => { const q = P.h[k]; return `${MN[k]}: ${q.avg == null ? 'keine Fälle' : `${pp(q.avg)} / ${pp(q.med)} / ${q.pos} % / ${pp(q.min)} (${q.n})`} gegen ${pp(q.b[0])} / ${pp(q.b[1])} / ${q.b[2]} %`; }).join(' · ');
+        Object.keys(X.t).forEach(k => { const T = X.t[k], A = T.all;
+          L.push(`-- ${k[0]}) ${T.nm} – ${T.von} bis ${T.bis}, Teilung ${T.mid}: ${A.n} Fälle in ${A.ph} Phasen${A.ph < 6 ? ' – WENIG FÄLLE, nur Hinweis' : ''}${T.last ? `, zuletzt ${T.last}` : ''}${T.jetzt === true ? ' · gilt gerade' : typeof T.jetzt === 'number' && T.jetzt ? ` · gerade ${T.jetzt} Tage in Folge` : ''}${T.anteil != null ? ` · Anteil jetzt ${f(T.anteil)} %` : ''} --`);
+          L.push(`gesamt: ${row(A)}`); L.push(`1. Hälfte (${T.h1.n} Fälle): ${row(T.h1)}`); L.push(`2. Hälfte (${T.h2.n} Fälle): ${row(T.h2)}`);
+          if (T.zone) L.push(`alle Tage in der Zone (${T.zone.n} Tage, ${T.zone.ph} Phasen; Tage hängen zusammen): ${row(T.zone)}`);
+          if (T.rows) { if (T.tief) L.push(`Bis zum endgültigen Tief (tiefster Kurs der nächsten 12 Monate, ${T.tief.n} vollständige Fälle): Median ${T.tief.tage} Tage, ${f(Math.abs(T.tief.unter))} % unter dem Tief der Kapitulationswoche, schlimmster Fall ${f(Math.abs(T.tief.max))} % darunter`);
+            T.rows.forEach(r => L.push(`  Woche bis ${r[0]}: ${pp(r[1])}, ${f(Math.abs(r[2]))} % unter Allzeithoch · ${r[3] ? `Tief nach ${r[3]} Tagen, ${f(Math.abs(r[4]))} % unter dem Wochentief` : 'Wochentief wurde nicht mehr unterschritten'}${r[6] ? '' : ' (12 Monate noch nicht um)'} · danach 1/3/6/12 Mon.: ${r[5].map(pp).join(' / ')}`)); }
+          if (T.tiefst) L.push(`Tiefster Stand in den 12 Monaten danach (${T.tiefst.n} Fälle): Ø ${pp(T.tiefst.avg)}, Median ${pp(T.tiefst.med)}, schlimmster ${pp(T.tiefst.min)}`);
+          if (T.tage && T.tage.length) L.push(`Signale: ${T.tage.join(', ')}`); });
+        Object.keys(X.miss || {}).forEach(k => L.push(`-- ${k}) nicht gerechnet: ${X.miss[k]}`));
+        L.push('Anmerkung: b, e und f werden einen Tag nach dem Signal gekauft, weil die Zahlen erst dann vorliegen. Der ganze Markt bei f ist genähert (heutige Coins × heutige Umlaufmenge); deshalb steht die Rechnung nur gegen Bitcoin daneben.');
+        L.push('FAZIT: ' + X.fazit.join(' ')); }
       out.push(L.join('\n')); }
     if (W(1) && D.x88) { const X = D.x88, f = x => x == null ? '–' : String(x).replace('.', ','), L = [`\n## SAISONALITÄT UND FIBONACCI (v147, nur Auswertung)`];
       if (X.err) L.push(X.err);
