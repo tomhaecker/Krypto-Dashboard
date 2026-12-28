@@ -1,0 +1,48 @@
+# Krypto-Dashboard – Hyperliquid lesen – Version 1 – 28.12.2026
+# Dauerschleife: Ein Lauf bleibt rund 5 Std. 40 Min. wach, liest jede Stunde um :37 Hyperliquid und speichert im Zweig „hl-daten“.
+# Danach startet er seinen Nachfolger. Der stündliche Zeitplan ist nur die Absicherung – GitHub lässt geplante Läufe oft ausfallen.
+# Es läuft immer nur einer, höchstens einer wartet. Kommt ein weiterer dazu, zeigt GitHub den älteren Wartenden als „cancelled“ – das ist normal.
+# Eigene Datei, damit der Dauerlauf die Anzeige und Restzeit des großen Laufs nicht stört.
+name: Hyperliquid
+
+on:
+  schedule:
+    - cron: "37 * * * *"
+  workflow_dispatch:          # Nachfolger der Schleife oder per Hand
+  push:                       # startet sofort, wenn diese Datei neu ist oder geändert wurde
+    branches: [main]
+    paths: [".github/workflows/hyperliquid.yml"]
+
+permissions:
+  contents: write             # Zweig hl-daten speichern
+  actions: write              # Nachfolger starten
+
+concurrency:
+  group: hyperliquid
+  cancel-in-progress: false
+
+jobs:
+  hyperliquid:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - name: Code holen
+        uses: actions/checkout@v4
+
+      - name: Python einrichten
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Pakete installieren
+        run: pip install -r requirements.txt
+
+      - name: Hyperliquid jede Stunde lesen und speichern
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          VAPID_PRIVATE: ${{ secrets.VAPID_PRIVATE }}
+          TELEGRAM_CHAT: ${{ secrets.TELEGRAM_CHAT }}
+          GH_TOKEN: ${{ github.token }}
+        run: python -u update.py --hlloop hl

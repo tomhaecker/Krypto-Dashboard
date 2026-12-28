@@ -6,7 +6,8 @@ Kostenloses Krypto-Score-Dashboard: GitHub Actions baut die Seite, GitHub Pages 
 
 - `update.py` ist **eine** Datei mit allem: Python-Lauf (Daten holen, rechnen) und die ganze Seite als `HTML = r"""…"""`. Es gibt keine getrennten Quelldateien – direkt in `update.py` ändern.
 - Zeile 2 muss genau so aussehen: `# Krypto-Dashboard – Version N – TT.MM.JJJJ HH:MM`, Zeile 3: `APP_VERSION = "N (TT.MM.JJJJ HH:MM)"`.
-- Steuerdatei `.github/workflows/update.yml`, Zeile 1: `# Krypto-Dashboard Steuerdatei – Version N – …`. Großer Lauf alle 4 Stunden (Seite bauen + veröffentlichen), kleiner Stundenlauf `hyperliquid` (`python update.py --hl hl`, speichert im Zweig `hl-daten`).
+- Steuerdatei `.github/workflows/update.yml`, Zeile 1: `# Krypto-Dashboard Steuerdatei – Version N – …`. Großer Lauf alle 4 Stunden (Seite bauen + veröffentlichen).
+- `.github/workflows/hyperliquid.yml`: Dauerschleife (`python update.py --hlloop hl`), liest jede Stunde um :37 Hyperliquid, speichert im Zweig `hl-daten` und startet nach ca. 5 Std. 40 Min. ihren Nachfolger. Eine Runde = `python update.py --hl hl`.
 - Weitere Läufe: `bitget.yml` (liest offene Bitget-Futures nur lesend, verschlüsselt), `kurse.yml` (Kursarchiv, wird von der App über „Einrichten“ geschrieben).
 - Verlauf über die Läufe: `prev_json(pfad)` liest den letzten veröffentlichten Stand von GitHub Pages, `save_json` schreibt nach `site/`.
 - Meldungen: `tg.once(schlüssel, text, typ)` – Telegram und App-Meldung laufen immer über denselben Weg (`tg_send`). Meldungsarten an/aus in `notify.json`, Standardwerte in `NDEF`.

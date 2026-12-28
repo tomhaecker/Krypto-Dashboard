@@ -1,4 +1,4 @@
-# Wunschliste Dashboards – Stand 28.12.2026, 00:06
+# Wunschliste Dashboards – Stand 28.12.2026, 12:13
 
 ## Krypto – nächstes Update
 - ✅ erledigt (v151): Bitcoin-ETF-Flüsse: täglich, wie viel Geld bei BlackRock & Co. rein- oder rausfließt (öffentliche Zahlen) – als Beobachtung im Bericht
@@ -7,6 +7,11 @@
 - ✅ erledigt (v151): Hyperliquid meldet „zu viele Anfragen“ beim Funding – Stundenlauf und großer Lauf kommen sich in die Quere (Abstand / Wiederholung einbauen)
 
 - ✅ erledigt (v151): sechs Tests aus den Videos (Paket 1), Hyperliquid „Gewinner gegen Verlierer“ mit eigenem Papierdepot, Knöpfe reagieren sichtbar
+
+## Krypto v153
+- ✅ erledigt (v153): Hyperliquid fiel oft aus, weil GitHub geplante Läufe nicht startet (3 von 18 am 27./28.12.) – jetzt Dauerschleife, Kontrolle in Paket 1, Warnung nach 3 Stunden ohne Daten
+- Aktien und Finanzen brauchen beim nächsten Update denselben gemeinsamen Teil: Schalter „Hyperliquid-Lauf fällt aus“ (Krypto), „Hyperliquid zuletzt“ und das Ausblenden des Dauerlaufs (sonst steht dort bei Krypto fast immer „Lauf läuft gerade“)
+- Auch der große Lauf und Bitget fallen bei GitHub manchmal aus – später ebenfalls absichern?
 
 ## Krypto v152
 - ✅ erledigt (v152): Hyperliquid auf größere Gruppen erweitert (400 / 400 / 150 / 100 + Fonds; wegen Überschneidungen zusammen rund 750–1.000 Konten)
