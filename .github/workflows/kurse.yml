@@ -1,4 +1,4 @@
-# Kursarchiv – Minutenkurse sammeln (eigener kleiner Lauf, getrennt vom großen) – Stand v63/v131 · Finanzen 46: macht von selbst weiter, bis die Historie komplett ist · Finanzen 55: 240 Min statt 300, damit GitHub den Lauf nicht abbricht
+# Kursarchiv – Minutenkurse sammeln (eigener kleiner Lauf, getrennt vom großen) – Stand v63/v131 · Finanzen 46: macht von selbst weiter, bis die Historie komplett ist · Finanzen 55: 240 Min statt 300, damit GitHub den Lauf nicht abbricht · Aktien 94: Liste ohne Dateigrößen (sonst lädt git jede Datei einzeln und der Lauf hängt stundenlang) · Aktien 95: Secret DATEN_KEY für das eigene Daten-Repo, Vorbereiten höchstens 20 Minuten
 name: Kursarchiv
 
 on:
@@ -24,6 +24,7 @@ jobs:
         with:
           path: code
       - name: Archiv-Zweig vorbereiten (nur die Liste, ohne die Dateien herunterzuladen)
+        timeout-minutes: 20
         env:
           TOKEN: ${{ github.token }}
         run: |
@@ -31,7 +32,7 @@ jobs:
           if git ls-remote --exit-code --heads "$URL" kurse >/dev/null 2>&1; then
             git clone -q --depth 1 --filter=blob:none --no-checkout --branch kurse "$URL" data
             cd data && git reset -q
-            git ls-tree -r -l HEAD > ../vorhanden.txt
+            git ls-tree -r HEAD > ../vorhanden.txt
             git checkout HEAD -- m1/status.json 2>/dev/null || true
             git checkout HEAD -- k1m/status.json 2>/dev/null || true
           else
@@ -43,6 +44,7 @@ jobs:
         env:
           ALPACA_KEY: ${{ secrets.ALPACA_KEY }}
           ALPACA_SECRET: ${{ secrets.ALPACA_SECRET }}
+          DATEN_KEY: ${{ secrets.DATEN_KEY }}
           ARCHIV_MIN: "240"
         run: python3 code/update.py --archiv data
       - name: Weitermachen, falls noch Historie fehlt

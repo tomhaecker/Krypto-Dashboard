@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Krypto-Dashboard – Version 155 – 28.12.2026 18:11
-APP_VERSION = "155 (28.12.2026 18:11)"
+# Krypto-Dashboard – Version 156 – 28.12.2026 21:35
+APP_VERSION = "156 (28.12.2026 21:35)"
 
 # ------------------------------------------------------------------ Kursarchiv (Minutenkurse) – eigener kleiner Lauf, nur Python-Bordmittel (v62/v130, v63/v131: Alpaca + schlanker Abruf)
 #   Aufruf: python3 update.py --archiv <ordner>   (Steuerdatei .github/workflows/kurse.yml, einmal täglich)
@@ -302,6 +302,26 @@ if len(_sys.argv) > 2 and _sys.argv[1] == "--archiv":
     _NEW, _DEL = [], []
     _ALP = {}
     _GIT = _os.path.isdir(_os.path.join(_OUT, ".git"))
+    # v156: Dateigrößen: „git ls-tree -l“ holt jede Datei einzeln aus dem Netz (bei vielen Dateien stundenlang). Die Liste enthält deshalb nur noch die Namen;
+    # die Größen nennt GitHub in einer einzigen Abfrage. Klappt die nicht, zählt der Lauf auf dem letzten Stand (status.json) weiter.
+    # Ist beides nicht da, gilt der Speicher als voll: lieber warten Coins, als dass das Repo überläuft.
+    _ALT = {}; _BAS = 0
+    try: _ALT = _js.load(open(_os.path.join(_OUT, "m1" if "Aktien" in _RN else "k1m", "status.json"), encoding="utf-8"))
+    except Exception: pass
+    if _HAVE and not any(_HAVE.values()):
+        try:
+            _rz = "Krypto-Kurse" if _os.environ.get("ARCHIV_TEIL") == "2" else _RN
+            with _ur.urlopen(_ur.Request(f"https://api.github.com/repos/{_OWN}/{_rz}/git/trees/kurse?recursive=1", headers={"User-Agent": "kursarchiv", "Accept": "application/vnd.github+json"}), timeout=60) as _r: _tr = _js.load(_r)
+            _gr = {x["path"]: int(x.get("size") or 0) for x in _tr.get("tree", []) if x.get("type") == "blob"}
+            if not _tr.get("truncated") and all(k in _gr for k in _HAVE): _HAVE.update({k: _gr[k] for k in _HAVE})
+        except Exception:
+            pass
+        if not any(_HAVE.values()): _BAS = int(float(_ALT.get("mb") or 1000) * 2 ** 20)
+    _FERTIG = _ALT.get("fertig") or (None if _ALT.get("laeuft") else _ALT.get("run"))      # letzter Lauf, der bis zum Ende kam
+
+    def _tot():
+        """Platz aller Kursdateien in Bytes."""
+        return _BAS + sum(v for k, v in _HAVE.items() if k.endswith((".gz", ".xz")))
 
     def _has(p):
         return p in _HAVE or _os.path.exists(_os.path.join(_OUT, p))
@@ -322,7 +342,7 @@ if len(_sys.argv) > 2 and _sys.argv[1] == "--archiv":
         if final or not _GIT: return
         try:        # v64: Zwischenstand für die Anzeige in der App (sonst erst am Ende sichtbar)
             sb = "m1" if "Aktien" in _RN else "k1m"; _os.makedirs(_os.path.join(_OUT, sb), exist_ok=True)
-            snap = dict(_ST, files=sum(1 for k in _HAVE if k.endswith((".gz", ".xz"))), mb=round(sum(v for k, v in _HAVE.items() if k.endswith((".gz", ".xz"))) / 2 ** 20, 1), laeuft=1)
+            snap = dict(_ST, files=sum(1 for k in _HAVE if k.endswith((".gz", ".xz"))), mb=round(_tot() / 2 ** 20, 1), laeuft=_ST["run"], fertig=_FERTIG)      # v156: Beginn des Laufs statt „1“ – gilt nach 6 Stunden als abgebrochen
             if "alpaca" in _ST or _ALP: snap["alpaca"] = dict(_ALP, more=True, mb=round(sum(v for k, v in _HAVE.items() if k.startswith("a1m/")) / 2 ** 20, 1))
             with open(_os.path.join(_OUT, sb, "status.json"), "w") as f: _js.dump(snap, f, ensure_ascii=False)
             g("add", "--", f"{sb}/status.json")
@@ -488,7 +508,7 @@ if len(_sys.argv) > 2 and _sys.argv[1] == "--archiv":
         if TEIL == 2:
             try: ALLE = _js.loads(_get(f"https://raw.githubusercontent.com/{_REPO}/kurse/{base}/status.json") or b"{}").get("wartet") or []
             except Exception as e: ALLE = []; _err(f"Warteliste: {e}")
-        belegt = lambda: sum(v for k, v in _HAVE.items() if k.endswith((".gz", ".xz"))) + sum(_os.path.getsize(_os.path.join(_OUT, k)) for k in _NEW)
+        belegt = lambda: _tot() + sum(_os.path.getsize(_os.path.join(_OUT, k)) for k in _NEW)
         voll = lambda: _ST["bytes"] > cap or _tm.time() - _T0 > _BUDGET
         # Tageskerzen (alle Spalten von Binance: dazu Umsatz in Dollar, Anzahl Trades, Käufe) – fertige Jahre einmal, das laufende Jahr je Monat
         for s3 in ALLE:
@@ -588,8 +608,8 @@ if len(_sys.argv) > 2 and _sys.argv[1] == "--archiv":
         _err(f"Intraday-Test: {str(e)[:100]}")
     # Gesamtgröße und Status
     _flush(final=True)
-    tot = sum(v for k, v in _HAVE.items() if k.endswith((".gz", ".xz"))); nf = sum(1 for k in _HAVE if k.endswith((".gz", ".xz")))
-    _ST["files"] = nf; _ST["mb"] = round(tot / 2 ** 20, 1); _ST["min"] = round((_tm.time() - _T0) / 60, 1)
+    tot = _tot(); nf = sum(1 for k in _HAVE if k.endswith((".gz", ".xz")))
+    _ST["files"] = nf; _ST["mb"] = round(tot / 2 ** 20, 1); _ST["min"] = round((_tm.time() - _T0) / 60, 1); _ST["fertig"] = f"{_dt.datetime.now(_dt.timezone.utc):%Y-%m-%d %H:%M} UTC"
     if "alpaca" in _ST:
         _ST["alpaca"]["mb"] = round(sum(v for k, v in _HAVE.items() if k.startswith("a1m/")) / 2 ** 20, 1)
     _os.makedirs(_os.path.join(_OUT, base), exist_ok=True)
@@ -8793,11 +8813,8 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
   const E = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
   const tok = () => LG('gh_tok') || '';
   const css = document.createElement('style');
-  // Knöpfe sichtbar drücken – in allen drei Apps gleich (heller und minimal kleiner, danach 0,3 s Nachleuchten)
-  css.textContent = `button, .btn, .chip, .pic, .pbt, [role="button"] { transition: filter .3s ease, transform .3s ease, background-color .3s ease; -webkit-tap-highlight-color: transparent; }
-button:active, .btn:active, .chip:active, .pic:active, .pbt:active, [role="button"]:active { filter: brightness(1.35); transform: scale(.97); transition: none; }
-.ops .orow{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid rgba(255,255,255,.07);font-size:13.5px}.ops .orow:last-child{border-bottom:0}
-.ops .orow b{font-weight:700}.ops .orow small{display:block;color:var(--mut,#8b919c);font-size:11.5px;margin-top:1px}.ops .orow .grow{flex:1;min-width:0}.ops .ojob{flex-wrap:wrap}.ops .ojob .grow{flex:1 1 200px}
+  css.textContent = `.ops .orow{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid rgba(255,255,255,.07);font-size:13.5px}.ops .orow:last-child{border-bottom:0}
+.ops .orow b{font-weight:700}.ops .orow small{display:block;color:var(--mut,#8b919c);font-size:11.5px;margin-top:1px}.ops .orow .grow{flex:1;min-width:0}
 .ops .ost{font-size:12px;font-weight:700;white-space:nowrap;padding:3px 8px;border-radius:999px;background:rgba(255,255,255,.08)}.ops .ost.ok{background:rgba(34,197,94,.18);color:#86efac}.ops .ost.bad{background:rgba(239,68,68,.18);color:#fca5a5}.ops .ost.run{background:rgba(96,165,250,.16);color:#93c5fd}
 .ops .obtn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:var(--txt,#e6e9ef);border-radius:12px;padding:10px 14px;font:inherit;font-weight:700;font-size:14px;cursor:pointer}
 .ops .obtn.pri{background:var(--acc,#60a5fa);border-color:transparent;color:#0b0c0f}.ops .obtn:disabled{opacity:.45}.ops .obar{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 2px}
@@ -8805,11 +8822,16 @@ button:active, .btn:active, .chip:active, .pic:active, .pbt:active, [role="butto
 .ops .ohd{font-size:12px;font-weight:750;letter-spacing:.04em;text-transform:uppercase;color:var(--mut,#8b919c);margin:14px 0 2px}.ops .note{font-size:12px;color:var(--mut,#8b919c);line-height:1.5;margin:8px 0 0}
 .ops .vrow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 0;font-size:13.5px;color:var(--txt,#e6e9ef);cursor:pointer}.ops .vrow+.vrow{border-top:1px solid rgba(255,255,255,.06)}.ops .vrow small{display:block;color:var(--mut,#8b919c);font-size:11.5px}.ops a{color:var(--acc,#60a5fa)}
 #opsPill{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(74px + env(safe-area-inset-bottom));z-index:60;background:#1c2230;border:1px solid rgba(255,255,255,.14);color:#e6e9ef;border-radius:999px;padding:7px 13px;font:700 12.5px/1.2 Inter,system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.45);display:none;white-space:nowrap}
-#opsPill.on{display:block}`;
+#opsPill.on{display:block}
+/* Knöpfe sichtbar drücken – in allen drei Apps gleich: heller, minimal kleiner, 0,3 s Nachleuchten. Der helle Schein liegt innen über dem Hintergrund, damit auch graue (durchsichtige) Knöpfe deutlich heller werden */
+button, .btn, .chip, .obtn, .pic, .pbt, [role="button"] { transition: filter .3s ease, transform .3s ease, background-color .3s ease, box-shadow .3s ease; -webkit-tap-highlight-color: transparent; }
+button:active, .btn:active, .chip:active, .obtn:active, .pic:active, .pbt:active, [role="button"]:active { filter: brightness(1.35); transform: scale(.97); box-shadow: inset 0 0 0 99px rgba(255,255,255,.16); transition: none; }
+@keyframes oglow{from{filter:brightness(1.35);box-shadow:inset 0 0 0 99px rgba(255,255,255,.16)}to{filter:none;box-shadow:inset 0 0 0 99px rgba(255,255,255,0)}}.ops .obtn.oglow{animation:oglow .45s ease both}
+.ops details.orsd>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px}.ops details.orsd>summary::-webkit-details-marker{display:none}.ops details.orsd>summary::before{content:'▸'}.ops details.orsd[open]>summary::before{content:'▾'}.ops .orsk{margin-left:auto;text-transform:none;letter-spacing:0;font-weight:600}`;
   document.head.appendChild(css);
+  document.addEventListener('touchstart', () => {}, {passive: true});   // leer: damit :active auch beim Antippen am Handy greift
 
   // ---------- GitHub
-  const hlRun = r => /hyperliquid\.ya?ml/.test(r.path || '');      // v153: Dauerschleife von Krypto (läuft fast immer) – zählt nirgends als Update-Lauf
   async function gh(path, opt){ opt = opt || {};
     const r = await fetch('https://api.github.com' + path, {method: opt.method || 'GET', body: opt.body ? JSON.stringify(opt.body) : undefined,
       headers: Object.assign({'Accept': opt.raw ? 'application/vnd.github.raw' : 'application/vnd.github+json', 'Authorization': 'Bearer ' + tok(), 'X-GitHub-Api-Version': '2022-11-28'}, opt.body ? {'Content-Type': 'application/json'} : {}), cache: 'no-store'});
@@ -8830,9 +8852,9 @@ button:active, .btn:active, .chip:active, .pic:active, .pbt:active, [role="butto
 
   // ---------- Aufträge (bleiben gespeichert, damit jede App den Stand zeigt)
   const JK = 'ops_jobs';
-  const jobs = () => { try { return JSON.parse(LG(JK) || '[]').filter(j => !(['up', 'pushed', 'run', 'wait'].includes(j.st) && Date.now() - (j.t || 0) > 60 * 60e3) && !(j.st === 'ok' && Date.now() - (j.te || j.t || 0) > 60 * 60e3)); } catch (e) { return []; } };   // v55: über 1 Stunde „läuft“ = nicht mehr verfolgt → weg
+  const jobs = () => { try { return JSON.parse(LG(JK) || '[]').filter(j => !(['up', 'pushed', 'run', 'wait'].includes(j.st) && Date.now() - (j.t || 0) > 60 * 60e3) && !(j.st === 'ok' && Date.now() - (j.te || j.t || 0) > 60 * 60e3)); } catch (e) { return []; } };   // v55: über 1 Stunde „läuft“ = nicht mehr verfolgt → weg; fertige nach 60 Minuten ausblenden
   const saveJobs = J => { LP(JK, JSON.stringify(J.slice(-12))); paint(); };
-  const ST = {wait: ['erkannt', ''], up: ['wird hochgeladen …', 'run'], pushed: ['hochgeladen · Lauf startet …', 'run'], run: ['GitHub-Lauf läuft …', 'run'], q: ['wartet auf GitHub …', 'run'], pub: ['wird veröffentlicht …', 'run'], ok: ['fertig ✓', 'ok'], bad: ['Fehler ✗', 'bad'], skip: ['schon drauf', ''], old: ['älter – nicht hochgeladen', 'bad']};
+  const ST = {wait: ['erkannt', ''], up: ['wird hochgeladen …', 'run'], pushed: ['hochgeladen · Lauf startet …', 'run'], run: ['GitHub-Lauf läuft …', 'run'], queue: ['Lauf wartet …', 'run'], pub: ['wird veröffentlicht …', 'run'], ok: ['fertig ✓', 'ok'], bad: ['Fehler ✗', 'bad'], skip: ['schon drauf', ''], old: ['älter – nicht hochgeladen', 'bad']};
   let pick = [];   // ausgewählte Dateien, noch nicht hochgeladen
 
   async function onFiles(list){ pick = []; paint();
@@ -8873,41 +8895,49 @@ button:active, .btn:active, .chip:active, .pic:active, .pbt:active, [role="butto
     poll(); }
   function setJob(id, o){ const J = jobs(), j = J.find(x => x.id === id); if (j) Object.assign(j, o); saveJobs(J); }
 
-  // v152: übliche Dauer = Median der letzten 10 erfolgreichen Läufe derselben Art – gleicher Ablauf UND gleicher Auslöser,
-  // sonst drücken die kurzen Stundenläufe derselben Steuerdatei den Wert. Von Hand gestartet und noch keine 3 Läufe: Wert der Uploads nehmen.
-  async function runDur(repo, run){ try { const C = JSON.parse(LG('ops_dur') || '{}'), one = async ev => { const k = repo + '|' + run.workflow_id + '|' + ev; let d = C[k];
-        if (!d || Date.now() - d.at > 6 * 3600e3) { const q = await gh(`/repos/${OW}/${repo}/actions/workflows/${run.workflow_id}/runs?event=${ev}&status=success&per_page=10`);
-          const L = (q.workflow_runs || []).map(x => (Date.parse(x.updated_at) - Date.parse(x.run_started_at || x.created_at)) / 1000).filter(x => x > 5 && x < 4 * 3600).sort((a, b) => a - b), h = L.length >> 1;
-          d = {s: L.length ? (L.length % 2 ? L[h] : (L[h - 1] + L[h]) / 2) : null, n: L.length, at: Date.now()}; C[k] = d; LP('ops_dur', JSON.stringify(C)); }
+  // Übliche Dauer in Sekunden: Median der letzten 10 erfolgreichen Läufe derselben Art (gleicher Ablauf, gleicher Auslöser –
+  // sonst zählen bei Krypto die kurzen Stundenläufe mit). Von Hand gestartet und noch keine 3 Läufe: Wert der Uploads nehmen.
+  const secs = x => (Date.parse(x.updated_at) - Date.parse(x.run_started_at || x.created_at)) / 1000;
+  async function durOf(repo, run){ try { const C = JSON.parse(LG('ops_dur') || '{}'), one = async ev => { const k = [repo, run.workflow_id, ev].join('|'); let d = C[k];
+        if (!d || d.n == null || Date.now() - d.at > 6 * 3600e3) { const q = await gh(`/repos/${OW}/${repo}/actions/workflows/${run.workflow_id}/runs?status=success&event=${ev}&per_page=10`);
+          const L = (q.workflow_runs || []).map(secs).filter(x => x > 5 && x < 6 * 3600).sort((a, b) => a - b), n = L.length;
+          d = {s: n ? (L[(n - 1) >> 1] + L[n >> 1]) / 2 : null, n, at: Date.now()}; C[k] = d; LP('ops_dur', JSON.stringify(C)); }
         return d; };
       let d = await one(run.event || 'push'); if (run.event === 'workflow_dispatch' && d.n < 3) { const p = await one('push'); if (p.s) d = p; } return d.s; } catch (e) { return null; } }
 
-  // v152: Läufe nach dem Zusammenführen in GitHub (oder von Hand gestartet) in derselben Liste zeigen – in allen drei Apps gleich.
-  // Nur ansehen: keine Meldung über neue Vorschläge und kein Zusammenführen-Knopf (von Tom so gewollt).
-  let AL = [], alT = 0, alBusy = false, alTm = null;
-  const verAt = async (app, repo, sha) => { const k = repo + '|' + sha, C = JSON.parse(LG('ops_rv') || '{}'); if (C[k]) return C[k]; const path = app === 'Finanzen' ? 'index.html' : 'update.py', o = {t: Date.now()};
-    const c = ident(await gh(`/repos/${OW}/${repo}/contents/${path}?ref=${sha}`, {raw: true})); o.v = c ? c.v : null;
-    if (app === 'Finanzen') { const m = await gh(`/repos/${OW}/${repo}/commits/${sha}`); o.neu = (m.files || []).some(f => f.filename === 'index.html') ? 1 : 0; }      // sonst hat sich nur eine Datendatei geändert
-    C[k] = o; LP('ops_rv', JSON.stringify(Object.fromEntries(Object.entries(C).sort((a, b) => b[1].t - a[1].t).slice(0, 30)))); return o; };
-  async function actLoad(){ if (alBusy || !tok()) return; alBusy = true; clearTimeout(alTm); const out = [], own = new Set(jobs().map(j => j.sha).filter(Boolean)), off = +LG('ops_runoff') || 0, H = 60 * 60e3, now = Date.now(); let fail = 0;
-    for (const [app, repo] of Object.entries(REPOS)) { try { const q = await gh(`/repos/${OW}/${repo}/actions/runs?per_page=30`), fin = app === 'Finanzen';
-        // nur Hochladen/Zusammenführen („push“) oder von Hand gestartet; Finanzen: der Veröffentlichungs-Lauf von GitHub Pages („dynamic“)
-        const R = (q.workflow_runs || []).filter(r => (r.event === 'push' || r.event === 'workflow_dispatch' || (fin && r.event === 'dynamic' && /pages/i.test((r.name || '') + (r.path || '')))) && !(r.event === 'workflow_dispatch' && /\[bot\]$/.test((r.triggering_actor || r.actor || {}).login || '')) && !/bitget/i.test(r.path || '') && !hlRun(r));
-        for (const [ix, r] of R.entries()) { const t = Date.parse(r.created_at), te = Date.parse(r.updated_at), end = r.status === 'completed';
-          if (t <= off || own.has(r.head_sha) || (end ? now - te > (r.conclusion === 'success' ? H : 24 * H) : now - t > 6 * H)) continue; if (end && r.conclusion === 'cancelled' && ix > 0) continue;      // abgelöst durch einen neueren Lauf
-          const main = fin || /\/update\.ya?ml/.test(r.path || ''), j = {app, repo, t, url: r.html_url, git: 1}; let V = null; if (main) { try { V = await verAt(app, repo, r.head_sha); } catch (e) {} if (fin && V && !V.neu) continue; }
-          j.what = main ? (V && V.v ? 'Version ' + V.v : 'Version ?') : (r.name || 'Lauf'); j.msg = fin ? 'neue Version im Repo' : r.event === 'push' ? 'in GitHub zusammengeführt oder hochgeladen' : 'von Hand gestartet';
-          if (end) { j.st = r.conclusion === 'success' ? 'ok' : 'bad'; j.te = te; if (j.st === 'bad') j.msg += r.conclusion === 'cancelled' ? ' · abgebrochen' : ' · Lauf ' + (r.conclusion === 'failure' ? 'fehlgeschlagen' : r.conclusion === 'timed_out' ? 'dauerte zu lange' : r.conclusion); }
-          else { j.st = r.status === 'in_progress' ? (fin ? 'pub' : 'run') : 'q'; j.rs = Date.parse(r.run_started_at || r.created_at) || null; j.dur = await runDur(repo, r); }
-          out.push(j); }
-        if (fin && !R.length) { const m = (await gh(`/repos/${OW}/${repo}/commits?per_page=1`))[0], t = m ? Date.parse(m.commit.committer.date) : 0;      // kein Pages-Lauf sichtbar: nach dem letzten Stand im Repo gehen
-          if (m && now - t < H && t > off && !own.has(m.sha)) { const V = await verAt(app, repo, m.sha); if (V.neu) out.push({app, repo, t, url: m.html_url, git: 1, what: 'Version ' + (V.v || '?'), msg: 'neue Version im Repo', st: now - t < 3 * 60e3 ? 'pub' : 'ok', te: t + 3 * 60e3}); } }
-      } catch (e) { fail = 1; out.push(...AL.filter(j => j.app === app && j.t > off)); } }
-    AL = out; alT = Date.now(); alBusy = false; paint(); }
-  const actBusy = () => AL.some(j => ['q', 'run', 'pub'].includes(j.st));
-  // solange der Bereich offen ist: läuft etwas, alle 15 Sekunden nachsehen, sonst jede Minute
-  function actSoon(){ clearTimeout(alTm); if (!tok()) return; const w = Math.max(0, alT + (actBusy() ? 15e3 : 60e3) - Date.now());
-    alTm = setTimeout(() => { const b = document.getElementById('opsbox'); if (!b) return; if (document.visibilityState !== 'visible' || !b.offsetParent) { alTm = setTimeout(actSoon, 5000); return; } actLoad(); }, w); }
+  // Läufe nach dem Zusammenführen in GitHub: stehen in derselben Liste wie die Uploads. Nur Zusammenführen/Hochladen („push“) und
+  // per Hand gestartete Läufe – keine regelmäßigen und keine, die ein Ablauf selbst nachstartet (Bot). Finanzen: Veröffentlichung der Seite.
+  // Nur ansehen: keine Meldung über neue Vorschläge und kein Zusammenführen-Knopf (von Tom so gewollt). Dieser Teil ist in allen drei Apps wortgleich.
+  const hlRun = r => /hyperliquid\.ya?ml/.test(r.path || '');      // v153/Krypto: Dauerschleife von Krypto (läuft fast immer) – zählt nirgends als Update-Lauf
+  let RL = [], rlT = 0, rlBusy = false, rlTm = null;
+  const rlBox = () => !document.hidden && !!document.getElementById('opsbox');
+  async function verAt(app, repo, sha){ const k = repo + '|' + sha; let C = {}; try { C = JSON.parse(LG('ops_rver') || '{}'); } catch (e) {} if (C[k]) return C[k];
+    try { const c = ident(await gh(`/repos/${OW}/${repo}/contents/${app === 'Finanzen' ? 'index.html' : 'update.py'}?ref=${sha}`, {raw: true})); if (!c || !c.v) return null;
+      C[k] = c.v; LP('ops_rver', JSON.stringify(Object.fromEntries(Object.entries(C).slice(-20)))); return c.v; } catch (e) { return null; } }
+  async function runsLoad(){ if (rlBusy || !tok() || Date.now() - rlT < 8000) return; rlBusy = true; clearTimeout(rlTm); const old = RL, out = [];
+    for (const [app, repo] of Object.entries(REPOS)) { try { let W = [];
+        for (const ev of app === 'Finanzen' ? ['dynamic'] : ['push', 'workflow_dispatch']) W = W.concat((await gh(`/repos/${OW}/${repo}/actions/runs?event=${ev}&per_page=${app === 'Krypto' ? 15 : 5}`)).workflow_runs || []);
+        W = W.filter(x => !hlRun(x) && !/bitget/i.test(x.path || '') && (app === 'Finanzen' || /^(main|master)$/.test(x.head_branch || 'main')));
+        for (const x of W) { const done = x.status === 'completed', te = done ? Date.parse(x.updated_at) : null;
+          if (done && Date.now() - te > 60 * 60e3) continue;
+          if (done && x.conclusion === 'cancelled' && W.some(y => y.workflow_id === x.workflow_id && y.id > x.id)) continue;      // von einem neueren Lauf abgelöst
+          if (app === 'Finanzen' ? !/pages/i.test(x.path || x.name || '') : /\[bot\]$/.test((x.triggering_actor || {}).login || '')) continue;
+          const main = app === 'Finanzen' || /update\.ya?ml$/.test(x.path || ''), v = main ? await verAt(app, repo, x.head_sha) : null;
+          const o = {rid: x.id, repo, app, sha: x.head_sha, ev: x.event, url: x.html_url, t: Date.parse(x.created_at), rs: Date.parse(x.run_started_at || x.created_at), te, what: main ? (app === 'Finanzen' ? 'index.html' : 'update.py') + (v ? ' ' + v : '') : x.name,
+            st: done ? (x.conclusion === 'success' ? 'ok' : 'bad') : x.status === 'in_progress' ? (app === 'Finanzen' ? 'pub' : 'run') : 'queue',
+            msg: done && x.conclusion !== 'success' ? (x.conclusion === 'cancelled' ? 'von GitHub abgebrochen' : 'Lauf: ' + x.conclusion) : app === 'Finanzen' ? 'neue Version im Repo' : x.event === 'workflow_dispatch' ? 'per Hand gestartet' : ''};
+          if (!done) o.dur = await durOf(repo, x);
+          out.push(o); }
+      } catch (e) { out.push(...old.filter(o => o.app === app)); } }   // kein Netz: letzten Stand behalten
+    if (out.some(o => o.te && !old.some(q => q.rid === o.rid && q.te))) RSt = 0;   // gerade fertig → „Stand im Repo“ neu holen
+    const chg = JSON.stringify(out) !== JSON.stringify(old); RL = out; rlT = Date.now(); rlBusy = false;
+    if ((chg || runRows().some(j => !j.te)) && rlBox()) paint();
+    rlNext(); }
+  function rlNext(){ clearTimeout(rlTm); if (rlBox()) rlTm = setTimeout(runsLoad, RL.some(o => !o.te) ? 15000 : 60000); }
+  // Uploads aus der App verfolgt schon poll() – deren Lauf hier nicht doppelt zeigen; „Liste leeren“ merkt sich die höchste Lauf-Nummer
+  function runRows(){ const J = jobs(), hid = +LG('ops_rhide') || 0;
+    return RL.filter(o => o.rid > hid && !(o.te && Date.now() - o.te > 60 * 60e3) && !(o.ev !== 'workflow_dispatch' && J.some(j => j.repo === o.repo && (j.sha ? j.sha === o.sha : j.st === 'up' && o.t >= j.t - 60e3)))); }
+  document.addEventListener('visibilitychange', () => { if (rlBox() && tok()) runsLoad(); });
 
   let pt = null;
   async function poll(){ clearTimeout(pt); const J = jobs(), act = J.filter(j => j.sha && (j.st === 'pushed' || j.st === 'run'));
@@ -8919,8 +8949,7 @@ button:active, .btn:active, .chip:active, .pic:active, .pbt:active, [role="butto
         if (run && run.status === 'completed' && run.conclusion === 'cancelled') { setJob(j.id, {st: 'bad', url: run.html_url, msg: 'von GitHub abgebrochen – unter „Daten neu holen“ bzw. bei GitHub neu starten', te: Date.now()}); continue; }
         if (!run) { if (Date.now() - (j.tp || j.t) > 6 * 60e3) setJob(j.id, {st: 'ok', msg: 'kein Lauf nötig'}); continue; }
         if (run.status !== 'completed') { const o = {st: 'run', url: run.html_url, rs: Date.parse(run.run_started_at || run.created_at) || null};
-          // v47/120/38: geschätzte Restzeit aus der Dauer der letzten erfolgreichen Läufe desselben Ablaufs (Median)
-          const du = await runDur(j.repo, run); if (du) o.dur = du;
+          const dur = await durOf(j.repo, run); if (dur) o.dur = dur;   // v47/120/38: geschätzte Restzeit
           setJob(j.id, o); }
         else setJob(j.id, {st: run.conclusion === 'success' ? 'ok' : 'bad', url: run.html_url, msg: run.conclusion === 'success' ? '' : 'Lauf: ' + run.conclusion, te: Date.now()});
       } catch (e) {} }
@@ -8929,7 +8958,7 @@ button:active, .btn:active, .chip:active, .pic:active, .pbt:active, [role="butto
   // ---------- Benachrichtigungen
   const NT = {
     Aktien: [['fail', 'Lauf fehlgeschlagen', 1], ['ver', 'Update fertig (neue Version online)', 1], ['zbd', 'Depotwert oder Favorit in der Kaufzone', 1], ['crash', 'Crash-Barometer „hoch“, Trendbruch, Welt-ETF unter 10-Monats-Linie', 1],
-      ['avd', 'Altersvorsorge: umschichten (gewählte Strategie)', 1], ['lb', 'Kauf-Limit erreicht oder nah (Depot und Favoriten)', 1], ['ls', 'Verkaufs-Limit erreicht oder nah (nur Depot, vorerst nur zur Info)', 0], ['zba', 'Andere Aktie in der Kaufzone', 0], ['zs', 'Aktie in der Verkaufszone', 0], ['n3', 'Alle 3 Kauf-Hürden erfüllt', 0], ['week', 'Wochenbericht', 0]],
+      ['avd', 'Altersvorsorge: umschichten (gewählte Strategie)', 1], ['lb', 'Kauf-Limit erreicht oder nah (Depot und Favoriten)', 1], ['ls', 'Verkaufs-Limit erreicht oder nah (nur Depot, vorerst nur zur Info)', 0], ['zba', 'Andere Aktie in der Kaufzone', 0], ['zs', 'Aktie in der Verkaufszone', 0], ['n3', 'Alle 3 Kauf-Hürden erfüllt', 0], ['cot', 'COT-Bericht: große Spekulanten drehen oder sind extrem (Gold, Silber, S&P 500)', 0], ['week', 'Wochenbericht', 0]],
     Krypto: [['fail', 'Lauf fehlgeschlagen', 1], ['ver', 'Update fertig (neue Version online)', 1], ['sig', 'Bitcoin-Signal der Haupt-Strategie (Kauf, Verkauf, Stop, Nachkauf)', 1], ['hl', 'Top-Trader (Hyperliquid) wechseln stark die Seite bei Bitcoin oder Ether', 1], ['hlaus', 'Hyperliquid-Lauf fällt aus', 1], ['week', 'Wochenbericht', 0]]};
   const NC = {}, NS = {};   // geladene Einstellungen je Sparte, Speicher-Status
   async function nLoad(app){ if (!tok()) return; NS[app] = 'lädt …'; paint();
@@ -9009,15 +9038,19 @@ button:active, .btn:active, .chip:active, .pic:active, .pbt:active, [role="butto
 
   // ---------- Darstellung
   let showKey = false, tokMsg = '';
-  const etaTxt = j => { if (!['run', 'pub'].includes(j.st) || !j.dur || !j.rs) return ''; const left = (j.rs + j.dur * 1000 - Date.now()) / 60000;
-    return left < 0 ? 'dauert länger als sonst' : left < 1 ? 'noch ca. 1 Min.' : `noch ca. ${Math.round(left)} Min.`; };
+  const etaTxt = j => { if (!['run', 'pub', 'queue'].includes(j.st) || !j.dur || !j.rs) return ''; const left = (j.rs + j.dur * 1000 - Date.now()) / 60000;
+    return left > 0 ? `noch ca. ${Math.max(1, Math.round(left))} Min.` : 'dauert länger als sonst'; };
   // v62/130/45: Kursarchiv – eigene Steuerdatei kurse.yml in beiden Repos, sammelt täglich Minutenkurse in den Zweig „kurse“
-  const KURSE_YML = "# Kursarchiv – Minutenkurse sammeln (eigener kleiner Lauf, getrennt vom großen) – Stand v63/v131 · Finanzen 46: macht von selbst weiter, bis die Historie komplett ist · Finanzen 55: 240 Min statt 300, damit GitHub den Lauf nicht abbricht\nname: Kursarchiv\n\non:\n  schedule:\n    - cron: \"41 6 * * *\"   # täglich früh (UTC), nach US-Börsenschluss\n  workflow_dispatch:\n\npermissions:\n  contents: write\n  actions: write      # nur um sich selbst noch einmal zu starten, solange Historie fehlt\n\nconcurrency:\n  group: kurse\n  cancel-in-progress: false\n\njobs:\n  archiv:\n    runs-on: ubuntu-latest\n    timeout-minutes: 340\n    steps:\n      - name: Code holen\n        uses: actions/checkout@v4\n        with:\n          path: code\n      - name: Archiv-Zweig vorbereiten (nur die Liste, ohne die Dateien herunterzuladen)\n        env:\n          TOKEN: ${{ github.token }}\n        run: |\n          URL=\"https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}\"\n          if git ls-remote --exit-code --heads \"$URL\" kurse >/dev/null 2>&1; then\n            git clone -q --depth 1 --filter=blob:none --no-checkout --branch kurse \"$URL\" data\n            cd data && git reset -q\n            git ls-tree -r -l HEAD > ../vorhanden.txt\n            git checkout HEAD -- m1/status.json 2>/dev/null || true\n            git checkout HEAD -- k1m/status.json 2>/dev/null || true\n          else\n            mkdir data && cd data && git init -q -b kurse && git remote add origin \"$URL\" && : > ../vorhanden.txt\n          fi\n          git config user.name \"Kursarchiv\"\n          git config user.email \"kursarchiv@users.noreply.github.com\"\n      - name: Minutenkurse holen und speichern\n        env:\n          ALPACA_KEY: ${{ secrets.ALPACA_KEY }}\n          ALPACA_SECRET: ${{ secrets.ALPACA_SECRET }}\n          ARCHIV_MIN: \"240\"\n        run: python3 code/update.py --archiv data\n      - name: Weitermachen, falls noch Historie fehlt\n        env:\n          GH_TOKEN: ${{ github.token }}\n        run: |\n          python3 -c \"import json,os,sys;L=[json.load(open(p)) for p in ('data/m1/status.json','data/k1m/status.json') if os.path.exists(p)];s=L[0] if L else {};m=s.get('more') or (s.get('alpaca') or {}).get('more');sys.exit(0 if m and s.get('new',0)>0 else 1)\" && gh workflow run kurse.yml --ref main -R \"$GITHUB_REPOSITORY\" && echo \"nächster Lauf gestartet\" || echo \"fertig – kein weiterer Lauf nötig\"\n";
+  const KURSE_YML = "# Kursarchiv – Minutenkurse sammeln (eigener kleiner Lauf, getrennt vom großen) – Stand v63/v131 · Finanzen 46: macht von selbst weiter, bis die Historie komplett ist · Finanzen 55: 240 Min statt 300, damit GitHub den Lauf nicht abbricht · Aktien 94: Liste ohne Dateigrößen (sonst lädt git jede Datei einzeln und der Lauf hängt stundenlang) · Aktien 95: Secret DATEN_KEY für das eigene Daten-Repo, Vorbereiten höchstens 20 Minuten\nname: Kursarchiv\n\non:\n  schedule:\n    - cron: \"41 6 * * *\"   # täglich früh (UTC), nach US-Börsenschluss\n  workflow_dispatch:\n\npermissions:\n  contents: write\n  actions: write      # nur um sich selbst noch einmal zu starten, solange Historie fehlt\n\nconcurrency:\n  group: kurse\n  cancel-in-progress: false\n\njobs:\n  archiv:\n    runs-on: ubuntu-latest\n    timeout-minutes: 340\n    steps:\n      - name: Code holen\n        uses: actions/checkout@v4\n        with:\n          path: code\n      - name: Archiv-Zweig vorbereiten (nur die Liste, ohne die Dateien herunterzuladen)\n        timeout-minutes: 20\n        env:\n          TOKEN: ${{ github.token }}\n        run: |\n          URL=\"https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}\"\n          if git ls-remote --exit-code --heads \"$URL\" kurse >/dev/null 2>&1; then\n            git clone -q --depth 1 --filter=blob:none --no-checkout --branch kurse \"$URL\" data\n            cd data && git reset -q\n            git ls-tree -r HEAD > ../vorhanden.txt\n            git checkout HEAD -- m1/status.json 2>/dev/null || true\n            git checkout HEAD -- k1m/status.json 2>/dev/null || true\n          else\n            mkdir data && cd data && git init -q -b kurse && git remote add origin \"$URL\" && : > ../vorhanden.txt\n          fi\n          git config user.name \"Kursarchiv\"\n          git config user.email \"kursarchiv@users.noreply.github.com\"\n      - name: Minutenkurse holen und speichern\n        env:\n          ALPACA_KEY: ${{ secrets.ALPACA_KEY }}\n          ALPACA_SECRET: ${{ secrets.ALPACA_SECRET }}\n          DATEN_KEY: ${{ secrets.DATEN_KEY }}\n          ARCHIV_MIN: \"240\"\n        run: python3 code/update.py --archiv data\n      - name: Weitermachen, falls noch Historie fehlt\n        env:\n          GH_TOKEN: ${{ github.token }}\n        run: |\n          python3 -c \"import json,os,sys;L=[json.load(open(p)) for p in ('data/m1/status.json','data/k1m/status.json') if os.path.exists(p)];s=L[0] if L else {};m=s.get('more') or (s.get('alpaca') or {}).get('more');sys.exit(0 if m and s.get('new',0)>0 else 1)\" && gh workflow run kurse.yml --ref main -R \"$GITHUB_REPOSITORY\" && echo \"nächster Lauf gestartet\" || echo \"fertig – kein weiterer Lauf nötig\"\n";
   let arcMsg = '', arcSt = {};
+  // Finanzen 60: „Einrichten“ überschreibt nie eine neuere oder fremde Fassung im Repo. Krypto rechnet seine Speichergrenze aus den Dateigrößen
+  // („ls-tree -r -l“) – die Fassung ohne Größen würde sie dort abschalten. Bis Krypto umgestellt ist, wird dort nur angelegt, was ganz fehlt.
+  const ymlKopf = t => String(t).split('\n')[0].trim(), ymlFuer = app => app === 'Krypto' ? KURSE_YML.replace('ls-tree -r HEAD', 'ls-tree -r -l HEAD') : KURSE_YML;
+  const ymlAlt = (app, t) => app !== 'Krypto' && ymlKopf(KURSE_YML).startsWith(ymlKopf(t));
   async function arcSetup(){ arcMsg = 'richte ein …'; paint(); const out = [];
     for (const app of ['Aktien', 'Krypto']) { const repo = REPOS[app], path = '.github/workflows/kurse.yml';
-      try { let sha; try { const j = await gh(`/repos/${OW}/${repo}/contents/${path}`); sha = j.sha; if (ub64(j.content) === KURSE_YML) { out.push(app + ': schon aktuell ✓'); continue; } } catch (e) { if (e.status !== 404) throw e; }
-        await gh(`/repos/${OW}/${repo}/contents/${path}`, {method: 'PUT', body: Object.assign({message: 'Kursarchiv: Steuerdatei kurse.yml', content: b64(KURSE_YML)}, sha ? {sha} : {})});
+      try { let sha; try { const j = await gh(`/repos/${OW}/${repo}/contents/${path}`); sha = j.sha; const t = ub64(j.content); if (t === ymlFuer(app)) { out.push(app + ': schon aktuell ✓'); continue; } if (!ymlAlt(app, t)) { out.push(app + ': bleibt, wie sie ist ✓ (im Repo liegt eine eigene oder neuere Fassung)'); continue; } } catch (e) { if (e.status !== 404) throw e; }
+        await gh(`/repos/${OW}/${repo}/contents/${path}`, {method: 'PUT', body: Object.assign({message: 'Kursarchiv: Steuerdatei kurse.yml', content: b64(ymlFuer(app))}, sha ? {sha} : {})});
         out.push(app + ': eingerichtet ✓'); }
       catch (e) { out.push(app + ': ' + errTxt(e)); } }
     arcMsg = out.join(' · ') + ' – läuft täglich gegen 7:41 Uhr, oder jetzt mit „Jetzt sammeln“.'; paint(); arcLoad(); }
@@ -9027,15 +9060,25 @@ button:active, .btn:active, .chip:active, .pic:active, .pbt:active, [role="butto
     arcMsg = out.join(' · '); paint(); }
   async function arcLoad(){ if (!tok()) return;
     for (const [app, base] of [['Aktien', 'm1'], ['Krypto', 'k1m']]) { try { const j = await gh(`/repos/${OW}/${REPOS[app]}/contents/${base}/status.json?ref=kurse`); arcSt[app] = JSON.parse(ub64(j.content)); }
-      catch (e) { arcSt[app] = e.status === 404 ? {none: 1} : {e: errTxt(e)}; } }
+      catch (e) { arcSt[app] = e.status === 404 ? {none: 1} : {e: errTxt(e)}; }
+      // v95: Daten-Repo der App (Krypto führt dort einen eigenen Stand, bei Aktien steht alles im Stand oben)
+      if (!arcSt[app].orte) { try { const j = await gh(`/repos/${OW}/${app}-Kurse/contents/${base}/status.json?ref=kurse`); arcSt[app].zwei = JSON.parse(ub64(j.content)); } catch (e) {} } }
     paint(); }
-  const arcLine = app => { const s = arcSt[app]; if (!s) return 'lädt …'; if (s.none) return 'noch nichts gesammelt'; if (s.e) return s.e;
-    const a = s.alpaca, al = !a ? '' : a.info ? ' · Alpaca: ' + a.info : ` · Alpaca-Historie: ${a.done} von ${a.syms} Werten${a.more ? ' (läuft weiter)' : ' ✓'}, ${String(a.mb || 0).replace('.', ',')} MB`;
-    const ageD = s.run ? (Date.now() - Date.parse(String(s.run).replace(' UTC', 'Z').replace(' ', 'T'))) / 864e5 : 0, stale = ageD > 2 ? `⚠ seit ${Math.floor(ageD)} Tagen kein Lauf mehr fertig geworden – bei GitHub unter Actions → Kursarchiv nachsehen (grau = abgebrochen) · ` : '';
-    return `${stale}zuletzt ${s.run} · ${s.files} Dateien, ${String(s.mb).replace('.', ',')} MB${s.more ? ' · holt noch Historie nach' : ''}${al}${s.err && s.err.length ? ' · ' + s.err.length + ' Hinweis(e): ' + s.err.slice(0, 2).join(' / ') : ''}`; };
+  // v95: Kursarchiv – letzter fertiger Lauf, Größe je Speicherort, Warnung ab 800 MB, Umzug ins Daten-Repo. Für Aktien und Krypto gleich aufgebaut.
+  const arcT = x => { const t = Date.parse(String(x || '').replace(' UTC', 'Z').replace(' ', 'T')); return isNaN(t) ? 0 : t; }, arcD = x => { const t = arcT(x); return t ? new Date(t).toLocaleString('de-DE', {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'}) + ' Uhr' : '–'; }, arcN = v => Math.round(v || 0).toLocaleString('de-DE');
+  const arcOrte = (app, s) => Object.entries(s.orte || Object.assign({[REPOS[app]]: [s.mb, s.files]}, s.zwei ? {[app + '-Kurse']: [s.zwei.mb, s.zwei.files]} : {}));
+  function arcHtml(app){ const s = arcSt[app], L = [], P = (t, w) => L.push(`<small${w ? ' style="color:#f59e0b"' : ''}>${E(t)}</small>`); if (!s || s.none || s.e) { P(!s ? 'lädt …' : s.e || 'noch nichts gesammelt'); return L.join(''); }
+    const st = s.laeuft ? arcT(s.laeuft === 1 ? s.run : s.laeuft) : 0, ja = st && Date.now() - st < 6 * 36e5, fe = s.fertig || (s.laeuft ? null : s.run), alt = (Date.now() - arcT(fe || s.run)) / 864e5;
+    P('Letzter fertiger Lauf: ' + (fe ? arcD(fe) : 'unbekannt'), alt > 2); if (ja) P(`Läuft gerade, seit ${arcD(s.laeuft === 1 ? s.run : s.laeuft)}`); else if (st) P(`⚠ Der Lauf vom ${arcD(s.laeuft === 1 ? s.run : s.laeuft)} ist abgebrochen.`, 1);
+    if (alt > 2 && !ja) P(`⚠ Seit ${Math.floor(alt)} Tagen kein Lauf mehr fertig. Bei GitHub unter Actions → Kursarchiv nachsehen (grau = abgebrochen).`, 1);
+    arcOrte(app, s).forEach(([r, v]) => { P(`Speicher ${r}: ${arcN(v[0])} MB, ${arcN(v[1])} Dateien`, v[0] >= 800); if (v[0] >= 800) P(`⚠ ${r} ist bald voll (Richtwert 1.000 MB).${r === 'Aktien-Kurse' ? ` Bitte öffentliches Repo „Aktien-Kurse-${new Date().getFullYear() + (new Date().getMonth() > 10 ? 1 : 0)}“ leer anlegen und im Daten-Key erlauben.` : ''}`, 1); });
+    const a = s.alpaca; if (a) P(a.info ? 'Alpaca: ' + a.info : `Alpaca-Historie: ${a.done} von ${a.syms} Werten${a.more ? ' (läuft weiter)' : ' ✓'}`); if (s.more) P('Holt noch Historie nach');
+    const u = s.umzug; if (u) P(u.gesamt ? `Umzug nach Aktien-Kurse fertig am ${u.gesamt.am.split('-').reverse().join('.')}: ${arcN(u.gesamt.dateien[1])} Dateien, ${arcN(u.gesamt.zeilen[1])} Zeilen, nichts verloren ✓` : u.ok ? `Umzug nach Aktien-Kurse: alles kopiert und geprüft (${arcN(u.dateien[1])} Dateien, ${arcN(u.zeilen[1])} Zeilen) ✓. Aufgeräumt wird beim nächsten Lauf ab morgen.` : u.streit ? `⚠ Umzug nach Aktien-Kurse: ${arcN(u.streit)} Dateien passen nicht zusammen. Es wurde nichts gelöscht, bitte Claude Bescheid sagen.` : `Umzug nach Aktien-Kurse läuft: noch ${arcN(u.offen)} Dateien. Es wird nichts gelöscht, bevor alles geprüft ist.`);
+    if (s.daten && s.daten !== 'ok') P(s.daten === 'kein Schlüssel' ? 'Hinweis: Noch kein eigenes Daten-Repo. Öffentliches Repo „Aktien-Kurse“ leer anlegen, im Daten-Key erlauben (Contents: Read and write) und den Schlüssel im Aktien-Dashboard als Secret DATEN_KEY speichern. Bis dahin läuft alles wie bisher.' : `⚠ Daten-Repo Aktien-Kurse: ${s.daten}. Bitte prüfen, ob es das Repo gibt und ob der Daten-Key es mit „Contents: Read and write“ erlaubt. Bis dahin läuft alles wie bisher.`, s.daten !== 'kein Schlüssel');
+    if (s.err && s.err.length) P(`${s.err.length} Hinweis(e): ${s.err.slice(0, 2).join(' / ')}`); return L.join(''); }
   window.OPS_ETA = etaTxt;
-  function jobRow(j){ const s0 = ST[j.st] || ['', ''], et = etaTxt(j), s = et ? [s0[0] + ' · ' + et, s0[1]] : s0; const age = Math.round((Date.now() - (j.te || j.t)) / 60000);
-    return `<div class="orow ojob"><div class="grow"><b>${E(j.app)}</b> · ${E(j.what)}<small>${new Date(j.t).toLocaleString('de-DE', {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'})}${j.msg ? ' · ' + E(j.msg) : ''}${j.url ? ` · <a href="${E(j.url)}" target="_blank" rel="noopener">Lauf ansehen</a>` : ''}</small></div><span class="ost ${s[1]}">${s[0]}</span></div>`; }
+  function jobRow(j){ const s = ST[j.st] || ['', ''], et = etaTxt(j); const age = Math.round((Date.now() - (j.te || j.t)) / 60000);
+    return `<div class="orow"><div class="grow"><b>${E(j.app)}</b> · ${E(j.what)}<small>${et ? '<b>' + et + '</b> · ' : ''}${new Date(j.t).toLocaleString('de-DE', {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'})}${j.msg ? ' · ' + E(j.msg) : ''}${j.url ? ` · <a href="${E(j.url)}" target="_blank" rel="noopener">Lauf ansehen</a>` : ''}</small></div><span class="ost ${s[1]}">${s[0]}</span></div>`; }
   // v87 (Hub 53): Stand im Repo – Version und letzter Lauf je App direkt von GitHub (auch auf Geräten ohne eigene Upload-Liste)
   let RS = null, RSt = 0, RSbusy = false;
   async function repoStat(){ if (RSbusy || !tok() || (RS && Date.now() - RSt < 5 * 60e3)) return; RSbusy = true; const o = {};
@@ -9047,14 +9090,14 @@ button:active, .btn:active, .chip:active, .pic:active, .pbt:active, [role="butto
     RS = o; RSt = Date.now(); RSbusy = false; paint(); }
   const rsRow = a => { const x = (RS || {})[a]; if (!x) return `<div class="orow"><div class="grow"><b>${a}</b><small>lädt …</small></div></div>`; const R = x.run, when = R && R.t ? new Date(R.t).toLocaleString('de-DE', {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'}) : '';
     return `<div class="orow"><div class="grow"><b>${a}</b> · ${x.v ? 'Version ' + x.v : E(x.err || '–')}<small>${R ? (R.st !== 'completed' ? 'Lauf läuft gerade' : R.c === 'success' ? 'letzter Lauf erfolgreich' : 'letzter Lauf: ' + E(R.c || '?')) + ' · ' + when + ' · ' + E(R.nm || '') : a === 'Finanzen' ? 'Seite ohne eigenen Lauf · online' : ''}${x.hl ? `<br>Hyperliquid zuletzt: ${new Date(x.hl).toLocaleString('de-DE', Object.assign(Date.now() - x.hl > 20 * 3600e3 ? {day: '2-digit', month: '2-digit'} : {}, {hour: '2-digit', minute: '2-digit'}))}` : ''}</small></div>${R ? `<span class="ost ${R.st === 'completed' && R.c !== 'success' ? 'bad' : 'ok'}">${R.st === 'completed' && R.c === 'success' ? '✓' : R.st !== 'completed' ? '…' : '✗'}</span>` : x.v ? '<span class="ost ok">✓</span>' : ''}</div>`; };
-  function html(){ const has = !!tok(), own = jobs(), J = own.concat(AL).sort((a, b) => b.t - a.t), K = JSON.parse(LG('ops_vapid') || 'null'); if (has) { setTimeout(repoStat, 0); setTimeout(actSoon, 0); }
+  function html(){ const has = !!tok(), J = jobs().concat(runRows()).sort((a, b) => b.t - a.t), K = JSON.parse(LG('ops_vapid') || 'null'); if (has) setTimeout(repoStat, 0);
     const up = `<h2>Update einspielen</h2><div class="card ops">
       ${has ? `<p class="note" style="margin-top:0">Neue Dateien von Claude hier auswählen – auch mehrere auf einmal. Die App erkennt an der ersten Zeile, wohin jede Datei gehört, und lädt nur neuere Versionen hoch.</p>
         <div class="obar"><button class="obtn pri" data-opspick>Dateien auswählen</button></div>
         ${pick.length ? pick.map(p => `<div class="orow"><div class="grow"><b>${E(p.app || p.name)}</b>${p.what ? ' · ' + E(p.what) : ''}<small>${E(p.name)}</small></div><span class="ost ${p.bad || p.err || (p.cur && p.v <= p.cur) ? 'bad' : p.go ? 'ok' : ''}">${E(p.bad || p.chk || '')}</span></div>`).join('')
           + `<div class="obar"><button class="obtn pri" data-opsgo ${pick.some(p => p.go) ? '' : 'disabled'}>Hochladen (${pick.filter(p => p.go).length})</button><button class="obtn" data-opsclr>Abbrechen</button></div>` : ''}
-        <div class="ohd">Stand im Repo</div>${['Finanzen', 'Aktien', 'Krypto'].map(rsRow).join('')}
-        ${J.length ? `<div class="ohd">Uploads von diesem Gerät und Läufe nach dem Zusammenführen</div>${J.slice(0, 8).map(jobRow).join('')}<div class="obar"><button class="obtn" data-opsjc>Liste leeren</button></div>` : ''}`
+        <div><details class="orsd" data-opsrs ${LG('ops_rszu') === '1' ? '' : 'open'}><summary class="ohd">Stand im Repo<span class="orsk">${RS ? ['Finanzen', 'Aktien', 'Krypto'].map(a => (RS[a] || {}).v || '–').join(' · ') : ''}</span></summary>${['Finanzen', 'Aktien', 'Krypto'].map(rsRow).join('')}</details></div>
+        ${J.length ? `<div class="ohd">Uploads und Läufe</div>${J.slice(0, 8).map(jobRow).join('')}<div class="obar"><button class="obtn" data-opsjc>Liste leeren</button></div>` : ''}`
       : `<p class="note" style="margin-top:0">Dafür braucht die App einmal einen eigenen GitHub-Schlüssel („Fine-grained token“). Er bleibt nur in diesem Browser.</p>`}
       <div class="ohd">GitHub-Schlüssel</div>
       ${has ? `<div class="orow"><div class="grow">Schlüssel gespeichert<small>gilt in allen drei Apps · ${E(tokMsg)}</small></div><button class="obtn" data-opschk>Prüfen</button><button class="obtn" data-opsdel>Löschen</button></div>`
@@ -9076,13 +9119,17 @@ button:active, .btn:active, .chip:active, .pic:active, .pbt:active, [role="butto
           <div class="obar"><button class="obtn" data-opyml>Steuerdateien ergänzen</button></div>${ymlMsg ? `<p class="note">${E(ymlMsg)}</p>` : ''}
           <p class="note">Android kann App-Benachrichtigungen im Stromsparmodus verzögern – Telegram läuft deshalb vorerst parallel weiter.</p>` : ''}`}
     </div>`;
-    const arc = has ? `<h2>Kursarchiv</h2><div class="card ops"><p class="note" style="margin-top:0">Sammelt jeden Tag Minutenkurse in einem eigenen kleinen Lauf – Aktien täglich über Yahoo, US-Aktien zusätzlich ab 2016 über Alpaca nachgeholt (Secrets ALPACA_KEY und ALPACA_SECRET im Aktien-Repo), Bitcoin und Ethereum ab 2017, die 10 größten Coins ab jetzt. Liegt im Zweig „kurse“ der Repos, der große Lauf wird dadurch nicht langsamer. Nur öffentliche Kurse.</p>
-      <div class="orow"><div class="grow"><b>Aktien</b><small>${E(arcLine('Aktien'))}</small></div></div><div class="orow"><div class="grow"><b>Krypto</b><small>${E(arcLine('Krypto'))}</small></div></div>
+    const arc = has ? `<h2>Kursarchiv</h2><div class="card ops"><p class="note" style="margin-top:0">Sammelt jeden Tag Minutenkurse in einem eigenen kleinen Lauf – Aktien täglich über Yahoo, US-Aktien zusätzlich ab 2016 über Alpaca nachgeholt (Secrets ALPACA_KEY und ALPACA_SECRET im Aktien-Repo), Bitcoin und Ethereum ab 2017, die 10 größten Coins ab jetzt. Liegt im Zweig „kurse“ der Repos und in den Daten-Repos Aktien-Kurse und Krypto-Kurse, der große Lauf wird dadurch nicht langsamer. Nur öffentliche Kurse.</p>
+      ${['Aktien', 'Krypto'].map(a => `<div class="orow"><div class="grow"><b>${a}</b>${arcHtml(a)}</div></div>`).join('')}
       <div class="obar"><button class="obtn pri" data-oparc>Einrichten</button><button class="obtn" data-oparcrun>Jetzt sammeln</button></div>${arcMsg ? `<p class="note">${E(arcMsg)}</p>` : ''}</div>` : '';
     if (has && !arcSt.Aktien && !arcLoad._t) { arcLoad._t = 1; setTimeout(arcLoad, 300); }
     return `<div id="opsbox">${up}${no}${arc}</div>`; }
   function paint(){ if (window.__opsPicking && Date.now() - window.__opsPicking < 120000) return; const b = document.getElementById('opsbox'); if (b) { const y = window.scrollY; b.outerHTML = html(); window.scrollTo(0, y);
-      if (tok()) ['Aktien', 'Krypto'].forEach(a => { if (!NC[a] && NS[a] == null) setTimeout(() => nLoad(a), 0); }); if (window.MORE_RE) window.MORE_RE(); } pill(); }
+      if (tok()) ['Aktien', 'Krypto'].forEach(a => { if (!NC[a] && NS[a] == null) setTimeout(() => nLoad(a), 0); }); if (window.MORE_RE) window.MORE_RE(); glowRe(); } pill(); }
+  // Der Bereich wird beim Drücken oft sofort neu gezeichnet – dann leuchtet der neue Knopf an derselben Stelle zu Ende nach
+  let glow = null;
+  function glowRe(){ if (!glow) return; const el = Date.now() - glow.t, b = el < 450 && [...document.querySelectorAll('#opsbox .obtn')].find(x => x.getAttribute(glow.k) === glow.v); if (!b) return; b.style.animationDelay = -el + 'ms'; b.classList.add('oglow'); }
+  document.addEventListener('toggle', e => { const d = e.target; if (d && d.dataset && d.dataset.opsrs != null && d.isConnected) LP('ops_rszu', d.open ? null : '1'); }, true);
   // v49/121/39: keine Statusleiste mehr auf allen Seiten – was läuft, steht nur unter „Mehr“ → „Update einspielen“
   function pill(){ const q = document.getElementById('opsPill'); if (q) q.remove(); return; }
   function pill0(){ let p = document.getElementById('opsPill'); const act = jobs().filter(j => j.st === 'up' || j.st === 'pushed' || j.st === 'run'), rec = jobs().filter(j => (j.st === 'ok' || j.st === 'bad') && Date.now() - (j.te || j.t) < 3 * 60e3);
@@ -9091,7 +9138,7 @@ button:active, .btn:active, .chip:active, .pic:active, .pbt:active, [role="butto
     else if (rec.length) { p.textContent = rec.map(j => `${j.st === 'ok' ? '✅' : '❌'} ${j.app} ${j.st === 'ok' ? 'fertig' : 'Fehler'}`).join(' · '); p.className = 'on'; }
     else p.className = ''; }
   window.OPS_AVDSYNC = async () => { if (!tok()) return false; if (!NC.Aktien) await nLoad('Aktien'); if (!NC.Aktien) return false; await nSave('Aktien'); return /gespeichert/.test(NS.Aktien || ''); };
-  window.OPS_HTML = () => { setTimeout(() => { if (tok()) { ['Aktien', 'Krypto'].forEach(a => { if (!NC[a] && !NS[a]) nLoad(a); }); poll(); } }, 0); return html(); };
+  window.OPS_HTML = () => { setTimeout(() => { if (tok()) { ['Aktien', 'Krypto'].forEach(a => { if (!NC[a] && !NS[a]) nLoad(a); }); poll(); runsLoad(); rlNext(); } }, 0); return html(); };
 
   // v46/119/37: das Auswahlfeld liegt fest außerhalb des Bereichs, der alle 10 s neu gezeichnet wird – sonst geht die Auswahl verloren, während ein Upload läuft
   const fin = () => { let i = document.getElementById('opsFileG'); if (!i) { i = document.createElement('input'); i.type = 'file'; i.multiple = true; i.id = 'opsFileG'; i.setAttribute('data-opsfile', '');
@@ -9100,10 +9147,11 @@ button:active, .btn:active, .chip:active, .pic:active, .pbt:active, [role="butto
   document.addEventListener('click', e => { if (e.target.closest && e.target.closest('[data-opspick]')) { window.__opsPicking = Date.now(); fin().click(); } });
   window.addEventListener('focus', () => setTimeout(() => { window.__opsPicking = 0; }, 1500));
   document.addEventListener('click', async e => { const t = e.target.closest && e.target.closest('[data-opsgo],[data-opsclr],[data-opsjc],[data-opssave],[data-opsdel],[data-opschk],[data-ont],[data-onsave],[data-opush],[data-optest],[data-opkey],[data-opcopy],[data-opyml],[data-oparc],[data-oparcrun]'); if (!t || !t.closest('.ops')) return;
-    const d = t.dataset;
+    const d = t.dataset, gk = [...t.attributes].map(x => x.name).find(x => /^data-op|^data-on/.test(x)); glow = gk ? {k: gk, v: t.getAttribute(gk), t: Date.now()} : null;
+    if (d.opsjc != null) await new Promise(r => setTimeout(r, 300));      // erst nachleuchten, dann verschwindet die Liste samt Knopf
     if (d.opsgo != null) upload();
     else if (d.opsclr != null) { pick = []; paint(); }
-    else if (d.opsjc != null) { LP('ops_runoff', String(Date.now())); AL = []; saveJobs(jobs().filter(j => j.st === 'up' && Date.now() - j.t < 5 * 60e3)); }   // v55: alles weg außer einem Upload, der gerade wirklich läuft   // v62/130/45: hängengebliebene Uploads mit wegräumen
+    else if (d.opsjc != null) { LP('ops_rhide', String(Math.max(+LG('ops_rhide') || 0, ...RL.map(o => o.rid)))); saveJobs(jobs().filter(j => j.st === 'up' && Date.now() - j.t < 5 * 60e3)); }   // v55: alles weg außer einem Upload, der gerade wirklich läuft   // v62/130/45: hängengebliebene Uploads mit wegräumen
     else if (d.opssave != null) { const v = (document.querySelector('[data-opstok]') || {}).value || ''; if (!/^(github_pat_|ghp_)/.test(v.trim())) { tokMsg = 'Das sieht nicht wie ein GitHub-Schlüssel aus (beginnt mit „github_pat_“).'; paint(); return; }
       LP('gh_tok', v.trim()); tokMsg = 'gespeichert – prüfe …'; paint(); check(); }
     else if (d.opsdel != null) { if (sure('GitHub-Schlüssel aus diesem Browser löschen? Danach musst du ihn neu eingeben.')) { LP('gh_tok', null); tokMsg = 'gelöscht'; paint(); } }
@@ -16513,7 +16561,28 @@ function csvRows(t){ const R = []; let row = [], f = '', q = false; t = t.replac
   if (f !== '' || row.length) { row.push(f); R.push(row); } return R.filter(r => r.some(x => x.trim() !== '')); }
 const bvNum = x => { x = String(x || '').trim(); if (!x) return NaN; if (/,\d+$/.test(x) && !/\.\d+,/.test(x) && x.indexOf('.') < 0) x = x.replace(',', '.'); return parseFloat(x.replace(/[^\d.\-eE]/g, '')); };
 const bvDate = x => { x = String(x || '').trim(); let m = x.match(/^(\d{4})-(\d{2})-(\d{2})/); if (m) return `${m[1]}-${m[2]}-${m[3]}`; m = x.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})/); return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : ''; };
-let BVP = null;
+let BVP = null, BVR = null;
+// v156: Die Datei gilt für ihren Zeitraum: Handeinträge (ohne „ref“) desselben Anbieters werden durch die echten Buchungen ersetzt – nur, was in der Vorschau angehakt ist.
+// „ganz“: Alle früher eingelesenen Buchungen dieses Anbieters stehen auch in der Datei und der Bestand geht nie ins Minus. Dann wird der Coin aus der Datei neu aufgebaut.
+const bvSym = cur => (CALIAS[cur] || []).find(a => D.coins.some(c => c.s === a) && !D.coins.some(c => c.s === cur)) || cur;
+const bvPos = x => x.k === 'buy' || x.k === 'rew' || x.k === 'in', bvSort = (a, b) => a.d.localeCompare(b.d) || (bvPos(b) - bvPos(a)), bvDay = d => Date.parse(d + 'T12:00:00Z') / 864e5;
+function bvLot(x, pv, alt){ const t = {ty: 'spot', pv, cc: x.cc, q: +x.amt.toPrecision(12), d: x.d, ref: x.ref}; if (x.p) t.p = +x.p.toPrecision(10); else if (alt && alt.p > 0) { t.p = alt.p; if (alt.cc) t.cc = alt.cc; } else t.needP = 1; if (x.k !== 'buy') t.src = x.k; return t; }
+function bvPlan(res){ const pv = res.tr ? 'Trade Republic' : 'Bitvavo', pre = res.tr ? 'trc:' : 'bv:', refs = new Set(res.rows.map(x => x.ref)), done = JSON.parse(localStorage.getItem('kimp') || '[]'), alle = done.filter(k => String(k).startsWith(pre)).every(k => refs.has(k)), by = {}, C = []; let rest = 0;
+  if (!res.rows.length) return {pv, C, rest}; const d0 = res.rows[0].d, d1 = res.rows[res.rows.length - 1].d; res.rows.forEach(x => { const s = bvSym(x.cur); (by[s] = by[s] || []).push(x); });
+  for (const [sym, L0] of Object.entries(POS)) { const H = (L0 || []).filter(t => !t.ref && t.ty === 'spot' && (t.pv || 'Bitvavo') === pv); if (!H.length) continue; const L = by[sym]; if (!L) { rest += H.length; continue; }
+    let n = 0, neg = false; L.slice().sort(bvSort).forEach(x => { n += (bvPos(x) ? 1 : -1) * x.amt; if (n < -1e-6 * Math.max(1, x.amt)) neg = true; });
+    const ganz = alle && !neg && H.every(t => !t.d || (t.d >= d0 && t.d <= d1)), sold = L.some(x => !bvPos(x) && x.old);
+    H.forEach(t => { const q = +t.q || (t.p > 0 ? +t.a / t.p : 0), inR = t.d && t.d >= d0 && t.d <= d1, m = L.some(x => bvPos(x) && Math.abs(x.amt - q) <= 0.02 * q && (!t.d || Math.abs(bvDay(x.d) - bvDay(t.d)) <= 5)); if (!inR && !(m && !t.d)) { rest++; return; }
+      C.push({sym, t, q, m, ganz, L, on: ganz || !sold, warn: !ganz && sold}); }); }
+  return {pv, C, rest, d0, d1}; }
+const bvKey = t => JSON.stringify([t.d || '', +t.q || 0, +t.a || 0, +t.p || 0]);
+function bvReplHtml(){ const R = BVR; if (!R || (!R.C.length && !R.rest)) return ''; const dd = d => dDE(new Date(d + 'T12:00:00')); return `${R.C.length ? `<p class="note"><b>Von Hand eingetragen</b><br>Die Datei läuft vom ${dd(R.d0)} bis ${dd(R.d1)}. Angehakte Einträge werden durch die echten Buchungen aus der Datei ersetzt, sonst zählen sie doppelt.</p>${R.C.map((c, i) => `<label style="display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line)"><input type="checkbox" data-bvr="${i}"${c.on ? ' checked' : ''} style="width:20px;height:20px;flex:none"><span><b>${esc(c.sym)}</b><br><small class="mut">${c.t.d ? dd(c.t.d) : 'ohne Datum'} · ${c.q.toLocaleString('de-DE', {maximumFractionDigits: 8})} Stück · ${c.m ? 'steht so auch in der Datei' : 'kein genau gleicher Kauf in der Datei'}${c.warn ? ' · <span class="dn">Verkäufe davon sind schon eingelesen, bitte danach die Menge prüfen</span>' : ''}</small></span></label>`).join('')}<div class="pbk"><button class="chip sm" data-kbk="save">Vorher sichern</button></div>` : ''}${R.rest ? `<p class="note">${R.rest} ${R.rest === 1 ? 'Handeintrag bleibt' : 'Handeinträge bleiben'} unverändert (Coin oder Zeitraum steht nicht in der Datei).</p>` : ''}`; }
+function bvReplApply(done){ const R = BVR, G = {}; if (!R) return; R.C.filter(c => c.on).forEach(c => { (G[c.sym] = G[c.sym] || {c, W: []}).W.push(bvKey(c.t)); });
+  Object.entries(G).forEach(([sym, {c, W}]) => { const mine = t => t.ty === 'spot' && (t.pv || 'Bitvavo') === R.pv, alt = {}; let X = (POS[sym] || []).filter(t => { if (t.ref) { alt[t.ref] = t; return true; } if (!mine(t)) return true; const i = W.indexOf(bvKey(t)); if (i < 0) return true; W.splice(i, 1); return false; });
+    if (c.ganz && !X.some(t => !t.ref && mine(t))) { X = X.filter(t => !mine(t)); const N = []; c.L.slice().sort(bvSort).forEach(x => { if (bvPos(x)) N.push(bvLot(x, R.pv, alt[x.ref])); else bvSell(N, x.amt); done.add(x.ref); }); X = X.concat(N.filter(t => t.q > 1e-12)); }
+    if (X.length) POS[sym] = X; else delete POS[sym]; }); }
+function bvSell(L, need){ L.filter(t => t.q > 0).sort((a, b) => (a.d || '').localeCompare(b.d || '')).forEach(t => { if (need <= 1e-12) return; const q = Math.min(t.q, need); t.q = +(t.q - q).toPrecision(12); need -= q; }); }
+document.addEventListener('change', e => { const d = e.target.dataset; if (d && d.bvr != null && BVR && BVR.C[+d.bvr]) BVR.C[+d.bvr].on = e.target.checked; });
 // v99: Trade-Republic-Transaktionsexport – nur die Krypto-Käufe/-Verkäufe (Aktien liest die Aktien-App, Gegenpartei/IBAN werden ignoriert)
 function trcParse(R, H){ const ix = n => H.indexOf(n), c = {d: ix('date'), cls: ix('asset_class'), nm: ix('name'), sym: ix('symbol'), sh: ix('shares'), px: ix('price'), amt: ix('amount'), id: ix('transaction_id')};
   const out = [], skip = {eur: 0, other: 0, status: 0}, done = new Set(JSON.parse(localStorage.getItem('kimp') || '[]'));
@@ -16539,20 +16608,21 @@ function bvParse(txt){ const R = csvRows(txt); if (R.length < 2) return {err: 'l
   return {rows: out.sort((a, b) => a.d.localeCompare(b.d) || (a.k === 'sell' || a.k === 'out' ? 1 : -1)), skip}; }
 function bvPreview(txt){ const box = $('bvBox'), res = bvParse(txt); if (res.err) { box.innerHTML = `<p class="note"><b>Datei nicht erkannt.</b> ${esc(res.err)}</p>`; return; }
   const N = res.rows.filter(x => !x.old), G = {}; N.forEach(x => { const g = G[x.cur] = G[x.cur] || {buy: 0, sell: 0, rew: 0, in: 0, out: 0}; g[x.k]++; });
-  BVP = N; const known = s => D.coins.some(c => c.s === s);
+  BVP = N; BVR = bvPlan(res); const known = s => D.coins.some(c => c.s === s);
   box.innerHTML = `<div class="tradew"><table class="mem"><tr class="ih"><th>Coin</th><th class="v">Käufe</th><th class="v">Verkäufe</th><th class="v">Erträge</th><th class="v">Ein/Aus</th><th></th></tr>
     ${Object.entries(G).map(([s, g]) => `<tr><td><b>${esc(s)}</b></td><td class="v">${g.buy}</td><td class="v">${g.sell}</td><td class="v">${g.rew}</td><td class="v">${g.in}/${g.out}</td><td>${known(s) ? '<small class="up">✓</small>' : '<small class="mut">nicht in der Coin-Liste</small>'}</td></tr>`).join('') || '<tr><td colspan="6">Keine neuen Buchungen.</td></tr>'}</table></div>
     <p class="note">${res.rows.length - N.length ? (res.rows.length - N.length) + ' Buchungen waren schon übernommen. ' : ''}${res.tr ? `Trade Republic: nur Krypto wird übernommen, ${res.skip.other} andere Buchungen (Aktien, ETFs, Konto) übersprungen.` : `Übersprungen: ${res.skip.eur} Euro-Ein-/Auszahlungen, ${res.skip.status} nicht abgeschlossene, ${res.skip.other} sonstige.`} Erträge (Staking) zählen mit dem Kurs am Tag des Zugangs als Einstand – so sieht es auch das Finanzamt. Von außen eingezahlte Coins bekommen den Kurs an dem Tag.</p>
-    ${N.length ? `<div class="pbk"><button class="chip sm on" data-bv="ok">${N.length} Buchungen übernehmen</button><button class="chip sm" data-bv="no">Abbrechen</button></div>` : ''}`; }
-function bvApply(){ if (!BVP) return; const done = new Set(JSON.parse(localStorage.getItem('kimp') || '[]'));
-  BVP.forEach(x => { const sym = (CALIAS[x.cur] || []).find(a => D.coins.some(c => c.s === a) && !D.coins.some(c => c.s === x.cur)) || x.cur; POS[sym] = POS[sym] || [];
-    const PVX = x.pv || 'Bitvavo'; if (x.k === 'buy' || x.k === 'rew' || x.k === 'in') { const t = {ty: 'spot', pv: PVX, cc: x.cc, q: +x.amt.toPrecision(12), d: x.d, ref: x.ref}; if (x.p) t.p = +x.p.toPrecision(10); else t.needP = 1; if (x.k !== 'buy') t.src = x.k; POS[sym].push(t); }
+    ${bvReplHtml()}${N.length || BVR.C.length ? `<div class="pbk"><button class="chip sm on" data-bv="ok">${N.length ? N.length + ' Buchungen übernehmen' : 'Übernehmen'}</button><button class="chip sm" data-bv="no">Abbrechen</button></div>` : ''}`; }
+function bvApply(){ if (!BVP) return; const nr = BVR ? BVR.C.filter(c => c.on).length : 0; if (nr && !sure(`${nr} ${nr === 1 ? 'Handeintrag' : 'Handeinträge'} wirklich durch die Buchungen aus der Datei ersetzen?`)) return;
+  const done = new Set(JSON.parse(localStorage.getItem('kimp') || '[]')), trn = !!BVR && BVR.pv === 'Trade Republic'; bvReplApply(done); BVR = null;
+  BVP.forEach(x => { if (done.has(x.ref)) return; const sym = bvSym(x.cur); POS[sym] = POS[sym] || [];
+    const PVX = x.pv || 'Bitvavo'; if (x.k === 'buy' || x.k === 'rew' || x.k === 'in') POS[sym].push(bvLot(x, PVX));
     else { let need = x.amt; POS[sym].filter(t => t.pv === PVX && t.ty === 'spot' && t.q > 0).sort((a, b) => (a.d || '').localeCompare(b.d || '')).forEach(t => { if (need <= 1e-12) return; const q = Math.min(t.q, need); t.q = +(t.q - q).toPrecision(12); need -= q; });
       POS[sym] = POS[sym].filter(t => !(t.pv === PVX && t.ty === 'spot' && t.q !== undefined && t.q <= 1e-12)); }
     if (!POS[sym].length) delete POS[sym]; done.add(x.ref); });
-  localStorage.setItem('kimp', JSON.stringify([...done])); posSave(); const trn = BVP.some(x => x.pv); BVP = null; hint(trn ? 'Trade Republic übernommen' : 'Bitvavo übernommen', 1800); etpFill().catch(() => {}); try { posHome(); depRender(); } catch (e) {} }
+  localStorage.setItem('kimp', JSON.stringify([...done])); posSave(); BVP = null; hint(trn ? 'Trade Republic übernommen' : 'Bitvavo übernommen', 1800); etpFill().catch(() => {}); try { posHome(); depRender(); } catch (e) {} }
 document.addEventListener('click', e => { const b = e.target.closest('[data-bv]'); if (!b) return; const k = b.dataset.bv;
-  if (k === 'pick') { $('bvF').click(); return; } if (k === 'ok') { bvApply(); return; } if (k === 'no') { BVP = null; $('bvBox').innerHTML = ''; return; }
+  if (k === 'pick') { $('bvF').click(); return; } if (k === 'ok') { bvApply(); return; } if (k === 'no') { BVP = null; BVR = null; $('bvBox').innerHTML = ''; return; }
   if (k === 'reset') { if (!sure('Alles Eingelesene wirklich zurücksetzen? Die eingelesenen Käufe und Verkäufe werden gelöscht.')) return;
     for (const s of Object.keys(POS)) { POS[s] = (POS[s] || []).filter(t => !String(t.ref || '').startsWith('bv:')); if (!POS[s].length) delete POS[s]; }
     localStorage.setItem('kimp', JSON.stringify(JSON.parse(localStorage.getItem('kimp') || '[]').filter(r => !String(r).startsWith('bv:')))); posSave(); hint('Bitvavo-Buchungen entfernt', 1800); depRender(); } });
@@ -16791,8 +16861,12 @@ window.deskGroup = function(el){ try { if (!el) return; el.classList.remove('dgr
         try { const d = await dec(c.p, txt); R = (d.data && d.data.data) || {}; salt = d.salt; } catch (e) { throw new Error('Passwort passt nicht zu den gespeicherten Daten'); } }
       else salt = b64(crypto.getRandomValues(new Uint8Array(16)));
       const M = {}, applied = [];
+      // Finanzen 60: Vermögensstände (hub_hist) beider Geräte Tag für Tag zusammenführen; am selben Tag zählt der spätere Stand
+      const tage = (l, r) => { try { const a = JSON.parse(l) || {}, b = JSON.parse(r) || {}, o = Object.assign({}, b); Object.keys(a).forEach(d => { if (!o[d] || (a[d][7] || 0) > (o[d][7] || 0)) o[d] = a[d]; });
+        return JSON.stringify(Object.fromEntries(Object.keys(o).sort().map(d => [d, o[d]]))); } catch (e) { return l; } };
       SK.forEach(k => { const l = loc[k], r = R ? (R[k] == null ? null : R[k]) : null;
         if (!R) M[k] = l; else if (first) M[k] = r != null ? r : l; else if (h(l) !== base[k]) M[k] = l; else if (h(r) !== base[k]) M[k] = r; else M[k] = l;
+        if (k === 'hub_hist' && l != null && r != null && l !== r) M[k] = tage(l, r);
         if (M[k] !== l) applied.push(k); });
       applied.forEach(k => { if (M[k] == null) LS.removeItem(k); else LS.setItem(k, M[k]); });
       const push = !R || SK.some(k => (M[k] == null ? null : M[k]) !== (R[k] == null ? null : R[k]));
@@ -16801,7 +16875,7 @@ window.deskGroup = function(el){ try { if (!el) return; el.classList.remove('dgr
         else { const n = await gh(c, '/gists', {method: 'POST', body: JSON.stringify({description: 'Mein Vermögen – verschlüsselter Abgleich (nur mit deinem Passwort lesbar)', public: false, files: {[FN]: {content}}})}); c.id = n.id; } }
       const nb = {}; SK.forEach(k => nb[k] = h(M[k])); LS.setItem('sync_base', JSON.stringify(nb)); await HubLock.set('sync_cfg', c);
       st(applied.length ? 'Neuer Stand vom anderen Gerät übernommen' : push ? 'Änderungen gespeichert' : 'Alles aktuell', true);
-      if (applied.length && !o.noReload) { const t = +sessionStorage.getItem('sync_rl') || 0; if (Date.now() - t > 15000) { sessionStorage.setItem('sync_rl', Date.now()); location.reload(); } }
+      if (applied.some(k => k !== 'hub_hist') && !o.noReload) { const t = +sessionStorage.getItem('sync_rl') || 0; if (Date.now() - t > 15000) { sessionStorage.setItem('sync_rl', Date.now()); location.reload(); } }
       return {ok: true, applied};
     } catch (e) { st(e.message || 'Abgleich fehlgeschlagen', false); return {ok: false, err: e.message}; } finally { busy = false; } }
   const dirty = () => { let b = null; try { b = JSON.parse(LS.getItem('sync_base') || 'null'); } catch (e) {} return !b || SK.some(k => h(LS.getItem(k)) !== b[k]); };

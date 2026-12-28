@@ -1,4 +1,4 @@
-# Wunschliste Dashboards – Stand 28.12.2026, 18:06
+# Wunschliste Dashboards – Stand 28.12.2026, Version 156
 
 ## Krypto – nächstes Update
 - ✅ erledigt (v151): Bitcoin-ETF-Flüsse: täglich, wie viel Geld bei BlackRock & Co. rein- oder rausfließt (öffentliche Zahlen) – als Beobachtung im Bericht
@@ -7,6 +7,13 @@
 - ✅ erledigt (v151): Hyperliquid meldet „zu viele Anfragen“ beim Funding – Stundenlauf und großer Lauf kommen sich in die Quere (Abstand / Wiederholung einbauen)
 
 - ✅ erledigt (v151): sechs Tests aus den Videos (Paket 1), Hyperliquid „Gewinner gegen Verlierer“ mit eigenem Papierdepot, Knöpfe reagieren sichtbar
+
+## Krypto v156 / Aktien v98 / Finanzen v61
+- ✅ erledigt: Eingelesene Datei gilt für ihren Zeitraum und ersetzt Handeinträge desselben Anbieters (Krypto: Bitvavo und Trade Republic; Aktien: Scalable und Trade Republic; Finanzen: Kontostand Tag für Tag, echte Zinsen statt angenommener). Mit Vorschau und Bestätigung.
+- ✅ erledigt: Gemeinsamer Teil („Update einspielen“, Benachrichtigungen, Kursarchiv) und Abgleich sind in allen drei Apps wortgleich. Änderungen immer in allen drei Repos machen.
+- ✅ erledigt: „Stand im Repo“ einklappbar, graue Knöpfe werden deutlich heller, Knöpfe leuchten nach.
+- ✅ erledigt: `kurse.yml` ist in Aktien und Krypto gleich (Liste ohne Dateigrößen). Krypto holt die Größen mit einer GitHub-Abfrage, sonst zählt es ab `status.json` weiter. `laeuft` = Startzeit, `fertig` = letztes Ende.
+- Offen: Das Einlesen ist nur mit nachgebauten Dateien getestet, noch nicht mit echten.
 
 ## Krypto v155
 - ✅ erledigt (v155): Hyperliquid komplett aufheben (alle Coins, alle Positionen der beobachteten Konten, Orderbuch, Bestenliste), Archiv-Zweig „daten“, Schutz vor Datenverlust, tägliche Kopie der Verläufe von der Seite
@@ -21,7 +28,7 @@
 - ✅ erledigt (v154): Ehrlichkeits-Check (fünf Prüfungen, einmal am Tag im großen Lauf, Datei data/ehrlich.json) in Rangliste und Paket 1
 - ✅ erledigt (v154): fünf neue Teststrategien (Bollinger-Rückkehr, RSI-Rücksetzer, ADX-Trend, Ausbruch mit Ruhe-Filter, SuperTrend)
 - Schalter „Hyperliquid-Lauf fällt aus“ geprüft. Aktien und Finanzen brauchen denselben Eintrag in ihren nächsten Versionen.
-- Frage an Tom: Ehrlichkeits-Check auch für Aktien?
+- Ehrlichkeits-Check gibt es in Aktien seit Version 93.
 - BGEO_TOKEN ist nur eine Reserve. Die Form der Anmeldung (Bearer) ist nicht getestet; klappt sie nicht, holt der Lauf die Daten ohne Schlüssel.
 
 ## Krypto v153
@@ -42,11 +49,10 @@
 ## Neu aufgefallen (v151)
 - ✅ erledigt (v152 geprüft): Der Stundenlauf „hyperliquid“ läuft seit dem 27.12. abends, Zweig „hl-daten“ ist da.
 - „Gewinner gegen Verlierer“: Bei kleinen Coins steht oft nur ein Verlierer mit sehr kleinem Betrag dagegen – Mindestbetrag einführen?
-- Knöpfe: gleicher Baustein muss noch in Aktien und Finanzen. Graue Knöpfe werden damit nur wenig heller (durchsichtiger Hintergrund) – zusätzlich helleren Hintergrund beim Drücken?
+- Knöpfe: gleicher Baustein muss noch in Aktien und Finanzen. ✅ erledigt (v156)
 
 ## Offen von früher
-- „Stand im Repo“ einklappbar?
-- Aktien: Höhe-Zoom auf dem Handy (wie bei Krypto)
+- ✅ erledigt (Aktien v98): Höhe-Zoom auf dem Handy: zwei Finger übereinander. Nebeneinander messen wie bisher.
 - Preisalarme, Finnhub, Bitvavo-Automatik, Marktanteil
 
 ## Wartet auf Daten
