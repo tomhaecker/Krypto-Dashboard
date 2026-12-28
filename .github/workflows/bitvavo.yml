@@ -1,0 +1,96 @@
+# Krypto-Dashboard – Bitvavo lesen – Version 1 – 28.12.2026
+# Liest NUR LESEND deine Bitvavo-Buchungen und Bestände und legt sie verschlüsselt im Zweig „bitvavo-daten“ ab.
+# Geheime Werte (Settings → Secrets and variables → Actions): BV_KEY, BV_SECRET, APP_KEY (gibt es schon von Bitget). Ohne BV_KEY passiert nichts.
+name: Bitvavo lesen
+
+on:
+  schedule:
+    - cron: "51 2,8,14,20 * * *"   # viermal am Tag
+  workflow_dispatch:               # Start aus der App („Jetzt aktualisieren“) oder per Hand
+
+permissions:
+  contents: write
+
+concurrency:
+  group: bitvavo
+  cancel-in-progress: false
+
+jobs:
+  bitvavo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Verschlüsselung bereitstellen
+        run: pip install --quiet cryptography
+
+      - name: Bitvavo lesen und verschlüsselt ablegen
+        env:
+          BV_KEY: ${{ secrets.BV_KEY }}
+          BV_SECRET: ${{ secrets.BV_SECRET }}
+          APP_KEY: ${{ secrets.APP_KEY }}
+        shell: python
+        run: |
+          import os, sys, json, time, hmac, hashlib, base64, urllib.request, urllib.error, urllib.parse
+          E = {k: os.environ.get(k, "").strip() for k in ("BV_KEY", "BV_SECRET", "APP_KEY")}
+          if not E["BV_KEY"] and not E["BV_SECRET"]:
+              print("Bitvavo ist nicht eingerichtet (kein Secret BV_KEY) – nichts zu tun"); sys.exit(0)
+          from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+          from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
+          from cryptography.hazmat.primitives import hashes
+          def bv(path, **q):
+              # Unterschrift = Zeit + GET + Pfad mit /v2 und Abfrage. Das Protokoll bei GitHub ist öffentlich: hier nie Beträge oder Coins ausgeben.
+              full = "/v2" + path + ("?" + urllib.parse.urlencode(q) if q else "")
+              for n in range(3):
+                  ts = str(int(time.time() * 1000)); sig = hmac.new(E["BV_SECRET"].encode(), (ts + "GET" + full).encode(), hashlib.sha256).hexdigest()
+                  req = urllib.request.Request("https://api.bitvavo.com" + full, headers={"Bitvavo-Access-Key": E["BV_KEY"], "Bitvavo-Access-Signature": sig,
+                      "Bitvavo-Access-Timestamp": ts, "Bitvavo-Access-Window": "20000", "Accept": "application/json", "User-Agent": "krypto-dashboard"})
+                  try:
+                      with urllib.request.urlopen(req, timeout=30) as r: return json.loads(r.read().decode())
+                  except urllib.error.HTTPError as e:
+                      txt = e.read().decode(errors="replace")
+                      if e.code == 429 and n < 2: time.sleep(65); continue
+                      try: j = json.loads(txt)
+                      except Exception: raise RuntimeError(f"Bitvavo {e.code} ohne lesbare Antwort")
+                      raise RuntimeError(f"Bitvavo: {j.get('error', '')} ({j.get('errorCode', e.code)})")
+          res = {"at": int(time.time() * 1000), "rows": [], "bal": {}}
+          try:
+              for k, v in E.items():
+                  if not v: raise RuntimeError(f"Geheimer Wert {k} fehlt bei GitHub (Settings → Secrets → Actions)")
+              F = ("transactionId", "executedAt", "type", "priceCurrency", "priceAmount", "sentCurrency", "sentAmount", "receivedCurrency", "receivedAmount", "feesCurrency", "feesAmount")
+              bis = int(time.time() * 1000); p = 1; seen = set()
+              while True:      # Ohne „fromDate“ liefert Bitvavo nur die letzten 30 Tage
+                  j = bv("/account/history", fromDate=1388534400000, toDate=bis, maxItems=100, page=p); L = j.get("items")
+                  if not isinstance(L, list): raise RuntimeError("Bitvavo: Antwort ohne Buchungen")
+                  for x in L:
+                      if x.get("transactionId") not in seen: seen.add(x.get("transactionId")); res["rows"].append([x.get(k) for k in F])
+                  tp = j.get("totalPages")
+                  if not L or (p >= tp if isinstance(tp, int) else len(L) < 100): break
+                  p += 1
+                  if p > 500: raise RuntimeError("Bitvavo: zu viele Seiten")
+                  time.sleep(0.3)
+              for x in bv("/balance"): res["bal"][x["symbol"]] = float(x.get("available") or 0) + float(x.get("inOrder") or 0)
+              try:             # fest angelegte Coins (Fixed Staking) stehen in einer eigenen Liste
+                  for x in bv("/stakingBalance"): res["bal"][x["symbol"]] = res["bal"].get(x["symbol"], 0) + float(x.get("amount") or 0)
+              except Exception: res["ns"] = 1
+              print("OK: Buchungen und Bestände gelesen")
+          except Exception as e:
+              m = str(e)[:300] if isinstance(e, RuntimeError) else type(e).__name__
+              res = {"at": res["at"], "error": m}; print("FEHLER:", m)
+          os.makedirs("out", exist_ok=True)
+          if E["APP_KEY"]:
+              salt, iv = os.urandom(16), os.urandom(12)
+              key = PBKDF2HMAC(algorithm=hashes.SHA256(), length=32, salt=salt, iterations=200000).derive(E["APP_KEY"].encode())
+              ct = AESGCM(key).encrypt(iv, json.dumps(res, separators=(",", ":")).encode(), None); b = lambda x: base64.b64encode(x).decode()
+              out = {"v": 1, "it": 200000, "s": b(salt), "iv": b(iv), "ct": b(ct)}
+          else:
+              out = {"v": 1, "error": "Geheimer Wert APP_KEY fehlt bei GitHub"}
+          json.dump(out, open("out/bv.json", "w"))
+
+      - name: Im Zweig „bitvavo-daten“ ablegen
+        run: |
+          [ -f out/bv.json ] || exit 0
+          cd out
+          git init -q -b bitvavo-daten
+          git config user.name "bitvavo-bot"; git config user.email "bitvavo-bot@users.noreply.github.com"
+          git add bv.json; git commit -q -m "Bitvavo-Stand (verschlüsselt)"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" bitvavo-daten

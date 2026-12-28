@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Krypto-Dashboard – Version 156 – 28.12.2026 21:35
-APP_VERSION = "156 (28.12.2026 21:35)"
+# Krypto-Dashboard – Version 157 – 28.12.2026 22:43
+APP_VERSION = "157 (28.12.2026 22:43)"
 
 # ------------------------------------------------------------------ Kursarchiv (Minutenkurse) – eigener kleiner Lauf, nur Python-Bordmittel (v62/v130, v63/v131: Alpaca + schlanker Abruf)
 #   Aufruf: python3 update.py --archiv <ordner>   (Steuerdatei .github/workflows/kurse.yml, einmal täglich)
@@ -1295,7 +1295,7 @@ def _tg_prev(name):
 
 
 # ------------------------------------------------------------------ v42/v115: Benachrichtigungen – Einstellungen aus notify.json im Repo (schreibt die App), Telegram und App-Meldungen
-NDEF = {"fail": 1, "ver": 1, "zbd": 1, "zba": 0, "zs": 0, "n3": 0, "crash": 1, "week": 0, "sig": 1, "hl": 1, "hlaus": 1}
+NDEF = {"fail": 1, "ver": 1, "zbd": 1, "zba": 0, "zs": 0, "n3": 0, "crash": 1, "week": 0, "sig": 1, "hl": 1, "hlaus": 1, "al": 1}
 
 
 def notify_cfg():
@@ -3010,6 +3010,8 @@ QUELLEN = [
     ["Hyperliquid: Bitcoin-Funding", "bleibt", "stündlich seit Mai 2023, je Tag: data/hl/fund.json"],
     ["CoinGecko: 250 größte Coins (Kurs, Marktwert, Umlaufmenge), Gesamtmarkt", "nur jetzt", "jeder große Lauf: Zweig daten, Ordner quellen"],
     ["BGeometrics: Einstand Kurz-/Langzeithalter, SOPR (rund 4 Jahre frei)", "nur jetzt", "ganze Reihe bei jedem großen Lauf: Ordner quellen"],
+    ["BGeometrics: große Bitcoin-Adressen ab 1.000 BTC (rund 4 Jahre frei)", "nur jetzt", "wächst auf der Seite (data/wale.json), täglich Kopie: Ordner stand"],
+    ["Coin Metrics: Marktwert aller Coins (Marktanteil)", "bleibt", "ein Wert je Woche seit Juli 2019, ab jetzt je Tag: data/anteil.json"],
     ["BGeometrics: Ethereum Realized Price, ETF-Flüsse", "nur jetzt", "wächst auf der Seite, täglich Kopie: Ordner stand"],
     ["Umlaufmengen, Live-Protokoll der Scores, Live-Mitschrift, Ehrlichkeits-Check", "nur jetzt", "wächst auf der Seite, täglich Kopie: Ordner stand"],
     ["Binance: Minuten- und Tageskerzen", "bleibt", "Zweig kurse (k1m, k1d), so weit zurück wie vorhanden"],
@@ -3071,6 +3073,79 @@ def etf_flows(btcd=None):
     except Exception as e:
         log("ETF-Einstand:", str(e)[:80])
     return out
+
+
+# ------------------------------------------------------------------ v157: große Bitcoin-Adressen und Marktanteil (nur Beobachtung, kein Signal)
+WALE_K = {}; ANTEIL_K = {}
+WALE_Q = ("balance-addr-10K-1K-BTC", "coins-addr-10K-1K-BTC", "balance-addr-10K-BTC", "coins-addr-10K-BTC")      # Anzahl/Bestand 1.000–10.000 BTC, Anzahl/Bestand über 10.000 BTC
+
+
+def wale(btcd=None, now=None):
+    """Adressen mit mindestens 1.000 Bitcoin (BGeometrics, kostenlos). Dort sind nur rund 8 Abrufe je Stunde erlaubt: höchstens zwei Reihen je Lauf, jede einmal am Tag."""
+    now = now or time.time(); P = prev_json("data/wale.json") or {}; R = {int(d): list(v) for d, v in (P.get("r") or {}).items()}; at = dict(P.get("at") or {}); err = None
+    for q in sorted((q for q in WALE_Q if now - at.get(q, 0) > 20 * 3600), key=lambda q: at.get(q, 0))[:2]:
+        i = WALE_Q.index(q)
+        try:
+            j = http_get(f"https://bitcoin-data.com/v1/{q}", tries=1, timeout=40); got = 0
+            for x in j if isinstance(j, list) else []:
+                v = next((v for k, v in x.items() if k not in ("d", "unixTs") and v not in (None, "")), None)
+                if v is None or not x.get("unixTs"): continue
+                R.setdefault(int(float(x["unixTs"])) // 86400, [None] * 4)[i] = round(float(v)); got += 1
+            if got < 100: raise RuntimeError(f"nur {got} Werte")
+            at[q] = int(now)
+        except Exception as e:
+            err = str(e)[:120]; log("Große Bitcoin-Adressen:", err); break
+    if R: save_json("data/wale.json", {"at": at, "r": {str(d): R[d] for d in sorted(R)}})
+    SRC_STATUS["wale"] = f"Fehler: {err}" if err else f"ok ({len(R)})"
+    return wale_summary(R, btcd, err)
+
+
+def wale_summary(R, btcd=None, err=None):
+    ds = [d for d in sorted(R) if all(v is not None for v in R[d])]
+    if len(ds) < 100: return {"err": err or "wird noch geladen (zwei Reihen je Lauf)"}
+    S = pd.DataFrame([R[d] for d in ds], index=ds, columns=["n1", "c1", "n2", "c2"], dtype=float).reindex(range(ds[0], ds[-1] + 1)).ffill(); S["c"] = S.c1 + S.c2; L = S.iloc[-1]
+    out = {"tag": ds[-1], "von": ds[0], "n": [int(L.n1), int(L.n2)], "c": [int(L.c1), int(L.c2)], "err": err, "alt": int(time.time() // 86400) - ds[-1],
+           "ch": {str(k): [int(L.c - S.c.iloc[-1 - k]), round((L.c / S.c.iloc[-1 - k] - 1) * 100, 2)] for k in (7, 30, 90, 365) if len(S) > k}}
+    if btcd is None or not len(btcd): return out
+    px = pd.Series(btcd["c"].values.astype(float), index=(btcd["t"].values // 86400).astype(int)); px = px[~px.index.duplicated(keep="last")].reindex(S.index).ffill()
+    out["s"] = [[int(d), int(S.c[d]), round(float(px[d])) if px[d] == px[d] else None] for d in S.index if (ds[-1] - d) % 4 == 0]
+    ch = S.c.pct_change(30) * 100; f = (px.shift(-30) / px - 1) * 100; mid = S.index[len(S) // 2]; T = {}      # Rückblick: Was machte Bitcoin in den 30 Tagen danach?
+    for k, m in (("mehr", ch > 0.5), ("gleich", ch.abs() <= 0.5), ("weniger", ch < -0.5), ("alle", ch.notna())):
+        T[k] = [[len(x), round(float(x.mean()), 1), round(float((x > 0).mean() * 100))] if len(x) else [0, None, None] for x in (f[m & (S.index < mid)].dropna(), f[m & (S.index >= mid)].dropna())]
+    out["rb"] = T; out["mid"] = int(mid); return out
+
+
+def anteil_tag(d):
+    """Marktwerte aller Coins an einem Tag (Coin Metrics, kostenlos): [gesamt, BTC, ETH, XRP, BNB, SOL, Stablecoins] in Dollar, ohne Doppelzählung (verpackte Coins, Gold-Token)"""
+    t = datetime.fromtimestamp(d * 86400, timezone.utc).strftime("%Y-%m-%d")
+    j = http_get("https://community-api.coinmetrics.io/v4/timeseries/asset-metrics", {"assets": "*", "metrics": "CapMrktEstUSD", "frequency": "1d", "start_time": t, "end_time": t, "page_size": 10000}, tries=2, timeout=40)
+    A = {x["asset"]: float(x["CapMrktEstUSD"]) for x in j["data"] if x.get("CapMrktEstUSD")}; A = {k: v for k, v in A.items() if not ("_" in k and k.split("_")[0] in A)}      # „usdt_eth“ steckt schon in „usdt“
+    if len(A) < 60 or not A.get("btc") or not A.get("eth"): raise RuntimeError(f"unvollständig ({len(A)} Coins)")
+    B = {k: k.split("_")[0].upper() for k in A}; st = sum(v for k, v in A.items() if B[k] in STABLE_SYMBOLS and B[k] not in ("XAUT", "PAXG")); co = sum(v for k, v in A.items() if B[k] not in STABLE_SYMBOLS and B[k] not in WRAPPED_SYMBOLS)
+    return [round(x) for x in (co + st, A["btc"], A["eth"], A.get("xrp", 0), A.get("bnb", 0), A.get("sol", 0), st)]
+
+
+def anteil(now=None, budget=75, tag=anteil_tag):
+    """Marktanteil: ab jetzt jeden Tag, rückwirkend ein Wert je Woche seit Juli 2019. Der Rückblick füllt sich über mehrere Läufe, zuerst grob, dann fein."""
+    now = now or time.time(); P = prev_json("data/anteil.json") or {}; R = {int(d): v for d, v in (P.get("r") or {}).items()}; y = int(now // 86400) - 1; d0 = 18084; err = None; t0 = time.time()      # 07.07.2019
+    todo = [d for d in range(y, y - 8, -1) if d not in R][:8]
+    for step in (56, 28, 14, 7): todo += [d for d in range(d0, y - 7, step) if d not in R and d not in todo]
+    n = 0
+    for d in todo:
+        if time.time() - t0 > budget: break
+        try: R[d] = tag(d); n += 1; time.sleep(0.4)
+        except Exception as e:
+            if d < y - 1: err = str(e)[:120]      # gestern ist oft noch nicht fertig – das ist kein Fehler
+            if d < y - 7: break
+    if R: save_json("data/anteil.json", {"at": int(now), "r": {str(d): R[d] for d in sorted(R)}})
+    log(f"Marktanteil: {len(R)} Tage (+{n})"); SRC_STATUS["anteil"] = f"Fehler: {err}" if err else f"ok ({len(R)})"
+    if not R: return {"err": err or "keine Daten"}
+    ds = sorted(R); near = lambda k: min(ds, key=lambda d: abs(d - (ds[-1] - k))); out = {"tag": ds[-1], "von": ds[0], "tot": R[ds[-1]][0], "offen": sum(1 for d in range(d0, y - 7, 7) if d not in R), "err": err}
+    pc = lambda d: [round(v / R[d][0] * 100, 2) for v in R[d][1:]]; out["now"] = pc(ds[-1]); out["ch"] = {}
+    for k in (30, 90, 365):
+        d = near(k)
+        if abs(d - (ds[-1] - k)) <= max(4, k * 0.08): out["ch"][str(k)] = [round(a - b, 2) for a, b in zip(out["now"], pc(d))]
+    out["s"] = [[d] + [round(x, 1) for x in pc(d)] for d in ds if d > ds[-1] - 90 or (d - d0) % 7 == 0]; return out
 
 
 ETF_R = {}
@@ -4886,7 +4961,7 @@ def prev_json(path):
         return aus_archiv(path, e) if sicher else None
 
 
-STAND_DATEIEN = ("livelog", "supply", "etf", "ethrp", "livestrat", "ehrlich", "rf", "walcl", "rpx")      # wachsen nur auf der Seite – täglich eine Kopie ins Archiv (Zweig „daten“)
+STAND_DATEIEN = ("livelog", "supply", "etf", "ethrp", "livestrat", "ehrlich", "rf", "walcl", "rpx", "wale", "anteil")      # wachsen nur auf der Seite – täglich eine Kopie ins Archiv (Zweig „daten“)
 ARCHIV_STAND = {}
 
 
@@ -5166,6 +5241,7 @@ def hl_runs_info(own, now=None):
 # ------------------------------------------------------------------ v153: Dauerschleife für den Hyperliquid-Lauf (Steuerdatei hyperliquid.yml)
 #   GitHub löst stündlich geplante Läufe oft gar nicht aus. Darum bleibt ein Lauf rund 5 Std. 40 Min. wach und liest jede Stunde um :37 selbst.
 #   Danach startet er seinen Nachfolger. Der stündliche Zeitplan bleibt als Absicherung, falls die Kette einmal reißt.
+# v157: In den Pausen prüft sie alle paar Minuten die Preisalarme (alarm_pruefen).
 HL_LOOP_S = 340 * 60; HL_RUNDE_S = 6 * 60; HL_NOCHMAL_S = 5 * 60
 
 
@@ -5238,6 +5314,20 @@ def hl_loop_main(folder):
         except Exception:
             return ""
 
+    def sichern():
+        if os.path.isdir(os.path.join(folder, "data")):
+            shutil.rmtree(os.path.join(folder, ".git"), ignore_errors=True)
+            sh("git", "init", "-q", cwd=folder); sh("git", "checkout", "-q", "-b", "hl-daten", cwd=folder); sh("git", "add", "-A", cwd=folder)
+            sh("git", "-c", "user.name=hyperliquid-lauf", "-c", "user.email=actions@github.com", "commit", "-q", "-m", f"Hyperliquid {datetime.now(timezone.utc):%Y-%m-%dT%H:%M}", cwd=folder)
+            mehrmals(lambda: sh("git", "push", "-q", "-f", ziel, "hl-daten", cwd=folder))
+
+    def alarm_stand():
+        try:
+            with open(os.path.join(folder, "data/alarm.json"), encoding="utf-8") as f:
+                j = json.load(f); return j.get("f"), j.get("e")
+        except Exception:
+            return None, None
+
     def runde():
         try:                      # neuester Code und neueste Schalter (notify.json) – ein Zusammenführen wirkt so ab der nächsten Runde
             r0 = req(); sh("git", "fetch", "-q", "--depth", "1", "origin", br); sh("git", "reset", "-q", "--hard", "FETCH_HEAD")
@@ -5258,12 +5348,17 @@ def hl_loop_main(folder):
                     if x: print(f"{nm}: {len(x)} Datei(en) in den Zweig „daten“ gelegt", flush=True)
                 except Exception as e:      # nichts wird gelöscht, nächste Runde neuer Versuch
                     print(f"::warning::{nm}: {str(e)[:150]}", flush=True)
-            if os.path.isdir(os.path.join(folder, "data")):
-                shutil.rmtree(os.path.join(folder, ".git"), ignore_errors=True)
-                sh("git", "init", "-q", cwd=folder); sh("git", "checkout", "-q", "-b", "hl-daten", cwd=folder); sh("git", "add", "-A", cwd=folder)
-                sh("git", "-c", "user.name=hyperliquid-lauf", "-c", "user.email=actions@github.com", "commit", "-q", "-m", f"Hyperliquid {datetime.now(timezone.utc):%Y-%m-%dT%H:%M}", cwd=folder)
-                mehrmals(lambda: sh("git", "push", "-q", "-f", ziel, "hl-daten", cwd=folder))
-    n = hl_loop(lambda: {int(x["t"]) // 3600 for x in eintraege() if hl_run_ok(x)}, runde, limit=int(os.environ.get("HL_LOOP_S") or HL_LOOP_S))
+            sichern()
+
+    def pause(sek):                # v157: Preisalarme in einem eigenen Prozess – ein Fehler dort stört die Schleife nie
+        t = time.time(); vor = alarm_stand()
+        try:
+            subprocess.run([sys.executable, "update.py", "--alarm", folder], timeout=150)
+            if alarm_stand() != vor: sichern()      # ausgelöst: gleich speichern, damit die App es zeigt und nach einem Neustart nichts doppelt kommt
+        except Exception as e:
+            print(f"::warning::Preisalarme: {type(e).__name__}", flush=True)
+        time.sleep(max(1, sek - (time.time() - t)))
+    n = hl_loop(lambda: {int(x["t"]) // 3600 for x in eintraege() if hl_run_ok(x)}, runde, sleep=pause, limit=int(os.environ.get("HL_LOOP_S") or HL_LOOP_S))
     print(f"Hyperliquid: Schleife fertig, {n} Runde(n)", flush=True)
     if not (tok and "/" in repo) or os.environ.get("HL_PUSH_URL"):
         return
@@ -5276,6 +5371,116 @@ def hl_loop_main(folder):
         print("Nachfolger gestartet" if r.status_code < 300 else f"::warning::Nachfolger nicht gestartet (GitHub {r.status_code}) – der stündliche Zeitplan übernimmt")
     except Exception as e:
         print(f"::warning::Nachfolger nicht gestartet: {str(e)[:100]} – der stündliche Zeitplan übernimmt")
+
+
+# ------------------------------------------------------------------ v157: Preisalarme
+#   Die Liste schreibt die App verschlüsselt in notify.json (Feld „al“, Schlüssel aus VAPID_PRIVATE). Geprüft werden die Hochs und Tiefs seit der letzten Prüfung,
+#   nicht nur der Kurs in diesem Moment. Der Stand (data/alarm.json) enthält nur Zufallsnummern und Zeiten.
+#   Die Protokolle bei GitHub sind öffentlich: hier nie Namen, Kürzel, Preise oder Fehlertexte mit Adressen ausgeben – nur Anzahlen.
+def alarm_liste(cfg, d):
+    import hashlib, base64
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    x = cfg.get("al")
+    if not x: return []
+    return json.loads(AESGCM(hashlib.sha256(("preisalarm|" + d).encode()).digest()).decrypt(base64.b64decode(x["iv"]), base64.b64decode(x["ct"]), None))
+
+
+def alarm_json(url, params):
+    r = SESSION.get(url, params=params, timeout=20, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"})
+    if r.status_code in (400, 404): raise LookupError("kein Kurs")
+    r.raise_for_status(); return r.json()
+
+
+def alarm_kurse(a, sym, seit, now):
+    """Kerzen seit „seit“: ([(Beginn, Hoch, Tief)], letzter Kurs, Zeit des letzten Kurses, Währung). Krypto = Binance, sonst KuCoin; Aktien = Yahoo."""
+    if a == "K":
+        iv, sek = ("1m", 60) if now - seit < 990 * 60 else ("15m", 900)      # nach einem langen Ausfall gröbere Kerzen (bis 10 Tage zurück)
+        von = int(max(seit, now - 990 * sek)) - 3 * sek      # etwas früher, damit immer eine Kerze dabei ist
+        try: j = [(int(k[0]) // 1000, float(k[2]), float(k[3]), float(k[4])) for k in alarm_json("https://data-api.binance.vision/api/v3/klines", {"symbol": sym + "USDT", "interval": iv, "startTime": von * 1000, "limit": 1000})]
+        except LookupError: j = []
+        if not j:      # bei Binance nicht (mehr) gehandelt
+            von = min(von, now - 3600); k = alarm_json("https://api.kucoin.com/api/v1/market/candles", {"type": "1min" if sek == 60 else "15min", "symbol": sym + "-USDT", "startAt": von, "endAt": now + 60})
+            j = sorted((int(x[0]), float(x[3]), float(x[4]), float(x[2])) for x in k.get("data") or [])
+        if not j or j[-1][0] < now - 7200: raise LookupError("kein Kurs")
+        return [x[:3] for x in j], j[-1][3], j[-1][0] + sek, "USD"
+    j = (alarm_json("https://query1.finance.yahoo.com/v8/finance/chart/" + requests.utils.quote(sym), {"range": "5d", "interval": "5m", "includePrePost": "false"}).get("chart") or {}).get("result")
+    if not j: raise LookupError("kein Kurs")
+    m = j[0]["meta"]; q = ((j[0].get("indicators") or {}).get("quote") or [{}])[0]; f = 0.01 if m.get("currency") in ("GBp", "GBX") else 1.0
+    R = [(int(t), float(h) * f, float(l) * f) for t, h, l in zip(j[0].get("timestamp") or [], q.get("high") or [], q.get("low") or []) if h and l]
+    return R, float(m["regularMarketPrice"]) * f, int(m.get("regularMarketTime") or 0), {"GBp": "GBP", "GBX": "GBP"}.get(m.get("currency"), m.get("currency"))
+
+
+def alarm_fx(cc, C):
+    """1 Euro in der Währung cc"""
+    if cc == "EUR": return 1.0
+    if cc not in C:
+        C[cc] = float(alarm_json("https://data-api.binance.vision/api/v3/ticker/price", {"symbol": "EURUSDT"})["price"]) if cc == "USD" else \
+            float(alarm_json(f"https://query1.finance.yahoo.com/v8/finance/chart/EUR{cc}=X", {"range": "1d", "interval": "1d"})["chart"]["result"][0]["meta"]["regularMarketPrice"])
+    return C[cc]
+
+
+def alarm_senden(msgs):
+    """True, wenn mindestens ein Weg geklappt hat"""
+    cfg = notify_cfg(); ok = False; tok = os.environ.get("TELEGRAM_TOKEN", "").strip()
+    try: ok = bool(re.match(r"App: [1-9]", push_send(msgs, "Preisalarm")))
+    except Exception as e: print("App-Meldung:", type(e).__name__)
+    if tok and cfg.get("tg", 1):
+        chat = os.environ.get("TELEGRAM_CHAT", "").strip() or (_tg_prev("tg.json") or {}).get("chat")
+        for m in msgs if chat else []:
+            try: ok = bool(requests.post(f"https://api.telegram.org/bot{tok}/sendMessage", data={"chat_id": chat, "text": m}, timeout=20).json().get("ok")) or ok
+            except Exception as e: print("Telegram:", type(e).__name__)
+    return ok
+
+
+def alarm_text(x, px):
+    z = lambda p: (f"{p:,.0f}" if p >= 1000 else f"{p:,.2f}" if p >= 1 else f"{p:.6f}".rstrip("0")).replace(",", "§").replace(".", ",").replace("§", ".") + (" $" if x["cc"] == "USD" else " €")
+    return f"🔔 {x['n']} ist auf {z(x['p'])} {'gestiegen' if x['d'] > 0 else 'gefallen'}. Kurs jetzt: {z(px)}"
+
+
+def alarm_pruefen(folder, now=None, senden=alarm_senden, kurse=alarm_kurse, fx=alarm_fx, cfg=None):
+    now = int(now or time.time()); d = os.environ.get("VAPID_PRIVATE", "").strip(); repo = os.environ.get("GITHUB_REPOSITORY", ""); tok = os.environ.get("GH_TOKEN", "")
+    if not d: print("Preisalarme: kein Schlüssel VAPID_PRIVATE"); return
+    if cfg is None:      # immer die neueste Liste, nicht die vom letzten Auschecken
+        r = SESSION.get(f"https://api.github.com/repos/{repo}/contents/notify.json", timeout=20, headers=dict({"Accept": "application/vnd.github.raw+json"}, **({"Authorization": f"Bearer {tok}"} if tok else {})))
+        if r.status_code != 200: print(f"Preisalarme: Liste nicht lesbar ({r.status_code})"); return
+        cfg = r.json()
+    p = os.path.join(folder, "data", "alarm.json")
+    try:
+        with open(p, encoding="utf-8") as f: st = json.load(f)
+    except Exception: st = {}
+    if not cfg.get("al"): return
+    F = dict(st.get("f") or {}); V = dict(st.get("v") or {}); E = {}; L = []
+    try: L = alarm_liste(cfg, d)
+    except ImportError:
+        import subprocess
+        subprocess.run([sys.executable, "-m", "pip", "install", "-q", "cryptography"], check=False, timeout=100); L = alarm_liste(cfg, d)
+    except Exception:
+        print("::warning::Preisalarme: Liste lässt sich nicht öffnen (passt das Secret VAPID_PRIVATE zum Handy?)"); return
+    ids = {x["id"] for x in L}; F = {k: v for k, v in F.items() if k in ids}; V = {k: v for k, v in V.items() if k in ids}
+    offen = [x for x in L if x["id"] not in F]; G = {}; C = {}; hit = []
+    for x in offen: G.setdefault((x["a"], x["s"]), []).append(x)
+    for (a, sym), X in G.items():
+        neu = {x["id"]: int(x["t"] / 1000) for x in X}; seit = min(max(neu[x["id"]], V.get(x["id"], 0) - 600) for x in X)
+        try:
+            R, last, lt, cc = kurse(a, sym, seit, now)
+            for x in X:
+                f = 1.0 if x["cc"] == cc else 1 / fx(cc, C) if x["cc"] == "EUR" else fx("USD", C) / fx(cc, C); ab = max(neu[x["id"]], V.get(x["id"], 0) - 600)
+                q = x.get("q") or 0      # Kurs beim Anlegen: Unter demselben Kürzel kann an der Börse ein anderer Coin laufen – dann lieber gar kein Alarm als ein falscher
+                if x["id"] not in V and q > 0 and not 0.6 < last * f / q < 1.7: E[x["id"]] = "kein passender Kurs gefunden – dieser Alarm wird nicht geprüft"; continue
+                W = [(h if x["d"] > 0 else l) * f for t, h, l in R if t >= ab] + ([last * f] if lt >= neu[x["id"]] else [])      # nur Kerzen, die nach dem Anlegen begonnen haben
+                if any(w >= x["p"] if x["d"] > 0 else w <= x["p"] for w in W): hit.append((x, last * f))
+                else: V[x["id"]] = now
+        except LookupError:
+            for x in X: E[x["id"]] = "kein Kurs gefunden"
+        except Exception as e:      # Netzfehler: nächste Runde prüft ab dem alten Zeitpunkt
+            print("Preisalarme: Abruf fehlgeschlagen", type(e).__name__)
+    an = notify_on("al", cfg)
+    for x, px in hit:
+        if not an or senden([alarm_text(x, px)]): F[x["id"]] = now
+        else: E[x["id"]] = "erreicht, aber die Meldung ließ sich nicht senden"
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    with open(p + ".neu", "w", encoding="utf-8") as f: json.dump({"at": now, "f": F, "v": V, "e": E}, f, separators=(",", ":"))
+    os.replace(p + ".neu", p); print(f"Preisalarme: {len(offen)} geprüft, {len(hit)} ausgelöst", flush=True)
 
 
 def hl_gvl(cp, t, ctx, GV, ok):
@@ -6846,6 +7051,11 @@ def run(coins_loader=load_coins, macro_loader=load_macro, html=None):
     except Exception as e:
         ETF_K.clear(); ETF_K["err"] = str(e)[:120]; log(f"ETF-Flüsse: {e}")
 
+    for nm_, K_, f_ in (("Große Bitcoin-Adressen", WALE_K, lambda: wale(next((f["1d"] for m, _, f in loaded if m["sym"] == "BTC" and "1d" in f), None))), ("Marktanteil", ANTEIL_K, anteil)):      # v157
+        K_.clear()
+        try: K_.update(f_())
+        except Exception as e: K_["err"] = str(e)[:120]; log(f"{nm_}: {e}")
+
     # 1a) v54: Langzeit-Auswertung der Muster (stückweise, je Lauf höchstens LONG_BUDGET Sekunden)
     try:
         pdoc = prev_json("data/patlong.json") or {}
@@ -7318,7 +7528,7 @@ def run(coins_loader=load_coins, macro_loader=load_macro, html=None):
                "basew": {m: M["weights"] for m, M in MODES.items()},
                "cal": calib, "mkt": mk, "overall": OVERALL, "overall_k": OVERALL_K,
                "btcc": btc_cycle_points(btc.get("1d") if btc else None), "cycexp": cyc_expected()[0], "fx": fx, "coins": listing,
-               "srcstat": SRC_STATUS, "appver": APP_VERSION, "leadlag": LEADLAG, "baro": BARO, "tvk": TT_K, "pak": PA_K, "bnf": BNF_K, "kls": KLS, "eck": ECKK, "x88": X88K, "hl2": HL2 or None, "vt": VTK or None, "etf": ETF_K or None, "sp": SPEICHER or None}
+               "srcstat": SRC_STATUS, "appver": APP_VERSION, "leadlag": LEADLAG, "baro": BARO, "tvk": TT_K, "pak": PA_K, "bnf": BNF_K, "kls": KLS, "eck": ECKK, "x88": X88K, "hl2": HL2 or None, "vt": VTK or None, "etf": ETF_K or None, "wal": WALE_K or None, "ant": ANTEIL_K or None, "sp": SPEICHER or None}
     data = json.dumps(payload, ensure_ascii=False, separators=(",", ":"), default=float).replace("</", "<\\/")
     with open(os.path.join(OUT_DIR, "index.html"), "w", encoding="utf-8") as f:
         _v = re.match(r"(\d+) \((.+)\)", APP_VERSION)      # v151: Anzeige immer aus APP_VERSION, nichts fest im HTML
@@ -7507,6 +7717,9 @@ if len(sys.argv) > 1 and sys.argv[1] == "--telegram":
     tg_send(sys.argv[2] if len(sys.argv) > 2 else "Dashboard")
     sys.exit(0)
 
+if len(sys.argv) > 2 and sys.argv[1] == "--alarm":       # v157
+    alarm_pruefen(sys.argv[2]); sys.exit(0)
+
 if len(sys.argv) > 2 and sys.argv[1] == "--hlloop":      # v153
     hl_loop_main(sys.argv[2]); sys.exit(0)
 
@@ -7555,6 +7768,10 @@ if len(sys.argv) > 2 and sys.argv[1] == "--hl":
         with open("tg_out.json", "w", encoding="utf-8") as f:
             json.dump({"msgs": [t_ for k_, t_ in HL_ALERTS]}, f, ensure_ascii=False)
         tg_send("Krypto-Dashboard")
+    try:
+        alarm_pruefen(OUT_DIR)      # v157: auch am Ende jeder Runde – so greift es schon, bevor die Schleife selbst neu startet
+    except Exception as e:
+        print("::warning::Preisalarme:", type(e).__name__)
     sys.exit(0)
 
 
@@ -8817,6 +9034,7 @@ html.shotwide *{overflow-x:visible!important}html.shotwide .wrap{max-width:none!
 .ops .orow b{font-weight:700}.ops .orow small{display:block;color:var(--mut,#8b919c);font-size:11.5px;margin-top:1px}.ops .orow .grow{flex:1;min-width:0}
 .ops .ost{font-size:12px;font-weight:700;white-space:nowrap;padding:3px 8px;border-radius:999px;background:rgba(255,255,255,.08)}.ops .ost.ok{background:rgba(34,197,94,.18);color:#86efac}.ops .ost.bad{background:rgba(239,68,68,.18);color:#fca5a5}.ops .ost.run{background:rgba(96,165,250,.16);color:#93c5fd}
 .ops .obtn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:var(--txt,#e6e9ef);border-radius:12px;padding:10px 14px;font:inherit;font-weight:700;font-size:14px;cursor:pointer}
+#opsAl{display:none;position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.6);align-items:flex-start;justify-content:center;padding:14vh 14px 14px;overflow:auto}#opsAl .alb{width:100%;max-width:420px;background:var(--card,#14161b);color:var(--txt,#e6e9ef);border:1px solid rgba(255,255,255,.14);border-radius:18px;padding:16px}
 .ops .obtn.pri{background:var(--acc,#60a5fa);border-color:transparent;color:#0b0c0f}.ops .obtn:disabled{opacity:.45}.ops .obar{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 2px}
 .ops input.otk{width:100%;box-sizing:border-box;margin-top:8px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:12px;color:var(--txt,#e6e9ef);padding:11px 12px;font:inherit;font-size:14px}
 .ops .ohd{font-size:12px;font-weight:750;letter-spacing:.04em;text-transform:uppercase;color:var(--mut,#8b919c);margin:14px 0 2px}.ops .note{font-size:12px;color:var(--mut,#8b919c);line-height:1.5;margin:8px 0 0}
@@ -8917,7 +9135,7 @@ button:active, .btn:active, .chip:active, .obtn:active, .pic:active, .pbt:active
   async function runsLoad(){ if (rlBusy || !tok() || Date.now() - rlT < 8000) return; rlBusy = true; clearTimeout(rlTm); const old = RL, out = [];
     for (const [app, repo] of Object.entries(REPOS)) { try { let W = [];
         for (const ev of app === 'Finanzen' ? ['dynamic'] : ['push', 'workflow_dispatch']) W = W.concat((await gh(`/repos/${OW}/${repo}/actions/runs?event=${ev}&per_page=${app === 'Krypto' ? 15 : 5}`)).workflow_runs || []);
-        W = W.filter(x => !hlRun(x) && !/bitget/i.test(x.path || '') && (app === 'Finanzen' || /^(main|master)$/.test(x.head_branch || 'main')));
+        W = W.filter(x => !hlRun(x) && !/bitget|bitvavo/i.test(x.path || '') && (app === 'Finanzen' || /^(main|master)$/.test(x.head_branch || 'main')));
         for (const x of W) { const done = x.status === 'completed', te = done ? Date.parse(x.updated_at) : null;
           if (done && Date.now() - te > 60 * 60e3) continue;
           if (done && x.conclusion === 'cancelled' && W.some(y => y.workflow_id === x.workflow_id && y.id > x.id)) continue;      // von einem neueren Lauf abgelöst
@@ -8959,7 +9177,7 @@ button:active, .btn:active, .chip:active, .obtn:active, .pic:active, .pbt:active
   const NT = {
     Aktien: [['fail', 'Lauf fehlgeschlagen', 1], ['ver', 'Update fertig (neue Version online)', 1], ['zbd', 'Depotwert oder Favorit in der Kaufzone', 1], ['crash', 'Crash-Barometer „hoch“, Trendbruch, Welt-ETF unter 10-Monats-Linie', 1],
       ['avd', 'Altersvorsorge: umschichten (gewählte Strategie)', 1], ['lb', 'Kauf-Limit erreicht oder nah (Depot und Favoriten)', 1], ['ls', 'Verkaufs-Limit erreicht oder nah (nur Depot, vorerst nur zur Info)', 0], ['zba', 'Andere Aktie in der Kaufzone', 0], ['zs', 'Aktie in der Verkaufszone', 0], ['n3', 'Alle 3 Kauf-Hürden erfüllt', 0], ['cot', 'COT-Bericht: große Spekulanten drehen oder sind extrem (Gold, Silber, S&P 500)', 0], ['week', 'Wochenbericht', 0]],
-    Krypto: [['fail', 'Lauf fehlgeschlagen', 1], ['ver', 'Update fertig (neue Version online)', 1], ['sig', 'Bitcoin-Signal der Haupt-Strategie (Kauf, Verkauf, Stop, Nachkauf)', 1], ['hl', 'Top-Trader (Hyperliquid) wechseln stark die Seite bei Bitcoin oder Ether', 1], ['hlaus', 'Hyperliquid-Lauf fällt aus', 1], ['week', 'Wochenbericht', 0]]};
+    Krypto: [['fail', 'Lauf fehlgeschlagen', 1], ['ver', 'Update fertig (neue Version online)', 1], ['sig', 'Bitcoin-Signal der Haupt-Strategie (Kauf, Verkauf, Stop, Nachkauf)', 1], ['hl', 'Top-Trader (Hyperliquid) wechseln stark die Seite bei Bitcoin oder Ether', 1], ['hlaus', 'Hyperliquid-Lauf fällt aus', 1], ['al', 'Preisalarm erreicht (Krypto und Aktien)', 1], ['week', 'Wochenbericht', 0]]};
   const NC = {}, NS = {};   // geladene Einstellungen je Sparte, Speicher-Status
   async function nLoad(app){ if (!tok()) return; NS[app] = 'lädt …'; paint();
     try { const j = await gh(`/repos/${OW}/${REPOS[app]}/contents/notify.json`); NC[app] = Object.assign({tg: 1, push: 1, t: {}}, JSON.parse(ub64(j.content))); NC[app]._sha = j.sha; NS[app] = '';
@@ -8975,7 +9193,7 @@ button:active, .btn:active, .chip:active, .obtn:active, .pic:active, .pbt:active
       for (const s of fn()) { const sg = new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(s))); out.push(Array.from(sg.slice(0, 8)).map(x => x.toString(16).padStart(2, '0')).join('')); }
       return out; } catch (e) { return null; } }
   async function nSave(app, extra){ const c = NC[app]; if (!c) return; NS[app] = 'speichert …'; paint();
-    try { const o = {tg: c.tg !== 0 ? 1 : 0, push: c.push !== 0 ? 1 : 0, t: c.t || {}, subs: c.subs || [], dep: c.dep || []};
+    try { const o = {tg: c.tg !== 0 ? 1 : 0, push: c.push !== 0 ? 1 : 0, t: c.t || {}, subs: c.subs || [], dep: c.dep || []}; if (c.al) o.al = c.al;   // Finanzen 62: Preisalarme (verschlüsselt) nie verlieren
       if (extra) Object.assign(o, extra(o));
       if (app === 'Aktien') { const av = localStorage.getItem('ak_avd_strat') || c.avds; if (av) o.avds = av;   // v82 (Hub 51): gewählte Altersvorsorge-Strategie für die Benachrichtigung
         const h = await depHashes(); if (h) o.dep = h; const hh = await depHashes(window.OPS_HOLD); if (hh) o.hold = hh; else if (c.hold) o.hold = c.hold; }   // v49: „hold“ = nur Depot (für Verkaufs-Limits)
@@ -9035,6 +9253,53 @@ button:active, .btn:active, .chip:active, .obtn:active, .pic:active, .pbt:active
       d.push(n.length ? 'Meldung erzeugt ✓ – siehst du sie nicht, blockiert Android sie: Handy-Einstellungen → Apps → Chrome (bzw. Finanzen) → Benachrichtigungen, und „Nicht stören“ prüfen' : 'Meldung konnte nicht erzeugt werden');
       pushMsg = d.join(' · '); }
     catch (e) { pushMsg = d.concat([String(e.message || e).slice(0, 160)]).join(' · '); } paint(); }
+
+  // ---------- Preisalarme (Finanzen 62 / Aktien 99 / Krypto 157)
+  // Eine Liste für alle Apps, verschlüsselt in notify.json des Krypto-Repos (Feld „al“). Öffnen kann sie nur, wer den Schlüssel VAPID_PRIVATE hat: dieses Handy und der GitHub-Lauf.
+  // Die Dauerschleife von Krypto prüft alle paar Minuten und verschickt die Meldung. Was ausgelöst hat, steht im Zweig hl-daten (data/alarm.json, nur Zufallsnummern).
+  let AL = null, ALS = {}, alMsg = '', alBusy = 0, alD = null;
+  const alKey = async () => { const d = (JSON.parse(LG('ops_vapid') || 'null') || {}).d; if (!d) return null; return crypto.subtle.importKey('raw', await crypto.subtle.digest('SHA-256', new TextEncoder().encode('preisalarm|' + d)), 'AES-GCM', false, ['encrypt', 'decrypt']); };
+  const alB = u => btoa(String.fromCharCode.apply(null, new Uint8Array(u))), alU = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
+  async function alDec(x){ if (!x) return []; const k = await alKey(); if (!k) throw new Error('kein Schlüssel'); try { return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name: 'AES-GCM', iv: alU(x.iv)}, k, alU(x.ct)))); } catch (e) { throw new Error('Die Alarme wurden mit einem anderen Schlüssel gespeichert. Bitte auf dem Gerät ändern, auf dem du sie angelegt hast.'); } }
+  const alErr = e => e.status ? errTxt(e) : String(e.message || e).slice(0, 160), alPath = `/repos/${OW}/${REPOS.Krypto}/contents/`;
+  async function alLoad(){ if (!tok() || alBusy) return; alBusy = 1;
+    try { let j = null; try { j = await gh(alPath + 'notify.json'); } catch (e) { if (e.status !== 404) throw e; }
+      AL = await alDec(j ? JSON.parse(ub64(j.content)).al : null); alMsg = '';
+      try { ALS = JSON.parse(await gh(alPath + 'data/alarm.json?ref=hl-daten', {raw: true})) || {}; } catch (e) { ALS = {}; } }
+    catch (e) { AL = AL || []; alMsg = alErr(e); } alBusy = 0; paint(); alDraw(); }
+  // Immer frisch lesen, nur das Feld „al“ ändern, zurückschreiben. Hat in der Zwischenzeit jemand anderes gespeichert, noch einmal von vorn.
+  async function alSave(fn){ const k = await alKey(); if (!k) throw new Error('Erst unter „Mehr“ → „Benachrichtigungen“ die App-Benachrichtigungen auf diesem Gerät einrichten.');
+    for (let v = 0; ; v++) { let j = null; try { j = await gh(alPath + 'notify.json'); } catch (e) { if (e.status !== 404) throw e; }
+      const o = j ? JSON.parse(ub64(j.content)) : {tg: 1, push: 1, t: {}}, L = fn(await alDec(o.al)), iv = crypto.getRandomValues(new Uint8Array(12));
+      o.al = {iv: alB(iv), ct: alB(await crypto.subtle.encrypt({name: 'AES-GCM', iv}, k, new TextEncoder().encode(JSON.stringify(L))))};
+      try { const r = await gh(alPath + 'notify.json', {method: 'PUT', body: Object.assign({message: 'Preisalarme geändert (über die App)', content: b64(JSON.stringify(o, null, 1))}, j ? {sha: j.sha} : {})}); AL = L; if (NC.Krypto) { NC.Krypto.al = o.al; NC.Krypto._sha = r.content && r.content.sha; } return; }
+      catch (e) { if (e.status !== 409 || v > 2) throw e; } } }
+  const alP = (p, cc) => (+p).toLocaleString('de-DE', {minimumFractionDigits: p >= 1000 || p < 0.01 ? 0 : 2, maximumFractionDigits: p >= 1000 ? 0 : p >= 1 ? 2 : 6}) + (cc === 'USD' ? ' $' : ' €');
+  // „45.000“ oder „0.76“? Beide Lesarten prüfen und die nehmen, die näher am heutigen Kurs liegt.
+  function alNum(t, px){ t = String(t || '').replace(/[^0-9.,]/g, ''); if (!t) return NaN; const C = [t.replace(/\./g, '').replace(',', '.'), t.replace(/,/g, '')].map(Number).filter(x => x > 0 && isFinite(x)); if (!C.length) return NaN; return C.sort((a, b) => Math.abs(Math.log(a / px)) - Math.abs(Math.log(b / px)))[0]; }
+  const alTxt = x => `${x.d > 0 ? 'steigt auf' : 'fällt auf'} ${alP(x.p, x.cc)}`, alT = t => new Date(t).toLocaleString('de-DE', {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'}) + ' Uhr';
+  const alRow = (x, nm) => { const f = (ALS.f || {})[x.id], e = (ALS.e || {})[x.id]; return `<div class="orow"><div class="grow">${nm ? `<b>${E(x.n)}</b> · ` : ''}${alTxt(x)}<small>${f ? '✓ ausgelöst am ' + alT(f * 1000) : e ? '⚠ ' + E(e) : 'aktiv seit ' + alT(x.t)}</small></div><button class="obtn" data-opaldel="${E(x.id)}">Löschen</button></div>`; };
+  function alHtml(){ const at = ALS.at ? ALS.at * 1000 : 0;
+    return `<h2>Preisalarme</h2><div class="card ops"><p class="note" style="margin-top:0">Neuen Alarm stellen: Coin oder Aktie öffnen und auf „🔔 Preisalarm“ tippen. Die Meldung kommt als App-Benachrichtigung und über Telegram, je nachdem, was unter „Benachrichtigungen“ bei Krypto an ist. Jeder Alarm meldet sich einmal.</p>
+      ${AL === null ? '<p class="note">lädt …</p>' : AL.length ? AL.slice().sort((a, b) => a.n.localeCompare(b.n) || a.p - b.p).map(x => alRow(x, 1)).join('') : '<p class="note">Noch keine Alarme.</p>'}${alMsg ? `<p class="note" style="color:#f59e0b">${E(alMsg)}</p>` : ''}
+      <p class="note">${at ? `Stand der Prüfung: ${alT(at)}. ` : ''}Coins prüft GitHub etwa alle 5 Minuten, Aktien ebenso während der Börsenzeiten (Kurse von Yahoo, bis zu 15 Minuten verzögert). Fällt GitHub kurz aus, wird die Zeit dazwischen nachgeprüft. Die Liste liegt verschlüsselt im Repo.</p></div>`; }
+  // Fenster zum Anlegen: x = {a: 'K' oder 'A', s: Kürzel für den Kurs, n: Name, px: Kurs jetzt, cc: 'EUR' | 'USD', no: Grund, warum es nicht geht}
+  window.OPS_ALARM = x => { alD = Object.assign({v: '', m: '', b: 0}, x); let d = document.getElementById('opsAl'); if (!d) { d = document.createElement('div'); d.id = 'opsAl'; d.className = 'ops'; document.body.appendChild(d); }
+    d.innerHTML = '<div class="alb"><div id="opsAlT"></div><input class="otk" id="opsAlI" inputmode="decimal" autocomplete="off" placeholder="Preis"><div class="obar" id="opsAlQ"></div><div id="opsAlB"></div></div>'; d.style.display = 'flex'; alDraw(); if (tok()) alLoad(); };
+  const alGo = () => { const p = alD ? alNum(alD.v, alD.px) : NaN; return p > 0 && Math.abs(p / alD.px - 1) > 1e-6 ? {p, d: p > alD.px ? 1 : -1, cc: alD.cc} : null; };
+  function alDraw(){ const T = document.getElementById('opsAlT'); if (!alD || !T) return; const x = alD, g = alGo(), k = tok() && LG('ops_vapid'), L = (AL || []).filter(y => y.a === x.a && y.s === x.s), no = x.no || (!tok() ? 'Erst unter „Mehr“ → „Update einspielen“ den GitHub-Schlüssel eintragen.' : !k ? 'Erst unter „Mehr“ → „Benachrichtigungen“ die App-Benachrichtigungen auf diesem Gerät einrichten.' : '');
+    T.innerHTML = `<b style="font-size:17px">🔔 Preisalarm ${E(x.n)}</b><p class="note">Kurs jetzt: ${alP(x.px, x.cc)}</p>`; document.getElementById('opsAlI').style.display = no ? 'none' : '';
+    document.getElementById('opsAlQ').innerHTML = no ? '' : [-10, -5, 5, 10].map(q => `<button class="obtn" data-opalq="${q}">${q > 0 ? '+' : '−'}${Math.abs(q)} %</button>`).join('');
+    document.getElementById('opsAlB').innerHTML = `${no ? `<p class="note" style="color:#f59e0b">${E(no)}</p>` : `<p class="note">${g ? `Meldung, wenn ${E(x.n)} <b>${alTxt(g)}</b> (${g.d > 0 ? '+' : '−'}${Math.abs((g.p / x.px - 1) * 100).toLocaleString('de-DE', {maximumFractionDigits: 1})} %).` : 'Preis eingeben oder einen Knopf antippen.'}</p>`}
+      <div class="obar">${no ? '' : `<button class="obtn pri" data-opalok ${g && !x.b ? '' : 'disabled'}>${x.b ? 'speichert …' : 'Alarm stellen'}</button>`}<button class="obtn" data-opalx>Schließen</button></div>${x.m ? `<p class="note">${E(x.m)}</p>` : ''}${L.length ? `<div class="ohd">Deine Alarme hier</div>${L.map(y => alRow(y)).join('')}` : ''}`; }
+  document.addEventListener('input', e => { if (e.target.id === 'opsAlI' && alD) { alD.v = e.target.value; alD.m = ''; alDraw(); } });
+  document.addEventListener('click', async e => { const t = e.target.closest && e.target.closest('[data-opalq],[data-opalok],[data-opalx],[data-opaldel]'), box = document.getElementById('opsAl'); if (!t) { if (box && e.target === box) box.style.display = 'none'; return; } const d = t.dataset;
+    if (d.opalx != null) { box.style.display = 'none'; alD = null; return; }
+    if (d.opalq != null && alD) { const p = alD.px * (1 + d.opalq / 100), r = +p.toPrecision(3); alD.v = r.toLocaleString('de-DE', {maximumFractionDigits: 10}); document.getElementById('opsAlI').value = alD.v; alD.m = ''; alDraw(); return; }
+    if (d.opalok != null && alD) { const g = alGo(), x = alD; if (!g || x.b) return; x.b = 1; alDraw();
+      try { await alSave(L => L.concat([{id: alB(crypto.getRandomValues(new Uint8Array(6))).replace(/[^A-Za-z0-9]/g, 'x'), a: x.a, s: x.s, n: x.n, d: g.d, p: +g.p.toPrecision(10), cc: g.cc, q: +(+x.px).toPrecision(8), t: Date.now()}])); x.v = ''; const i = document.getElementById('opsAlI'); if (i) i.value = ''; x.m = 'Gespeichert ✓'; }
+      catch (er) { x.m = alErr(er); } x.b = 0; alDraw(); paint(); return; }
+    if (d.opaldel != null) { if (!sure('Diesen Preisalarm löschen?')) return; t.disabled = true; try { await alSave(L => L.filter(y => y.id !== d.opaldel)); alMsg = ''; } catch (er) { alMsg = alErr(er); if (alD) alD.m = alMsg; } alDraw(); paint(); } });
 
   // ---------- Darstellung
   let showKey = false, tokMsg = '';
@@ -9122,8 +9387,9 @@ button:active, .btn:active, .chip:active, .obtn:active, .pic:active, .pbt:active
     const arc = has ? `<h2>Kursarchiv</h2><div class="card ops"><p class="note" style="margin-top:0">Sammelt jeden Tag Minutenkurse in einem eigenen kleinen Lauf – Aktien täglich über Yahoo, US-Aktien zusätzlich ab 2016 über Alpaca nachgeholt (Secrets ALPACA_KEY und ALPACA_SECRET im Aktien-Repo), Bitcoin und Ethereum ab 2017, die 10 größten Coins ab jetzt. Liegt im Zweig „kurse“ der Repos und in den Daten-Repos Aktien-Kurse und Krypto-Kurse, der große Lauf wird dadurch nicht langsamer. Nur öffentliche Kurse.</p>
       ${['Aktien', 'Krypto'].map(a => `<div class="orow"><div class="grow"><b>${a}</b>${arcHtml(a)}</div></div>`).join('')}
       <div class="obar"><button class="obtn pri" data-oparc>Einrichten</button><button class="obtn" data-oparcrun>Jetzt sammeln</button></div>${arcMsg ? `<p class="note">${E(arcMsg)}</p>` : ''}</div>` : '';
+    if (has && AL === null && !alLoad._t) { alLoad._t = 1; setTimeout(alLoad, 200); }
     if (has && !arcSt.Aktien && !arcLoad._t) { arcLoad._t = 1; setTimeout(arcLoad, 300); }
-    return `<div id="opsbox">${up}${no}${arc}</div>`; }
+    return `<div id="opsbox">${up}${no}${has ? alHtml() : ''}${arc}</div>`; }
   function paint(){ if (window.__opsPicking && Date.now() - window.__opsPicking < 120000) return; const b = document.getElementById('opsbox'); if (b) { const y = window.scrollY; b.outerHTML = html(); window.scrollTo(0, y);
       if (tok()) ['Aktien', 'Krypto'].forEach(a => { if (!NC[a] && NS[a] == null) setTimeout(() => nLoad(a), 0); }); if (window.MORE_RE) window.MORE_RE(); glowRe(); } pill(); }
   // Der Bereich wird beim Drücken oft sofort neu gezeichnet – dann leuchtet der neue Knopf an derselben Stelle zu Ende nach
@@ -9252,6 +9518,7 @@ button:active, .btn:active, .chip:active, .obtn:active, .pic:active, .pbt:active
 <div id="kcards"></div>
 <div id="hpos"></div>
 <ul id="list"></ul>
+<div id="mwbox"></div>
 <div id="home"></div>
 <div class="stats" id="stats"></div>
 <div class="stats kbaro" id="baro"></div>
@@ -11658,6 +11925,13 @@ async function reportAll(pk){ pk = pk || 5; const W = (...l) => pk === 5 || l.in
         L.push(`Serie: ${X.serie[0]} ${X.serie[0] === 1 ? 'abgeschlossene Woche' : 'abgeschlossene Wochen in Folge'} ${X.serie[1] > 0 ? 'Zufluss' : 'Abfluss'}${X.lauf == null ? '' : ` · laufende Woche bisher ${X.lauf > 0 ? '+' : ''}${z(X.lauf)} BTC`} · Daten seit ${dt_(X.von)} (${X.n} Handelstage), Quelle BGeometrics; Dollar = Bitcoin × Tagesschlusskurs`);
         if (X.alt > 5) L.push(`Achtung: letzter Wert ist ${X.alt} Tage alt.`); }
       if (X.ein) L.push(`Einstandspreis der ETF-Anleger (v155, grobe Schätzung: Zuflüsse × Tageskurs, Abflüsse anteilig): ${X.ein[0].toLocaleString('de-DE')} $ · Bitcoin gerade ${Math.abs((X.ein[3] / X.ein[0] - 1) * 100).toFixed(0)} % ${X.ein[3] < X.ein[0] ? 'darunter – die Käufer sind im Schnitt im Minus' : 'darüber'} · Bestand aus den Flüssen ${z(X.ein[1])} BTC. Die Daten reichen erst ab Januar 2024: Das ist weniger als ein Zyklus, die neue Strategie „Kurs unter ETF-Einstand“ kann im Ehrlichkeits-Check deshalb höchstens „knapp“ erreichen. Nicht enthalten: ältere Bestände, die umgewandelt wurden (vor allem Grayscale).`);
+      if (X.err) L.push('Abruf: ' + X.err); out.push(L.join('\n')); }
+    if (W(1) && D.wal) { const X = D.wal, z = x => Math.round(x).toLocaleString('de-DE'), f = x => x == null ? '–' : `${x > 0 ? '+' : ''}${x.toLocaleString('de-DE')}`, dt_ = d => new Date(d * 864e5).toLocaleDateString('de-DE', {timeZone: 'UTC'}), L = [`\n## GROSSE BITCOIN-ADRESSEN (v157, nur Beobachtung, kein Signal)`];
+      if (X.ch) { L.push(`Stand ${dt_(X.tag)}: ${z(X.n[0])} Adressen mit 1.000–10.000 BTC (zusammen ${z(X.c[0])} BTC), ${z(X.n[1])} Adressen über 10.000 BTC (${z(X.c[1])} BTC) · Veränderung zusammen: ${Object.keys(X.ch).map(k => `${k} Tage ${f(X.ch[k][0])} BTC (${f(X.ch[k][1])} %)`).join(' · ')} · Daten seit ${dt_(X.von)}, Quelle BGeometrics. Börsen und Fonds sind mit drin.`);
+        if (X.rb) L.push(`Rückblick, Bitcoin in den 30 Tagen danach (Anzahl Tage / Ø % / Anteil gestiegen), erste und zweite Hälfte ab ${dt_(X.mid)}: ${Object.keys(X.rb).map(k => `${k}: ${X.rb[k].map(a => `${a[0]} / ${f(a[1])} % / ${a[2]} %`).join(' und ')}`).join(' · ')}`); }
+      if (X.err) L.push('Abruf: ' + X.err); out.push(L.join('\n')); }
+    if (W(1) && D.ant) { const X = D.ant, f = x => x.toLocaleString('de-DE', {maximumFractionDigits: 1}), N = ['Bitcoin', 'Ether', 'XRP', 'BNB', 'Solana', 'Stablecoins'], L = [`\n## MARKTANTEIL (v157)`];
+      if (X.now) L.push(`Stand ${new Date(X.tag * 864e5).toLocaleDateString('de-DE', {timeZone: 'UTC'})}, Gesamtmarkt ${(X.tot / 1e12).toFixed(2).replace('.', ',')} Bio. $: ${N.map((n, i) => `${n} ${f(X.now[i])} %`).join(' · ')}${Object.keys(X.ch).map(k => `\nVeränderung ${k} Tage (Prozentpunkte): ${N.map((n, i) => `${n} ${X.ch[k][i] > 0 ? '+' : ''}${f(X.ch[k][i])}`).join(' · ')}`).join('')}${X.offen ? `\nVerlauf seit Juli 2019 wird noch geladen (${X.offen} Wochen offen)` : ''}`);
       if (X.err) L.push('Abruf: ' + X.err); out.push(L.join('\n')); }
     if (W(1) && D.sp) { const X = D.sp, L = [`\n## DATEN SAMMELN: QUELLEN UND SPEICHER (v155)`], f = x => x == null ? '–' : String(x).replace('.', ','), K = X.kurse || {}, A = X.daten;
       if (X.repo) L.push(`Repo gesamt laut GitHub: ${f(X.repo)} MB (Richtwert höchstens rund 1.000 MB${X.repo > 800 ? ' – ACHTUNG, bald auslagern' : ''})`);
@@ -15510,7 +15784,24 @@ async function homeCalc(){ if (hrBusy) return; if (HR && HR.key === hrKey()) ret
         out.coins[cm.s] = {r: row, late: late ? c[i0][0] : 0, hold: Math.round(holdV)};
         if (cm.s !== 'BTC') { const ik = cm.f + '_1d'; delete SLIM_T[ik]; delete SLIM_IND[ik]; } } catch (e) {} }
     HR = out; store('hrank', JSON.stringify(HR)); } finally { hrBusy = false; } if (!cur) { homeRender(); render(); } }
-function homeRender(){ const el = $('home'); if (!el) return; const ok = HR && HR.key === hrKey(), budget = +SIM.budget || 10000;
+// v157: Marktanteil und große Bitcoin-Adressen auf der Übersicht (zugeklappt, beim Antippen mit Verlauf)
+const mwL = (S, i, c, lo, hi, W, H) => { const x0 = S[0][0], x1 = S[S.length - 1][0]; return `<path d="${S.filter(r => r[i] != null).map((r, k) => `${k ? 'L' : 'M'}${((r[0] - x0) / Math.max(1, x1 - x0) * W).toFixed(1)},${(H - 4 - (r[i] - lo) / Math.max(1e-9, hi - lo) * (H - 8)).toFixed(1)}`).join('')}" fill="none" stroke="${c}" stroke-width="1.6" vector-effect="non-scaling-stroke"/>`; };
+const mwD = d => new Date(d * 864e5).toLocaleDateString('de-DE', {timeZone: 'UTC', month: '2-digit', year: 'numeric'}), mwS = (x, n) => `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(x).toLocaleString('de-DE', {maximumFractionDigits: n, minimumFractionDigits: n})}`;
+function mwRender(){ const el = $('mwbox'); if (!el || el.dataset.ok) return; const A = D.ant, X = D.wal, out = [], W = 360, H = 120;
+  if (A && A.now) { const N = [['Bitcoin', '#f7931a'], ['Ether', '#8aa2ff'], ['XRP', '#9ca3af'], ['BNB', '#f3ba2f'], ['Solana', '#14f195'], ['Stablecoins', '#4ade80']], f = x => x.toLocaleString('de-DE', {minimumFractionDigits: 1, maximumFractionDigits: 1}), rest = 100 - A.now.reduce((a, b) => a + b, 0), c30 = A.ch['30'], c365 = A.ch['365'], S = A.s || [];
+    out.push(`<details class="sec mwd"><summary><b>Marktanteil</b> <small class="mut">Bitcoin ${f(A.now[0])} % · Ether ${f(A.now[1])} %</small></summary>
+      <table class="mem"><tr class="ih"><th style="text-align:left">Anteil am Gesamtmarkt</th><th class="v">heute</th><th class="v">30 Tage</th><th class="v">1 Jahr</th></tr>${N.map(([n, c], i) => `<tr><td><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${c};margin-right:6px"></i>${n}</td><td class="v"><b>${f(A.now[i])} %</b></td><td class="v">${c30 ? mwS(c30[i], 1) : '–'}</td><td class="v">${c365 ? mwS(c365[i], 1) : '–'}</td></tr>`).join('')}<tr><td>Alle übrigen</td><td class="v">${f(rest)} %</td><td></td><td></td></tr></table>
+      ${S.length > 5 ? `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:150px;display:block;margin-top:8px">${[0, 1, 5].map(k => mwL(S, k + 1, N[k][1], 0, 75, W, H)).join('')}</svg><div style="display:flex;justify-content:space-between" class="note"><span>${mwD(S[0][0])}</span><span>Bitcoin, Ether, Stablecoins (0 bis 75 %)</span><span>${mwD(S[S.length - 1][0])}</span></div>` : ''}
+      <p class="note">Veränderung in Prozentpunkten. Steigt Bitcoins Anteil, laufen die anderen Coins schwächer. Eigene Summe aus rund 700 Coins (Coin Metrics), deshalb weicht der Wert etwas von der „BTC-Dominanz“ oben ab.${A.offen ? ` Der Verlauf seit 2019 lädt noch nach (${A.offen} Wochen fehlen).` : ''}</p></details>`); }
+  if (X && X.ch && X.ch['30']) { const c = X.ch['30'][1], w = c > 0.5 ? 'sammeln' : c < -0.5 ? 'geben ab' : 'halten etwa gleich viel', z = x => Math.round(x).toLocaleString('de-DE'), S = X.s || [], v = S.map(r => r[1]), q = S.map(r => r[2]).filter(x => x), R = X.rb;
+    out.push(`<details class="sec mwd"><summary><b>Große Bitcoin-Adressen</b> <small class="mut">${w} (30 Tage: ${mwS(c, 1)} %)</small></summary>
+      <table class="mem"><tr class="ih"><th style="text-align:left">Adressen</th><th class="v">Anzahl</th><th class="v">Bitcoin</th></tr><tr><td>1.000 bis 10.000 BTC</td><td class="v">${z(X.n[0])}</td><td class="v">${z(X.c[0])}</td></tr><tr><td>über 10.000 BTC</td><td class="v">${z(X.n[1])}</td><td class="v">${z(X.c[1])}</td></tr></table>
+      <p class="note"><b>Veränderung zusammen:</b> ${[['7', '7 Tage'], ['30', '30 Tage'], ['90', '90 Tage'], ['365', '1 Jahr']].filter(k => X.ch[k[0]]).map(k => `${k[1]} ${mwS(X.ch[k[0]][0], 0)} BTC`).join(' · ')}</p>
+      ${v.length > 5 ? `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:150px;display:block">${q.length > 5 ? mwL(S, 2, '#f7931a', Math.min(...q), Math.max(...q), W, H) : ''}${mwL(S, 1, '#60a5fa', Math.min(...v), Math.max(...v), W, H)}</svg><div style="display:flex;justify-content:space-between" class="note"><span>${mwD(S[0][0])}</span><span>blau: Bestand · orange: Bitcoin-Kurs</span><span>${mwD(S[S.length - 1][0])}</span></div>` : ''}
+      ${R ? `<p class="note"><b>Taugt das als Signal? Bisher nicht.</b> Bitcoin in den 30 Tagen, nachdem die Großen gesammelt hatten: im Schnitt ${mwS(R.mehr[0][1] || 0, 1)} % in der ersten Hälfte der Daten, ${mwS(R.mehr[1][1] || 0, 1)} % in der zweiten. Alle Tage zusammen: ${mwS(R.alle[0][1] || 0, 1)} % und ${mwS(R.alle[1][1] || 0, 1)} %.</p>` : ''}
+      <p class="note">Nur zur Beobachtung. Auch Börsen und Fonds haben solche Adressen, dort verschieben sich oft nur Bestände.${X.alt > 4 ? ` Achtung: Stand ist ${X.alt} Tage alt.` : ''} Quelle: BGeometrics.</p></details>`); }
+  el.innerHTML = out.join(''); el.dataset.ok = 1; }
+function homeRender(){ try { mwRender(); } catch (e) {} const el = $('home'); if (!el) return; const ok = HR && HR.key === hrKey(), budget = +SIM.budget || 10000;
   let hero = '', rank = '';
   if (ok && HR.coins.BTC) { const B = HR.coins.BTC, best = B.r.map((x, q) => x ? [q, x] : null).filter(Boolean).sort((a, b) => b[1][0] - a[1][0])[0];
     if (best) { const [q, x] = best; hero = `<div class="hero"><small>Bitcoin · beste Simulation seit ${fmtDate(Date.parse(SIM.start) / 1000)}</small><div class="hv">${Math.round(toC(x[2])).toLocaleString('de-DE')} ${ccy === 'EUR' ? '€' : '$'}</div>
@@ -16219,13 +16510,15 @@ function trEval(e, px, sig, idx, sellFirst){ const taxP = (+SIM.taxP || 35) / 10
   else tip = sig === 'kaufen' ? 'halten · Nachkauf laut Regel' : 'halten';
   if (!out && e.ty === 'spot' && free && free !== 'frei' && gain > 0) tip += ` · steuerfrei ab ${dDE(free)}`;
   return {qty, cost, gain, val, gp, tax, free, liq, ldist, tip, cls, p0}; }
+// v157: Preisalarm – das Fenster dazu steckt im gemeinsamen Teil (OPS_ALARM)
+document.addEventListener('click', e => { if (!e.target.closest('[data-alk]') || !cur || !cur.meta || !window.OPS_ALARM) return; const m = cur.meta; OPS_ALARM({a: 'K', s: m.s, n: m.n || m.s, px: toC(m.p), cc: ccy === 'EUR' ? 'EUR' : 'USD', no: m.idx ? 'Für einen Index gibt es keinen laufenden Kurs. Ein Alarm geht hier nicht.' : ''}); });
 function posRender(){ const el = $('posbox'); if (!el || !cur || !cur.meta) return; const sym = cur.meta.s, L = POS[sym] || [], px = pxNowOf(sym), sg = KSIG[sym];
   const order = L.map((e, i) => [e, i]).sort((a, b) => (a[0].d || '9999') < (b[0].d || '9999') ? -1 : (a[0].d || '9999') > (b[0].d || '9999') ? 1 : a[1] - b[1]);
   let firstSell = {etp: true, spot: true}; const R = order.map(([e, i]) => { const fs = e.ty !== 'fut' && firstSell[e.ty]; if (e.ty !== 'fut') firstSell[e.ty] = false; return [e, i, trEval(e, px, sg && sg.s, i, fs)]; });
   const tot = R.reduce((a, [, , r]) => ({c: a.c + r.cost, g: a.g + r.gain, t: a.t + r.tax, q: a.q + (r.qty * (r.qty && 1))}), {c: 0, g: 0, t: 0, q: 0});
   const sp = R.filter(([e]) => e.ty !== 'fut'), avg = sp.length ? sp.reduce((a, [, , r]) => a + r.qty * r.p0, 0) / Math.max(1e-12, sp.reduce((a, [, , r]) => a + r.qty, 0)) : null;
   const q8 = v => v.toLocaleString('de-DE', {maximumFractionDigits: v >= 100 ? 2 : 6});
-  el.innerHTML = `<details class="slw" open><summary>Meine Transaktionen${L.length ? ` · ${L.length} Tranche${L.length > 1 ? 'n' : ''}` : ''}</summary>
+  el.innerHTML = `<div class="pbk" style="margin:0 0 8px"><button class="chip sm" data-alk="1">🔔 Preisalarm</button></div><details class="slw" open><summary>Meine Transaktionen${L.length ? ` · ${L.length} Tranche${L.length > 1 ? 'n' : ''}` : ''}</summary>
     <div class="psig">${sg ? sigPill(sg.s) : '<span class="pspill">–</span>'}<span class="note" style="margin:0">${sg ? `Allgemein laut ${esc(sg.why)} · jetzt ${sg.share} % investiert` : 'Einschätzung erscheint, sobald die Simulation gerechnet hat.'}</span></div>
     ${L.length ? `<div class="sv"><div><small>Positionswert</small><b>${dual(tot.c + tot.g, 'EUR')}</b></div><div><small>Gewinn</small><b class="${tot.g >= 0 ? 'up' : 'dn'}">${dual(tot.g, 'EUR')}${tot.c > 0 ? ` <small>${pcS(tot.g / tot.c * 100)}</small>` : ''}</b></div><div><small>Ø Kaufkurs</small><b>${avg ? dual(avg, 'EUR', 1) : '–'}</b></div><div><small>Steuer bei Verkauf ca.</small><b>${dual(tot.t, 'EUR')}</b></div></div>
     <div class="tradew stl"><table class="mem"><tr class="ih"><th>#</th><th>Art</th><th>Kauf</th><th class="v">Menge</th><th class="v">Gewinn</th><th class="v">Steuer</th><th>Einschätzung</th><th></th></tr>
@@ -16345,7 +16638,7 @@ function depRender(why){ const el = $('depbox'); if (!el) return;
   // v118: nur neu zeichnen, wenn sich Positionen, Kurse, Währung oder Ansicht geändert haben – Reiterwechsel ist dann sofort da
   { const sg = [(store('pos') || '').length, JSON.stringify(POS).length, D.updated, liveTs, typeof ccy !== 'undefined' ? ccy : '', document.documentElement.classList.contains('incog') ? 1 : 0, (store('kimp') || '').length].join('|');
     if (why === 'tab' && sg === __depSig && el.innerHTML) return; __depSig = sg; } const okC = s => D.coins.some(c => c.s === s), skip = Object.keys(POS).filter(s => (POS[s] || []).some(e => !(e.p > 0) || !okC(s))); const syms = Object.keys(POS).filter(s => okC(s) && (POS[s] || []).some(e => e.p > 0));
-  if (!syms.length) { el.innerHTML = `<div class="sec"><b>Depot</b><p class="note">Noch keine Positionen. Lies unten deine Bitvavo-Datei ein, oder öffne einen Coin und trag im Reiter „Chart“ unter „Meine Position“ deine Käufe ein – mit Anbieter (Bitvavo, Scalable, Bitget). Krypto-ETPs von Scalable kommen über die Aktien-Seite (Scalable-Datei).</p>${bgrList().length ? `<div id="depc" class="depc"></div><div class="depleg" id="depleg"><span class="mut">Verlauf wird berechnet …</span></div><div id="depsum"></div>` : ''}</div>` + (bgrSum().n ? `<div class="sec"><b>${pvLogo('Bitget')}Bitget – geschlossene Trades</b>${closedK()}</div>` : '') + '<div id="drisk"></div>' + impCardK() + bgBlock(); if (bgrList().length) depChart(); return; }
+  if (!syms.length) { el.innerHTML = `<div class="sec"><b>Depot</b><p class="note">Noch keine Positionen. Lies unten deine Bitvavo-Datei ein, oder öffne einen Coin und trag im Reiter „Chart“ unter „Meine Position“ deine Käufe ein – mit Anbieter (Bitvavo, Scalable, Bitget). Krypto-ETPs von Scalable kommen über die Aktien-Seite (Scalable-Datei).</p>${bgrList().length ? `<div id="depc" class="depc"></div><div class="depleg" id="depleg"><span class="mut">Verlauf wird berechnet …</span></div><div id="depsum"></div>` : ''}</div>` + (bgrSum().n ? `<div class="sec"><b>${pvLogo('Bitget')}Bitget – geschlossene Trades</b>${closedK()}</div>` : '') + '<div id="drisk"></div>' + impCardK() + bgBlock() + bvaBlock(); if (bgrList().length) depChart(); return; }
   const G = {}, T = {c: 0, g: 0}, tyN = x => x.ty === 'fut' ? `Futures ${x.side === 'short' ? 'Short' : 'Long'} ${x.lev || 1}×` : x.ty === 'etp' ? 'ETP' : 'Coins';
   syms.forEach(s => { const px = pxNowOf(s), sg = KSIG[s]; (POS[s] || []).filter(e => e.p > 0).forEach(e => { const r = trEval(e, px, sg && sg.s, 0, false), pv = pvOf(e), g = G[pv] = G[pv] || {c: 0, g: 0, rows: {}}, k = s + '|' + e.ty + '|' + (e.side || '') + '|' + (e.lev || '');
     const x = g.rows[k] = g.rows[k] || {s, k, ty: e.ty, side: e.side, lev: e.lev, c: 0, g: 0, q: 0, warn: false}; x.c += r.cost; x.g += r.gain; x.q += r.qty || 0; x.n = (x.n || 0) + 1; x.t = (x.t || 0) + (r.tax || 0); if (e.ty === 'spot' && r.free === 'frei') x.fr = (x.fr || 0) + 1; else if (e.ty === 'spot') x.nf = 1; g.t = (g.t || 0) + (r.tax || 0); T.t = (T.t || 0) + (r.tax || 0); if (r.ldist != null && r.ldist < 15) x.warn = true; g.c += r.cost; g.g += r.gain; T.c += r.cost; T.g += r.gain; }); });
@@ -16360,7 +16653,7 @@ function depRender(why){ const el = $('depbox'); if (!el) return;
       <div id="depc" class="depc"></div><div class="tstrip" id="depcs">${STRIPTXT()}</div><div class="depleg" id="depleg"><span class="mut">Verlauf wird berechnet …</span></div><div id="depsum"></div></div>
     ${order.map((p, i) => { const g = G[p]; return `<div class="sec"><div class="dephd"><b>${pvLogo(p)}${esc(p)}</b><span class="dhv"><span><small class="mut">Depotwert</small>${dual(g.c + g.g - (g.r || 0), ccyOf(p))}</span><span><small class="mut">Aktuell investiert</small>${dual(g.c, ccyOf(p))}</span><span><small class="mut">Gewinn</small>${gl(g.g, g.c - Math.min(0, g.r || 0), ccyOf(p))}</span><span><small class="mut">Steuer ca.</small>${g.t > 0.5 ? moneyC(g.t, 'EUR') : `<b class="up" style="font-size:13px">0 €</b>`}</span></span></div>
       ${g.r ? `<p class="note" style="margin:6px 0">Gewinn inkl. <b class="${g.r >= 0 ? 'up' : 'dn'}">${moneyC(g.r, 'USD')}</b> realisiert aus geschlossenen Trades.</p>` : ''}${Object.keys(g.rows).length ? depTable(Object.values(g.rows), ccyOf(p)) : '<p class="note">Keine offenen Positionen.</p>'}${p === 'Bitget' ? closedK() : ''}</div>`; }).join('')}
-    ${skip.length ? `<p class="note">Noch nicht eingerechnet: ${esc(skip.join(', '))} – Coin nicht in der Liste dieser Seite oder Kurs am Kaufdatum fehlt.</p>` : ''}<p class="note">Je Plattform oben in ihrer Währung (Bitget Dollar, sonst Euro), darunter umgerechnet mit dem Kurs von heute. Ein Tipp auf eine Zeile öffnet den Coin mit „Meine Transaktionen“. Verkäufe werden nicht mitgezählt – eine verkaufte Tranche einfach löschen. Nur auf deinen Geräten gespeichert (verschlüsselter Abgleich über „Finanzen“).</p>` + (bgrSum().n && !order.includes('Bitget') ? `<div class="sec"><b>${pvLogo('Bitget')}Bitget – geschlossene Trades</b>${closedK()}</div>` : '') + '<div id="drisk"></div>' + impCardK() + bgBlock();
+    ${skip.length ? `<p class="note">Noch nicht eingerechnet: ${esc(skip.join(', '))} – Coin nicht in der Liste dieser Seite oder Kurs am Kaufdatum fehlt.</p>` : ''}<p class="note">Je Plattform oben in ihrer Währung (Bitget Dollar, sonst Euro), darunter umgerechnet mit dem Kurs von heute. Ein Tipp auf eine Zeile öffnet den Coin mit „Meine Transaktionen“. Verkäufe werden nicht mitgezählt – eine verkaufte Tranche einfach löschen. Nur auf deinen Geräten gespeichert (verschlüsselter Abgleich über „Finanzen“).</p>` + (bgrSum().n && !order.includes('Bitget') ? `<div class="sec"><b>${pvLogo('Bitget')}Bitget – geschlossene Trades</b>${closedK()}</div>` : '') + '<div id="drisk"></div>' + impCardK() + bgBlock() + bvaBlock();
   depChart(); riskCardK(); }
 // v148: Risiko-Check fürs Krypto-Depot – nur auf diesem Gerät gerechnet
 let RISKK = [];
@@ -16429,9 +16722,9 @@ async function ghApi(t, path, opt){ const ctl = new AbortController(), to = setT
   try { const r = await fetch('https://api.github.com/repos/' + GHREPO + path, Object.assign({cache: 'no-store', signal: ctl.signal}, opt || {}, {headers: Object.assign({'Authorization': 'Bearer ' + t, 'Accept': 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28'}, (opt || {}).headers || {})}));
     if (r.status === 401) throw new Error('GitHub-Schlüssel ungültig oder abgelaufen'); if (r.status === 403) throw new Error('GitHub-Schlüssel hat nicht die nötigen Rechte (Actions: Lesen und Schreiben)');
     return r; } finally { clearTimeout(to); } }
-async function bgGhRead(c){ const r = await ghApi(c.t, '/contents/bg.json?ref=bitget-daten');
+async function bgGhRead(c, datei){ let r = await ghApi(c.t, '/contents/' + (datei || 'bg.json?ref=bitget-daten'), datei ? {headers: {Accept: 'application/vnd.github.raw+json'}} : null);
   if (r.status === 404) throw new Error('Noch keine Daten – „Jetzt aktualisieren“ tippen (erster Lauf)'); if (!r.ok) throw new Error('GitHub ' + r.status);
-  const f = await r.json(), E = JSON.parse(new TextDecoder().decode(b64u8(String(f.content || '').replace(/\s/g, ''))));
+  const f = await r.json(), E = datei ? f : JSON.parse(new TextDecoder().decode(b64u8(String(f.content || '').replace(/\s/g, ''))));   // v157: große Dateien (ab 1 MB) gibt GitHub nur roh heraus
   if (E.error && !E.ct) throw new Error(E.error);
   const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(c.k), 'PBKDF2', false, ['deriveKey']);
   const key = await crypto.subtle.deriveKey({name: 'PBKDF2', salt: b64u8(E.s), iterations: E.it || 200000, hash: 'SHA-256'}, base, {name: 'AES-GCM', length: 256}, false, ['decrypt']);
@@ -16561,7 +16854,52 @@ function csvRows(t){ const R = []; let row = [], f = '', q = false; t = t.replac
   if (f !== '' || row.length) { row.push(f); R.push(row); } return R.filter(r => r.some(x => x.trim() !== '')); }
 const bvNum = x => { x = String(x || '').trim(); if (!x) return NaN; if (/,\d+$/.test(x) && !/\.\d+,/.test(x) && x.indexOf('.') < 0) x = x.replace(',', '.'); return parseFloat(x.replace(/[^\d.\-eE]/g, '')); };
 const bvDate = x => { x = String(x || '').trim(); let m = x.match(/^(\d{4})-(\d{2})-(\d{2})/); if (m) return `${m[1]}-${m[2]}-${m[3]}`; m = x.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})/); return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : ''; };
-let BVP = null, BVR = null;
+let BVP = null, BVR = null, BVSIG = null;
+// v157: Bitvavo automatisch – GitHub liest viermal am Tag nur lesend und legt alles verschlüsselt ab (Zweig bitvavo-daten, gleicher Zugang wie Bitget).
+// Das erste Mal wird die Vorschau bestätigt. Danach kommen neue Buchungen von selbst dazu – außer Handeinträge wären betroffen oder etwas passt nicht: dann wieder Vorschau.
+let BVA = (() => { try { return JSON.parse(localStorage.getItem('bva_st') || 'null'); } catch (e) { return null; } })(), BVAB = 0, BVAJ = null;
+const bvaDay = t => new Date(t).toLocaleDateString('sv-SE', {timeZone: 'Europe/Berlin'}), BVFI = ['EUR', 'USD', 'USDC', 'USDT', 'EURC'];
+function bvaRows(j){ const out = [], skip = {eur: 0, other: 0, status: 0}, done = new Set(JSON.parse(localStorage.getItem('kimp') || '[]'));
+  (j.rows || []).forEach(r => { const [id, at, ty, pc, pa, sc, sa, rc, ra, fc, fa] = r, d = at ? bvaDay(at) : '', S = +sa || 0, R = +ra || 0, fee = +fa || 0; if (!d || !id) { skip.other++; return; }
+    const coin = c => c && !BVFI.includes(c), add = (k, cur, amt, p, cc, x) => { if (amt > 0) out.push(Object.assign({k, cur, amt, d, p: p > 0 ? p : null, cc: cc === 'USD' ? 'USD' : 'EUR', ref: 'bv:' + id + (x && x.z || '')}, x && x.sa ? {sa: x.sa} : {})); };
+    if (/^(convert_)?(buy|sell)$/.test(ty)) { const eu = /^(EUR|USD)$/; if (!coin(sc) && !coin(rc)) { skip.eur++; return; }
+      if (coin(rc)) add('buy', rc, R, eu.test(pc) ? +pa || (eu.test(sc) ? S / R : 0) : eu.test(sc) ? S / R : 0, eu.test(pc) ? pc : sc); if (coin(sc)) add('sell', sc, S, eu.test(pc) ? +pa : 0, pc, coin(rc) ? {z: ':2'} : null); return; }
+    const recv = R > 0, cur = recv ? rc : sc; if (!coin(cur)) { skip.eur++; return; }
+    if (/stak|affiliate|rebate|distribution|airdrop|campaign|reward/.test(ty) && recv) add('rew', cur, R); else if (recv) add('in', cur, R); else if (S > 0) add('out', cur, S + (fc === cur ? fee : 0), 0, '', {sa: S}); else skip.other++; });
+  bvSigs(out).forEach(x => { x.old = done.has(x.ref) || done.has(x.sig); }); return {rows: out.sort((a, b) => a.d.localeCompare(b.d) || (a.k === 'sell' || a.k === 'out' ? 1 : -1)), skip}; }
+// Was die App bei Bitvavo stehen hat gegen das, was Bitvavo meldet
+function bvaDiff(bal){ const A = {}; for (const [s, L] of Object.entries(POS)) (L || []).forEach(t => { if (t.ty === 'spot' && (t.pv || 'Bitvavo') === 'Bitvavo') A[s] = (A[s] || 0) + (+t.q || (t.p > 0 ? +t.a / t.p : 0)); }); const B = {}; Object.entries(bal || {}).forEach(([c, q]) => { if (!BVFI.includes(c)) { const s = bvSym(c); B[s] = (B[s] || 0) + q; } });
+  return [...new Set([...Object.keys(A), ...Object.keys(B)])].map(s => { const c = D.coins.find(x => x.s === s); return {s, a: A[s] || 0, b: B[s] || 0, w: c ? Math.abs((A[s] || 0) - (B[s] || 0)) * c.p : 0}; }).filter(x => Math.abs(x.a - x.b) > 0.005 * Math.max(x.a, x.b) && (x.w > 1 || !D.coins.some(c => c.s === x.s) && Math.max(x.a, x.b) > 0)); }
+function bvaBlock(){ const c = bgCfg(), h = `<b>${pvLogo('Bitvavo')}Bitvavo – automatisch</b>`; if (window.HubLock && HubLock.cfg() && !HubLock.ready()) return '';
+  if (!c || !c.t) return `<div class="sec">${h}<p class="note">Geht, sobald oben „Bitget – automatisch“ verbunden ist: Bitvavo nutzt denselben GitHub-Schlüssel und dasselbe Geheimwort.</p></div>`;
+  const run = BGRUN && BGRUN.kind === 'bv', S = BVA || {}, q = v => v.toLocaleString('de-DE', {maximumFractionDigits: 6}), nie = !S.at, X = S.at && !INC ? bvaDiff(S.bal) : [];
+  return `<div class="sec">${h}<p class="note">${run ? '<b>Lauf bei GitHub gestartet</b> – das Ergebnis kommt in etwa 1–2 Minuten …' : BVAB ? 'Wird gelesen …' : S.err ? `<span class="dn">${esc(S.err)}</span>` : S.at ? `Stand: <b>${new Date(S.at).toLocaleString('de-DE', {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'})}</b> · ${S.n} Buchungen gelesen` : 'Noch nicht eingerichtet.'}</p>
+    ${S.at && !INC ? (X.length ? `<p class="note"><span class="dn">Bestand weicht ab:</span> ${X.slice(0, 6).map(x => `${esc(x.s)} App ${q(x.a)}, Bitvavo ${q(x.b)}`).join(' · ')}</p>` : '<p class="note">Bestand stimmt mit Bitvavo überein ✓</p>') : ''}
+    ${nie ? `<p class="note">Einmal einrichten:<br>1. Bei Bitvavo unter Einstellungen → API einen neuen Schlüssel anlegen. Nur „Lesen“ (Read-only) erlauben, <b>nicht</b> Handeln und <b>nicht</b> Auszahlen.<br>2. Bei GitHub im Krypto-Dashboard unter Settings → Secrets and variables → Actions zwei Secrets anlegen: <b>BV_KEY</b> (Schlüssel) und <b>BV_SECRET</b> (geheimer Teil).<br>3. Hier auf „Jetzt aktualisieren“ tippen.</p>` : `<p class="note">GitHub liest viermal am Tag, nur lesend. Neue Buchungen kommen nach deiner ersten Bestätigung von selbst dazu.</p>`}
+    <div class="pbk"><button class="chip sm on" data-bva="run"${run ? ' disabled' : ''}>⟳ Jetzt aktualisieren</button>${S.at ? '<button class="chip sm" data-bva="now">Neu einlesen</button>' : ''}</div><div id="bvaBox"></div></div>`; }
+async function bvaFetch(hand){ const c = bgCfg(); if (!c || !c.t || BVAB) return null; BVAB = 1;
+  try { const j = await bgGhRead(c, 'bv.json?ref=bitvavo-daten'); BVAJ = j; BVA = {at: +j.at, n: (j.rows || []).length, bal: j.bal || {}}; localStorage.setItem('bva_st', JSON.stringify(BVA)); BVAB = 0; try { depRender(); } catch (e) {} bvaUse(hand); return j; }
+  catch (e) { const nix = /Noch keine Daten/.test(e.message || ''); BVAB = 0; if (!nix || hand) { BVA = Object.assign({}, BVA || {}, {err: nix ? 'Noch keine Daten. Sind die beiden Secrets BV_KEY und BV_SECRET angelegt?' : e.message || 'Fehler'}); if (!nix) localStorage.setItem('bva_st', JSON.stringify(BVA)); } try { depRender(); } catch (x) {} throw e; } }
+function bvaUse(hand){ if (!BVAJ) return; const res = bvaRows(BVAJ), N = res.rows.filter(x => !x.old), alt = JSON.parse(localStorage.getItem('kimp') || '[]').filter(r => String(r).startsWith('bv:')), refs = new Set(res.rows.map(x => x.ref));
+  // Früher eingelesene Datei mit anderen Nummern und noch ohne zweite Kennung: Einzeln zuordnen geht nicht sicher → einmal komplett neu aufbauen (nach Bestätigung)
+  const ohne = N.length && alt.length && !alt.some(r => refs.has(r)) && !res.rows.some(x => x.old);
+  if (ohne) { const el = $('bvaBox'); if (!el) BVAP = 1; else el.innerHTML = `<p class="note"><b>Einmal neu aufbauen:</b> Deine früher eingelesene Bitvavo-Datei benutzt andere Buchungsnummern. Damit nichts doppelt zählt, ersetzt die App die ${alt.length} alten Bitvavo-Buchungen durch die ${res.rows.length} Buchungen direkt von Bitvavo. Andere Anbieter bleiben, wie sie sind.</p><div class="pbk"><button class="chip sm on" data-bva="neu">Neu aufbauen</button><button class="chip sm" data-kbk="save">Vorher sichern</button></div>`; return; }
+  if (!N.length && !hand) return; const plan = bvPlan(res);
+  if (N.length && !hand && localStorage.getItem('bv_ok') === '1' && !plan.C.length && alt.every(r => refs.has(r))) { BVP = N; BVR = null; BVSIG = res.rows.map(x => [x.ref, x.sig]); bvApply(); hint(`Bitvavo: ${N.length} neue ${N.length === 1 ? 'Buchung' : 'Buchungen'} übernommen`, 2500); return; }
+  if ($('bvaBox')) bvPreview(null, res); else BVAP = 1; }
+// Eine offene Vorschau überlebt es, wenn das Depot im Hintergrund neu gezeichnet wird
+let BVAP = 0; { const zeichnen = depRender; depRender = function(){ const o = $('bvaBox'), voll = o && o.innerHTML, r = zeichnen.apply(this, arguments), n = $('bvaBox'); if (voll && n && n !== o && !n.innerHTML) n.replaceWith(o); else if (n && BVAP) { BVAP = 0; bvaUse(0); } return r; }; }
+async function bvaRun(){ const c = bgCfg(); if (!c || !c.t || BGRUN) return; const t0 = Date.now(); await ghRun(c.t, 'bitvavo.yml'); BGRUN = {at: t0, kind: 'bv'}; try { depRender(); } catch (e) {}
+  try { for (let i = 0; i < 24; i++) { await new Promise(r => setTimeout(r, i < 2 ? 20000 : 10000)); let j = null; try { j = await bgGhRead(c, 'bv.json?ref=bitvavo-daten'); } catch (e) { if (!/Noch keine Daten/.test(e.message)) { BVA = Object.assign({}, BVA || {}, {err: e.message}); } } if (j && j.at > t0 - 60000) { BGRUN = null; await bvaFetch(1); return; } }
+    BVA = Object.assign({}, BVA || {}, {err: BVA && BVA.err || 'Der Lauf hat nichts abgelegt. Sind die beiden Secrets BV_KEY und BV_SECRET angelegt?'}); } finally { BGRUN = null; try { depRender(); if (BVAJ) bvaUse(1); } catch (e) {} } }
+document.addEventListener('click', e => { const b = e.target.closest('[data-bva]'); if (!b) return; const k = b.dataset.bva;
+  if (k === 'run') bvaRun().catch(x => { BGRUN = null; hint('Bitvavo: ' + x.message, 3500); try { depRender(); } catch (y) {} });
+  if (k === 'now') bvaFetch(1).catch(x => hint('Bitvavo: ' + x.message, 3500));
+  if (k === 'neu' && BVAJ) { if (!sure('Alle früher eingelesenen Bitvavo-Buchungen löschen und aus den Daten von Bitvavo neu aufbauen?')) return;
+    for (const s of Object.keys(POS)) { POS[s] = (POS[s] || []).filter(t => !String(t.ref || '').startsWith('bv:')); if (!POS[s].length) delete POS[s]; }
+    localStorage.setItem('kimp', JSON.stringify(JSON.parse(localStorage.getItem('kimp') || '[]').filter(r => !/^bvs?:/.test(String(r))))); posSave();
+    const res = bvaRows(BVAJ); BVR = bvPlan(res); if (BVR.C.length) { depRender(); bvPreview(null, res); return; } BVP = res.rows; BVR = null; BVSIG = res.rows.map(x => [x.ref, x.sig]); bvApply(); } });
+{ const go = () => { if (window.HubLock && HubLock.ready() && !HubLock.locked() && bgCfg()) bvaFetch().catch(() => {}); }; addEventListener('load', () => setTimeout(go, 1500)); addEventListener('hubunlock', () => setTimeout(go, 1200)); }
 // v156: Die Datei gilt für ihren Zeitraum: Handeinträge (ohne „ref“) desselben Anbieters werden durch die echten Buchungen ersetzt – nur, was in der Vorschau angehakt ist.
 // „ganz“: Alle früher eingelesenen Buchungen dieses Anbieters stehen auch in der Datei und der Bestand geht nie ins Minus. Dann wird der Coin aus der Datei neu aufgebaut.
 const bvSym = cur => (CALIAS[cur] || []).find(a => D.coins.some(c => c.s === a) && !D.coins.some(c => c.s === cur)) || cur;
@@ -16592,6 +16930,8 @@ function trcParse(R, H){ const ix = n => H.indexOf(n), c = {d: ix('date'), cls: 
     let p = Math.abs(bvNum(r[c.px])); if (!(p > 0) && Math.abs(amt) > 0) p = Math.abs(amt) / q; const k = isFinite(amt) && amt !== 0 ? (amt < 0 ? 'buy' : 'sell') : (sh > 0 ? 'buy' : 'sell');
     const ref = 'trc:' + (c.id >= 0 && r[c.id] ? String(r[c.id]).trim() : `${d}|${cur}|${q}|${i}`); out.push({k, cur, amt: q, d, p: p > 0 ? p : null, cc: 'EUR', ref, old: done.has(ref), pv: 'Trade Republic'}); });
   return {rows: out.sort((a, b) => a.d.localeCompare(b.d) || (a.k === 'sell' ? 1 : -1)), skip, tr: true}; }
+// v157: zweite Kennung je Buchung (Coin, Art, Menge, Tag) – erkennt dieselbe Buchung auch dann, wenn Datei und automatischer Weg andere Nummern verwenden
+function bvSigs(rows){ const N = {}; rows.forEach(x => { const k = `${x.cur}|${x.k}|${(x.sa || x.amt).toFixed(8)}|${x.d}`; N[k] = (N[k] || 0) + 1; x.sig = 'bvs:' + k + (N[k] > 1 ? '#' + N[k] : ''); }); return rows; }
 function bvParse(txt){ const R = csvRows(txt); if (R.length < 2) return {err: 'leer'}; const H = R[0].map(h => h.trim().toLowerCase()), col = n => H.indexOf(n);
   if (H.includes('transaction_id') && H.includes('asset_class')) return trcParse(R, H);
   const c = {date: col('date'), type: col('type'), cur: col('currency'), amt: col('amount'), qc: col('quote currency'), qp: col('quote price'), rc: col('received / paid currency'), ra: col('received / paid amount'), st: col('status'), id: col('transaction id')};
@@ -16604,28 +16944,30 @@ function bvParse(txt){ const R = csvRows(txt); if (R.length < 2) return {err: 'l
     if (!(qp > 0) && c.ra >= 0 && c.rc >= 0 && /EUR|USD/.test(String(r[c.rc]).toUpperCase())) { const ra = Math.abs(bvNum(r[c.ra])); if (ra > 0) qp = ra / amt; }
     const k = /^buy|kauf/.test(ty) ? 'buy' : /^sell|verkauf/.test(ty) ? 'sell' : /stak|reward|rebate|airdrop|bonus|earn|affiliate|distribution|interest|lend|campaign/.test(ty) ? 'rew' : /deposit|einzahl/.test(ty) ? 'in' : /withdraw|auszahl/.test(ty) ? 'out' : '';
     if (!k) { skip.other++; return; } const ref = 'bv:' + (c.id >= 0 && r[c.id] ? String(r[c.id]).trim() : `${d}|${cur}|${amt}|${i}`);
-    out.push({k, cur, amt, d, p: qp > 0 ? qp : null, cc: qc === 'USD' ? 'USD' : 'EUR', ref, old: done.has(ref)}); });
+    out.push({k, cur, amt, d, p: qp > 0 ? qp : null, cc: qc === 'USD' ? 'USD' : 'EUR', ref}); });
+  bvSigs(out).forEach(x => { x.old = done.has(x.ref) || done.has(x.sig); });
   return {rows: out.sort((a, b) => a.d.localeCompare(b.d) || (a.k === 'sell' || a.k === 'out' ? 1 : -1)), skip}; }
-function bvPreview(txt){ const box = $('bvBox'), res = bvParse(txt); if (res.err) { box.innerHTML = `<p class="note"><b>Datei nicht erkannt.</b> ${esc(res.err)}</p>`; return; }
+function bvPreview(txt, api){ const box = $(api ? 'bvaBox' : 'bvBox'), res = api || bvParse(txt); $(api ? 'bvBox' : 'bvaBox') && ($(api ? 'bvBox' : 'bvaBox').innerHTML = ''); BVSIG = null; if (res.err) { box.innerHTML = `<p class="note"><b>Datei nicht erkannt.</b> ${esc(res.err)}</p>`; return; }
   const N = res.rows.filter(x => !x.old), G = {}; N.forEach(x => { const g = G[x.cur] = G[x.cur] || {buy: 0, sell: 0, rew: 0, in: 0, out: 0}; g[x.k]++; });
-  BVP = N; BVR = bvPlan(res); const known = s => D.coins.some(c => c.s === s);
+  BVP = N; BVR = bvPlan(res); BVSIG = res.rows.map(x => [x.ref, x.sig]).filter(x => x[1]); const known = s => D.coins.some(c => c.s === s);
   box.innerHTML = `<div class="tradew"><table class="mem"><tr class="ih"><th>Coin</th><th class="v">Käufe</th><th class="v">Verkäufe</th><th class="v">Erträge</th><th class="v">Ein/Aus</th><th></th></tr>
     ${Object.entries(G).map(([s, g]) => `<tr><td><b>${esc(s)}</b></td><td class="v">${g.buy}</td><td class="v">${g.sell}</td><td class="v">${g.rew}</td><td class="v">${g.in}/${g.out}</td><td>${known(s) ? '<small class="up">✓</small>' : '<small class="mut">nicht in der Coin-Liste</small>'}</td></tr>`).join('') || '<tr><td colspan="6">Keine neuen Buchungen.</td></tr>'}</table></div>
     <p class="note">${res.rows.length - N.length ? (res.rows.length - N.length) + ' Buchungen waren schon übernommen. ' : ''}${res.tr ? `Trade Republic: nur Krypto wird übernommen, ${res.skip.other} andere Buchungen (Aktien, ETFs, Konto) übersprungen.` : `Übersprungen: ${res.skip.eur} Euro-Ein-/Auszahlungen, ${res.skip.status} nicht abgeschlossene, ${res.skip.other} sonstige.`} Erträge (Staking) zählen mit dem Kurs am Tag des Zugangs als Einstand – so sieht es auch das Finanzamt. Von außen eingezahlte Coins bekommen den Kurs an dem Tag.</p>
     ${bvReplHtml()}${N.length || BVR.C.length ? `<div class="pbk"><button class="chip sm on" data-bv="ok">${N.length ? N.length + ' Buchungen übernehmen' : 'Übernehmen'}</button><button class="chip sm" data-bv="no">Abbrechen</button></div>` : ''}`; }
 function bvApply(){ if (!BVP) return; const nr = BVR ? BVR.C.filter(c => c.on).length : 0; if (nr && !sure(`${nr} ${nr === 1 ? 'Handeintrag' : 'Handeinträge'} wirklich durch die Buchungen aus der Datei ersetzen?`)) return;
   const done = new Set(JSON.parse(localStorage.getItem('kimp') || '[]')), trn = !!BVR && BVR.pv === 'Trade Republic'; bvReplApply(done); BVR = null;
-  BVP.forEach(x => { if (done.has(x.ref)) return; const sym = bvSym(x.cur); POS[sym] = POS[sym] || [];
+  BVP.forEach(x => { if (done.has(x.ref)) return; if (x.sig) done.add(x.sig); const sym = bvSym(x.cur); POS[sym] = POS[sym] || [];
     const PVX = x.pv || 'Bitvavo'; if (x.k === 'buy' || x.k === 'rew' || x.k === 'in') POS[sym].push(bvLot(x, PVX));
     else { let need = x.amt; POS[sym].filter(t => t.pv === PVX && t.ty === 'spot' && t.q > 0).sort((a, b) => (a.d || '').localeCompare(b.d || '')).forEach(t => { if (need <= 1e-12) return; const q = Math.min(t.q, need); t.q = +(t.q - q).toPrecision(12); need -= q; });
       POS[sym] = POS[sym].filter(t => !(t.pv === PVX && t.ty === 'spot' && t.q !== undefined && t.q <= 1e-12)); }
     if (!POS[sym].length) delete POS[sym]; done.add(x.ref); });
+  (BVSIG || []).forEach(x => { if (done.has(x[0]) || done.has(x[1])) { done.add(x[0]); done.add(x[1]); } }); BVSIG = null; if ($('bvaBox')) $('bvaBox').innerHTML = ''; if (!trn) localStorage.setItem('bv_ok', '1');
   localStorage.setItem('kimp', JSON.stringify([...done])); posSave(); BVP = null; hint(trn ? 'Trade Republic übernommen' : 'Bitvavo übernommen', 1800); etpFill().catch(() => {}); try { posHome(); depRender(); } catch (e) {} }
 document.addEventListener('click', e => { const b = e.target.closest('[data-bv]'); if (!b) return; const k = b.dataset.bv;
-  if (k === 'pick') { $('bvF').click(); return; } if (k === 'ok') { bvApply(); return; } if (k === 'no') { BVP = null; BVR = null; $('bvBox').innerHTML = ''; return; }
+  if (k === 'pick') { $('bvF').click(); return; } if (k === 'ok') { bvApply(); return; } if (k === 'no') { BVP = null; BVR = null; BVSIG = null; $('bvBox').innerHTML = ''; if ($('bvaBox')) $('bvaBox').innerHTML = ''; return; }
   if (k === 'reset') { if (!sure('Alles Eingelesene wirklich zurücksetzen? Die eingelesenen Käufe und Verkäufe werden gelöscht.')) return;
     for (const s of Object.keys(POS)) { POS[s] = (POS[s] || []).filter(t => !String(t.ref || '').startsWith('bv:')); if (!POS[s].length) delete POS[s]; }
-    localStorage.setItem('kimp', JSON.stringify(JSON.parse(localStorage.getItem('kimp') || '[]').filter(r => !String(r).startsWith('bv:')))); posSave(); hint('Bitvavo-Buchungen entfernt', 1800); depRender(); } });
+    localStorage.setItem('kimp', JSON.stringify(JSON.parse(localStorage.getItem('kimp') || '[]').filter(r => !/^bvs?:/.test(String(r))))); localStorage.removeItem('bv_ok'); posSave(); hint('Bitvavo-Buchungen entfernt', 1800); depRender(); } });
 document.addEventListener('change', e => { if (e.target.id !== 'bvF' || !e.target.files[0]) return; const fr = new FileReader(); fr.onload = () => bvPreview(String(fr.result)); fr.readAsText(e.target.files[0]); e.target.value = ''; });
 const PVDOM = {Bitvavo: 'bitvavo.com', Scalable: 'de.scalable.capital', Bitget: 'bitget.com', 'Trade Republic': 'traderepublic.com'};   // v100: Symbol von DuckDuckGo, Google als Ersatz
 const pvLogo = p => `<span class="pvl"><b>${esc((p || '?')[0])}</b>${PVDOM[p] ? `<img src="https://icons.duckduckgo.com/ip3/${PVDOM[p]}.ico" data-alt="https://www.google.com/s2/favicons?domain=${PVDOM[p]}&sz=64" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="if(this.dataset.alt){this.src=this.dataset.alt;this.removeAttribute('data-alt')}else this.remove()">` : ''}</span>`;
