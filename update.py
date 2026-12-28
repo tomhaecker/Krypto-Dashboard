@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Krypto-Dashboard – Version 153 – 28.12.2026 12:24
-APP_VERSION = "153 (28.12.2026 12:24)"
+# Krypto-Dashboard – Version 154 – 28.12.2026 16:23
+APP_VERSION = "154 (28.12.2026 16:23)"
 
 # ------------------------------------------------------------------ Kursarchiv (Minutenkurse) – eigener kleiner Lauf, nur Python-Bordmittel (v62/v130, v63/v131: Alpaca + schlanker Abruf)
 #   Aufruf: python3 update.py --archiv <ordner>   (Steuerdatei .github/workflows/kurse.yml, einmal täglich)
@@ -1775,6 +1775,38 @@ def bgeo_daily(endpoint):
         except (TypeError, ValueError):
             continue
     return pd.Series(rows, dtype=float).sort_index()
+
+
+def eth_rp_info(d):
+    k = sorted(int(x) for x in (d.get("d") or {}))
+    return {"n": len(k), "von": k[0] * 86400 if k else None, "bis": k[-1] * 86400 if k else None, "rp": d["d"][str(k[-1])] if k else None, "err": d.get("err"), "key": d.get("key")}
+
+
+ETH_RP_NAME = "Realized Price ETH (1 Woche Verzug)"
+
+
+def eth_realized(now=None):
+    """v154: Realized Price von Ethereum (BGeometrics, Testphase). Kostenlos: rund 4 Jahre, die letzten 7 Tage fehlen. Höchstens ein Abruf am Tag;
+    der Verlauf wird weitergeführt, auch wenn alte Tage dort wegfallen. Ein Schlüssel (Secret BGEO_TOKEN) ist freiwillig. Klappt nichts, bleibt der alte Stand."""
+    P = "data/ethrp.json"; now = now or time.time(); doc = prev_json(P)
+    if not isinstance(doc, dict) or not isinstance(doc.get("d"), dict): doc = {"d": {}}
+    if int(doc.get("at") or 0) // 86400 != int(now) // 86400:
+        tok = os.environ.get("BGEO_TOKEN", "").strip(); doc["at"] = int(now); doc["err"] = None; doc["key"] = bool(tok)
+        try:
+            r = SESSION.get("https://bitcoin-data.com/v1/eth-realized-price", timeout=40, headers={"Authorization": "Bearer " + tok} if tok else None)
+            if tok and r.status_code in (401, 403):
+                doc["key"] = False; r = SESSION.get("https://bitcoin-data.com/v1/eth-realized-price", timeout=40)
+            if r.status_code != 200: raise RuntimeError(f"HTTP {r.status_code}" + (" – Schlüssel nötig" if r.status_code in (401, 403) else ""))
+            neu = {}
+            for x in r.json():
+                v = float(x.get("ethRealizedPrice") or 0)
+                if v > 0: neu[str(int(float(x["unixTs"])) // 86400)] = float(f"{v:.6g}")
+            if len(neu) < 100: raise RuntimeError(f"nur {len(neu)} Werte")
+            doc["d"].update(neu)
+        except Exception as e:
+            doc["err"] = str(e).replace(tok, "***")[:100] if tok else str(e)[:100]
+        log(f"Ethereum Realized Price: {len(doc['d'])} Tage" + (f" · {doc['err']}" if doc["err"] else ""))
+    save_json(P, doc); return doc
 
 
 SRC_STATUS = {}      # Abruf-Ergebnis je Datenquelle (für den Bericht auf der Seite)
@@ -6498,6 +6530,11 @@ def run(coins_loader=load_coins, macro_loader=load_macro, html=None):
         except Exception as e:
             log(f"  Index {isym}: {e}")
 
+    eth_rp = {}
+    try:
+        eth_rp = eth_realized()
+    except Exception as e:
+        log("Ethereum Realized Price:", str(e)[:100])
     # 3) Indikatoren aller Coins
     comps, coin_fits = [], []
     for meta, src, frames in loaded:
@@ -6508,6 +6545,10 @@ def run(coins_loader=load_coins, macro_loader=load_macro, html=None):
         ovd = cl.pop("_ov", {})
         if meta["sym"] == "BTC":
             ovd.update(btc_ov)
+        if meta["sym"] == "ETH" and eth_rp.get("d"):      # v154: Wert eines Tages ist erst nach 7 Tagen frei – so wird er auch gezeichnet und getestet
+            k_ = sorted(int(x) for x in eth_rp["d"]); v_ = np.array([eth_rp["d"][str(x)] for x in k_], dtype=float)
+            k_.append(k_[-1] + 21); v_ = np.append(v_, np.nan)      # kommt 3 Wochen lang nichts Neues, endet die Linie
+            ovd[ETH_RP_NAME] = (np.array(k_, dtype="int64") * 86400 + 8 * 86400, {"Realized Price": v_, "Realized Price −30 %": 0.7 * v_})
         own.update(cl)
         own["_ov"] = ovd
         met = metrics.get(meta["sym"]) or metrics.get("BTC")
@@ -6808,7 +6849,7 @@ def run(coins_loader=load_coins, macro_loader=load_macro, html=None):
                "lead": IND_LEAD, "srcs": IND_SRC, "young": YOUNG_DAYS, "minHist": MIN_HIST_DAYS, "filters": sorted(FILTERS),
                "cdlnames": {k: [v[0], v[1]] for k, v in CDL_NAMES.items()},
                "patpool": pool_summary() if POOL["coins"] else None,
-               "rpstats": RP_STATS, "rptop": RP_TOP,
+               "rpstats": RP_STATS, "rptop": RP_TOP, "ethrp": eth_rp_info(eth_rp),
                "mks": mkt_rows(MK_GRID, mk_num, mk_den, mk_cnt, btc.get("1d") if btc else None),
                "rf": rf_rates(),
                "patnames": dict(PAT_NAMES, **{"RSI-" + k: v for k, v in PAT_NAMES.items()}), "patstats": {k: {tf: [v[0], round(100 * v[1] / v[0]), round(100 * v[2] / v[0], 1), round(100 * v[4] / v[3]) if v[3] else None]
@@ -6835,6 +6876,7 @@ def run(coins_loader=load_coins, macro_loader=load_macro, html=None):
         json.dump({"updated": payload["updated"]}, f)
     try:
         live_strat()                # v152
+        ehrlich_check()             # v154
     except Exception as e:
         log("Live-Mitschrift:", str(e)[:150])
     with open(os.path.join(OUT_DIR, "calib.json"), "w") as f:
@@ -6854,11 +6896,69 @@ def live_strat_ok(old, new):
     return None
 
 
+EHR_V = 154       # erhöhen, wenn sich die Rechnung ändert – dann wird sofort neu gerechnet
+
+
+def chrome_rechnen(param, max_s):
+    """Öffnet die fertige Seite einmal in einem Browser ohne Bildschirm (auf den GitHub-Rechnern ist Chrome vorhanden), lässt sie rechnen und liefert das Ergebnis."""
+    import http.server, shutil, subprocess, tempfile, threading
+    res = {}; done = threading.Event(); root = os.path.abspath(OUT_DIR)
+
+    class H_(http.server.SimpleHTTPRequestHandler):
+        def __init__(self, *a, **k): super().__init__(*a, directory=root, **k)
+        def log_message(self, *a): pass
+        def do_POST(self):
+            b = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+            if self.path == "/__livestrat":
+                try: res["j"] = json.loads(b)
+                except Exception as e: res["j"] = {"fehler": str(e)}
+            self.send_response(204); self.end_headers()
+            if self.path == "/__livestrat": done.set()
+    t0 = time.time(); pr = srv = tmp = None
+    try:
+        exe = next((x for x in (os.environ.get("CHROME_BIN"), *map(shutil.which, ("google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "chrome"))) if x), None)
+        if not exe: raise RuntimeError("kein Chrome auf diesem Rechner")
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H_); threading.Thread(target=srv.serve_forever, daemon=True).start(); tmp = tempfile.mkdtemp()
+        pr = subprocess.Popen([exe, "--headless=new", "--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage", "--no-first-run", "--disable-extensions", "--disable-background-timer-throttling",
+                               "--disable-renderer-backgrounding", "--user-data-dir=" + tmp, "--window-size=412,900", f"http://127.0.0.1:{srv.server_address[1]}/index.html?{param}=1"],
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env={k: v for k, v in os.environ.items() if k not in ("BGEO_TOKEN", "TELEGRAM_TOKEN", "TELEGRAM_CHAT", "VAPID_PRIVATE", "APP_KEY", "GH_TOKEN")})
+        while not done.wait(1):
+            if pr.poll() is not None: raise RuntimeError(f"Chrome hat sich beendet ({pr.returncode})")
+            if time.time() - t0 > max_s: raise RuntimeError(f"nach {max_s} Sekunden nicht fertig")
+        return res["j"]
+    finally:
+        if pr and pr.poll() is None:
+            pr.terminate()
+            try: pr.wait(10)
+            except Exception: pr.kill()
+        if srv: srv.shutdown()
+        if tmp: shutil.rmtree(tmp, ignore_errors=True)
+
+
+def ehrlich_check(max_s=420):
+    """v154: Ehrlichkeits-Check der Strategien (hcUpdate in der Seite) – höchstens einmal je Tag, sonst wird der gespeicherte Stand übernommen."""
+    P = "data/ehrlich.json"; old = prev_json(P)
+    if not isinstance(old, dict) or old.get("v") != 1: old = None
+    tag = lambda t: int(t) // 86400
+    if old: save_json(P, old)
+    if old and old.get("ver") == EHR_V and tag(old.get("versuch") or old.get("at") or 0) == tag(time.time()):
+        log("Ehrlichkeits-Check: heute schon gerechnet"); return
+    t0 = time.time()
+    try:
+        new = chrome_rechnen("ehrlich", max_s)
+        if new.get("fehler") or not new.get("coins"): raise RuntimeError(new.get("fehler") or "leeres Ergebnis")
+        new["ver"] = EHR_V; save_json(P, new)
+        txt = ", ".join(k + " " + str(len(v.get("rows") or {})) for k, v in new["coins"].items())
+        log(f"Ehrlichkeits-Check: {txt} Strategien, {time.time() - t0:.0f}s")
+    except Exception as e:
+        log("Ehrlichkeits-Check:", str(e)[:300]); print(f"::warning::Ehrlichkeits-Check: {str(e)[:200]}")
+        old = old or {"v": 1, "coins": {}}; old["lauf"] = f"letzter Versuch fehlgeschlagen: {str(e)[:150]}"; old["ver"] = EHR_V; old["versuch"] = int(time.time()); save_json(P, old)      # erst morgen wieder
+
+
 def live_strat(max_s=300):
     """v152: Live-Mitschrift aller Strategien der Rangliste. Die Rechnung steckt in der Seite selbst (lsUpdate) – damit dieselben Regeln gelten wie in
     der Rangliste, öffnet der Lauf die fertige Seite einmal in einem Browser ohne Bildschirm (auf den GitHub-Rechnern ist Chrome vorhanden) und
     speichert das Ergebnis. Klappt etwas nicht, bleibt der alte Stand; fehlende Tage werden beim nächsten Lauf nachgetragen."""
-    import http.server, shutil, subprocess, tempfile, threading
     P = "data/livestrat.json"; old = None; url = pages_url(P)
     for k in range(4 if url else 0):                       # nur bei „gibt es nicht“ (404) neu anfangen
         try:
@@ -6872,42 +6972,14 @@ def live_strat(max_s=300):
     day = int(time.time()) // 86400 * 86400 - 86400        # letzter abgeschlossener Tag
     if old and old.get("t") and old["t"][-1] >= day and old.get("ver") == APP_VERSION and not old.get("err"):
         log("Live-Mitschrift: schon auf dem neuesten Stand"); return
-    res = {}; done = threading.Event(); root = os.path.abspath(OUT_DIR)
-
-    class H_(http.server.SimpleHTTPRequestHandler):
-        def __init__(self, *a, **k): super().__init__(*a, directory=root, **k)
-        def log_message(self, *a): pass
-        def do_POST(self):
-            b = self.rfile.read(int(self.headers.get("Content-Length") or 0))
-            if self.path == "/__livestrat":
-                try: res["j"] = json.loads(b)
-                except Exception as e: res["j"] = {"fehler": str(e)}
-            self.send_response(204); self.end_headers()
-            if self.path == "/__livestrat": done.set()
-    t0 = time.time(); err = None; pr = srv = tmp = None
+    t0 = time.time(); err = None
     try:
-        exe = next((x for x in (os.environ.get("CHROME_BIN"), *map(shutil.which, ("google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "chrome"))) if x), None)
-        if not exe: raise RuntimeError("kein Chrome auf diesem Rechner")
-        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H_); threading.Thread(target=srv.serve_forever, daemon=True).start(); tmp = tempfile.mkdtemp()
-        pr = subprocess.Popen([exe, "--headless=new", "--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage", "--no-first-run", "--disable-extensions", "--disable-background-timer-throttling",
-                               "--disable-renderer-backgrounding", "--user-data-dir=" + tmp, "--window-size=412,900", f"http://127.0.0.1:{srv.server_address[1]}/index.html?livecalc=1"],
-                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env={k: v for k, v in os.environ.items() if k not in ("TELEGRAM_TOKEN", "TELEGRAM_CHAT", "VAPID_PRIVATE", "APP_KEY", "GH_TOKEN")})
-        while not done.wait(1):
-            if pr.poll() is not None: raise RuntimeError(f"Chrome hat sich beendet ({pr.returncode})")
-            if time.time() - t0 > max_s: raise RuntimeError(f"nach {max_s} Sekunden nicht fertig")
-        new = res["j"]; err = new.get("fehler") or live_strat_ok(old, new)
+        new = chrome_rechnen("livecalc", max_s); err = new.get("fehler") or live_strat_ok(old, new)
         if not err:
             new["ver"] = APP_VERSION; save_json(P, new)
             log(f"Live-Mitschrift: {len(new['s'])} Strategien, {len(new.get('t') or [])} Tage, {time.time() - t0:.0f}s" + (f" · {new['err']}" if new.get("err") else "") + (" · wartet auf den Stichtag" if new.get("wait") else ""))
     except Exception as e:
         err = str(e)
-    finally:
-        if pr and pr.poll() is None:
-            pr.terminate()
-            try: pr.wait(10)
-            except Exception: pr.kill()
-        if srv: srv.shutdown()
-        if tmp: shutil.rmtree(tmp, ignore_errors=True)
     if err:
         log("Live-Mitschrift:", err[:200]); print(f"::warning::Live-Mitschrift: {err[:200]}")
         o = old or {"v": 1, "start": 1798416000, "t": [], "z": {}, "s": {}, "h": {}, "at": int(time.time()), "wait": 1}; o["lauf"] = err[:200]; save_json(P, o)
@@ -7677,7 +7749,7 @@ h1 .brand{background:var(--grad);-webkit-background-clip:text;background-clip:te
 .zbtn{top:auto!important;bottom:8px}
 .hpaper{margin:4px 12px 12px!important}
 .arch{margin-top:12px}.arch summary{font-size:14px;color:var(--mut)}
-table.cards td[data-ls]{grid-column:1/-1}
+table.cards td[data-ls],table.cards td[data-hc]{grid-column:1/-1}
 select.tosim{background:var(--card2);color:var(--txt);border:1px solid var(--line2);border-radius:10px;padding:5px 6px;font:inherit;font-size:12px}
 .slw summary{font-size:17px;font-weight:800}
 .slist{display:grid;gap:8px;margin-top:6px}
@@ -9778,10 +9850,10 @@ const SIMDEF = {rpB: 0, txH: 0, hhN: 5, hhB: 1, hhH: 0, cyS: 0, gpW: 150, gpT: 0
   rule: 'now', kist: '0', mar: false,
   strat: 'tranche', dPct: 5, pStake: 50, pStop: 3, pAdd: 10, pMax: 3, pRet: 20, slip: 0.05, lsL: 35, lsS: 35, lsT: 5, lsC: 50, trN: 200, tf: false, crv: 0, trB: 2, trF: 50, tsInit: 50, tsAdd: 25, tsPart: 25, re: 0, reAmt: 25, cn: 0, cnBud: 15, cnK: 3, cnF: 1.5, cnR: 50, cnX: 'b', bBase: 'start', bGrow: 1, rbW: 50, rbB: 10, vtT: 60, vtN: 30, fInd: 'Coinbase-Prämie', fTh: 60, fMode: 'in', kCn: 1, kTop: 1, gStep: 3, gN: 10, gRe: 'yes', cyM: 'trend', cyG: 2, cyS: 0, dsS: 50, dsF: 'all', dsRt: 1, dsL: 1, dwK: 15, dwMax: 3, sTp: false,
   goal: 'usd', fr: 0, dEnt: 50, dStep: 20, dGrow: 1.5, dT: 10, dRb: 8, dLev: 3, hPct: 100, hTrig: 'sig', phU: 'hold', phS: 'sig', phD: 'cash', kU: 'hold', kD: 'hedge', kTp: 1};
-const STRATS = {mmom: 'Mehrheits-Momentum (3 von 5 Längen)', r200t: '200-Tage + RP + Nachlauf-Stop + Warteregel', tilt: 'Neigung 60–100 % (200-Tage + RP)', r200: '200-Tage + Realized Price, Gewinne nach 1 Jahr', sma200: 'Messlatte 200-Tage-Ø (über = investiert)', kiss: 'Einfach-Regel (Treppe)', rtest: 'Ausbruch + Retest (halber Ausstieg)', mrat: 'Muster-Rating (früh ab 70, sonst Retest)', mrat20: 'Muster-Rating, nur Top 20 %', cfm2: 'Bestätigung Tag + Woche', cfm3: 'Bestätigung Tag + Woche + Gesamtmarkt', cashrf: 'Bargeld mit Zins (Messlatte)', trancheV: 'Tranchen (Score mit Zyklus-Verstärker)', comboV: 'Kombi (Score mit Zyklus-Verstärker)', mix: 'Mix der Besten (monatlich)', mixd: 'Mix der Besten (ab 10 % Abweichung)', mixk: 'Mix mit Kombi (monatlich)', hhhl: 'Higher Lows (Marktstruktur)', trendxn: 'Trendfolge Plus ohne Zyklus', lgap: 'Liquiditätslücke', lgapm: 'Liquiditätslücke + Musterausbruch', lgapb: 'BTC halten + Lücken (BTC-Sicherheit)', lgapu: 'BTC halten + Lücken (Short BTC / Long Dollar)', trendx: 'Trendfolge Plus', trendxs: 'Trendfolge Plus Long + Short', anti: 'Antizyklisch (oben Bargeld)', antis: 'Antizyklisch 5× (unbegrenzt neu)', antil: 'Antizyklisch 5× (max. 3 Versuche)', lline: 'Lange Trendlinien', tlr: 'Trendlinien-Retest (voll)', tlrs: 'Trendlinien-Retest (hochskalieren)', rot: 'Rotation Top 10 (geschönt)', carry: 'Funding-Carry (Spot long + Perp short)', phw: 'Phasen-Sieger', tranche: 'Tranchen', dauer: 'Dauer-Tranchen', pyra: 'Pyramide (Futures)', tpyra: 'Trend-Pyramide (Futures)', short: 'Short-Tranchen (Futures)', ls: 'Long + Short (Futures)', hedge: 'Absicherung', dpyra: 'Tief-Pyramide', phase: 'Phasen', combo: 'Kombi',
+const STRATS = {bbr: 'Bollinger-Rückkehr (neu)', rsir: 'RSI-Rücksetzer im Aufwärtstrend (neu)', adxt: 'ADX-Trend (neu)', donv: 'Ausbruch 55 Tage mit Ruhe-Filter (neu)', strd: 'SuperTrend (neu)', rpr: 'Unter Realized Price kaufen, 1 Jahr halten (ETH, neu)', rpe: '200-Tage + Realized Price (ETH, neu)', mmom: 'Mehrheits-Momentum (3 von 5 Längen)', r200t: '200-Tage + RP + Nachlauf-Stop + Warteregel', tilt: 'Neigung 60–100 % (200-Tage + RP)', r200: '200-Tage + Realized Price, Gewinne nach 1 Jahr', sma200: 'Messlatte 200-Tage-Ø (über = investiert)', kiss: 'Einfach-Regel (Treppe)', rtest: 'Ausbruch + Retest (halber Ausstieg)', mrat: 'Muster-Rating (früh ab 70, sonst Retest)', mrat20: 'Muster-Rating, nur Top 20 %', cfm2: 'Bestätigung Tag + Woche', cfm3: 'Bestätigung Tag + Woche + Gesamtmarkt', cashrf: 'Bargeld mit Zins (Messlatte)', trancheV: 'Tranchen (Score mit Zyklus-Verstärker)', comboV: 'Kombi (Score mit Zyklus-Verstärker)', mix: 'Mix der Besten (monatlich)', mixd: 'Mix der Besten (ab 10 % Abweichung)', mixk: 'Mix mit Kombi (monatlich)', hhhl: 'Higher Lows (Marktstruktur)', trendxn: 'Trendfolge Plus ohne Zyklus', lgap: 'Liquiditätslücke', lgapm: 'Liquiditätslücke + Musterausbruch', lgapb: 'BTC halten + Lücken (BTC-Sicherheit)', lgapu: 'BTC halten + Lücken (Short BTC / Long Dollar)', trendx: 'Trendfolge Plus', trendxs: 'Trendfolge Plus Long + Short', anti: 'Antizyklisch (oben Bargeld)', antis: 'Antizyklisch 5× (unbegrenzt neu)', antil: 'Antizyklisch 5× (max. 3 Versuche)', lline: 'Lange Trendlinien', tlr: 'Trendlinien-Retest (voll)', tlrs: 'Trendlinien-Retest (hochskalieren)', rot: 'Rotation Top 10 (geschönt)', carry: 'Funding-Carry (Spot long + Perp short)', phw: 'Phasen-Sieger', tranche: 'Tranchen', dauer: 'Dauer-Tranchen', pyra: 'Pyramide (Futures)', tpyra: 'Trend-Pyramide (Futures)', short: 'Short-Tranchen (Futures)', ls: 'Long + Short (Futures)', hedge: 'Absicherung', dpyra: 'Tief-Pyramide', phase: 'Phasen', combo: 'Kombi',
   trend: 'Trendfolge (Durchschnitt)', trendf: 'Trendfolge + Filter', rebal: 'Rebalancing', grid: 'Grid-Trading', cyc: 'Zyklus-Stufen', dual: 'Doppel-Szenario', sbtx: 'Score kaufen, Trend verkaufen', dcaw: 'Sparplan nach Score', volt: 'Schwankungs-Steuerung', trendb: 'Trendfolge mit Puffer', trends: 'Trendfolge + Score', cross: 'Kreuzung zweier Durchschnitte', rand: 'Zufallssignale', dca: 'Sparplan wöchentlich', hold: 'Kaufen & Halten'};
 const BASES = new Set(['trend', 'rand', 'dca', 'hold', 'cashrf']);   // Messlatten
-const EXTRA = new Set(['rot', 'carry', 'phw', 'mix', 'mixd', 'mixk', 'cfm2', 'cfm3', 'mrat', 'mrat20', 'sma200', 'kiss', 'rtest', 'r200', 'r200t', 'tilt']);              // eigene Rechnung außerhalb der Simulation (nicht „Anwenden“-fähig)
+const EXTRA = new Set(['rot', 'carry', 'phw', 'mix', 'mixd', 'mixk', 'cfm2', 'cfm3', 'mrat', 'mrat20', 'sma200', 'kiss', 'rtest', 'r200', 'r200t', 'tilt', 'bbr', 'rsir', 'adxt', 'donv', 'strd', 'rpr', 'rpe']);              // eigene Rechnung außerhalb der Simulation (nicht „Anwenden“-fähig)
 // § 23 EStG (private Veräußerungsgeschäfte): Krypto direkt und ETPs mit Lieferanspruch – nicht im Reform-Szenario
 const priv23 = P => (P.prod === 'spot' || P.prod === 'etpL') && P.rule !== 'reform';
 // Steuer-Vorgaben nach geltendem Recht (Stand November 2026)
@@ -9888,7 +9960,7 @@ function simCore(c, Z, i0, i1, P){
     if (sTh) { const sells = withTR(Object.assign({}, TR, {sStart: sTh.sStart, sN: 1, sStep: 0, tTurn: Math.max(3, +TR.tTurn || 0)}), () => sigTrail(signalsJS(Z, i0), c))
         .filter(x => x[1][0] === 'S' && x[0] >= i0 && x[0] <= i1).map(x => [x[0], 'S' + nS]);
       sig = sig.filter(x => x[1][0] !== 'S').concat(sells).sort((a, b) => a[0] - b[0] || (a[1] < b[1] ? -1 : 1)); } }
-  let cash = P.budget, lots = [], rows = [], fees = 0, fundTot = 0, taxes = 0, si = 0, invSum = 0, invN = 0, wins = [], losses = [], crvSkip = 0;
+  let cash = P.budget, lots = [], rows = [], fees = 0, fundTot = 0, taxes = 0, si = 0, invSum = 0, invN = 0, wt = [], wins = [], losses = [], crvSkip = 0;
   const yr = {};   // Gewinne je Jahr: priv (privates Veräußerungsgeschäft) / cap (Kapitalerträge)
   const addGain = (t, kind, g) => { const y = new Date(t * 1000).getUTCFullYear(); yr[y] = yr[y] || {priv: 0, cap: 0, t}; yr[y][kind] += g; yr[y].t = t; };
   // Steuer je Jahr. § 23: Freigrenze (bis dahin steuerfrei, darüber alles steuerpflichtig), Verluste nur mit § 23-Gewinnen
@@ -10328,7 +10400,7 @@ function simCore(c, Z, i0, i1, P){
     }
     else if (strat === 'mmom') {
       // v139: Mehrheits-Momentum – drin, wenn der Kurs über dem von vor 20/40/60/90/120 Kerzen liegt, bei mindestens 3 der 5 Längen; sonst Bargeld
-      let v = 0; for (const lb of [20, 40, 60, 90, 120]) if (i - lb >= 0 && px > c[i - lb][4]) v++;
+      let v = 0; for (const lb of [20, 40, 60, 90, 120].map(x => Math.round(x * (+P.mmS || 1)))) if (i - lb >= 0 && px > c[i - lb][4]) v++;
       const inv = lots.length > 0;
       if (!inv && v >= 3 && i >= 120) openLot(t, px, cash, 1, `Kauf (Mehrheit ${v}/5)`);
       else if (inv && v < 3) closeUnits(t, px, unitsOf(1), 1, `Verk. (Mehrheit ${v}/5)`);
@@ -10566,7 +10638,7 @@ function simCore(c, Z, i0, i1, P){
         fees += f; cash += pnl - f; addGain(t, 'cap', pnl - f); hedge.units = u; rows.push([t, 'Short verkleinert (Bestand gesunken)', px, pnl - f, null, '']); if (u <= 0) hedge = null; } }
     const pos = lots.reduce((a, lt) => a + lotValue(lt, px, t), 0) + (gp ? (gp.margin || 0) + gp.d * gp.units * (px - gp.entry) : 0) + netVal(px) + (hedge ? (hedge.entry - px) * hedge.units - hedge.f : 0); eq[i] = cash + pos;
     if (rows.length !== snapN) { snap.set(i, [pos, cash]); snapN = rows.length; }
-    if (eq[i] > 0) { invSum += Math.min(1, pos / eq[i]); invN++; }
+    if (eq[i] > 0) { invSum += Math.min(1, pos / eq[i]); invN++; wt[i] = Math.max(0, pos / eq[i]); }
     // v52: Konto bei null → alles weg, Rechnung endet (kein Weiterrechnen mit negativem Vermögen)
     if (eq[i] <= 0) { bust = t; rows.push([t, 'Konto bei null – alles verloren', px, 0, -100, '']); lots = []; netLots = []; hedge = null; cash = 0; for (let j = i; j <= i1; j++) eq[j] = 0; break; }
   }
@@ -10589,7 +10661,7 @@ function simCore(c, Z, i0, i1, P){
   const avgW = wins.length ? wins.reduce((a, b) => a + b, 0) / wins.length : 0, avgL = losses.length ? losses.reduce((a, b) => a + b, 0) / losses.length : 0;
   const llStat = {U: [0, 0], W: [0, 0]}; llEv.forEach(([j, ty, v]) => { if (j + 20 >= c.length) return; const sl = (+P.llS || 5) / 100; let br = false;
     for (let q = j + 1; q <= j + 20; q++) if (ty === 'U' ? c[q][4] < v * (1 - sl) : c[q][4] > v * (1 + sl)) { br = true; break; } llStat[ty][br ? 1 : 0]++; });
-  return {snap, rfTot, gpSt, llStat, bust, eq, rows, fees, fund: fundTot, taxes, taxOpen, open, lots, after, hold: hold - holdTax, holdRaw: hold, fee, L, tN, i0, mdd: mdd * 100, nTr, nOwn,
+  return {wt, snap, rfTot, gpSt, llStat, bust, eq, rows, fees, fund: fundTot, taxes, taxOpen, open, lots, after, hold: hold - holdTax, holdRaw: hold, fee, L, tN, i0, mdd: mdd * 100, nTr, nOwn,
     inv: invN ? invSum / invN * 100 : 0, cnN, nW: wins.length, nL: losses.length, avgW, avgL, payoff: avgL > 0 ? avgW / avgL : null, crvSkip};
 }
 function simulate(){
@@ -10763,7 +10835,7 @@ function simulate(){
 const FILTER_CANDS = ['Bodenbildung', 'Coinbase-Prämie', 'Stablecoin-Menge', 'Börsen-Nettozufluss', 'COT: Vermögensverwalter', 'Kerzenmuster', 'Marktstruktur', 'OBV-Divergenz', 'TD Sequential', 'Unterstützung/Widerstand'];
 // v60: kein Hebel in der Rangliste (Pyramiden, Short-Tranchen, Trendlinien-Retest, Liquiditätslücke bleiben in der Simulation wählbar)
 const RANK_S = ['mmom', 'hhhl', 'trendx', 'trendxn', 'trendxs', 'anti', 'trendf', 'combo', 'tranche', 'tranche+', 'hedge', 'hedge+', 'phase', 'sbtx', 'dcaw', 'cyc', 'grid', 'grid+', 'rebal', 'volt', 'volt+', 'trends', 'cross', 'trend', 'rand', 'dca', 'cashrf', 'hold'];
-const RANK_COL = {mmom: '#fb7185', r200t: '#f59e0b', tilt: '#4ade80', r200: '#facc15', sma200: '#fbbf24', kiss: '#a3e635', rtest: '#22d3ee', mrat: '#38bdf8', mrat20: '#0ea5e9', cfm2: '#f0abfc', cfm3: '#c026d3', cashrf: '#cbd5e1', mix: '#fde047', mixd: '#facc15', mixk: '#fb7185', hhhl: '#60a5fa', trendxn: '#34d399', lgap: '#14b8a6', lgapm: '#0d9488', lgapb: '#f59e0b', lgapu: '#d97706', trendx: '#10b981', trendxs: '#059669', anti: '#eab308', antis: '#ef4444', antil: '#f97316', lline: '#6366f1', tlr: '#0ea5e9', tlrs: '#a855f7', rot: '#06b6d4', carry: '#d946ef', phw: '#f43f5e', tranche: '#22c55e', dauer: '#38bdf8', pyra: '#c084fc', tpyra: '#e879f9', dpyra: '#f472b6', combo: '#fb923c', trendf: '#2dd4bf', rebal: '#93c5fd', grid: '#a78bfa', cyc: '#f97316', dual: '#14b8a6', sbtx: '#84cc16', dcaw: '#e5e7eb', volt: '#fde047', hedge: '#facc15', phase: '#818cf8', trendb: '#2dd4bf', trends: '#a3e635', cross: '#fb7185', short: '#ef4444', ls: '#f59e0b', trend: '#94a3b8', rand: '#64748b', dca: '#cbd5e1', hold: '#e2e8f0'};
+const RANK_COL = {bbr: '#67e8f9', rsir: '#c4b5fd', adxt: '#fda4af', donv: '#86efac', strd: '#fdba74', rpr: '#93c5fd', rpe: '#f9a8d4', mmom: '#fb7185', r200t: '#f59e0b', tilt: '#4ade80', r200: '#facc15', sma200: '#fbbf24', kiss: '#a3e635', rtest: '#22d3ee', mrat: '#38bdf8', mrat20: '#0ea5e9', cfm2: '#f0abfc', cfm3: '#c026d3', cashrf: '#cbd5e1', mix: '#fde047', mixd: '#facc15', mixk: '#fb7185', hhhl: '#60a5fa', trendxn: '#34d399', lgap: '#14b8a6', lgapm: '#0d9488', lgapb: '#f59e0b', lgapu: '#d97706', trendx: '#10b981', trendxs: '#059669', anti: '#eab308', antis: '#ef4444', antil: '#f97316', lline: '#6366f1', tlr: '#0ea5e9', tlrs: '#a855f7', rot: '#06b6d4', carry: '#d946ef', phw: '#f43f5e', tranche: '#22c55e', dauer: '#38bdf8', pyra: '#c084fc', tpyra: '#e879f9', dpyra: '#f472b6', combo: '#fb923c', trendf: '#2dd4bf', rebal: '#93c5fd', grid: '#a78bfa', cyc: '#f97316', dual: '#14b8a6', sbtx: '#84cc16', dcaw: '#e5e7eb', volt: '#fde047', hedge: '#facc15', phase: '#818cf8', trendb: '#2dd4bf', trends: '#a3e635', cross: '#fb7185', short: '#ef4444', ls: '#f59e0b', trend: '#94a3b8', rand: '#64748b', dca: '#cbd5e1', hold: '#e2e8f0'};
 const sBase = st => st.replace('+', '').replace(/V$/, ''), sFlt = st => st.endsWith('+');
 const sName = st => (STRATS[st.replace('+', '')] || STRATS[sBase(st)]) + (sFlt(st) ? ' + Trendfilter' : '');
 const sCol = st => RANK_COL[sBase(st)];
@@ -11202,6 +11274,7 @@ async function reportAll(pk){ pk = pk || 5; const W = (...l) => pk === 5 || l.in
     try { out.push('\n\n## Prüfung über die großen Coins (Tageschart)\n' + await crossText(m => say(m))); } catch (e) { out.push('\nPrüfung über die großen Coins fehlgeschlagen: ' + e); }
     if (W(1)) say('Papierdepot …'); if (W(1))
     try { await lsLoad(); out.push('\n' + lsReport()); } catch (e) { out.push('\nLive-Mitschrift: ' + e); }
+    try { await hcLoad(); out.push('\n' + hcReport()); } catch (e) { out.push('\nEhrlichkeits-Check: ' + e); }
     if (W(1)) try { out.push('\n\n## Papierdepot (feste Strategien und Sparpläne, Bitcoin Tages- und Wochenchart, ohne Rückblick)\n' + paperTable(await paperCalc(), true)); } catch (e) { out.push('\nPapierdepot: ' + e); }
     if (W(3)) try { if (D.rpstats && D.rpstats.length) out.push('\n\n## Realized Price – frühere Unterschreitungen (nach mind. 90 Tagen darüber)\nDatum | Ereignis | Kurs | nach 90 Tagen | nach 1 Jahr | tiefster Kurs im Jahr danach\n' +
         D.rpstats.map(([t, nm, p, r90, r365, mn]) => `${fmtDate(t)} | ${nm} | ${price(p)} | ${r90 == null ? '–' : (r90 >= 0 ? '+' : '') + Math.round(r90 * 100) + ' %'} | ${r365 == null ? '–' : (r365 >= 0 ? '+' : '') + Math.round(r365 * 100) + ' %'} | ${mn == null ? '–' : Math.round(mn * 100) + ' %'}`).join('\n')); } catch (e) {}
@@ -11268,7 +11341,7 @@ const comboTxt = p => `aufwärts ${p.kU === 'pyr' ? 'halten + Nachkauf' : 'halte
 // kurze Zahlen für Achsen: 1.200 → 1,2 Tsd., 3.400.000 → 3,4 Mio.
 const shortNum = v => { const a = Math.abs(v), f = (x, u) => (x >= 100 ? Math.round(x) : x.toFixed(1).replace('.', ',')) + u;
   return a >= 1e12 ? f(v / 1e12, ' Bio.') : a >= 1e9 ? f(v / 1e9, ' Mrd.') : a >= 1e6 ? f(v / 1e6, ' Mio.') : a >= 1e4 ? f(v / 1e3, ' Tsd.') : String(Math.round(v)); };
-const RANK_IN = new Set(['mmom', 'hold', 'cashrf', 'r200t', 'tilt', 'r200', 'sma200', 'trendx', 'trendxn', 'trend', 'mix', 'kiss']);
+const RANK_IN = new Set(['mmom', 'hold', 'cashrf', 'r200t', 'tilt', 'r200', 'sma200', 'trendx', 'trendxn', 'trend', 'mix', 'kiss', 'bbr', 'rsir', 'adxt', 'donv', 'strd', 'rpr', 'rpe']);
 const toSlotKey = st => { const b = sBase(st); return {r200t: 'fav1', tilt: 'tilt', r200: 'r200', hold: 'hold'}[b] || (EXTRA.has(b) ? null : 'S:' + b); };
 document.addEventListener('change', e => { const s = e.target.closest('[data-tosim]'); if (!s || s.value === '') return; const q = +s.value, k = toSlotKey(s.dataset.tosim); if (!k) return;
   SLOTS[q] = {k, on: true}; slotSave(); slotOpen = q; s.value = ''; try { simulate(); } catch (x) {} try { homeCalcSoon(); } catch (x) {} hint(`✓ ${slotName(k)} liegt jetzt auf Platz ${q + 1}`, 2200); });
@@ -11282,8 +11355,8 @@ document.addEventListener('click', e => { const th = e.target.closest && e.targe
 // Der Rechenteil lsUpdate läuft nur im GitHub-Lauf (dort öffnet sich diese Seite einmal ohne Bildschirm) und speichert nach data/livestrat.json.
 // Die Einstellungen je Strategie werden an ihrem ersten Tag mit den Daten bis dahin gewählt (genau wie in der Rangliste) und danach nie mehr geändert.
 // Je abgeschlossenem Tag kommt ein Wert dazu (100 = Start), alte Werte werden nie überschrieben: a = nach Steuern (wie in der Rangliste), e = vor Steuern.
-const LS_DAY = 86400, LS_START = Date.UTC(2026, 11, 28) / 1000, LS_EX = ['carry', 'sma200', 'r200t', 'tilt', 'r200', 'kiss', 'phw', 'mix', 'mixd', 'mixk'];
-const LS_CALC = location.hostname === '127.0.0.1' && /[?&]livecalc=1/.test(location.search);
+const LS_DAY = 86400, LS_START = Date.UTC(2026, 11, 28) / 1000, LS_EX = ['carry', 'sma200', 'r200t', 'tilt', 'r200', 'kiss', 'phw', 'mix', 'mixd', 'mixk', 'bbr', 'rsir', 'adxt', 'donv', 'strd'];
+const LS_CALC = location.hostname === '127.0.0.1' && /[?&](livecalc|ehrlich)=1/.test(location.search);
 let LS = null, LS_P = null;
 if (LS_CALC) { const nix = async () => {}; openCoin = nix; show = nix; homeCalc = nix; homeCalcSoon = () => {}; kcCalc = nix; renderRank = () => {}; optimize = nix; simulate = () => {}; }   // im Rechenlauf darf nichts anderes dazwischenfunken
 async function lsUpdate(P){
@@ -11362,17 +11435,172 @@ function lsReport(){ const L = [`\n## LIVE-MITSCHRIFT ALLER STRATEGIEN (v152, ab
   const w = R.filter(x => x[1] && !x[1].n); if (w.length) L.push(`Noch ohne abgeschlossenen Tag: ${w.length === R.length ? 'alle ' + w.length : w.map(x => sName(x[0])).join(', ')}`);
   const nb = g.filter(([st]) => !BASES.has(sBase(st))); if (nb.length) L.push(`Vor „Halten“ liegen ${nb.filter(x => x[1].v - x[1].h > 0.049).length} von ${nb.length} Strategien (ohne Messlatten). Bei weniger als ein paar Monaten ist das Zufall.`);
   return L.join('\n'); }
+// ================= v154: NEUE TESTSTRATEGIEN (Tageskurse, feste Standardwerte aus Lehrbüchern und offenen Projekten, nichts nachgestellt; eigener Code)
+// Signal und Handel zum Tagesschluss, 0,15 % Kosten je Kauf oder Verkauf, Bargeld mit Zins, Steuer wie im Regel-Baukasten (FIFO, 35 %, Freigrenze 1.000).
+const ETH_RP = 'Realized Price ETH (1 Woche Verzug)';
+const NS = {
+  bbr: {p: {n: 20, k: 2}, g: {n: [15, 20, 30], k: [1.5, 2, 2.5]}, nb: [{n: 18}, {n: 22}, {k: 1.8}, {k: 2.2}], txt: 'kaufen, wenn der Kurs unter das untere Bollinger-Band (20 Tage, 2 Schwankungsbreiten) fällt; verkaufen, sobald er wieder am 20-Tage-Durchschnitt ist'},
+  rsir: {p: {n: 2, th: 10, ma: 200}, g: {th: [5, 10, 15], ma: [150, 200]}, nb: [{ma: 180}, {ma: 220}, {th: 8}, {th: 12}], txt: 'nur über dem 200-Tage-Ø: kaufen nach kurzem Rücksetzer (RSI über 2 Tage unter 10), verkaufen über dem 5-Tage-Ø'},
+  adxt: {p: {n: 14, th: 25}, g: {n: [10, 14, 20], th: [20, 25, 30]}, nb: [{n: 12}, {n: 16}, {th: 22}, {th: 28}], txt: 'kaufen bei starkem Aufwärtstrend (ADX 14 über 25, Aufwärtsdruck größer), verkaufen, wenn der Abwärtsdruck überwiegt'},
+  donv: {p: {n: 55, x: 20, f: 1.5}, g: {n: [40, 55, 70], x: [10, 20]}, nb: [{n: 50}, {n: 60}, {x: 18}, {x: 22}], txt: 'kaufen bei neuem 55-Tage-Hoch, wenn die Schwankung höchstens das 1,5-Fache des Jahresschnitts ist; verkaufen unter dem 20-Tage-Tief'},
+  strd: {p: {n: 10, m: 3}, g: {n: [7, 10, 14], m: [2, 3, 4]}, nb: [{n: 9}, {n: 11}, {m: 2.7}, {m: 3.3}], txt: 'SuperTrend (10 Tage, 3 Schwankungsbreiten): investiert, solange der Kurs über der Linie schließt'},
+  rpr: {eth: 1, p: {k: 1}, nb: [{k: 0.9}, {k: 1.1}], txt: 'kaufen, wenn Ethereum unter seinem Realized Price schließt; halten bis 1 Jahr nach dem letzten Tag darunter'},
+  rpe: {eth: 1, p: {k: 1, N: 200}, nb: [{N: 180}, {N: 220}, {k: 0.9}, {k: 1.1}], txt: 'wie bei Bitcoin: über dem 200-Tage-Ø investiert, darunter ein Drittel unter dem Realized Price und ein weiteres 30 % darunter; Gewinne erst nach 1 Jahr'}};
+const NS_K = Object.keys(NS), nsFor = sym => NS_K.filter(k => sym === 'ETH' || sym === 'BTC' && !NS[k].eth);
+const wild = (a, n) => { const o = new Array(a.length).fill(null); let s = 0, k = 0; for (let j = 0; j < a.length; j++) { if (a[j] == null) continue; k++; if (k <= n) { s += a[j]; if (k === n) o[j] = s / n; } else o[j] = (o[j - 1] * (n - 1) + a[j]) / n; } return o; };
+function rpEth(T, ind){ const o = ind && ind.ov && ind.ov[ETH_RP], a = o && o['Realized Price']; if (!a) return null; const pre = T.pre || 0, out = new Array(T.c.length).fill(null); let any = 0; a.forEach((v, k) => { const j = k + pre; if (v > 0 && j >= 0 && j < out.length) { out[j] = v; any = 1; } }); return any ? out : null; }
+// Zielanteil je Tag (0 oder 1), nur mit Daten bis zu diesem Tag
+function nsSig(st, c, p, rp){ const n = c.length, w = new Array(n).fill(0); let on = 0;
+  const sd = N => { const o = new Array(n).fill(null); let a = 0, b = 0; for (let j = 0; j < n; j++) { const x = c[j][4]; a += x; b += x * x; if (j >= N) { const y = c[j - N][4]; a -= y; b -= y * y; } if (j >= N - 1) o[j] = Math.sqrt(Math.max(0, b / N - (a / N) ** 2)); } return o; };
+  if (st === 'bbr') { const m = smaN(c, p.n), s = sd(p.n); for (let j = 0; j < n; j++) { if (m[j] != null) on = on ? (c[j][4] < m[j] ? 1 : 0) : c[j][4] < m[j] - p.k * s[j] ? 1 : 0; w[j] = on; } }
+  else if (st === 'rsir') { const up = c.map((k, j) => j ? Math.max(0, k[4] - c[j - 1][4]) : null), dn = c.map((k, j) => j ? Math.max(0, c[j - 1][4] - k[4]) : null), U = wild(up, p.n), D_ = wild(dn, p.n), m = smaN(c, p.ma), m5 = smaN(c, 5);
+    for (let j = 0; j < n; j++) { if (m[j] != null && U[j] != null) { const r = U[j] + D_[j] > 0 ? 100 * U[j] / (U[j] + D_[j]) : 50; on = on ? (c[j][4] <= m5[j] ? 1 : 0) : r < p.th && c[j][4] > m[j] ? 1 : 0; } w[j] = on; } }
+  else if (st === 'adxt' || st === 'strd') { const tr = c.map((k, j) => j ? Math.max(k[2] - k[3], Math.abs(k[2] - c[j - 1][4]), Math.abs(k[3] - c[j - 1][4])) : null), A = wild(tr, p.n);
+    if (st === 'adxt') { const P = wild(c.map((k, j) => { if (!j) return null; const u = k[2] - c[j - 1][2], d = c[j - 1][3] - k[3]; return u > d && u > 0 ? u : 0; }), p.n), M = wild(c.map((k, j) => { if (!j) return null; const u = k[2] - c[j - 1][2], d = c[j - 1][3] - k[3]; return d > u && d > 0 ? d : 0; }), p.n);
+      const X = wild(P.map((x, j) => x == null || M[j] == null ? null : x + M[j] > 0 ? 100 * Math.abs(x - M[j]) / (x + M[j]) : 0), p.n); for (let j = 0; j < n; j++) { if (X[j] != null) on = on ? (P[j] >= M[j] ? 1 : 0) : X[j] > p.th && P[j] > M[j] ? 1 : 0; w[j] = on; } }
+    else { let up = null, lo = null; for (let j = 0; j < n; j++) { if (A[j] != null) { const mid = (c[j][2] + c[j][3]) / 2, u = mid + p.m * A[j], l = mid - p.m * A[j], pc = c[j - 1][4]; if (up == null) { up = u; lo = l; } else { up = u < up || pc > up ? u : up; lo = l > lo || pc < lo ? l : lo; } on = on ? (c[j][4] < lo ? 0 : 1) : c[j][4] > up ? 1 : 0; } w[j] = on; } } }
+  else if (st === 'donv') { const lr = c.map((k, j) => j ? Math.log(k[4] / c[j - 1][4]) : 0), v = new Array(n).fill(null); for (let j = 20; j < n; j++) { let a = 0, b = 0; for (let q = j - 19; q <= j; q++) { a += lr[q]; b += lr[q] * lr[q]; } v[j] = Math.sqrt(Math.max(0, b / 20 - (a / 20) ** 2)); }
+    let vs = 0; for (let j = 0; j < n; j++) { if (v[j] != null) vs += v[j]; if (j >= 385) vs -= v[j - 365]; if (j > p.n && j >= 384) { let h = -Infinity, l = Infinity; for (let q = j - p.n; q < j; q++) h = Math.max(h, c[q][2]); for (let q = j - p.x; q < j; q++) l = Math.min(l, c[q][3]); on = on ? (c[j][4] < l ? 0 : 1) : c[j][4] > h && v[j] <= p.f * vs / 365 ? 1 : 0; } w[j] = on; } }
+  else if (st === 'rpr') { let last = -1e9; for (let j = 0; j < n; j++) { if (rp && rp[j] > 0 && c[j][4] < rp[j] * p.k) last = c[j][0]; w[j] = c[j][0] - last < 365 * 86400 ? 1 : 0; } }
+  return w; }
+// Konto zu einem Zielanteil: Kosten, Zins, Steuer je Jahr (FIFO, über 1 Jahr gehalten = steuerfrei)
+function wSim(c, w, j0, j1, base, rate){ const fee = 0.0015, eq = new Array(c.length).fill(null), wt = new Array(c.length).fill(null); let cash = base, lots = [], yG = 0, yr = null, trades = 0, inv = 0, tg = 0; const U = () => lots.reduce((a, l) => a + l.u, 0);
+  const yEnd = () => { if (yG > 1000) cash -= yG * rate; yG = 0; };
+  for (let j = j0; j <= j1; j++) { const t = c[j][0], px = c[j][4], y = new Date(t * 1000).getUTCFullYear(); if (yr != null && y !== yr) yEnd(); yr = y; if (j > j0 && cash > 0) cash *= 1 + rfAt(t) / 100 / 365.25;
+    if (w[j] && !tg && cash > 0) { lots.push({u: cash * (1 - fee) / px, cost: cash, t}); cash = 0; trades++; tg = 1; }
+    else if (!w[j] && tg) { lots.forEach(l => { const pr = l.u * px * (1 - fee); if (t - l.t < 365 * 86400) yG += pr - l.cost; cash += pr; }); lots = []; trades++; tg = 0; }
+    const pos = U() * px; eq[j] = cash + pos; wt[j] = eq[j] > 0 ? pos / eq[j] : 0; if (tg) inv++; }
+  yEnd(); const px = c[j1][4], t = c[j1][0], open = lots.reduce((a, l) => a + (t - l.t < 365 * 86400 ? l.u * px - l.cost : 0), 0), val = cash + U() * px;
+  return {eq, wt, trades, inv: inv / (j1 - j0 + 1) * 100, net: val - (open > 1000 ? open * rate : 0)}; }
+function nsRun(st, T, ind, p, j0, j1, base, rate){ const c = T.c, rp = NS[st].eth ? rpEth(T, ind) : null; if (NS[st].eth && !rp) return null;
+  if (st === 'rpe') { const R = ruleSim(Object.assign({}, T, {c: c.slice(0, j1 + 1)}), ind, '1d', j0, base, {rp: 1, txH: 1, rate, N: p.N, rpArr: rp.map(v => v == null ? null : v * p.k)}); let s = 0, q = 0; for (let j = j0; j <= j1; j++) { s += R.wt[j] || 0; q++; } return {eq: R.eq, wt: R.wt, trades: R.trades, inv: s / q * 100, net: R.net}; }
+  return wSim(c, nsSig(st, c, p, rp), j0, j1, base, rate); }
+
+// ================= v154: EHRLICHKEITS-CHECK – hält eine Strategie fünf Prüfungen stand? (Bitcoin und Ethereum, Tageschart)
+// Gerechnet wird höchstens einmal am Tag im GitHub-Lauf (hcUpdate), gespeichert in data/ehrlich.json. Verfahren nachgebaut nach öffentlich beschriebenen Methoden:
+// Walk-Forward, Zufallsvergleich, Monte-Carlo-Reihenfolge, Nachbarwerte, Deflated Sharpe Ratio (Bailey / López de Prado). Grenzen vorab festgelegt.
+const HC_MAIN = ['mmom', 'trendx', 'trendxn', 'trend', 'sma200', 'r200', 'r200t', 'tilt', 'kiss', 'mix'], HC_LEARN = 1095, HC_TEST = 365, HC_RUNS = 1000;
+const HC_RULE = {sma200: 1, r200: {rp: 1, txH: 1}, r200t: {rp: 1, trail: 1, txH: 1}, tilt: {tilt: 0.6, rp: 1, txH: 1}, kiss: 1};
+const hcRnd = s => () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const hcShuf = (a, r) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)), x = a[i]; a[i] = a[j]; a[j] = x; } return a; };
+const hcPhi = x => { const t = 1 / (1 + 0.2316419 * Math.abs(x)), d = 0.3989422804 * Math.exp(-x * x / 2), p = d * t * (0.31938153 + t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429)))); return x > 0 ? 1 - p : p; };
+const hcInv = p => { let a = -9, b = 9; for (let i = 0; i < 70; i++) { const m = (a + b) / 2; hcPhi(m) < p ? a = m : b = m; } return (a + b) / 2; };
+const hcQ = (a, q) => { const s = Float64Array.from(a).sort(); return s[Math.min(s.length - 1, Math.max(0, Math.round(q * (s.length - 1))))]; };
+const hcDD = r => { let v = 0, p = 0, d = 0; for (const x of r) { v += x; if (v > p) p = v; if (p - v > d) d = p - v; } return (1 - Math.exp(-d)) * 100; };
+const hcSR = r => { const n = r.length, m = r.reduce((a, b) => a + b, 0) / n; let s2 = 0, s3 = 0, s4 = 0; for (const x of r) { const d = x - m; s2 += d * d; s3 += d ** 3; s4 += d ** 4; } s2 /= n; const s = Math.sqrt(s2); return s > 0 ? {sr: m / s, sk: s3 / n / s ** 3, ku: s4 / n / s ** 4, n} : null; };
+// Zahl der ausprobierten Varianten: alle Suchgitter der Rangliste + Regel-Baukasten + neue Strategien samt ihren Gittern
+function hcTrials(){ let k = 0; for (const st of RANK_S) k += 1 + (RANK_GRID[sBase(st)] || []).reduce((a, g) => a + g[2].length, 0); k += RULE_VARS.length + 4 * Object.keys(HC_RULE).length; for (const st of NS_K) k += NS[st].g ? Object.values(NS[st].g).reduce((a, g) => a * g.length, 1) : 1; return k; }
+async function hcCoin(m, kr){
+  if (!cache[m.f]) { const r = await fetch('data/' + m.f + '.json'); if (!r.ok) throw new Error(m.s + '-Daten fehlen'); cache[m.f] = await r.json(); }
+  cur = {meta: m, data: cache[m.f]}; ctf = '1d'; const T0 = cur.data.tf['1d'], ik = m.f + '_1d'; ensureTR(); const ri = await fetch('data/ind/' + ik + '.json'); if (!ri.ok) throw new Error('Indikatoren fehlen'); const ind = await ri.json(); indCache[ik] = ind; try { patTP(ind, T0); } catch (e) {}
+  recompute(T0, ind); G = {T: T0}; const keepM = MCTX; MCTX = {ind, pre: T0.pre || 0, lv: (j, v) => v};
+  try {
+    const upd = Date.parse(D.updated) / 1000; let n = T0.c.length; while (n && T0.c[n - 1][0] + 86400 > upd) n--; const c = T0.c.slice(0, n), T = Object.assign({}, T0, {c}), Z = (zArr(T0) || []).slice(0, n), B = 10000, i0 = Math.max(200, Z.findIndex(v => v != null));
+    const W = []; for (let b = n - 1; b - HC_TEST - HC_LEARN >= i0; b -= HC_TEST) W.unshift([b - HC_TEST - HC_LEARN, b - HC_TEST, b]); if (W.length < 3) throw new Error(m.s + ': zu wenig Verlauf'); const A = W[0][1], N1 = n - 1, px = j => c[j][4];
+    const lr = (e, a, b) => { const o = []; for (let j = a + 1; j <= b; j++) o.push(e[j] > 0 && e[j - 1] > 0 ? Math.log(e[j] / e[j - 1]) : 0); return o; }, rfd = j => rfAt(c[j][0]) / 100 / 365.25;
+    const holdN = (a, b) => px(b) / px(a) * 0.9985;      // Halten: einmal kaufen, über 1 Jahr steuerfrei
+    // Jede Strategie als: cand = Einstellungen zur Auswahl, run = Konto von Tag a bis b, nb = Nachbarwerte
+    const rule = (st, N, a, b) => { const X = Object.assign({}, T, {c: c.slice(0, b + 1)}); if (HC_RULE[st] === 1) { const ma = smaN(X.c, N), R = kissRun(X, ind, '1d', a, B, st === 'kiss' ? kr : [], N); return wSim(X.c, X.c.map((k, j) => R.wt[j] > 0 ? 1 : 0), a, b, B, 0.35); }
+        const R = ruleSim(X, ind, '1d', a, B, Object.assign({rate: 0.35, N}, HC_RULE[st])); return R; };
+    const sim = (st, cfg, a, b) => { const R = runCfg(c, Z, a, b, st, cfg, 1); return {eq: R.eq, wt: R.wt, net: R.after}; };
+    const scl = (v, f) => Math.round(v * f), out = {}, ser = {};
+    const def = st => { if (NS[st]) { const g = NS[st].g, L = [NS[st].p]; if (g) for (const [k, vs] of Object.entries(g)) for (const x of L.slice()) vs.forEach(v => { const y = Object.assign({}, x, {[k]: v}); if (!L.some(z => JSON.stringify(z) === JSON.stringify(y))) L.push(y); });
+          return {cand: L, run: (p, a, b) => nsRun(st, T, ind, p, a, b, B, 0.35), base: NS[st].p, nb: NS[st].nb.map(x => Object.assign({}, NS[st].p, x))}; }
+      if (HC_RULE[st]) return {cand: [150, 200, 250], run: (N, a, b) => rule(st, N, a, b), base: 200, nb: [180, 220]};
+      return {fit: (a, b) => fitCfg(c, Z, a, b, st, null), run: (cfg, a, b) => sim(st, cfg, a, b), nbOf: cfg => { const mk = o => ({tr: Object.assign({}, cfg.tr), sp: Object.assign({}, cfg.sp, o), lev: cfg.lev}), N = +(cfg.sp || {}).trN || +SIM.trN || 100; return st === 'mmom' ? [mk({mmS: 0.9}), mk({mmS: 1.1})] : [mk({trN: scl(N, 0.9)}), mk({trN: scl(N, 1.1)})]; }}; };
+    const chain = parts => { const e = [], w = []; let net = 1; for (const [R, a, b] of parts) { for (let j = a + 1; j <= b; j++) { const p = j === a + 1 ? B : R.eq[j - 1], q = R.eq[j]; e.push(p > 0 && q > 0 ? Math.log(q / p) : 0); w.push(R.wt[j - 1] || 0); } net *= Math.max(0.0001, R.net / B); } return {e, w, net}; };
+    for (const st of HC_MAIN.concat(nsFor(m.s))) { await new Promise(r => setTimeout(r, 0));
+      try {
+        if (st === 'mix') continue; const S = def(st), eth = NS[st] && NS[st].eth, note = []; let a0 = A, parts = [], cfg = S.base;
+        if (eth) { const rp = rpEth(T, ind); if (!rp) { out[st] = {err: 'keine Realized-Price-Daten'}; continue; } a0 = rp.findIndex(v => v > 0); parts = [[S.run(cfg, a0, N1), a0, N1]]; }
+        else for (const [l, a, b] of W) { let best = S.base; if (S.fit) best = await S.fit(l, a); else { let bv = -Infinity; for (const x of S.cand) { const R = S.run(x, l, a); if (R && R.net > bv + 0.01) { bv = R.net; best = x; } } } const p = parts[parts.length - 1]; if (p && JSON.stringify(p[3]) === JSON.stringify(best)) p[2] = b; else parts.push([null, a, b, best]); if (S.fit) cfg = best; }   // gleiche Einstellung wie im Vorjahr: Konto läuft weiter
+        parts.forEach(p => { if (!p[0]) p[0] = S.run(p[3], p[1], p[2]); });
+        ser[st] = {parts, a0, cfg, S, X: chain(parts)};
+      } catch (e) { out[st] = {err: String(e).slice(0, 120)}; } }
+    // Mix der Besten: je ein Drittel Trendfolge Plus, Trendfolge (Durchschnitt) und Halten, monatlicher Ausgleich
+    const mixOf = (X, Y, a) => { const e = [], w = []; let p = [B / 3, B / 3, B / 3], v = B; const sum = q => q.reduce((x, y) => x + y, 0);
+      for (let k = 0; k < X.e.length; k++) { w.push((p[0] * X.w[k] + p[1] * Y.w[k] + p[2]) / v); p = [p[0] * Math.exp(X.e[k]), p[1] * Math.exp(Y.e[k]), p[2] * px(a + k + 1) / px(a + k)]; let s = sum(p); if (k && k % 30 === 0) { s -= p.reduce((x, y) => x + Math.abs(y - s / 3), 0) / 2 * 0.003; p = [s / 3, s / 3, s / 3]; } e.push(Math.log(s / v)); v = s; }
+      return {e, w, net: v / B * (X.net / Math.exp(sum(X.e)) + Y.net / Math.exp(sum(Y.e)) + 1) / 3}; };   // offene Steuer der Bausteine anteilig
+    if (ser.trendx && ser.trend) ser.mix = {a0: A, S: null, X: mixOf(ser.trendx.X, ser.trend.X, A)};
+    // Nachbarwerte: feste Einstellung über den ganzen Prüfzeitraum
+    const srs = []; const addSR = e => { const q = hcSR(e); if (q) srs.push(q.sr); };
+    for (const [st, s] of Object.entries(ser)) { const H = holdN(s.a0, N1), one = R => R ? R.net / B / H : null; addSR(s.X.e); let L = [], b0 = null;
+      try { if (st === 'mix') { const x = ser.trendx, y = ser.trend, F = (cx, cy) => { const R = mixOf(chain([[x.S.run(cx, A, N1), A, N1]]), chain([[y.S.run(cy, A, N1), A, N1]]), A); addSR(R.e); return R.net / H; }; b0 = F(x.cfg, y.cfg); const nx = x.S.nbOf(x.cfg), ny = y.S.nbOf(y.cfg); L = [F(nx[0], ny[0]), F(nx[1], ny[1])]; }
+        else { b0 = one(s.S.run(s.cfg, s.a0, N1)); L = (s.S.nb || s.S.nbOf(s.cfg)).map(x => { const R = s.S.run(x, s.a0, N1); if (R) addSR(lr(R.eq, s.a0, N1)); return one(R); }); } } catch (e) {} s.nb = [b0, L.filter(v => v != null)]; }
+    const V = (() => { const mu = srs.reduce((a, b) => a + b, 0) / srs.length; return srs.reduce((a, b) => a + (b - mu) ** 2, 0) / Math.max(1, srs.length - 1); })(), K = hcTrials(), sr0 = Math.sqrt(V) * (0.4227843351 * hcInv(1 - 1 / K) + 0.5772156649 * hcInv(1 - 1 / (K * Math.E)));
+    const mcOf = (r, w, seed) => { let bl = [], a = 0; if (w) for (let j = 1; j < r.length; j++) if (w[j] > 0.02 && w[j - 1] <= 0.02) { if (j > a) bl.push(r.slice(a, j)); a = j; } if (w) bl.push(r.slice(a)); let how = 'trades'; if (bl.length < 10) { bl = []; how = 'monate'; for (let j = 0; j < r.length; j += 30) bl.push(r.slice(j, j + 30)); }
+      const rnd = hcRnd(seed), D_ = new Float64Array(HC_RUNS); for (let q = 0; q < HC_RUNS; q++) D_[q] = hcDD(hcShuf(bl, rnd).flat()); return {md: hcQ(D_, 0.5), wc: hcQ(D_, 0.95), how}; };
+    let seed = 1; const holdMC = {}; const lo = v => +v.toFixed(3);
+    for (const [st, s] of Object.entries(ser)) { await new Promise(r => setTimeout(r, 0)); const {e, w, net} = s.X, o = {}, hold = holdN(s.a0, N1), F = []; seed++;
+      // a) Walk-Forward
+      const nW = W.length, win = W.filter(([, a, b]) => { let v = 0; for (let j = a; j < b; j++) v += e[j - A] || 0; return Math.exp(v) > px(b) / px(a); }).length, eth = s.S && NS[st] && NS[st].eth; if (eth) { o.wf = [null, null, 0, lo(net), lo(hold)]; F.push('n'); } else { const g1 = net > hold, g2 = win * 2 >= nW; let r = g1 && g2 ? 'j' : g1 || g2 ? 'k' : 'x'; if (st === 'kiss' && kr.length && r === 'j') { r = 'k'; } o.wf = [win, nW, 1, lo(net), lo(hold)]; F.push(r); }
+      // b) Zufall: die Abschnitte zwischen zwei Trades in zufälliger Reihenfolge – gleich viele Trades, gleiche Haltedauern, andere Tage
+      const rp = []; for (let j = s.a0 + 1; j <= N1; j++) rp.push(Math.log(px(j) / px(j - 1))); const seg = []; let a = 0; for (let j = 1; j <= w.length; j++) { const R1 = Math.exp(rp[j - 1]), dr = w[j - 1] * R1 / (1 + w[j - 1] * (R1 - 1)); if (j === w.length || Math.abs(w[j] - dr) > 0.05) { let q = 0; for (let k = a; k < j; k++) q += w[k]; seg.push([j - a, Math.min(1, q / (j - a))]); a = j; } }
+      const mw = w.reduce((x, y) => x + y, 0) / w.length, val = L => { let j = 0, v = 0, pw = 0; for (const [len, q] of L) { v += Math.log(1 - 0.0015 * Math.abs(q - pw)); pw = q; for (let k = 0; k < len; k++, j++) v += Math.log(1 + q * (Math.exp(rp[j]) - 1) + (1 - q) * rfs[j]); } return v; }, rfs = rp.map((_, j) => rfd(s.a0 + 1 + j));
+      if (seg.length < 6 || mw > 0.97 || mw < 0.02) { o.zu = null; F.push('n'); } else { const real = val(seg), rnd = hcRnd(1000 + seed); let k = 0; const L = seg.slice(); for (let q = 0; q < HC_RUNS; q++) if (val(hcShuf(L, rnd)) < real) k++; const pr = k / HC_RUNS * 100; o.zu = [+pr.toFixed(1), seg.length]; F.push(pr >= 95 ? 'j' : pr >= 80 ? 'k' : 'x'); }
+      // c) Reihenfolge der Trades
+      const mc = mcOf(e, w, 2000 + seed), hm = holdMC[s.a0] = holdMC[s.a0] || mcOf(rp, null, 7); o.mc = [Math.round(hcDD(e)), Math.round(mc.md), Math.round(mc.wc), Math.round(hm.wc), mc.how]; F.push(mc.wc <= hm.wc * 0.85 ? 'j' : mc.wc <= hm.wc ? 'k' : 'x');
+      // d) Nachbarwerte
+      const [b0, L] = s.nb, ok = L.filter(x => x > 1).length; o.nb = [b0 == null ? null : lo(b0), L.map(lo)]; F.push(b0 == null || !L.length ? 'n' : b0 > 1 && ok === L.length ? 'j' : b0 > 1 && ok * 2 >= L.length ? 'k' : 'x');
+      // e) Strafe für viele Versuche (Deflated Sharpe): Wahrscheinlichkeit, dass der Ertrag je Risiko besser ist als der beste Zufallstreffer aus K Versuchen
+      const q = hcSR(e.map((x, j) => x - Math.log(1 + rfs[j]))); let ds = null; if (q) { const den = Math.sqrt(Math.max(1e-9, 1 - q.sk * q.sr + (q.ku - 1) / 4 * q.sr * q.sr)); ds = hcPhi((q.sr - sr0) * Math.sqrt(q.n - 1) / den) * 100; } o.ds = ds == null ? null : [+ds.toFixed(1), +(q.sr * Math.sqrt(365)).toFixed(2)]; F.push(ds == null ? 'n' : ds >= 95 ? 'j' : ds >= 80 ? 'k' : 'x');
+      const x = F.filter(v => v === 'x').length, k = F.filter(v => v === 'k').length, nn = F.filter(v => v === 'n').length; o.f = F.join(''); o.u = x >= 2 || F[0] === 'x' ? 'durchgefallen' : x || k > 1 || nn ? 'knapp' : 'bestanden'; o.von = c[s.a0][0];
+      // neue Strategien: feste Standardwerte über den ganzen Verlauf und beide Hälften
+      if (NS[st]) { const a1 = eth ? s.a0 : Math.max(i0, 385), mid = Math.round((a1 + N1) / 2), P = NS[st].p, R = nsRun(st, T, ind, P, a1, N1, B, 0.35), r1 = nsRun(st, T, ind, P, a1, mid, B, 0.35), r2 = nsRun(st, T, ind, P, mid, N1, B, 0.35), pr = [];
+        for (let j = a1 + 1; j <= N1; j++) pr.push(Math.log(px(j) / px(j - 1))); o.neu = {a: c[a1][0], m: c[mid][0], g: [lo(R.net / B), lo(holdN(a1, N1))], h1: [lo(r1.net / B), lo(holdN(a1, mid))], h2: [lo(r2.net / B), lo(holdN(mid, N1))], dd: [Math.round(hcDD(lr(R.eq, a1, N1))), Math.round(hcDD(pr))], tr: R.trades, inv: Math.round(R.inv)}; }
+      out[st] = o; }
+    const res = {von: c[A][0], bis: c[N1][0], fenster: W.length, sr0: +(sr0 * Math.sqrt(365)).toFixed(2), rows: out};
+    // Ethereum: was geschah nach Schlusskursen unter dem Realized Price? (nach mind. 90 Tagen darüber)
+    const rp = m.s === 'ETH' && rpEth(T, ind); if (rp) { const ev = []; for (const [f, nm] of [[1, 'unter Realized Price'], [0.7, '30 % darunter']]) { let ab = 0; for (let j = 0; j < n; j++) { if (!(rp[j] > 0)) continue; if (px(j) >= f * rp[j]) { ab++; continue; } if (ab >= 90) { let l = Infinity; for (let q = j; q < Math.min(n, j + 366); q++) l = Math.min(l, px(q)); ev.push([c[j][0], nm, px(j), j + 90 < n ? px(j + 90) / px(j) - 1 : null, j + 365 < n ? px(j + 365) / px(j) - 1 : null, l / px(j) - 1]); } ab = 0; } }
+      let u = 0, k = 0; rp.forEach((v, j) => { if (v > 0) { k++; if (px(j) < v) u++; } }); res.rp = {ev, tage: k, unter: u, heute: [px(N1), rp[N1]]}; }
+    return res;
+  } finally { MCTX = keepM; } }
+async function hcUpdate(){ const t0 = Date.now(), o = {v: 1, at: Math.round(t0 / 1000), n: hcTrials(), runs: HC_RUNS, coins: {}}; let kr = []; const b = D.coins.find(x => x.s === 'BTC'); if (!b) throw new Error('Bitcoin fehlt');
+  try { cur = null; const K = await kissStair('1d'); kr = K ? K.rules : []; } catch (e) {} o.kr = kr.map(r => r[0]);
+  for (const s of ['BTC', 'ETH']) { const m = D.coins.find(x => x.s === s); if (!m) continue; try { o.coins[s] = await hcCoin(m, kr); } catch (e) { o.coins[s] = {err: String(e && e.message || e).slice(0, 200)}; } } o.s = Math.round((Date.now() - t0) / 1000);
+  if (!Object.values(o.coins).some(x => x.rows)) throw new Error(JSON.stringify(o.coins).slice(0, 400)); return o; }
+async function hcCalcMain(){ let out; try { out = await hcUpdate(); } catch (e) { out = {fehler: String(e && e.stack || e).slice(0, 600)}; } await fetch('/__livestrat', {method: 'POST', body: JSON.stringify(out)}); }
+// Anzeige
+let HC = null, HC_P = null; const HC_C = {bestanden: 'up', knapp: '', durchgefallen: 'dn'}, HC_NM = ['Neues Fenster', 'Besser als Zufall', 'Schlimmster Rückgang', 'Nachbarwerte', 'Viele Versuche'], HC_Z = {j: '✓', k: '~', x: '✗', n: '–'};
+function hcLoad(){ if (!HC_P) HC_P = fetch('data/ehrlich.json?v=' + encodeURIComponent(D.updated)).then(r => r.ok ? r.json() : null).catch(() => null).then(x => { HC = x; if (!x) HC_P = null; return x; }); return HC_P; }
+const hcShow = many => !many && !!cur && !!cur.meta && /^(BTC|ETH)$/.test(cur.meta.s), hcRow = (s, st) => { const C = HC && HC.coins && HC.coins[s]; return C && C.rows && C.rows[st] || null; };
+const hcHead = () => '<th title="Fünf Prüfungen gegen Selbsttäuschung (Tageschart)">Ehrlichkeits-Check</th>', hcTd = st => `<td data-hc="${esc(st)}">${hcTxt(st)}</td>`;
+function hcTxt(st){ if (sBase(st) === 'hold') return '<span class="mut">Messlatte</span>'; const o = cur && hcRow(cur.meta.s, st); if (!o || !o.u) return `<span class="mut">${o && o.err ? esc(o.err) : HC ? 'nicht geprüft' : HC_P ? 'lädt …' : 'noch keine Daten'}</span>`;
+  return `<b class="${HC_C[o.u]}">${o.u}</b><br><small class="mut">${[...o.f].map((x, i) => `${HC_Z[x]} ${HC_NM[i]}`).join(' · ')}</small>`; }
+function hcPaint(){ const go = () => { document.querySelectorAll('[data-hc]').forEach(td => { td.innerHTML = hcTxt(td.dataset.hc); }); const b = $('hcbox'); if (b) b.innerHTML = hcBox(); }; go(); hcLoad().then(go); }
+const hcX = x => `${x >= 10 ? Math.round(x).toLocaleString('de-DE') : x.toFixed(2).replace('.', ',')}×`, hcVs = x => `${x >= 1 ? '+' : '−'}${Math.abs(Math.round((x - 1) * 100)).toLocaleString('de-DE')} %`;
+// Ein Satz je Prüfung
+function hcSay(o){ const L = []; if (o.wf) L.push(o.wf[2] ? `${o.wf[0]} von ${o.wf[1]} neuen Jahren besser als Halten, zusammen ${hcX(o.wf[3])} statt ${hcX(o.wf[4])}` : `nur ein Zeitraum möglich (zu wenig Daten): ${hcX(o.wf[3])} statt ${hcX(o.wf[4])} beim Halten`);
+  L.push(o.zu ? `besser als ${String(o.zu[0]).replace('.', ',')} % der Zufallsläufe` : 'Zufallsvergleich nicht möglich (zu wenige Wechsel)'); if (o.mc) L.push(`Rückgang damals −${o.mc[0]} %, bei ungünstiger Reihenfolge −${o.mc[2]} % (Halten −${o.mc[3]} %)`);
+  if (o.nb && o.nb[0] != null) L.push(`Nachbarwerte gegen Halten: ${o.nb[1].map(hcVs).join(' / ')} (Mitte ${hcVs(o.nb[0])})`); if (o.ds) L.push(`zu ${String(o.ds[0]).replace('.', ',')} % kein bloßer Glückstreffer trotz der vielen Versuche`); return L; }
+const hcSort = R => Object.entries(R).filter(x => x[1].u).sort((a, b) => ['bestanden', 'knapp', 'durchgefallen'].indexOf(a[1].u) - ['bestanden', 'knapp', 'durchgefallen'].indexOf(b[1].u) || b[1].wf[3] / b[1].wf[4] - a[1].wf[3] / a[1].wf[4]);
+const HC_RULES = 'Bestanden = keine Prüfung verfehlt und höchstens eine knapp. Durchgefallen = zwei Prüfungen verfehlt oder in den neuen Jahren weder insgesamt noch in mindestens der Hälfte der Jahre besser als Halten. Sonst knapp; auch wenn eine Prüfung nicht möglich war.';
+const rpHint = () => cur.meta.s === 'ETH' && !(D.ethrp && D.ethrp.n) ? '<p class="note">Ethereum Realized Price: zurzeit keine Daten von BGeometrics – Linie und ETH-Test fehlen, alles andere läuft weiter.</p>' : '';
+function hcBox(){ if (!hcShow()) return ''; const C = HC && HC.coins && HC.coins[cur.meta.s]; if (!C || !C.rows) return rpHint() + `<p class="note">Ehrlichkeits-Check: ${C && C.err ? esc(C.err) : HC_P && !HC ? 'lädt …' : 'noch keine Daten – kommt mit dem nächsten großen Lauf.'}</p>`;
+  return rpHint() + `<details class="arch"><summary>Ehrlichkeits-Check: was wurde geprüft?</summary><p class="note">Stand ${fmtDate(HC.at)}, Tageschart, nach Kosten und Steuern, Prüfzeitraum ab ${fmtDate(C.von)}. Einmal am Tag neu gerechnet.<br>
+    <b>Neues Fenster:</b> Einstellungen aus 3 Jahren wählen, im folgenden, unbekannten Jahr prüfen – ${C.fenster}-mal.<br><b>Besser als Zufall:</b> gleich viele Trades, gleiche Haltedauer, aber zufällige Tage (${HC.runs.toLocaleString('de-DE')} Läufe). Bestanden ab 95 %.<br><b>Schlimmster Rückgang:</b> Trades neu gemischt. Bestanden, wenn der Rückgang klar kleiner bleibt als beim Halten.<br>
+    <b>Nachbarwerte:</b> z. B. 180 und 220 statt 200 Tage müssen Halten auch schlagen.<br><b>Viele Versuche:</b> Wer viel ausprobiert, findet zufällig etwas Gutes. Hier wurden mindestens ${HC.n} Varianten getestet, entsprechend hoch liegt die Hürde – das ist die strengste Prüfung.<br>${HC_RULES}</p>
+    ${hcSort(C.rows).map(([st, o]) => `<p class="note"><b>${esc(sName(st))}: <span class="${HC_C[o.u]}">${o.u}</span></b><br>${hcSay(o).map(esc).join('<br>')}</p>`).join('')}${cur.meta.s === 'ETH' ? '<p class="note">Für den Ethereum Realized Price gibt es kostenlos nur rund 4 Jahre – das ist wenig. Mehr als „knapp“ ist damit nicht erreichbar.</p>' : ''}</details>`; }
+function hcReport(){ const L = ['\n## EHRLICHKEITS-CHECK (v154, Tageschart, nach Kosten und Steuern)']; if (!HC || !HC.at) { L.push('Noch keine Daten – kommt mit einem der nächsten großen Läufe (höchstens einmal am Tag).' + (HC && HC.lauf ? ' Hinweis: ' + HC.lauf : '')); return L.join('\n'); }
+  L.push(`Gerechnet ${new Date(HC.at * 1000).toLocaleString('de-DE', {timeZone: 'Europe/Berlin'})}, Dauer ${HC.s} Sek. · getestete Varianten: mindestens ${HC.n} · Zufallsläufe: ${HC.runs}${HC.lauf ? ' · Hinweis: ' + HC.lauf : ''}`, HC_RULES + ' Zeichen: ' + HC_NM.map((x, i) => `${i + 1} ${x}`).join(', ') + ' (✓ bestanden, ~ knapp, ✗ verfehlt, – nicht möglich).');
+  if (HC.kr && HC.kr.length) L.push(`Einfach-Regel: Die Stufen (${HC.kr.join(', ')}) wurden mit Rückblick gewählt, deshalb zählt „Neues Fenster“ dort höchstens als knapp.`);
+  for (const [s, C] of Object.entries(HC.coins)) { if (!C.rows) { L.push(`\n${s}: ${C.err}`); continue; } L.push(`\n-- ${s}: ${C.fenster} Prüfjahre, ${fmtDate(C.von)} bis ${fmtDate(C.bis)} --`); hcSort(C.rows).forEach(([st, o]) => L.push(`${sName(st)}: ${o.u.toUpperCase()} [${[...o.f].map(x => HC_Z[x]).join(' ')}] – ${hcSay(o).join('; ')}`)); Object.entries(C.rows).filter(x => x[1].err).forEach(([st, o]) => L.push(`${sName(st)}: nicht prüfbar (${o.err})`)); }
+  L.push('\n## NEUE STRATEGIEN (v154, feste Standardwerte, nichts nachgestellt; nach Kosten und Steuern)', 'Coin · Strategie | ganzer Zeitraum: Strategie / Halten | 1. Hälfte | 2. Hälfte | größter Rückgang Strategie / Halten | Trades | investiert');
+  for (const [s, C] of Object.entries(HC.coins)) for (const [st, o] of Object.entries(C.rows || {})) if (o.neu) { const N = o.neu, f = x => `${hcX(x[0])} / ${hcX(x[1])}`; L.push(`${s} · ${sName(st)} | ${f(N.g)} (ab ${fmtDate(N.a)}) | ${f(N.h1)} | ${f(N.h2)} | −${N.dd[0]} % / −${N.dd[1]} % | ${N.tr} | ${N.inv} % → ${N.h1[0] > N.h1[1] && N.h2[0] > N.h2[1] ? 'in beiden Hälften vor Halten' : N.h1[0] > N.h1[1] || N.h2[0] > N.h2[1] ? 'nur in einer Hälfte vor Halten' : 'in keiner Hälfte vor Halten'}`); }
+  L.push('\n## ETHEREUM REALIZED PRICE (v154, BGeometrics, eine Woche Verzug)'); const I = D.ethrp || {}, E_ = HC.coins.ETH && HC.coins.ETH.rp; L.push(I.n ? `${I.n} Tage seit ${fmtDate(I.von)}, letzter Wert ${fmtDate(I.bis)}: ${price(I.rp)} · Abruf ${I.key ? 'mit' : 'ohne'} Schlüssel${I.err ? ' · letzter Abruf fehlgeschlagen: ' + I.err : ''}` : 'Keine Daten' + (I.err ? ': ' + I.err : '') + ' – die Linie fehlt, alles andere läuft weiter.');
+  if (E_) { const q = x => x == null ? 'noch offen' : (x >= 0 ? '+' : '−') + Math.abs(Math.round(x * 100)) + ' %'; L.push(`Unter dem Realized Price an ${E_.unter} von ${E_.tage} Tagen. Einstiege (nach mind. 90 Tagen darüber): Datum | Ereignis | Kurs | nach 90 Tagen | nach 1 Jahr | tiefster Kurs im Jahr danach`); E_.ev.forEach(e => L.push(`${fmtDate(e[0])} | ${e[1]} | ${price(e[2])} | ${q(e[3])} | ${q(e[4])} | ${q(e[5])}`)); if (!E_.ev.length) L.push('(kein Fall)'); }
+  L.push('WICHTIG: Rund 4 Jahre sind sehr wenig – ein einziger Zyklus. Das Ergebnis ist ein Hinweis, kein Beweis.'); return L.join('\n'); }
 function rankTable(rows, many){ const all = rows.filter(r => RANK_IN.has(sBase(r.st))), arch = rows.filter(r => !RANK_IN.has(sBase(r.st)));
   return rankTable0(all, many) + (arch.length ? `<details class="arch"><summary>Archiv: weitere und durchgefallene Strategien (${arch.length})</summary>${rankTable0(arch, many)}</details>` : ''); }
 function rankTable0(rows, many){
   rows = rows.slice().sort((a, b) => rankSort === 'steady' ? ((b.st2 ?? -99) - (a.st2 ?? -99)) : b.oos - a.oos); { const h = rows.filter(r => sBase(r.st) === 'hold'); rows = h.concat(rows.filter(r => sBase(r.st) !== 'hold')); }   // v145: Messlatte „Bitcoin halten“ immer oben
   const best = rows.find(r => !BASES.has(sBase(r.st)));
-  return `<div class="tradew"><table class="rank rk1"><tr><th>Strategie</th><th>${goalBTC() ? 'mehr BTC als Halten (Prüfung)' : 'Prüfung gesamt'}</th><th title="Monate vor dem Kurs im Prüfzeitraum · Gleichmäßigkeit = mittlerer Vorsprung / Schwankung des Vorsprungs">Monate vorn</th><th>max. Rückgang</th><th>Ertrag je Risiko</th><th>Gewinn : Verlust</th><th>Treffer</th><th>investiert</th><th>Trades</th><th>Kosten</th><th>schlägt Halten</th>${lsShow(many) ? lsHead() : ''}<th></th></tr>` +
+  return `<div class="tradew"><table class="rank rk1"><tr><th>Strategie</th><th>${goalBTC() ? 'mehr BTC als Halten (Prüfung)' : 'Prüfung gesamt'}</th><th title="Monate vor dem Kurs im Prüfzeitraum · Gleichmäßigkeit = mittlerer Vorsprung / Schwankung des Vorsprungs">Monate vorn</th><th>max. Rückgang</th><th>Ertrag je Risiko</th><th>Gewinn : Verlust</th><th>Treffer</th><th>investiert</th><th>Trades</th><th>Kosten</th><th>schlägt Halten</th>${hcShow(many) ? hcHead() : ''}${lsShow(many) ? lsHead() : ''}<th></th></tr>` +
     rows.map((r, k) => `<tr class="${BASES.has(sBase(r.st)) ? 'base' : ''}${r === best ? ' best' : ''}${sBase(r.st) === 'hold' ? ' mess mlast' : ''}">
       <td class="rnm"><button class="lsw${rankHide.has(r.st) ? '' : ' on'}" data-rksw="${esc(r.st)}" style="--c:${sCol(r.st)}" title="Linie im Chart" aria-label="Linie im Chart"></button>${sBase(r.st) === 'hold' ? '<span class="ptag" style="position:static">Messlatte</span> ' : (rows[0] && sBase(rows[0].st) === 'hold' ? k : k + 1) + '. '}${esc(sName(r.st))}${paperHas(r.st) ? ' <span class="ptag">im Papierdepot</span>' : ''}${r.note ? `<br><small class="mut">${esc(r.note)}</small>` : ''}${rowFlag(r) ? `<br><small class="mut">⚠ ${esc(rowFlag(r))}</small>` : ''}${sBase(r.st) === 'combo' && r.cfg ? `<br><small class="mut">${esc(comboTxt(Object.assign({}, SIM, r.cfg.sp || {})))}</small>` : ''}${r.cfg && r.cfg.sp && +r.cfg.sp.sTp ? '<br><small class="mut">Verkauf an der Wendepunkt-Schwelle (mit Bestätigung)</small>' : ''}${sBase(r.st) === 'dual' && r.cfg && r.cfg.sp ? `<br><small class="mut">${(r.cfg.sp.dsF || SIM.dsF) === 'good' ? 'nur bewährte Muster' : 'alle Muster'} · Einsatz ${r.cfg.sp.dsS || SIM.dsS} % · ${+(r.cfg.sp.dsRt ?? SIM.dsRt) ? 'mit' : 'ohne'} Retest · Hebel ${r.cfg.sp.dsL || SIM.dsL}</small>` : ''}${sBase(r.st) === 'cyc' && r.cfg && r.cfg.sp ? `<br><small class="mut">${{trend: 'Trend fortgeschrieben', avg: 'Durchschnitt', last: 'letzter Zyklus'}[r.cfg.sp.cyM || SIM.cyM]} · Stufen ×${String(r.cfg.sp.cyG || SIM.cyG).replace('.', ',')} · Start ${r.cfg.sp.cyS != null ? r.cfg.sp.cyS : SIM.cyS} % BTC</small>` : ''}${sBase(r.st) === 'grid' && r.cfg && r.cfg.sp ? `<br><small class="mut">Abstand ${String(r.cfg.sp.gStep || SIM.gStep).replace('.', ',')} % · ${r.cfg.sp.gN || SIM.gN} Stufen · ${(r.cfg.sp.gRe || SIM.gRe) === 'no' ? 'bleibt stehen' : 'wandert mit'}</small>` : ''}${sBase(r.st) === 'trendf' && r.cfg && r.cfg.sp ? `<br><small class="mut">Filter: ${esc(r.cfg.sp.fInd || SIM.fInd)} · ${r.cfg.sp.trN || SIM.trN}er-Ø · ${(r.cfg.sp.fMode || SIM.fMode) === 'both' ? 'Ein- und Ausstieg' : 'nur Einstieg'}</small>` : ''}${many ? '' : (r.cfg || /^(hold|dca|rand)$/.test(sBase(r.st)) ? `<br><button class="chip sm rapply" data-st="${r.st}">Anwenden</button>` : '')}${r.cfg && r.cfg.sp && r.cfg.sp.re > 0 ? `<br><small class="mut">mit Wiedereinstieg ab +${r.cfg.sp.re} %</small>` : ''}${r.cfg && r.cfg.sp && (r.cfg.sp.bBase && r.cfg.sp.bBase !== 'start' || r.cfg.sp.bGrow > 1) ? `<br><small class="mut">Tranchen ${{equity: 'vom Vermögen', cash: 'vom Bargeld', start: 'vom Start'}[r.cfg.sp.bBase || 'start']}${r.cfg.sp.bGrow > 1 ? ', ×' + String(r.cfg.sp.bGrow).replace('.', ',') + ' tiefer' : ''}</small>` : ''}${r.cfg && r.cfg.sp && r.cfg.sp.cn ? `<br><small class="mut">mit Crash-Netz (${r.cfg.sp.cnX === 'h' ? 'Halten' : 'Rückprall'}${r.cn != null ? ', griff ' + Math.round(r.cn) + '×' : ''})</small>` : ''}</td>
       <td>${r.trades === 0 && !BASES.has(sBase(r.st)) ? '<span class="mut">keine Signale</span>' : pc1(r.oos)}</td><td>${r.st1 == null ? '–' : `<b class="${r.st1 >= 50 ? 'up' : 'dn'}">${Math.round(r.st1)} %</b><br><small class="mut">${f1(r.st2)}</small>`}</td><td>−${Math.round(r.dd)} %</td><td>${ratio(r)}</td><td>${r.pay == null ? '–' : f1(r.pay) + ' : 1'}</td><td>${r.hit == null ? '–' : Math.round(r.hit) + ' %'}</td>
       <td>${r.inv == null ? '–' : Math.round(r.inv) + ' %'}</td><td>${Math.round(r.trades)}</td><td>${f1(r.cost)} %</td>
-      <td>${r.win}/${r.nf}${many ? '' : ' Fenster'}</td>${lsShow(many) ? lsTd(r.st) : ''}<td>${toSlotKey(r.st) ? `<select class="tosim" data-tosim="${esc(r.st)}"><option value="">→ Simulation</option>${[0, 1, 2, 3, 4].map(q => `<option value="${q}">Platz ${q + 1}</option>`).join('')}</select>` : ''}</td></tr>`).join('') + '</table></div>';
+      <td>${r.win}/${r.nf}${many ? '' : ' Fenster'}</td>${hcShow(many) ? hcTd(r.st) : ''}${lsShow(many) ? lsTd(r.st) : ''}<td>${toSlotKey(r.st) ? `<select class="tosim" data-tosim="${esc(r.st)}"><option value="">→ Simulation</option>${[0, 1, 2, 3, 4].map(q => `<option value="${q}">Platz ${q + 1}</option>`).join('')}</select>` : ''}</td></tr>`).join('') + '</table></div>';
 }
 // ---------------- Großer Knopf: alles auf die beste Einstellung (persönliche Angaben wie Budget, Startdatum und Steuern bleiben)
 async function bestAll(){
@@ -12319,7 +12547,7 @@ function cleanOld(hard){ try { const ks = []; for (let q = 0; q < localStorage.l
   ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v149|')) localStorage.removeItem(k); });
   if (hard) ks.filter(k => k && k.startsWith('rank4|v149|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
 cleanOld(false);
-const rank1KeyFor = wm => cur ? `rank4|v149|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
+const rank1KeyFor = wm => cur ? `rank4|v154|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
 let rankBusy = null, rankChart = null, rankHide = new Set();
 let RANK_SER = {};
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-rksw]'); if (!b) return; e.stopPropagation(); e.preventDefault(); const st = b.dataset.rksw;
@@ -12479,15 +12707,15 @@ async function confReport(){ const m = D.coins.find(x => x.s === 'BTC'); if (!m)
 function smaN(c, N){ const out = new Array(c.length).fill(null); let s = 0; for (let j = 0; j < c.length; j++) { s += c[j][4]; if (j >= N) s -= c[j - N][4]; if (j >= N - 1) out[j] = s / N; } return out; }
 // Rollen: 'buy' = darf trotz Kurs unter dem Durchschnitt kaufen (Teil-Score in der Kaufzone ≥ 70), 'veto' = verbietet das Halten (Teil-Score in der Verkaufszone ≤ 30)
 const KISS = [['Realized Price', 'buy'], ['Halving-Phase', 'veto'], ['Fear & Greed', 'veto'], ['US-Zinsen 10J', 'veto'], ['Netto-Liquidität', 'veto']];
-function kissRun(T, ind, tf, j0, base, rules){ const c = T.c, n = c.length, pre = T.pre || 0, N = Math.max(5, Math.round(200 * 86400 / (SEC[tf] || 86400))), ma = smaN(c, N), cpy = 31557600 / (SEC[tf] || 86400);
+function kissRun(T, ind, tf, j0, base, rules, N0){ const c = T.c, n = c.length, pre = T.pre || 0, N = Math.max(5, Math.round((N0 || 200) * 86400 / (SEC[tf] || 86400))), ma = smaN(c, N), cpy = 31557600 / (SEC[tf] || 86400), wt = [];
   const S = rules.map(([k, role]) => [ind && ind.s && ind.s[k], role]).filter(x => x[0]); const eq = new Array(n).fill(null); let cash = base, u = 0, trades = 0, inv = 0, tIn = 0;
   for (let j = j0; j < n; j++) { const px = c[j][4]; if (j > j0 && !u) cash *= 1 + rfAt(c[j][0]) / 100 / cpy;
     let want = ma[j] != null && px > ma[j];
     for (const [a, role] of S) { const v = a[j - pre]; if (v == null) continue; if (role === 'buy' && v >= 70) want = true; }
     for (const [a, role] of S) { const v = a[j - pre]; if (v == null) continue; if (role === 'veto' && v <= 30) want = false; }
     if (want && !u) { u = cash * 0.9985 / px; cash = 0; trades++; } else if (!want && u) { cash = u * px * 0.9985; u = 0; trades++; }
-    eq[j] = cash + u * px; tIn++; if (u) inv++; }
-  return {eq, trades, inv: tIn ? inv / tIn * 100 : 0}; }
+    eq[j] = cash + u * px; wt[j] = u ? 1 : 0; tIn++; if (u) inv++; }
+  return {eq, wt, trades, inv: tIn ? inv / tIn * 100 : 0}; }
 const btcVs = (eq, c, a, b) => eq[a] && eq[b] ? ((eq[b] / c[b][4]) / (eq[a] / c[a][4]) - 1) * 100 : null;
 const SLIM_IND = {};
 const SLIM_T = {};
@@ -12613,7 +12841,7 @@ async function taxReport(){ const m = D.coins.find(x => x.s === 'BTC'); if (!m) 
 // Grundsignal: Kurs über dem 200-Tage-Ø = investiert. Bremsen: band (Abstand), conf (Tage Bestätigung), staged (in Dritteln).
 // rp: unter dem Ø trotzdem Drittel kaufen – unter Realized Price, unter 200-Wochen-Ø, unter Realized −30 %.
 // Risiko: vol (Anteil nach Schwankung, Ziel 60 % p. a.), trail (Nachlauf-Stop 25 % vom Hoch seit Einstieg), ddb (Depot −30 % vom Höchststand → halbieren).
-function ruleSim(T, ind, tf, j0, base, o){ const c = T.c, n = c.length, pre = T.pre || 0, spd = SEC[tf] || 86400, cpy = 31557600 / spd, N = Math.max(5, Math.round(200 * 86400 / spd)), ma = smaN(c, N);
+function ruleSim(T, ind, tf, j0, base, o){ const c = T.c, n = c.length, pre = T.pre || 0, spd = SEC[tf] || 86400, cpy = 31557600 / spd, N = Math.max(5, Math.round((o.N || 200) * 86400 / spd)), ma = smaN(c, N), wt = new Array(n).fill(0);
   const ov = (ind && ind.ov) || {}, g = (grp, lab, j) => { if (o.rpArr && grp === 'Realized Price') { const v = o.rpArr[j]; return lab === 'Realized Price' && v > 0 ? v : null; } const a = ov[grp] && ov[grp][lab], v = a ? a[j - pre] : null; return v > 0 ? v : null; };
   const confN = Math.max(1, Math.round((o.conf || 1) * 86400 / spd)), rate = o.rate ?? 0.35, free = o.free ?? 1000, fee = 0.0015;
   let cash = base, lots = [], st = 0, run = 0, stage = 0, lock = false, lowL = 0, rebuyNow = false, peakPx = 0, eqPk = base, ddHalf = false, taxes = 0, yGain = 0, yr = null, trades = 0, mdd = 0, lastE = 0, topCut = false, carry = 0, bust = false; const eq = new Array(n).fill(null), rets = [], tl = [], snap = new Map();
@@ -12652,9 +12880,9 @@ function ruleSim(T, ind, tf, j0, base, o){ const c = T.c, n = c.length, pre = T.
     // v68: gezielte Verlustverkäufe – am letzten Tag des Jahres Lose im Minus (unter 1 Jahr) verkaufen und sofort zurückkaufen
     if (o.tlh && j + 1 < n && new Date(c[j + 1][0] * 1000).getUTCFullYear() !== y && (yGain > 0 || o.carry)) for (const l of lots) { const held = t - l.t >= 365 * 86400, v = l.u * px * (1 - fee);
       if ((!held || o.reform) && v < l.cost) { yGain += v - l.cost; l.u *= (1 - fee) ** 2; l.cost = v; l.t = t; trades += 2; } }
-    const v2 = cash + units() * px; eq[j] = v2; mdd = Math.min(mdd, v2 / eqPk - 1); lastE = e; }
+    const v2 = cash + units() * px; eq[j] = v2; wt[j] = v2 > 0 ? units() * px / v2 : 0; mdd = Math.min(mdd, v2 / eqPk - 1); lastE = e; }
   yearEnd(); const pxN = c[n - 1][4], tN = c[n - 1][0], open = Math.max(0, lots.filter(l => o.reform || tN - l.t < 365 * 86400).reduce((a, l) => a + l.u * pxN - l.cost, 0)) * rate;
-  const vN = cash + units() * pxN; return {eq, val: vN, net: vN - open, taxes, open, trades, mdd: mdd * 100, bust, tl, snap, share: vN > 0 ? units() * pxN / vN : 0}; }
+  const vN = cash + units() * pxN; return {eq, wt, val: vN, net: vN - open, taxes, open, trades, mdd: mdd * 100, bust, tl, snap, share: vN > 0 ? units() * pxN / vN : 0}; }
 const RULE_VARS = [['Basis 200-Tage-Ø', {}], ['+ Abstand 3 %', {band: 0.03}], ['+ 3 Tage Bestätigung', {conf: 3}], ['+ stufenweise (Drittel)', {staged: 1}], ['+ Realized-Price-Käufe darunter', {rp: 1}],
   ['+ RP-Käufe + 3 Tage', {rp: 1, conf: 3}], ['+ RP-Käufe + Schwankungs-Anteil', {rp: 1, vol: 1}], ['+ RP-Käufe + Nachlauf-Stop 25 %', {rp: 1, trail: 1}], ['+ RP-Käufe + Notbremse (−30 % → halbieren)', {rp: 1, ddb: 1}],
   ['+ RP + Stop halb raus (v89)', {rp: 1, trail: 1, half: 1}], ['+ RP + Stop + Rückkauf +10 % (v89)', {rp: 1, trail: 1, rebuy: 0.1}], ['+ RP + Stop halb + Rückkauf (v89)', {rp: 1, trail: 1, half: 1, rebuy: 0.1}],
@@ -12861,6 +13089,9 @@ async function extraStrats(T, res, msg){
       const rules = KISS_OK[ctf] || []; const R1 = kissRun(T, ind, ctf, j0, base, rules); curves.kiss = R1.eq; extraInfo.kiss = {trades: R1.trades, fees: R1.trades * 0.0015, inv: R1.inv, txt: `200-Tage-Regel${rules.length ? ' + ' + rules.map(r => r[0]).join(' + ') : ''} (Stufen aus der Treppe im Bericht; vor dem ersten Bericht nur die Basis)`};
       if (!KISS_OK[ctf] && (ctf === '1d' || ctf === '1w')) { try { const K = await kissStair(ctf); if (K) KISS_OK[ctf] = K.rules; } catch (e) {} }
       if (false && ind && ind.pat) { const R2 = rtSim(T, ind, ctf, j0, base, {stop: 'docht', fin: 0.95, lev: 1}); curves.rtest = R2.eq; extraInfo.rtest = {trades: R2.tr.length * 2, fees: 0, inv: null, txt: 'Musterausbruch nach oben, Einstieg beim Retest-Schluss, halbe Position auf halbem Weg zum Ziel, Stop auf Einstieg, Rest bei 95 % – ohne Hebel'}; } } } catch (e) { console.log('kiss', e); }
+  // --- v154: neue Teststrategien (nur Tageschart, Bitcoin und Ethereum), nach Steuern; in der Live-Mitschrift vor Steuern wie die anderen eigenen Rechnungen
+  try { if (ctf === '1d' && cur && /^(BTC|ETH)$/.test(cur.meta.s)) { const ind = indCache[cur.meta.f + '_1d']; for (const st of nsFor(cur.meta.s)) { let a = j0; if (NS[st].eth) { const rp = rpEth(T, ind), q = rp ? rp.findIndex(v => v > 0) : -1; if (q < 0) continue; a = Math.max(j0, q); }
+      const R = nsRun(st, T, ind, NS[st].p, a, n - 1, H.curve[a] ?? base, T._ls ? 0 : 0.35); if (!R) continue; curves[st] = R.eq; extraInfo[st] = {trades: R.trades, fees: R.trades * 0.0015, inv: R.inv, txt: NS[st].txt + ' (feste Werte, nach Steuern gerechnet)' + (NS[st].eth ? ' · nur rund 4 Jahre Daten' : '')}; } } } catch (e) { console.log('neu', e); }
   // --- v63: Muster-Rating (eigene Rechnung)
   try { const ind = cur && indCache[cur.meta.f + '_' + ctf]; if (false && ind && ind.pat) for (const [st, top20] of [['mrat', false], ['mrat20', true]]) {
       const R = mrSim(T, ind, j0, base, {rhi: 70, top20, tf: ctf}); curves[st] = R.eq;
@@ -12955,6 +13186,7 @@ function rankShow1(o){ paperFromRank(o);
     (${fmtDate(o.split)}–${fmtDate(o.to)}, nach Steuern).
     <div class="chips" style="margin:6px 0"><span class="lbl">Sortieren nach:</span><button class="chip sm${rankSort === 'oos' ? ' on' : ''}" data-rs="oos">höchstem Gewinn</button><button class="chip sm${rankSort === 'steady' ? ' on' : ''}" data-rs="steady">gleichmäßigem Vorsprung</button></div>
     ${rankTable(o.rows)}
+    <div id="hcbox"></div>
     ${lsShow() ? lsNote() : `<p class="note">Die Spalte „live seit ${fmtDate(LS_START)}“ gibt es nur bei Bitcoin.</p>`}
     ${o.rotInfo ? `<p class="note">Rotation Top 10 (nicht in der Rangliste): Prüfung ${pc1(o.rotInfo.oos)}, max. Rückgang −${Math.round(o.rotInfo.dd)} %. ${esc(o.rotInfo.note)}</p>` : ''}
     <div class="chips" style="margin:6px 0 2px"><button class="chip sm" id="rkTop5">Top 5 + Bitcoin</button><button class="chip sm" id="rkAll">Alle</button><button class="chip sm" id="rkFit">Alles zeigen</button><span class="mut" style="font-size:11px">zwei Finger = zoomen, ein Finger = schieben</span></div>
@@ -12965,7 +13197,7 @@ function rankShow1(o){ paperFromRank(o);
     rechts nur Prüffenster. Grau = Messlatten (Trendfolge, Zufall, Sparplan, Kaufen &amp; Halten). Ertrag je Risiko = Prüfungs-Ertrag geteilt durch den größten Rückgang.
     Kosten = Gebühren, Schlupf und Finanzierung je Fenster in % des Budgets. Gerechnet am ${new Date(o.at).toLocaleDateString('de-DE')}, 7 Tage gemerkt.</span>
     <button class="chip sm" id="rank1Go">Neu rechnen</button>${periodHtml(o)}${modesHtml(o.modes)}${diagHtml(o.diag)}`;
-  rankDraw(o); if (lsShow()) lsPaint();
+  rankDraw(o); if (lsShow()) lsPaint(); if (hcShow()) hcPaint();
 }
 function rankDraw(o){
   if (rankChart) { try { rankChart.remove(); } catch (e) {} rankChart = null; }
@@ -15939,7 +16171,7 @@ async function depChart(){ const el = $('depc'); if (!el) return; const my = ++d
     ${undated ? `<p class="note">${undated} Kauf/Käufe ohne Datum fehlen im Verlauf.</p>` : ''}`; }
 function kdvis(){ try { return Object.assign({d: 1, b: 1, i: 1}, JSON.parse(store('kdvis') || '{}')); } catch (e) { return {d: 1, b: 1, i: 1}; } }
 document.addEventListener('click', e => { const b = e.target.closest('[data-kdvis]'); if (!b) return; const v = kdvis(), k = b.dataset.kdvis; v[k] = v[k] === 0 ? 1 : k.startsWith('p:') ? 0 : v[k] ? 0 : 1; store('kdvis', JSON.stringify(v)); if (k.startsWith('p:')) b.classList.toggle('on', v[k] !== 0); depChart(); });
-if (LS_CALC) setTimeout(lsCalcMain, 1500);
+if (LS_CALC) setTimeout(/ehrlich=1/.test(location.search) ? hcCalcMain : lsCalcMain, 1500);
 })();
 </script>
 <!--APPBAR-->

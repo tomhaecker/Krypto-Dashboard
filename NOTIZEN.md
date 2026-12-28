@@ -1,4 +1,4 @@
-# Wunschliste Dashboards – Stand 28.12.2026, 12:13
+# Wunschliste Dashboards – Stand 28.12.2026, 16:20
 
 ## Krypto – nächstes Update
 - ✅ erledigt (v151): Bitcoin-ETF-Flüsse: täglich, wie viel Geld bei BlackRock & Co. rein- oder rausfließt (öffentliche Zahlen) – als Beobachtung im Bericht
@@ -7,6 +7,14 @@
 - ✅ erledigt (v151): Hyperliquid meldet „zu viele Anfragen“ beim Funding – Stundenlauf und großer Lauf kommen sich in die Quere (Abstand / Wiederholung einbauen)
 
 - ✅ erledigt (v151): sechs Tests aus den Videos (Paket 1), Hyperliquid „Gewinner gegen Verlierer“ mit eigenem Papierdepot, Knöpfe reagieren sichtbar
+
+## Krypto v154
+- ✅ erledigt (v154): Ethereum Realized Price (BGeometrics, ohne Schlüssel, einmal am Tag, eine Woche Verzug) mit Linie, −30 % und zwei neuen ETH-Strategien
+- ✅ erledigt (v154): Ehrlichkeits-Check (fünf Prüfungen, einmal am Tag im großen Lauf, Datei data/ehrlich.json) in Rangliste und Paket 1
+- ✅ erledigt (v154): fünf neue Teststrategien (Bollinger-Rückkehr, RSI-Rücksetzer, ADX-Trend, Ausbruch mit Ruhe-Filter, SuperTrend)
+- Schalter „Hyperliquid-Lauf fällt aus“ geprüft. Aktien und Finanzen brauchen denselben Eintrag in ihren nächsten Versionen.
+- Frage an Tom: Ehrlichkeits-Check auch für Aktien?
+- BGEO_TOKEN ist nur eine Reserve. Die Form der Anmeldung (Bearer) ist nicht getestet; klappt sie nicht, holt der Lauf die Daten ohne Schlüssel.
 
 ## Krypto v153
 - ✅ erledigt (v153): Hyperliquid fiel oft aus, weil GitHub geplante Läufe nicht startet (3 von 18 am 27./28.12.) – jetzt Dauerschleife, Kontrolle in Paket 1, Warnung nach 3 Stunden ohne Daten
