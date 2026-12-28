@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Krypto-Dashboard – Version 152 – 28.12.2026 00:06
-APP_VERSION = "152 (28.12.2026 00:06)"
+# Krypto-Dashboard – Version 153 – 28.12.2026 12:24
+APP_VERSION = "153 (28.12.2026 12:24)"
 
 # ------------------------------------------------------------------ Kursarchiv (Minutenkurse) – eigener kleiner Lauf, nur Python-Bordmittel (v62/v130, v63/v131: Alpaca + schlanker Abruf)
 #   Aufruf: python3 update.py --archiv <ordner>   (Steuerdatei .github/workflows/kurse.yml, einmal täglich)
@@ -518,9 +518,11 @@ import json
 import math
 import os
 import re
+import shutil
 import sys
 import time
 from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 
 import numpy as np
 import pandas as pd
@@ -1163,7 +1165,7 @@ def _tg_prev(name):
 
 
 # ------------------------------------------------------------------ v42/v115: Benachrichtigungen – Einstellungen aus notify.json im Repo (schreibt die App), Telegram und App-Meldungen
-NDEF = {"fail": 1, "ver": 1, "zbd": 1, "zba": 0, "zs": 0, "n3": 0, "crash": 1, "week": 0, "sig": 1, "hl": 1}
+NDEF = {"fail": 1, "ver": 1, "zbd": 1, "zba": 0, "zs": 0, "n3": 0, "crash": 1, "week": 0, "sig": 1, "hl": 1, "hlaus": 1}
 
 
 def notify_cfg():
@@ -1313,11 +1315,33 @@ KSAMPLES = ("🟢 Bitcoin KAUF-Signal (TT.MM.JJJJ): Tagesschluss 98.000 $ über 
             "📊 Wochenbericht Bitcoin (sonntags): Kurs, 200-Tage-Ø, Realized Price und Status der Haupt-Strategie.")
 
 
+def hl_aus(tg, now=None):
+    """v153: Hat der Hyperliquid-Lauf seit über 3 Stunden nichts gespeichert? Eine Meldung je Ausfall, danach eine kurze Entwarnung.
+    Zweig nicht lesbar (Netzfehler) → keine Aussage, also auch keine Meldung."""
+    if not tg.on():
+        return
+    at = (hl_file("data/hl/summ.json") or {}).get("at"); now = now or time.time()
+    if not at:
+        return
+    if now - at > 3 * 3600:
+        d = datetime.fromtimestamp(at, ZoneInfo("Europe/Berlin")); seit = d.strftime("%H:%M" if now - at < 20 * 3600 else "%d.%m. %H:%M")
+        key = f"hlaus-{int(at)}"; neu = key not in tg.st.setdefault("seen", [])
+        tg.once(key, f"⚠️ Hyperliquid-Stundenlauf seit {seit} ohne Daten.", "hlaus")
+        if neu and notify_on("hlaus", tg.cfg):
+            tg.st["hlaus"] = int(at)
+    elif tg.st.get("hlaus"):
+        tg.once(f"hlda-{tg.st.pop('hlaus')}", "✅ Hyperliquid-Stundenlauf liefert wieder Daten.", "hlaus")
+
+
 def tg_krypto(d1, mv):
     """Signale der Haupt-Strategie (Bitcoin, Tageschart, nur abgeschlossene Kerzen) + Wochenbericht am Sonntag."""
     tg = TG(OUT_DIR)
     for k_, t_ in HL_ALERTS:      # v149: Top-Trader drehen stark (Hyperliquid) – gleicher Weg für Telegram und App-Meldung
         tg.once(k_, t_, "hl")
+    try:
+        hl_aus(tg)                # v153: Warnung, wenn der Hyperliquid-Lauf ausfällt
+    except Exception as e:
+        log("Hyperliquid-Ausfallprüfung:", str(e)[:80])
     if not tg.on() or d1 is None or len(d1) < 260:
         return tg.flush("Krypto-Dashboard", KSAMPLES) if tg.on() else tg.info
     try:
@@ -4747,6 +4771,12 @@ def hyperliquid_snapshot(prev):
 # ------------------------------------------------------------------ v149: Hyperliquid ausführlich – ~200 Trader in Gruppen, Beträge, Hebel, Einzelpositionen, Trefferquote, Kopie, Liquidationen, Orderbuch, Druck, Fonds
 HL_API = "https://api.hyperliquid.xyz/info"
 HL_ALERTS = []
+
+
+class HLAusfall(Exception):
+    """v153: Hyperliquid liefert nichts Brauchbares – Runde ohne Speichern beenden."""
+
+
 HLG_N = {"mon": "beste im letzten Monat", "all": "beste insgesamt", "wal": "größte Konten", "fonds": "Profi-Fonds (Vaults)", "verl": "größte Verlierer im letzten Monat"}
 
 
@@ -4856,10 +4886,125 @@ def hl_fund_update(doc):
     return doc
 
 
-def hl_runs_info(own):
-    """v151: Stundenläufe der letzten 24 Stunden für den Bericht."""
-    R = (hl_file("data/hl/runs.json") or {}).get("r") or []; t = time.time(); r24 = [x for x in R if t - x["t"] < 86400]; bad = [x for x in r24 if x.get("err")]
-    return {"da": bool(R), "n": len(r24), "bad": len(bad), "errs": [[x["t"], x["err"]] for x in bad[-3:]], "last": R[-1]["t"] if R else None, "s": R[-1].get("s") if R else None, "lok": [R[-1].get("ok"), R[-1].get("n")] if R else None, "n429": sum(x.get("n429", 0) for x in r24), "selbst": own}
+def hl_run_ok(x):
+    """v153: Hat dieser Eintrag aus runs.json wirklich Daten gespeichert?"""
+    return bool(x.get("ok")) and not str(x.get("err") or "").startswith("keine ")
+
+
+def hl_runs_info(own, now=None):
+    """v151: Stundenläufe für den Bericht. v153: gezählt werden Stunden mit Daten (24 Std. und 7 Tage), dazu die letzte fehlende Stunde."""
+    R = (hl_file("data/hl/runs.json") or {}).get("r") or []; t = now or time.time(); r24 = [x for x in R if t - x["t"] < 86400]; bad = [x for x in r24 if x.get("err")]
+    good = [x for x in R if hl_run_ok(x)]; H = {int(x["t"]) // 3600 for x in good}; h = int(t) // 3600
+    if h not in H:
+        h -= 1                    # die laufende Stunde zählt erst, wenn sie da ist
+    h0 = int(R[0]["t"]) // 3600 if R else h + 1; W = lambda n: [k for k in range(max(h0, h - n + 1), h + 1)]; w1, w7 = W(24), W(168); miss = [k for k in w7 if k not in H]
+    return {"da": bool(R), "n": len(r24), "bad": len(bad), "errs": [[x["t"], x["err"]] for x in bad[-3:]], "last": good[-1]["t"] if good else None, "s": good[-1].get("s") if good else None, "lok": [good[-1].get("ok"), good[-1].get("n")] if good else None, "n429": sum(x.get("n429", 0) for x in r24), "selbst": own,
+            "h24": [sum(k in H for k in w1), len(w1)], "h7": [sum(k in H for k in w7), len(w7)], "miss": miss[-1] * 3600 if miss else None, "ab": R[0]["t"] if R else None}
+
+
+# ------------------------------------------------------------------ v153: Dauerschleife für den Hyperliquid-Lauf (Steuerdatei hyperliquid.yml)
+#   GitHub löst stündlich geplante Läufe oft gar nicht aus. Darum bleibt ein Lauf rund 5 Std. 40 Min. wach und liest jede Stunde um :37 selbst.
+#   Danach startet er seinen Nachfolger. Der stündliche Zeitplan bleibt als Absicherung, falls die Kette einmal reißt.
+HL_LOOP_S = 340 * 60; HL_RUNDE_S = 6 * 60; HL_NOCHMAL_S = 5 * 60
+
+
+def hl_loop(da, runde, limit=HL_LOOP_S, now=time.time, sleep=time.sleep):
+    """da() = Stunden, die schon gespeichert sind; runde() = eine Runde lesen und speichern. Ein Fehler beendet nie die Schleife."""
+    end = now() + limit; n = 0
+
+    def versuch():
+        try:
+            runde()
+        except Exception as e:
+            print(f"::warning::Hyperliquid-Runde: {type(e).__name__}: {str(e)[:150]}", flush=True)
+    while True:
+        h = int(now()) // 3600
+        if h not in da():
+            n += 1; versuch()
+            if h not in da() and int(now() + HL_NOCHMAL_S) // 3600 == h and now() + HL_NOCHMAL_S + HL_RUNDE_S <= end:
+                sleep(HL_NOCHMAL_S); versuch()          # einmal nachholen, solange die Stunde noch läuft
+        else:
+            print("Hyperliquid: Stunde schon gespeichert – übersprungen", flush=True)
+        t = now(); nx = (int(t) // 3600) * 3600 + 37 * 60
+        while nx <= t or nx // 3600 in da():
+            nx += 3600
+        if nx + HL_RUNDE_S > end:
+            return n
+        print(f"Hyperliquid: nächste Runde {datetime.fromtimestamp(nx, ZoneInfo('Europe/Berlin')):%H:%M}", flush=True)
+        while now() < nx:
+            sleep(min(300, max(1, nx - now())))
+
+
+def hl_loop_main(folder):
+    """Aufruf in GitHub: python update.py --hlloop hl"""
+    import subprocess
+    tok = os.environ.get("GH_TOKEN", ""); repo = os.environ.get("GITHUB_REPOSITORY", ""); br = os.environ.get("GITHUB_REF_NAME") or "main"
+    ziel = os.environ.get("HL_PUSH_URL") or f"https://x-access-token:{tok}@github.com/{repo}.git"
+
+    def sh(*a, cwd=None, timeout=120):
+        r = subprocess.run(a, cwd=cwd, capture_output=True, text=True, timeout=timeout)
+        if r.returncode:
+            m = (r.stderr or r.stdout or "").strip()[-200:]
+            raise RuntimeError(f"{a[0]} {a[1]}: " + (m.replace(tok, "***") if tok else m))
+        return r.stdout
+
+    def mehrmals(f, tries=4, pause=20):
+        for i in range(tries):
+            try:
+                return f()
+            except Exception:
+                if i == tries - 1:
+                    raise
+                time.sleep(pause)
+
+    # letzten Stand holen; nur wenn es den Zweig wirklich nicht gibt, leer anfangen – sonst ginge beim Speichern Verlauf verloren
+    os.makedirs(folder, exist_ok=True)
+    if mehrmals(lambda: sh("git", "ls-remote", "--heads", "origin", "hl-daten")).strip():
+        mehrmals(lambda: sh("git", "fetch", "-q", "--depth", "1", "origin", "hl-daten"))
+        sh("git", f"--work-tree={folder}", "checkout", "FETCH_HEAD", "--", "."); sh("git", "reset", "-q")
+
+    def eintraege():
+        try:
+            with open(os.path.join(folder, "data/hl/runs.json"), encoding="utf-8") as f:
+                return json.load(f).get("r") or []
+        except Exception:
+            return []
+
+    def req():
+        try:
+            with open("requirements.txt", encoding="utf-8") as f:
+                return f.read()
+        except Exception:
+            return ""
+
+    def runde():
+        try:                      # neuester Code und neueste Schalter (notify.json) – ein Zusammenführen wirkt so ab der nächsten Runde
+            r0 = req(); sh("git", "fetch", "-q", "--depth", "1", "origin", br); sh("git", "reset", "-q", "--hard", "FETCH_HEAD")
+            if req() != r0:
+                sh(sys.executable, "-m", "pip", "install", "-q", "-r", "requirements.txt", timeout=300)
+        except Exception as e:
+            print(f"::warning::Neuen Stand holen: {str(e)[:150]}", flush=True)
+        try:
+            subprocess.run([sys.executable, "update.py", "--hl", folder], timeout=12 * 60, check=True)
+        finally:                  # auch nach einem Fehler sichern, was da ist
+            if os.path.isdir(os.path.join(folder, "data")):
+                shutil.rmtree(os.path.join(folder, ".git"), ignore_errors=True)
+                sh("git", "init", "-q", cwd=folder); sh("git", "checkout", "-q", "-b", "hl-daten", cwd=folder); sh("git", "add", "-A", cwd=folder)
+                sh("git", "-c", "user.name=hyperliquid-lauf", "-c", "user.email=actions@github.com", "commit", "-q", "-m", f"Hyperliquid {datetime.now(timezone.utc):%Y-%m-%dT%H:%M}", cwd=folder)
+                mehrmals(lambda: sh("git", "push", "-q", "-f", ziel, "hl-daten", cwd=folder))
+    n = hl_loop(lambda: {int(x["t"]) // 3600 for x in eintraege() if hl_run_ok(x)}, runde, limit=int(os.environ.get("HL_LOOP_S") or HL_LOOP_S))
+    print(f"Hyperliquid: Schleife fertig, {n} Runde(n)", flush=True)
+    if not (tok and "/" in repo) or os.environ.get("HL_PUSH_URL"):
+        return
+    try:                          # Nachfolger starten, außer es wartet schon einer
+        api = f"https://api.github.com/repos/{repo}/actions/workflows/hyperliquid.yml"; hd = {"Authorization": f"Bearer {tok}", "Accept": "application/vnd.github+json"}
+        L = requests.get(api + "/runs?per_page=20", headers=hd, timeout=30).json().get("workflow_runs") or []
+        if any(x.get("status") in ("queued", "pending", "waiting", "requested") for x in L):
+            print("Nachfolger wartet schon"); return
+        r = requests.post(api + "/dispatches", headers=hd, json={"ref": br}, timeout=30)
+        print("Nachfolger gestartet" if r.status_code < 300 else f"::warning::Nachfolger nicht gestartet (GitHub {r.status_code}) – der stündliche Zeitplan übernimmt")
+    except Exception as e:
+        print(f"::warning::Nachfolger nicht gestartet: {str(e)[:100]} – der stündliche Zeitplan übernimmt")
 
 
 def hl_gvl(cp, t, ctx, GV, ok):
@@ -4931,6 +5076,8 @@ def hl_collect(prev_old, keep):
             if mk > 0: ctx[nm] = [mk, float(c.get("funding") or 0), float(c.get("openInterest") or 0) * mk]
     except Exception as e:
         log("Hyperliquid-Marktdaten:", str(e)[:80])
+    if not ctx and HL_HOURLY[0]:
+        raise HLAusfall("keine Marktdaten")          # v153: Runde abbrechen, bevor etwas gespeichert wird – sonst gingen Kursverlauf und Trades verloren; wird nachgeholt
     # Positionen aller beobachteten Trader
     ids40 = st.get("i40") or grp.get("mon", [])[:40]; who = list(dict.fromkeys(ids40)); POSN = {}; AV = {}
     for k in range(max(map(len, grp.values()), default=0)): who += [v[k] for v in grp.values() if k < len(v)]      # reihum aus jeder Gruppe, die Wichtigsten zuerst
@@ -4946,6 +5093,8 @@ def hl_collect(prev_old, keep):
         return float((j.get("marginSummary") or {}).get("accountValue") or 0), P_
     got = hl_konten(who, A, read)
     for i in sorted(got): AV[i], POSN[i] = got[i]
+    if not got and HL_HOURLY[0]:
+        raise HLAusfall("keine Positionen gelesen")
     # v151: Wer nur in der Verlierer-Gruppe steht, zählt bei allem Bisherigen nicht mit (Trades, Trefferquote, Kopie, Liquidationen, Nettokäufe bleiben wie vorher)
     nur_v = set(grp.get("verl", [])) - set(ids40) - {i for g, v in grp.items() if g != "verl" for i in v}
     # Veränderungen je Trader → Trades (eröffnet, geschlossen, gedreht) mit Einstiegsart
@@ -6824,8 +6973,11 @@ if len(sys.argv) > 1 and sys.argv[1] == "--telegram":
     tg_send(sys.argv[2] if len(sys.argv) > 2 else "Dashboard")
     sys.exit(0)
 
+if len(sys.argv) > 2 and sys.argv[1] == "--hlloop":      # v153
+    hl_loop_main(sys.argv[2]); sys.exit(0)
+
 if len(sys.argv) > 2 and sys.argv[1] == "--hl":
-    # v150: eigener Stundenlauf nur für Hyperliquid (Steuerdatei, Teil „hyperliquid“) – Daten im Zweig hl-daten.
+    # v150: eigener Stundenlauf nur für Hyperliquid (eine Runde; v153: aufgerufen von --hlloop) – Daten im Zweig hl-daten.
     #   Liest den eigenen letzten Stand aus dem Ordner; fehlt eine Datei, einmalig vom veröffentlichten Stand (Übernahme).
     #   v151: fehlt eine Datei im Ordner, erst im Zweig nachsehen (falls das Auschecken klemmte), dann beim veröffentlichten Stand.
     #   Jeder Lauf wird in data/hl/runs.json vermerkt – auch ein Fehlschlag (dann bleiben die alten Daten unverändert).
@@ -6848,7 +7000,7 @@ if len(sys.argv) > 2 and sys.argv[1] == "--hl":
         if _sm.get("ok") and _sm.get("ctx"):
             save_json("data/hyperliquid.json", _old); save_json("data/hl/summ.json", _sm)
     except Exception as e:
-        _err = f"{type(e).__name__}: {e}"[:120]
+        _err = str(e) if isinstance(e, HLAusfall) else f"{type(e).__name__}: {e}"[:120]
     try:
         _fd = prev_json("data/hl/fund.json") or {}
         try:
@@ -8139,6 +8291,7 @@ button:active, .btn:active, .chip:active, .pic:active, .pbt:active, [role="butto
   document.head.appendChild(css);
 
   // ---------- GitHub
+  const hlRun = r => /hyperliquid\.ya?ml/.test(r.path || '');      // v153: Dauerschleife von Krypto (läuft fast immer) – zählt nirgends als Update-Lauf
   async function gh(path, opt){ opt = opt || {};
     const r = await fetch('https://api.github.com' + path, {method: opt.method || 'GET', body: opt.body ? JSON.stringify(opt.body) : undefined,
       headers: Object.assign({'Accept': opt.raw ? 'application/vnd.github.raw' : 'application/vnd.github+json', 'Authorization': 'Bearer ' + tok(), 'X-GitHub-Api-Version': '2022-11-28'}, opt.body ? {'Content-Type': 'application/json'} : {}), cache: 'no-store'});
@@ -8221,7 +8374,7 @@ button:active, .btn:active, .chip:active, .pic:active, .pbt:active, [role="butto
   async function actLoad(){ if (alBusy || !tok()) return; alBusy = true; clearTimeout(alTm); const out = [], own = new Set(jobs().map(j => j.sha).filter(Boolean)), off = +LG('ops_runoff') || 0, H = 60 * 60e3, now = Date.now(); let fail = 0;
     for (const [app, repo] of Object.entries(REPOS)) { try { const q = await gh(`/repos/${OW}/${repo}/actions/runs?per_page=30`), fin = app === 'Finanzen';
         // nur Hochladen/Zusammenführen („push“) oder von Hand gestartet; Finanzen: der Veröffentlichungs-Lauf von GitHub Pages („dynamic“)
-        const R = (q.workflow_runs || []).filter(r => (r.event === 'push' || r.event === 'workflow_dispatch' || (fin && r.event === 'dynamic' && /pages/i.test((r.name || '') + (r.path || '')))) && !(r.event === 'workflow_dispatch' && /\[bot\]$/.test((r.triggering_actor || r.actor || {}).login || '')) && !/bitget/i.test(r.path || ''));
+        const R = (q.workflow_runs || []).filter(r => (r.event === 'push' || r.event === 'workflow_dispatch' || (fin && r.event === 'dynamic' && /pages/i.test((r.name || '') + (r.path || '')))) && !(r.event === 'workflow_dispatch' && /\[bot\]$/.test((r.triggering_actor || r.actor || {}).login || '')) && !/bitget/i.test(r.path || '') && !hlRun(r));
         for (const [ix, r] of R.entries()) { const t = Date.parse(r.created_at), te = Date.parse(r.updated_at), end = r.status === 'completed';
           if (t <= off || own.has(r.head_sha) || (end ? now - te > (r.conclusion === 'success' ? H : 24 * H) : now - t > 6 * H)) continue; if (end && r.conclusion === 'cancelled' && ix > 0) continue;      // abgelöst durch einen neueren Lauf
           const main = fin || /\/update\.ya?ml/.test(r.path || ''), j = {app, repo, t, url: r.html_url, git: 1}; let V = null; if (main) { try { V = await verAt(app, repo, r.head_sha); } catch (e) {} if (fin && V && !V.neu) continue; }
@@ -8241,7 +8394,7 @@ button:active, .btn:active, .chip:active, .pic:active, .pbt:active, [role="butto
   let pt = null;
   async function poll(){ clearTimeout(pt); const J = jobs(), act = J.filter(j => j.sha && (j.st === 'pushed' || j.st === 'run'));
     if (!act.length || !tok()) return;
-    for (const j of act) { try { const r = await gh(`/repos/${OW}/${j.repo}/actions/runs?head_sha=${j.sha}&per_page=10`), RR = r.workflow_runs || [];
+    for (const j of act) { try { const r = await gh(`/repos/${OW}/${j.repo}/actions/runs?head_sha=${j.sha}&per_page=10`), RR = (r.workflow_runs || []).filter(x => !hlRun(x));
         // v52/124/40: alle Abläufe zu diesem Upload beachten – der Hauptlauf (update.yml) zählt; „fertig“ erst, wenn keiner mehr läuft
         const main = RR.find(x => /update\.ya?ml$/.test(x.path || '')) || RR.find(x => !/pages/i.test(x.name || '')) || RR[0], busy = RR.find(x => x.status !== 'completed');
         let run = main; if (run && run.status === 'completed' && busy) run = Object.assign({}, busy);
@@ -8259,7 +8412,7 @@ button:active, .btn:active, .chip:active, .pic:active, .pbt:active, [role="butto
   const NT = {
     Aktien: [['fail', 'Lauf fehlgeschlagen', 1], ['ver', 'Update fertig (neue Version online)', 1], ['zbd', 'Depotwert oder Favorit in der Kaufzone', 1], ['crash', 'Crash-Barometer „hoch“, Trendbruch, Welt-ETF unter 10-Monats-Linie', 1],
       ['avd', 'Altersvorsorge: umschichten (gewählte Strategie)', 1], ['lb', 'Kauf-Limit erreicht oder nah (Depot und Favoriten)', 1], ['ls', 'Verkaufs-Limit erreicht oder nah (nur Depot, vorerst nur zur Info)', 0], ['zba', 'Andere Aktie in der Kaufzone', 0], ['zs', 'Aktie in der Verkaufszone', 0], ['n3', 'Alle 3 Kauf-Hürden erfüllt', 0], ['week', 'Wochenbericht', 0]],
-    Krypto: [['fail', 'Lauf fehlgeschlagen', 1], ['ver', 'Update fertig (neue Version online)', 1], ['sig', 'Bitcoin-Signal der Haupt-Strategie (Kauf, Verkauf, Stop, Nachkauf)', 1], ['hl', 'Top-Trader (Hyperliquid) wechseln stark die Seite bei Bitcoin oder Ether', 1], ['week', 'Wochenbericht', 0]]};
+    Krypto: [['fail', 'Lauf fehlgeschlagen', 1], ['ver', 'Update fertig (neue Version online)', 1], ['sig', 'Bitcoin-Signal der Haupt-Strategie (Kauf, Verkauf, Stop, Nachkauf)', 1], ['hl', 'Top-Trader (Hyperliquid) wechseln stark die Seite bei Bitcoin oder Ether', 1], ['hlaus', 'Hyperliquid-Lauf fällt aus', 1], ['week', 'Wochenbericht', 0]]};
   const NC = {}, NS = {};   // geladene Einstellungen je Sparte, Speicher-Status
   async function nLoad(app){ if (!tok()) return; NS[app] = 'lädt …'; paint();
     try { const j = await gh(`/repos/${OW}/${REPOS[app]}/contents/notify.json`); NC[app] = Object.assign({tg: 1, push: 1, t: {}}, JSON.parse(ub64(j.content))); NC[app]._sha = j.sha; NS[app] = '';
@@ -8370,11 +8523,12 @@ button:active, .btn:active, .chip:active, .pic:active, .pbt:active, [role="butto
   async function repoStat(){ if (RSbusy || !tok() || (RS && Date.now() - RSt < 5 * 60e3)) return; RSbusy = true; const o = {};
     for (const [a, r] of Object.entries(REPOS)) { const x = {};
       try { const c = ident(await gh(`/repos/${OW}/${r}/contents/${a === 'Finanzen' ? 'index.html' : 'update.py'}`, {raw: true})); x.v = c && c.v; } catch (e) { x.err = 'Version nicht lesbar'; }
-      if (a !== 'Finanzen') try { const j = await gh(`/repos/${OW}/${r}/actions/runs?per_page=1`); const w = (j.workflow_runs || [])[0]; if (w) x.run = {st: w.status, c: w.conclusion, t: w.updated_at, nm: w.name, url: w.html_url}; } catch (e) {}
+      if (a !== 'Finanzen') try { const j = await gh(`/repos/${OW}/${r}/actions/runs?per_page=30`); const w = (j.workflow_runs || []).filter(x => !hlRun(x))[0]; if (w) x.run = {st: w.status, c: w.conclusion, t: w.updated_at, nm: w.name, url: w.html_url}; } catch (e) {}
+      if (a === 'Krypto') try { const L = (JSON.parse(await gh(`/repos/${OW}/${r}/contents/data/hl/runs.json?ref=hl-daten`, {raw: true})).r || []).filter(y => y.ok && !/^keine /.test(y.err || '')); x.hl = L.length ? L[L.length - 1].t * 1000 : null; } catch (e) {}      // v153
       o[a] = x; }
     RS = o; RSt = Date.now(); RSbusy = false; paint(); }
   const rsRow = a => { const x = (RS || {})[a]; if (!x) return `<div class="orow"><div class="grow"><b>${a}</b><small>lädt …</small></div></div>`; const R = x.run, when = R && R.t ? new Date(R.t).toLocaleString('de-DE', {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'}) : '';
-    return `<div class="orow"><div class="grow"><b>${a}</b> · ${x.v ? 'Version ' + x.v : E(x.err || '–')}<small>${R ? (R.st !== 'completed' ? 'Lauf läuft gerade' : R.c === 'success' ? 'letzter Lauf erfolgreich' : 'letzter Lauf: ' + E(R.c || '?')) + ' · ' + when + ' · ' + E(R.nm || '') : a === 'Finanzen' ? 'Seite ohne eigenen Lauf · online' : ''}</small></div>${R ? `<span class="ost ${R.st === 'completed' && R.c !== 'success' ? 'bad' : 'ok'}">${R.st === 'completed' && R.c === 'success' ? '✓' : R.st !== 'completed' ? '…' : '✗'}</span>` : x.v ? '<span class="ost ok">✓</span>' : ''}</div>`; };
+    return `<div class="orow"><div class="grow"><b>${a}</b> · ${x.v ? 'Version ' + x.v : E(x.err || '–')}<small>${R ? (R.st !== 'completed' ? 'Lauf läuft gerade' : R.c === 'success' ? 'letzter Lauf erfolgreich' : 'letzter Lauf: ' + E(R.c || '?')) + ' · ' + when + ' · ' + E(R.nm || '') : a === 'Finanzen' ? 'Seite ohne eigenen Lauf · online' : ''}${x.hl ? `<br>Hyperliquid zuletzt: ${new Date(x.hl).toLocaleString('de-DE', Object.assign(Date.now() - x.hl > 20 * 3600e3 ? {day: '2-digit', month: '2-digit'} : {}, {hour: '2-digit', minute: '2-digit'}))}` : ''}</small></div>${R ? `<span class="ost ${R.st === 'completed' && R.c !== 'success' ? 'bad' : 'ok'}">${R.st === 'completed' && R.c === 'success' ? '✓' : R.st !== 'completed' ? '…' : '✗'}</span>` : x.v ? '<span class="ost ok">✓</span>' : ''}</div>`; };
   function html(){ const has = !!tok(), own = jobs(), J = own.concat(AL).sort((a, b) => b.t - a.t), K = JSON.parse(LG('ops_vapid') || 'null'); if (has) { setTimeout(repoStat, 0); setTimeout(actSoon, 0); }
     const up = `<h2>Update einspielen</h2><div class="card ops">
       ${has ? `<p class="note" style="margin-top:0">Neue Dateien von Claude hier auswählen – auch mehrere auf einmal. Die App erkennt an der ersten Zeile, wohin jede Datei gehört, und lädt nur neuere Versionen hoch.</p>
@@ -10903,7 +11057,7 @@ async function reportAll(pk){ pk = pk || 5; const W = (...l) => pk === 5 || l.in
     if (W(1) && D.hl2) { const H = D.hl2, f = x => x == null ? '–' : String(x).replace('.', ','), M = x => x == null ? '–' : (Math.abs(x) >= 1e6 ? f(Math.round(x / 1e5) / 10) + ' Mio $' : Math.round(x / 1e3) + ' Tsd $'), tm = t => t ? new Date(t * 1000).toLocaleString('de-DE', {timeZone: 'Europe/Berlin'}) : '–';
       const pr = x => x == null ? '–' : f(+(+x).toPrecision(5)), L = [`\n## HYPERLIQUID – WAS DIE GROSSEN TRADER MACHEN (v149, nur Beobachtung, kein Signal)`];
       if (H.runs) { const R = H.runs; L.push(!R.da ? 'Stundenläufe: noch keiner gespeichert (der Zweig „hl-daten“ fehlt oder ist leer) – der große Lauf hat selbst abgefragt.'
-        : `Stundenläufe der letzten 24 Std.: ${R.n} von 24 · ${R.bad ? `${R.bad} mit Fehler (${R.errs.map(e => `${tm(e[0])}: ${e[1]}`).join(' | ')})` : 'keiner mit Fehler'} · „zu viele Anfragen“: ${R.n429}× · letzter ${tm(R.last)}${R.s != null ? `, Dauer ${Math.floor(R.s / 60)} Min. ${R.s % 60} Sek., ${R.lok[0]} von ${R.lok[1]} Konten gelesen` : ''}${R.selbst ? ' · Achtung: Daten waren älter als 3 Std., der große Lauf hat selbst abgefragt' : ''}`); }
+        : `Stunden mit Daten (v153): letzte 24 Std. ${R.h24[0]} von ${R.h24[1]} · letzte 7 Tage ${R.h7[0]} von ${R.h7[1]}${R.h7[1] < 168 ? ` (gezählt seit ${tm(R.ab)})` : ''} · letzte fehlende Stunde: ${R.miss ? tm(R.miss).replace(/:\d\d$/, '') : 'keine'} · Runden in 24 Std.: ${R.n}, ${R.bad ? `${R.bad} mit Fehler (${R.errs.map(e => `${tm(e[0])}: ${e[1]}`).join(' | ')})` : 'keine mit Fehler'} · „zu viele Anfragen“: ${R.n429}× · letzte Runde mit Daten ${tm(R.last)}${R.s != null ? `, Dauer ${Math.floor(R.s / 60)} Min. ${R.s % 60} Sek., ${R.lok[0]} von ${R.lok[1]} Konten gelesen` : ''}${R.selbst ? ' · Achtung: Daten waren älter als 3 Std., der große Lauf hat selbst abgefragt' : ''}`); }
       if (H.err) L.push('Fehler im letzten Lauf: ' + H.err);
       else { L.push(`Ausführlich gesammelt seit ${tm(H.since)} · alte Kurzform (40 Beste, nur Richtung) seit ${tm(H.since_old)} (${H.hours_old} Stunden) · Stunden in diesem Monat: ${H.rows_month}`);
         L.push(`Beobachtet: ${H.trader} Konten (davon ${H.ok} in diesem Lauf gelesen) – ` + Object.keys(H.grp || {}).map(g => `${({mon: 'beste im Monat', all: 'beste insgesamt', wal: 'größte Konten', fonds: 'Profi-Fonds', verl: 'größte Verlierer im Monat („Dumb Money“)'})[g] || g} ${H.grp[g]}`).join(', ') + `${H.k40 ? `, alte Kurzform ${H.k40}` : ''} (wer in mehreren Gruppen steht, zählt einmal)${H.gt ? ` · größere Gruppen seit ${tm(H.gt)}, Beträge davor nicht direkt vergleichbar` : ''}` + ` · Trades erkannt: ${H.ntr} (neu in dieser Stunde: ${H.ev})`);
