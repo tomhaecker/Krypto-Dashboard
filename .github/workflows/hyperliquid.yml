@@ -1,4 +1,4 @@
-# Krypto-Dashboard – Hyperliquid lesen – Version 2 – 28.12.2026
+# Krypto-Dashboard – Hyperliquid lesen – Version 3 – 28.12.2026
 # Dauerschleife: Ein Lauf bleibt rund 5 Std. 40 Min. wach, liest jede Stunde um :37 Hyperliquid und speichert im Zweig „hl-daten“.
 # Danach startet er seinen Nachfolger. Der stündliche Zeitplan ist nur die Absicherung – GitHub lässt geplante Läufe oft ausfallen.
 # Es läuft immer nur einer, höchstens einer wartet. Kommt ein weiterer dazu, zeigt GitHub den älteren Wartenden als „cancelled“ – das ist normal.
@@ -80,7 +80,7 @@ jobs:
           if [ -n "$BR" ]; then
             git clone -q --depth 1 --filter=blob:none --no-checkout --branch kurse "$URL" data
             git -C data reset -q
-            git -C data ls-tree -r -l HEAD > vorhanden.txt
+            git -C data ls-tree -r HEAD > vorhanden.txt
             git -C data checkout HEAD -- k1m/status.json || true
           else
             git init -q -b kurse data
