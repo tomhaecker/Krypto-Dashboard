@@ -1,4 +1,4 @@
-# Krypto-Dashboard Steuerdatei – Version 4 – 28.12.2026 (Hyperliquid läuft jetzt in einer eigenen Datei: hyperliquid.yml)
+# Krypto-Dashboard Steuerdatei – Version 5 – 28.12.2026 (freiwilliger Schlüssel BGEO_TOKEN für den Ethereum Realized Price)
 name: Krypto Dashboard Update
 
 on:
@@ -47,6 +47,7 @@ jobs:
           VAPID_PRIVATE: ${{ secrets.VAPID_PRIVATE }}
           TELEGRAM_CHAT: ${{ secrets.TELEGRAM_CHAT }}
           APP_KEY: ${{ secrets.APP_KEY }}
+          BGEO_TOKEN: ${{ secrets.BGEO_TOKEN }}
 
       - name: Pages vorbereiten
         uses: actions/configure-pages@v5

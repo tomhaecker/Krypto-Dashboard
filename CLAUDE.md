@@ -9,6 +9,7 @@ Kostenloses Krypto-Score-Dashboard: GitHub Actions baut die Seite, GitHub Pages 
 - Steuerdatei `.github/workflows/update.yml`, Zeile 1: `# Krypto-Dashboard Steuerdatei – Version N – …`. Großer Lauf alle 4 Stunden (Seite bauen + veröffentlichen).
 - `.github/workflows/hyperliquid.yml`: Dauerschleife (`python update.py --hlloop hl`), liest jede Stunde um :37 Hyperliquid, speichert im Zweig `hl-daten` und startet nach ca. 5 Std. 40 Min. ihren Nachfolger. Eine Runde = `python update.py --hl hl`.
 - Weitere Läufe: `bitget.yml` (liest offene Bitget-Futures nur lesend, verschlüsselt), `kurse.yml` (Kursarchiv, wird von der App über „Einrichten“ geschrieben).
+- Browser-Rechnungen im großen Lauf: `live_strat()` (Live-Mitschrift) und `ehrlich_check()` (Ehrlichkeits-Check, höchstens einmal am Tag, `data/ehrlich.json`) öffnen die fertige Seite ohne Bildschirm. Ändert sich die Prüfrechnung (`hcCoin`, `NS`), `EHR_V` erhöhen.
 - Verlauf über die Läufe: `prev_json(pfad)` liest den letzten veröffentlichten Stand von GitHub Pages, `save_json` schreibt nach `site/`.
 - Meldungen: `tg.once(schlüssel, text, typ)` – Telegram und App-Meldung laufen immer über denselben Weg (`tg_send`). Meldungsarten an/aus in `notify.json`, Standardwerte in `NDEF`.
 - Berichte: Funktion `reportAll(pk)` in der Seite, Paket 1 = Übersicht & Papierdepot.
