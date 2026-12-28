@@ -1,4 +1,4 @@
-# Wunschliste Dashboards – Stand 28.12.2026, 16:20
+# Wunschliste Dashboards – Stand 28.12.2026, 18:06
 
 ## Krypto – nächstes Update
 - ✅ erledigt (v151): Bitcoin-ETF-Flüsse: täglich, wie viel Geld bei BlackRock & Co. rein- oder rausfließt (öffentliche Zahlen) – als Beobachtung im Bericht
@@ -7,6 +7,14 @@
 - ✅ erledigt (v151): Hyperliquid meldet „zu viele Anfragen“ beim Funding – Stundenlauf und großer Lauf kommen sich in die Quere (Abstand / Wiederholung einbauen)
 
 - ✅ erledigt (v151): sechs Tests aus den Videos (Paket 1), Hyperliquid „Gewinner gegen Verlierer“ mit eigenem Papierdepot, Knöpfe reagieren sichtbar
+
+## Krypto v155
+- ✅ erledigt (v155): Hyperliquid komplett aufheben (alle Coins, alle Positionen der beobachteten Konten, Orderbuch, Bestenliste), Archiv-Zweig „daten“, Schutz vor Datenverlust, tägliche Kopie der Verläufe von der Seite
+- ✅ erledigt (v155): Kursarchiv für alle Coins der Liste ab 2017 (Minuten und Tage), in Häppchen über mehrere Läufe
+- ✅ erledigt (v155): ETF-Einstand als Linie und neue Strategie „Kurs unter ETF-Einstand“; Preislinien ohne eigenen Indikator (auch Ethereum Realized Price aus v154) lassen sich jetzt in der Indikator-Liste einschalten – das fehlte in v154
+- Offen: Für die kleineren Coins reicht der Platz nicht (Richtwert 1 GB). Dafür öffentliches Repo „Krypto-Kurse“ + Secret DATEN_KEY anlegen – der Lauf dafür ist fertig vorbereitet.
+- Hyperliquid-Stunden vor dem 28.12.2026, ca. 12:39 Uhr haben Lücken (Lauf fiel oft aus) und lassen sich nicht nachholen.
+- Der Intraday-Test auf langer Historie läuft je Coin einmal, sobald dessen Minutenkurse vollständig sind (Abschnitt in Paket 1).
 
 ## Krypto v154
 - ✅ erledigt (v154): Ethereum Realized Price (BGeometrics, ohne Schlüssel, einmal am Tag, eine Woche Verzug) mit Linie, −30 % und zwei neuen ETH-Strategien

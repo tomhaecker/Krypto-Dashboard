@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Krypto-Dashboard – Version 154 – 28.12.2026 16:23
-APP_VERSION = "154 (28.12.2026 16:23)"
+# Krypto-Dashboard – Version 155 – 28.12.2026 18:11
+APP_VERSION = "155 (28.12.2026 18:11)"
 
 # ------------------------------------------------------------------ Kursarchiv (Minutenkurse) – eigener kleiner Lauf, nur Python-Bordmittel (v62/v130, v63/v131: Alpaca + schlanker Abruf)
 #   Aufruf: python3 update.py --archiv <ordner>   (Steuerdatei .github/workflows/kurse.yml, einmal täglich)
@@ -10,8 +10,43 @@ APP_VERSION = "154 (28.12.2026 16:23)"
 #           Dazu einmalig die US-Historie ab 2016 von Alpaca (a1m/SYM/JJJJ/SYM-JJJJ-MM.txt.xz, nur reguläre Handelszeit, platzsparend:
 #           Zeile = Minuten seit voriger Kerze, o−voriger Schluss, h−o, l−o, c−o in Cent, Volumen; Kopfzeile „#SYM,t0,p0“). Braucht die Secrets ALPACA_KEY/ALPACA_SECRET.
 #   Krypto: 1-Minuten-Kerzen von Binance (data.binance.vision, kostenlos) – BTC und ETH ab 2017, die 10 größten Coins ab Start.
+#           v155: alle Coins der Coin-Liste, so weit zurück wie vorhanden, in Häppchen je Lauf. Neue Dateien platzsparend und verlustfrei:
+#           k1m/SYM/JJJJ/SYM-JJJJ-MM.txt.xz, Kopf „#SYM,t0,p0,Nachkommastellen“, Zeile = Minuten seit voriger Kerze, o−voriger Schluss, h−o, l−o, c−o
+#           (ganze Zahlen in der letzten Nachkommastelle), Volumen. Lesen: _k1m_lesen. Tageskerzen: k1d/SYM/SYM-JJJJ.csv.gz (laufendes Jahr je Monat).
 #   Nur öffentliche Kurse, keine Depotdaten.
 import sys as _sys
+
+
+def _k1m_packen(csv):
+    """v155: Minutendatei (sym,t,o,h,l,c,v) in Unterschiede umrechnen. Verlustfrei – wird beim Packen sofort durch Zurückrechnen geprüft (sonst None)."""
+    import lzma
+    from decimal import Decimal as D
+    L = [x.split(",") for x in csv.decode().split("\n")[1:] if x]
+    if not L: return None
+    dp = max(len(x.split(".")[1]) if "." in x else 0 for q in L for x in q[2:6]); I = lambda x: int(D(x).scaleb(dp)); pt, pc, out = int(L[0][1]), I(L[0][2]), []
+    out.append(f"#{L[0][0]},{pt},{pc},{dp}")
+    for q in L:
+        t = int(q[1]); o, h, l, c = map(I, q[2:6])
+        if (t - pt) % 60: return None
+        out.append(f"{(t - pt) // 60},{o - pc},{h - o},{l - o},{c - o},{q[6]}"); pt, pc = t, c
+    raw = ("\n".join(out) + "\n").encode()
+    return lzma.compress(raw, preset=6) if _k1m_lesen(raw) == csv else None
+
+
+def _k1m_lesen(raw):
+    """Gegenstück zu _k1m_packen: ausgepackter Text → sym,t,o,h,l,c,v."""
+    L = raw.decode().split("\n"); sym, t, pc, dp = L[0][1:].split(","); t, pc, dp = int(t), int(pc), int(dp); out = ["sym,t,o,h,l,c,v"]; k = 10 ** dp
+
+    def z(x):
+        if not dp: return str(x)
+        a, b = divmod(x, k); b = f"{b:0{dp}d}".rstrip("0"); return f"{a}.{b}" if b else str(a)
+    for ln in L[1:]:
+        if not ln: continue
+        d, a, h, l, c, v = ln.split(","); t += int(d) * 60
+        o = pc + int(a); pc = o + int(c); out.append(f"{sym},{t},{z(o)},{z(o + int(h))},{z(o + int(l))},{z(pc)},{v}")
+    return ("\n".join(out) + "\n").encode()
+
+
 if len(_sys.argv) > 2 and _sys.argv[1] == "--itest":
     # v75/v137: Intraday-Test als eigener Prozess – braucht er zu viel Speicher oder Zeit, scheitert nur er, nicht der Kursarchiv-Lauf
     import os as _os, json as _js, gzip as _gz, lzma as _xz, time as _tm, datetime as _dt, subprocess as _sp
@@ -36,9 +71,9 @@ if len(_sys.argv) > 2 and _sys.argv[1] == "--itest":
     #   Kosten je Seite: Aktien-ETF 0,02 %, Krypto 0,05 % (Futures); Variante doppelte Kosten. Topf: 0,5 % Risiko je Trade, höchstens 4× Hebel, OHNE Steuern.
     def _itest(OUT, HAVE, GIT, aktien):
         from zoneinfo import ZoneInfo
-        import statistics as _stt, glob as _gl
+        import statistics as _stt, glob as _gl, io as _io_
         NY = ZoneInfo("America/New_York"); T1 = _tm.time()
-        syms = ["QQQ", "SPY"] if aktien else ["BTC", "ETH"]
+        syms = ["QQQ", "SPY"] if aktien else _sys.argv[3].split(",") if len(_sys.argv) > 3 else ["BTC", "ETH"]
         base = "a1m" if aktien else "k1m"; res = {"syms": {}, "kosten": 0.02 if aktien else 0.05}
 
         def load(sym):
@@ -61,7 +96,7 @@ if len(_sys.argv) > 2 and _sys.argv[1] == "--itest":
                             t += int(d) * 60
                             o = pc + int(do); c = o + int(dc); rows.append((t, o / 100, (o + int(dh)) / 100, (o + int(dl)) / 100, c / 100, int(v))); pc = c
                     else:
-                        with _gz.open(full, "rt") as f:
+                        with (_io_.StringIO(_k1m_lesen(_xz.decompress(open(full, "rb").read())).decode()) if p.endswith(".xz") else _gz.open(full, "rt")) as f:
                             next(f)
                             for ln in f:
                                 q = ln.split(",")
@@ -242,6 +277,13 @@ if len(_sys.argv) > 2 and _sys.argv[1] == "--itest":
 
     _b = "m1" if "Aktien" in _RN else "k1m"; _os.makedirs(_os.path.join(_OUT, _b), exist_ok=True)
     _IT = _itest(_OUT, _HAVE, _GIT, "Aktien" in _RN)
+    if len(_sys.argv) > 3:      # v155: weitere Coins auf der langen Historie – eigene Datei neben der alten Auswertung
+        _p2 = _os.path.join(_OUT, _b, "itest2.json")
+        try: _o2 = _js.load(open(_p2))
+        except Exception: _o2 = {"syms": {}}
+        _IT["syms"] = {**_o2["syms"], **_IT["syms"]}
+        with open(_p2, "w") as f: _js.dump(_IT, f, ensure_ascii=False)
+        raise SystemExit(0)
     with open(_os.path.join(_OUT, _b, "itest.json"), "w") as f: _js.dump(_IT, f, ensure_ascii=False)
     raise SystemExit(0)
 if len(_sys.argv) > 2 and _sys.argv[1] == "--archiv":
@@ -265,7 +307,7 @@ if len(_sys.argv) > 2 and _sys.argv[1] == "--archiv":
         return p in _HAVE or _os.path.exists(_os.path.join(_OUT, p))
 
     def _err(m):
-        if len(_ST["err"]) < 10: _ST["err"].append(str(m)[:120])
+        if len(_ST["err"]) < 10: _ST["err"].append(__import__("re").sub(r"x-access-token:[^@\s]*", "***", str(m))[:120])
 
     def _flush(final=False):
         """Neue Dateien in Portionen hochladen – so geht bei einem Abbruch nichts verloren."""
@@ -434,26 +476,75 @@ if len(_sys.argv) > 2 and _sys.argv[1] == "--archiv":
         while (y, m) < (now.year, now.month):
             months.append(f"{y}-{m:02d}"); m += 1
             if m > 12: y, m = y + 1, 1
-        for sym in TOP:
-            s3 = sym[:-4]
-            if _ST["bytes"] > cap: break
-            for mo in months:
-                if sym not in BACK and mo < first[:7]: continue
-                p = f"{base}/{s3}/{mo[:4]}/{s3}-{mo}.csv.gz"
-                if _has(p) or _ST["bytes"] > cap: continue
+        # v155: alle Coins der Coin-Liste (data/coins.json vom großen Lauf), Reihenfolge = Größe. GRENZE = Platz für Kurse in diesem Repo; was nicht mehr
+        # passt, steht in status.json unter „wartet“ und kommt in ein eigenes Daten-Repo (TEIL 2, Steuerdatei hyperliquid.yml, Schlüssel DATEN_KEY).
+        TEIL = int(_os.environ.get("ARCHIV_TEIL") or 1); GRENZE = (500 if TEIL == 1 else 900) * 2 ** 20; UTC = _dt.timezone.utc
+        try:
+            LISTE = [str(x) for x in _js.loads(_get(f"https://{_OWN.lower()}.github.io/{_RN}/data/coins.json") or b"[]") if __import__("re").fullmatch(r"[A-Z0-9]{1,15}", str(x))]
+        except Exception as e:
+            LISTE = []; _err(f"Coin-Liste: {e}")
+        frueher = sorted({k.split("/")[1] for k in _HAVE if k.startswith((base + "/", "k1d/")) and k.count("/") > 1})      # einmal gesammelt = bleibt dabei, auch wenn der Coin aus der Liste fällt
+        ALLE = list(dict.fromkeys([x[:-4] for x in TOP] + LISTE + frueher))
+        if TEIL == 2:
+            try: ALLE = _js.loads(_get(f"https://raw.githubusercontent.com/{_REPO}/kurse/{base}/status.json") or b"{}").get("wartet") or []
+            except Exception as e: ALLE = []; _err(f"Warteliste: {e}")
+        belegt = lambda: sum(v for k, v in _HAVE.items() if k.endswith((".gz", ".xz"))) + sum(_os.path.getsize(_os.path.join(_OUT, k)) for k in _NEW)
+        voll = lambda: _ST["bytes"] > cap or _tm.time() - _T0 > _BUDGET
+        # Tageskerzen (alle Spalten von Binance: dazu Umsatz in Dollar, Anzahl Trades, Käufe) – fertige Jahre einmal, das laufende Jahr je Monat
+        for s3 in ALLE:
+            if _tm.time() - _T0 > _BUDGET: break
+            jahre = [str(y) for y in range(2017, now.year)]; monate = [f"{now.year}-{m:02d}" for m in range(1, now.month)]
+            pj = lambda k: f"k1d/{s3}/{s3}-{k}.csv.gz"; ohne = f"k1d/{s3}/ab-"
+            ab = next((k[len(ohne):] for k in _HAVE if k.startswith(ohne)), None); fehlt = [k for k in jahre + monate if not _has(pj(k)) and not (ab and k < ab[:len(k)])]
+            if not fehlt or ab == "nie": continue
+            try:
+                rows, st = [], 0
+                while True:
+                    b = _get(f"https://data-api.binance.vision/api/v3/klines?symbol={_up.quote(s3)}USDT&interval=1d&limit=1000&startTime={st}"); q = _js.loads(b) if b else []
+                    rows += q
+                    if len(q) < 1000: break
+                    st = q[-1][0] + 1
+                if not rows:
+                    _write(ohne + "nie", b"", gz=False); continue
+                T = [(_dt.datetime.fromtimestamp(x[0] / 1000, UTC).strftime("%Y-%m"), x) for x in rows]
+                if not ab: _write(ohne + T[0][0], b"", gz=False)
+                for k in fehlt:
+                    R = [x for m_, x in T if m_.startswith(k)]
+                    if R: _write(pj(k), ("sym,t,o,h,l,c,v,usd,n,kauf,kaufusd\n" + "".join(",".join([s3, str(x[0] // 1000)] + [str(z).rstrip("0").rstrip(".") if "." in str(z) else str(z) for z in x[1:6] + x[7:11]]) + "\n" for x in R)).encode())
+                    if len(k) == 4: _DEL.extend(q for q in list(_HAVE) if q.startswith(f"k1d/{s3}/{s3}-{k}-"))      # Monatsdateien des Jahres sind jetzt doppelt
+            except Exception as e:
+                _err(f"{s3} Tage: {e}")
+        _ST["bytes"] = 0; wartet = []; fertig = []; mehr = False
+        for s3 in ALLE:
+            sym = s3 + "USDT"
+            alt = any(k.startswith(f"{base}/{s3}/") for k in _HAVE); ab = next((k.rsplit("ab-", 1)[1] for k in list(_HAVE) + _NEW if k.startswith(f"k1d/{s3}/ab-")), None)
+            if ab == "nie" and not alt: continue                              # gibt es bei Binance nicht (USDT-Handel)
+            if ab is None and sym not in TOP: mehr = mehr or voll(); continue
+            hat = lambda mo: _has(f"{base}/{s3}/{mo[:4]}/{s3}-{mo}.csv.gz") or _has(f"{base}/{s3}/{mo[:4]}/{s3}-{mo}.txt.xz") or _has(f"{base}/{s3}/{mo[:4]}/ohne-{mo}")
+            fehlt = [mo for mo in months if (not ab or mo >= ab) and not hat(mo)]
+            if len(fehlt) > 3 and belegt() + len(fehlt) * 300000 > GRENZE and sym not in TOP: wartet.append(s3); continue
+            for mo in fehlt:
+                if voll(): mehr = True; break
                 try:
                     blob = _get(f"{V}/monthly/klines/{sym}/1m/{sym}-1m-{mo}.zip")
-                    if not blob: continue
-                    _write(p, conv(blob, sym))
+                    if not blob:      # Handel pausiert oder Coin eingestellt: ältere Lücken merken, der letzte Monat kann noch kommen
+                        if mo < months[-1]: _write(f"{base}/{s3}/{mo[:4]}/ohne-{mo}", b"", gz=False)
+                        continue
+                    c_ = conv(blob, sym); x_ = None if sym in BACK else _k1m_packen(c_)
+                    if x_: _write(f"{base}/{s3}/{mo[:4]}/{s3}-{mo}.txt.xz", x_, gz=False)
+                    else: _write(f"{base}/{s3}/{mo[:4]}/{s3}-{mo}.csv.gz", c_)
                     for q in [k for k in list(_HAVE) + _NEW if k.startswith(f"{base}/{s3}/tage/{s3}-{mo}-")]:     # Tagesdateien dieses Monats sind jetzt doppelt
                         if q in _NEW: _NEW.remove(q); _os.remove(_os.path.join(_OUT, q))
                         else: _DEL.append(q)
+                    if len(_NEW) >= 100: _flush()
                 except Exception as e:
                     _err(f"{sym} {mo}: {e}")
+            else:
+                if all(hat(mo) for mo in fehlt if mo < months[-1]): fertig.append(s3)      # nach einem Ladefehler nicht als vollständig zählen
             d = now.replace(day=1)
-            while d < now and _ST["bytes"] <= cap:
+            while sym in BACK and d < now and not voll():      # Tagesdateien nur für BTC und ETH; bei den anderen kommt der ganze Monat auf einmal (Binance hebt ihn auf), das spart doppelte Daten
                 p = f"{base}/{s3}/tage/{s3}-{d}.csv.gz"
-                if not _has(p) and not _has(f"{base}/{s3}/{d.year}/{s3}-{d:%Y-%m}.csv.gz"):
+                if not _has(p) and not hat(f"{d:%Y-%m}"):
                     try:
                         blob = _get(f"{V}/daily/klines/{sym}/1m/{sym}-1m-{d}.zip")
                         if blob: _write(p, conv(blob, sym))
@@ -461,7 +552,21 @@ if len(_sys.argv) > 2 and _sys.argv[1] == "--archiv":
                         _err(f"{sym} {d}: {e}")
                 d += _dt.timedelta(days=1)
             if len(_NEW) >= 100: _flush()
-        _ST["more"] = _ST["bytes"] > cap
+        _ST.update(more=mehr, coins=len(ALLE), fertig=fertig, wartet=wartet, teil=TEIL)
+        _flush()
+        # v155: Intraday-Test auf der langen Historie für die übrigen großen Coins – je Coin einmal, neben der alten Auswertung (BTC, ETH)
+        try:
+            p2 = f"{base}/itest2.json"
+            if _GIT and _has(p2): _sp.run(["git", "-C", _OUT, "checkout", "HEAD", "--", p2], capture_output=True)
+            try: da_ = {k for k, v in _js.load(open(_os.path.join(_OUT, p2)))["syms"].items() if not v.get("err")}
+            except Exception: da_ = set()
+            for s3 in [x[:-4] for x in TOP[2:] if x[:-4] in fertig and x[:-4] not in da_][:3] if TEIL == 1 else []:
+                if _tm.time() - _T0 > _BUDGET: _ST["more"] = True; break
+                r_ = _sp.run([_sys.executable, _os.path.abspath(__file__), "--itest", _OUT, s3], capture_output=True, text=True, timeout=30 * 60)
+                if r_.returncode: _err(f"Intraday-Test {s3}: " + ((r_.stderr or "")[-100:] or f"Abbruch ({r_.returncode})")); break
+                if _GIT: _sp.run(["git", "-C", _OUT, "add", "--", p2])
+        except Exception as e:
+            _err(f"Intraday-Test lang: {str(e)[:80]}")
     try:      # v75/v137: Intraday-Test einmal am Tag, als eigener Prozess (Speicher/Zeit begrenzt)
         _b = "m1" if "Aktien" in _RN else "k1m"; _itp = _os.path.join(_OUT, _b, "itest.json"); _skip = False
         try:
@@ -824,6 +929,10 @@ def http_get(url, params=None, tries=4, timeout=25, headers=None, as_text=False)
 
 
 # ----------------------------------------------------------------- Coin-Liste
+CG_ROH = []
+CG_FELDER = ["id", "symbol", "market_cap_rank", "current_price", "market_cap", "total_volume", "circulating_supply", "total_supply", "max_supply", "high_24h", "low_24h"]
+
+
 def coins_from_coingecko():
     url = "https://api.coingecko.com/api/v3/coins/markets"
     rows = http_get(url, {"vs_currency": "usd", "order": "market_cap_desc", "per_page": CANDIDATES,
@@ -835,6 +944,7 @@ def coins_from_coingecko():
         stable_ids = {c["id"] for c in st}
     except Exception as e:
         log("  Stablecoin-Kategorie nicht abrufbar:", e)
+    CG_ROH[:] = [[c.get(k) for k in CG_FELDER] for c in rows]      # v155: kompletter Stand fürs Archiv
     return [{"sym": (c.get("symbol") or "").upper(), "name": c.get("name") or "",
              "rank": c.get("market_cap_rank") or 9999, "price": c.get("current_price"),
              "mcap": c.get("market_cap"), "chg": c.get("price_change_percentage_24h"),
@@ -1915,6 +2025,8 @@ def load_macro():
             SRC_STATUS[key] = f"Fehler: {err}"
     try:
         g = http_get("https://api.coingecko.com/api/v3/global")["data"]
+        m["global_roh"] = {k: g.get(k) for k in ("active_cryptocurrencies", "markets", "market_cap_percentage", "market_cap_change_percentage_24h_usd")}
+        m["global_roh"].update(mcap=g["total_market_cap"].get("usd"), vol=(g.get("total_volume") or {}).get("usd"))
         m["global"] = {"mcap": g["total_market_cap"].get("usd"),
                        "mcap_ch": g.get("market_cap_change_percentage_24h_usd"),
                        "dom": g["market_cap_percentage"].get("btc")}
@@ -2186,13 +2298,13 @@ def btc_month(cc, dd_, rf_year=0.02, L=10, only=None, anchor=None):
     return out
 
 
-def itest_load(base):
+def itest_load(base, datei="itest"):
     # v73/v134: Ergebnis des Intraday-Tests aus dem Kursarchiv-Zweig „kurse“ (läuft im Kursarchiv-Lauf, weil nur der die Minutenkurse hat)
     try:
         import urllib.request as _u
         repo = os.environ.get("GITHUB_REPOSITORY", "")
         if not repo: return {"err": "kein Repo"}
-        with _u.urlopen(f"https://raw.githubusercontent.com/{repo}/kurse/{base}/itest.json?t={int(time.time())}", timeout=20) as r:
+        with _u.urlopen(f"https://raw.githubusercontent.com/{repo}/kurse/{base}/{datei}.json?t={int(time.time())}", timeout=20) as r:
             return json.loads(r.read().decode())
     except Exception as e:
         return {"err": "gestrichen (v138) – alle 7 Regeln verlieren auf Bitcoin und Ether (−1 bis −37 % p.a.)" if "404" in str(e) else str(e)[:100]}
@@ -2866,6 +2978,52 @@ def vt_run(loaded, macro):
 ETF_K = {}
 
 
+# ------------------------------------------------------------------ v155: Quellen und Speicherorte
+#   „nur jetzt“ = später nicht mehr (kostenlos) abrufbar → wird gesammelt. „bleibt“ = die Quelle hebt den Verlauf selbst auf → nur zuletzt gesehene Werte.
+VOLL_REIHEN = ("sthmvrv", "lthmvrv", "sopr")        # BGeometrics zeigt kostenlos nur rund 4 Jahre – die ganze Reihe jedes Mal mitsichern
+SPEICHER = {}
+QUELLEN = [
+    ["Hyperliquid: Positionen, Einstieg, Hebel, Liquidationskurse", "nur jetzt", "jede Stunde komplett: Zweig hl-daten (laufender Tag), danach Zweig daten"],
+    ["Hyperliquid: Kurs, Funding, Open Interest aller Coins", "nur jetzt", "wie oben (alle Coins, nicht nur die Top 20)"],
+    ["Hyperliquid: Orderbuch und letzte Trades (BTC, ETH)", "nur jetzt", "wie oben, einmal je Stunde"],
+    ["Hyperliquid: Bestenliste und Fonds", "nur jetzt", "einmal am Tag: Zweig daten, Ordner rangliste"],
+    ["Hyperliquid: Bitcoin-Funding", "bleibt", "stündlich seit Mai 2023, je Tag: data/hl/fund.json"],
+    ["CoinGecko: 250 größte Coins (Kurs, Marktwert, Umlaufmenge), Gesamtmarkt", "nur jetzt", "jeder große Lauf: Zweig daten, Ordner quellen"],
+    ["BGeometrics: Einstand Kurz-/Langzeithalter, SOPR (rund 4 Jahre frei)", "nur jetzt", "ganze Reihe bei jedem großen Lauf: Ordner quellen"],
+    ["BGeometrics: Ethereum Realized Price, ETF-Flüsse", "nur jetzt", "wächst auf der Seite, täglich Kopie: Ordner stand"],
+    ["Umlaufmengen, Live-Protokoll der Scores, Live-Mitschrift, Ehrlichkeits-Check", "nur jetzt", "wächst auf der Seite, täglich Kopie: Ordner stand"],
+    ["Binance: Minuten- und Tageskerzen", "bleibt", "Zweig kurse (k1m, k1d), so weit zurück wie vorhanden"],
+    ["Binance: Open Interest, Long/Short (12 Coins)", "bleibt", "Binance-Archiv seit Dez. 2021 (5-Minuten-Werte dort), hier Stundenwerte: data/metrics"],
+    ["Binance: Funding", "bleibt", "vom GitHub-Server gesperrt, Ersatz Hyperliquid"],
+    ["Coin Metrics: MVRV, Marktwert, Börsenflüsse", "bleibt", "ganzer Verlauf frei; letzte 40 Werte je Lauf: Ordner quellen"],
+    ["US-Notenbank, Finanzministerium, Yahoo: Zinsen, M2, Bilanz, Dollar, Gold", "bleibt", "ganzer Verlauf frei; letzte 40 Werte je Lauf (spätere Korrekturen werden so sichtbar)"],
+    ["Fear & Greed, Blockchain.com, DefiLlama, Coinbase, COT-Bericht", "bleibt", "ganzer Verlauf frei; letzte 40 Werte je Lauf"]]
+
+
+def sammel_stand(macro):
+    """Alles, was dieser Lauf an vergänglichen Daten abgerufen hat, in eine Datei der Seite. Die Dauerschleife hängt sie ans Archiv an."""
+    R = {}
+    for k, v in macro.items():
+        if isinstance(v, tuple) and isinstance(v[0], pd.Series):
+            q = v[0].dropna(); q = q if k in VOLL_REIHEN else q.tail(40); R[k] = [[int(t) for t in q.index], [float(f"{x:.8g}") for x in q.values]]
+    return {"at": int(time.time()), "cg_felder": CG_FELDER, "cg": CG_ROH, "gesamt": macro.get("global_roh"), "reihen": R, "quelle": {k: str(x)[:80] for k, x in SRC_STATUS.items()}}
+
+
+def speicher_info():
+    """Größe und Stand der Datenspeicher für den Bericht."""
+    repo = os.environ.get("GITHUB_REPOSITORY", ""); o = {"q": QUELLEN}
+    if "/" not in repo: return o
+    try:
+        k = http_get(f"https://raw.githubusercontent.com/{repo}/kurse/k1m/status.json", {"t": int(time.time())}, tries=2, timeout=20)
+        o["kurse"] = {x: k.get(x) for x in ("run", "mb", "files", "coins", "more", "err")}; o["kurse"].update(fertig=len(k.get("fertig") or []), wartet=k.get("wartet") or [])
+    except Exception as e:
+        o["kurse"] = {"err": [str(e)[:80]]}
+    a = hl_file("data/hl/archiv.json"); o["daten"] = a if isinstance(a, dict) else None
+    try: o["repo"] = round(http_get(f"https://api.github.com/repos/{repo}", tries=1, timeout=20)["size"] / 1024)
+    except Exception: pass
+    return o
+
+
 def etf_flows(btcd=None):
     """Netto-Zufluss aller US-Bitcoin-ETFs je Handelstag (BGeometrics, kostenlos ohne Schlüssel; dort sind nur wenige Abrufe am Tag erlaubt,
     deshalb höchstens alle 10 Stunden neu). Eigener Verlauf in data/etf.json: [Tag, Bitcoin]. Dollar = Bitcoin × Tagesschlusskurs."""
@@ -2884,8 +3042,34 @@ def etf_flows(btcd=None):
             err = str(e)[:120]; log("ETF-Flüsse:", err); SRC_STATUS["etf"] = f"Fehler: {err}"
     else:
         SRC_STATUS["etf"] = f"ok ({len(R)}, gespeichert)"
+    ETF_R.clear(); ETF_R.update(R)
     if R: save_json("data/etf.json", {"at": at, "r": [[d, R[d]] for d in sorted(R)]})
-    return etf_summary(R, btcd, err)
+    out = etf_summary(R, btcd, err)
+    try:
+        E = etf_einstand(R, btcd)
+        if E: d_, k_, h_ = E[-1]; out["ein"] = [round(k_), round(h_), d_, round(float(btcd["c"].iloc[-1]), 2)]
+    except Exception as e:
+        log("ETF-Einstand:", str(e)[:80])
+    return out
+
+
+ETF_R = {}
+ETF_EIN_NAME = "ETF-Einstand (grobe Schätzung)"
+
+
+def etf_einstand(R, btcd):
+    """v155: Durchschnittlicher Einstandspreis der US-Bitcoin-ETF-Anleger, grob geschätzt: Zuflüsse × Tagesschlusskurs aufaddieren, Abflüsse nehmen
+    anteilig Bestand und Einsatz weg (der Schnitt bleibt dabei gleich). Ergebnis [[Tag, Einstand $, Bestand BTC]] ab Januar 2024.
+    Nicht enthalten: Bitcoin, die schon vorher in Fonds lagen und umgewandelt wurden (vor allem Grayscale), und die Kosten der Fonds."""
+    if btcd is None or not len(btcd): return []
+    px = dict(zip((btcd["t"].values // 86400).astype(int).tolist(), btcd["c"].values.astype(float).tolist())); h = k = 0.0; out = []
+    for d in sorted(R):
+        f = R[d]; p = px.get(d)
+        if f and p is None: continue            # Tag ohne Kurs (z. B. noch nicht abgeschlossen)
+        if f > 0: h += f; k += f * p
+        elif f < 0 and h > 0: n = max(0.0, h + f); k *= n / h; h = n
+        if h > 0: out.append([d, k / h, h])
+    return out
 
 
 def etf_summary(R, btcd=None, err=None, today=None):
@@ -3013,7 +3197,8 @@ def crash_baro_k(m, btcd, oim=None):
                 except Exception as e: log(f"Bitcoin-Sparplan-Test: {e}")
                 TT_K["monL"] = {str(L_): btc_month(cc, dd_, L=L_, only=("m",))["res"] for L_ in range(1, 13)}      # v133: alle Durchschnitte 1–12 Monate
                 TT_K["monA"] = {str(a_): btc_month(cc, dd_, only=("m",), anchor=a_)["res"] for a_ in (5, 10, 15, 20, 25)}      # v133: Stichtag im Monat
-                TT_K["itest"] = itest_load("k1m")
+                TT_K["itest"] = itest_load("k1m"); i2_ = itest_load("k1m", "itest2")
+                if i2_.get("syms"): TT_K["itest2"] = i2_
             except Exception as e:
                 TT_K["mon_err"] = str(e)[:120]
         except Exception as e:
@@ -4674,10 +4859,34 @@ def prev_json(path):
     url = pages_url(path)
     if not url:
         return None
+    sicher = path in {f"data/{k}.json" for k in STAND_DATEIEN}      # v155: gewachsene Verläufe nie wegen eines Ladefehlers neu anfangen
     try:
-        return http_get(url, tries=2, timeout=40)
-    except Exception:
-        return None
+        return http_get(url, tries=4 if sicher else 2, timeout=40)
+    except Exception as e:
+        return aus_archiv(path, e) if sicher else None
+
+
+STAND_DATEIEN = ("livelog", "supply", "etf", "ethrp", "livestrat", "ehrlich", "rf", "walcl", "rpx")      # wachsen nur auf der Seite – täglich eine Kopie ins Archiv (Zweig „daten“)
+ARCHIV_STAND = {}
+
+
+def aus_archiv(path, warum=""):
+    """v155: letzte Kopie einer gewachsenen Datei aus dem Zweig „daten“ (höchstens 10 Tage zurück), falls die Seite sie nicht liefert."""
+    import lzma
+    repo = os.environ.get("GITHUB_REPOSITORY", "")
+    if "/" not in repo: return None
+    if not ARCHIV_STAND:
+        ARCHIV_STAND["x"] = {}
+        for k in range(10):
+            d = datetime.fromtimestamp(time.time() - k * 86400, timezone.utc).strftime("%Y-%m-%d")
+            try:
+                r = SESSION.get(f"https://raw.githubusercontent.com/{repo}/daten/stand/{d[:4]}/{d}.json.xz", timeout=30)
+                if r.status_code == 200: ARCHIV_STAND["x"] = json.loads(lzma.decompress(r.content)); ARCHIV_STAND["d"] = d; break
+            except Exception as e:
+                log("Archiv:", str(e)[:80])
+    o = ARCHIV_STAND["x"].get(path)
+    if o is not None: log(f"{path}: Seite liefert nichts ({str(warum)[:60]}) – Kopie vom {ARCHIV_STAND.get('d')} aus dem Archiv genommen")
+    return o
 
 
 def save_json(path, obj):
@@ -5016,9 +5225,19 @@ def hl_loop_main(folder):
                 sh(sys.executable, "-m", "pip", "install", "-q", "-r", "requirements.txt", timeout=300)
         except Exception as e:
             print(f"::warning::Neuen Stand holen: {str(e)[:150]}", flush=True)
+        vor = folder.rstrip("/") + "_vorher"; shutil.rmtree(vor, ignore_errors=True)      # v155: Sicherung – hinterher wird verglichen, dass nichts verloren ging
+        if os.path.isdir(os.path.join(folder, "data")): shutil.copytree(os.path.join(folder, "data"), os.path.join(vor, "data"))
         try:
             subprocess.run([sys.executable, "update.py", "--hl", folder], timeout=12 * 60, check=True)
         finally:                  # auch nach einem Fehler sichern, was da ist
+            if os.path.isdir(vor):
+                for x in hl_vergleich(vor, folder): print(f"::warning::Hyperliquid-Daten geschützt: {x}", flush=True)
+            for nm, f_ in (("Quellen", lambda: hl_quellen(folder)), ("Archiv", lambda: hl_archiv(folder, ziel, sh))):
+                try:
+                    x = f_()
+                    if x: print(f"{nm}: {len(x)} Datei(en) in den Zweig „daten“ gelegt", flush=True)
+                except Exception as e:      # nichts wird gelöscht, nächste Runde neuer Versuch
+                    print(f"::warning::{nm}: {str(e)[:150]}", flush=True)
             if os.path.isdir(os.path.join(folder, "data")):
                 shutil.rmtree(os.path.join(folder, ".git"), ignore_errors=True)
                 sh("git", "init", "-q", cwd=folder); sh("git", "checkout", "-q", "-b", "hl-daten", cwd=folder); sh("git", "add", "-A", cwd=folder)
@@ -5056,8 +5275,211 @@ def hl_gvl(cp, t, ctx, GV, ok):
         gross = sum(abs(v) for v in pos.values())
         if set(tgt) != set(pos) or any(tgt[k] * pos[k] < 0 for k in tgt if k in pos) or ch > eq * 0.1 or gross > 2 * eq:      # sonst laufen lassen (spart Kosten)
             eq -= ch * 0.0005; pos = tgt; mk = {k: ctx[k][0] for k in tgt}; cp["tr"] += 1 if ch > 0 else 0
-    cp.update(eq=round(eq, 2), pos={k: round(v, 2) for k, v in pos.items()}, mk=mk, t=t); cp["hist"].append([t, round(eq, 2)]); cp["hist"] = cp["hist"][-24 * 400:]
+    cp.update(eq=round(eq, 2), pos={k: round(v, 2) for k, v in pos.items()}, mk=mk, t=t); cp["hist"].append([t, round(eq, 2)])
+    if len(cp["hist"]) > 24 * 400: HL_RAW.setdefault("alt", {}).setdefault("hist", []).extend(cp["hist"][:-24 * 400])      # v155: Altes kommt mit ins Archiv
+    cp["hist"] = cp["hist"][-24 * 400:]
     return cp
+
+
+# ------------------------------------------------------------------ v155: Rohdaten jeder Runde aufheben
+#   Je Tag eine gepackte Datei data/hl/roh/JJJJ-MM-TT.jsonl.xz (eine Zeile = eine Runde): alle Coins mit Kurs, Funding, Open Interest …, alle Positionen
+#   der beobachteten Konten mit Einstieg, Hebel und Liquidationskurs, Orderbuch und letzte Trades. Dazu einmal am Tag die Bestenliste.
+#   Fertige Tage verschiebt die Dauerschleife in den Zweig „daten“ (hl_archiv). Nur öffentliche Hyperliquid-Daten.
+HL_RAW = {}
+HL_CTX = ["markPx", "oraclePx", "midPx", "funding", "openInterest", "premium", "dayNtlVlm", "dayBaseVlm", "prevDayPx", "impactPxs"]
+HL_ROH = "data/hl/roh"
+
+
+def xz_json(path, obj):
+    import lzma
+    full = os.path.join(OUT_DIR, path); os.makedirs(os.path.dirname(full), exist_ok=True); tmp = full + ".neu"
+    with open(tmp, "wb") as f: f.write(lzma.compress(json.dumps(obj, ensure_ascii=False, separators=(",", ":")).encode(), preset=6))
+    os.replace(tmp, full)
+
+
+def xz_zeile(path, obj):
+    """Eine Zeile an eine gepackte Datei anhängen. Ist die Datei nicht lesbar, wird sie zur Seite gelegt statt überschrieben."""
+    import lzma
+    full = os.path.join(OUT_DIR, path); os.makedirs(os.path.dirname(full), exist_ok=True); old = b""
+    if os.path.exists(full):
+        try:
+            with open(full, "rb") as f: old = lzma.decompress(f.read())
+        except Exception:
+            os.replace(full, full.replace(".jsonl.xz", f"-defekt-{int(time.time())}.bin"))
+    neu = old + json.dumps(obj, ensure_ascii=False, separators=(",", ":")).encode() + b"\n"
+    with open(full + ".neu", "wb") as f: f.write(lzma.compress(neu, preset=6))
+    os.replace(full + ".neu", full)
+    return neu.count(b"\n")
+
+
+def hl_roh_konto(j):
+    """(Kontowert, Positionen) so, wie Hyperliquid sie liefert. Offener Gewinn und Positionswert fehlen – sie folgen aus Menge, Einstieg und Kurs."""
+    P = []
+    for ap in j.get("assetPositions") or []:
+        p = ap.get("position") or {}; lv = p.get("leverage") or {}
+        P.append([p.get("coin"), p.get("szi"), p.get("entryPx"), lv.get("value"), str(lv.get("type") or "")[:1], p.get("liquidationPx")])
+    return (j.get("marginSummary") or {}).get("accountValue"), P
+
+
+def hl_liste_kurz(rows, voll):
+    """Bestenliste: Adresse, Kontowert, dann Gewinn und Umsatz für Tag, Woche, Monat, insgesamt (ganze Dollar). Am Monatsersten alle Konten mit voller
+    Adresse, sonst nur die, die am Tag gehandelt haben oder deren Gewinn sich bewegt hat – der Rest ist unverändert."""
+    out = []
+    for x in rows or []:
+        w = {a: b for a, b in x.get("windowPerformances") or []}; z = [round(float((w.get(k) or {}).get(m) or 0)) for k in ("day", "week", "month", "allTime") for m in ("pnl", "vlm")]
+        if voll or z[0] or z[1]: out.append([x["ethAddress"][2:] if voll else x["ethAddress"][2:12], round(float(x.get("accountValue") or 0))] + z)
+    return out
+
+
+def hl_roh_speichern():
+    """Nach einer Runde: Rohdaten ablegen. Fehler hier dürfen die Runde nicht stören."""
+    if not HL_RAW.get("markt") and not HL_RAW.get("wert"): return
+    now = int(time.time()); tag = datetime.fromtimestamp(now, timezone.utc).strftime("%Y-%m-%d"); lb, vf = HL_RAW.pop("_liste", None), HL_RAW.pop("_fonds", None)
+    xz_zeile(f"{HL_ROH}/{tag}.jsonl.xz", {"t": now, "felder": HL_CTX, **HL_RAW})
+    if lb:
+        zv = f"{HL_ROH}/liste-voll.json"; st_ = prev_json(zv) or {}; voll = st_.get("m") != tag[:7]
+        xz_json(f"{HL_ROH}/liste-{tag}.json.xz", {"t": now, "voll": voll, "konten": hl_liste_kurz(lb, voll), "fonds": vf or []})
+        if voll: save_json(zv, {"m": tag[:7]})
+
+
+def hl_vergleich(vor, folder):
+    """v155: Schutz vor Datenverlust. Der Zweig hl-daten wird bei jeder Runde ganz ersetzt – darum vorher prüfen: Jede Datei von vorher muss noch da sein
+    und darf nicht weniger Stunden haben. Fehlt etwas, kommt es aus der Sicherung zurück. Ergebnis: Liste der Rettungen."""
+    import lzma
+    out = []
+
+    def lies(p):
+        with open(p, encoding="utf-8") as f: return json.load(f)
+    for dp, _, fs in os.walk(vor):
+        for fn in fs:
+            a = os.path.join(dp, fn); rel = os.path.relpath(a, vor); b = os.path.join(folder, rel)
+            if not os.path.exists(b):
+                os.makedirs(os.path.dirname(b), exist_ok=True); shutil.copy2(a, b); out.append(f"{rel} fehlte"); continue
+            try:
+                if re.fullmatch(r"h-\d{4}-\d\d\.json", fn):
+                    ra = lies(a).get("rows") or []
+                    try: rb = lies(b).get("rows") or []
+                    except ValueError: rb = []
+                    M = {x["t"]: x for x in ra + rb}
+                    if len(M) > len(rb):
+                        with open(b, "w", encoding="utf-8") as f: json.dump({"rows": [M[k] for k in sorted(M)]}, f, separators=(",", ":"))
+                        out.append(f"{rel}: {len(M) - len(rb)} Stunden zurückgeholt")
+                elif rel.endswith("data/hyperliquid.json") or rel == "hyperliquid.json" or fn in ("state.json", "fund.json"):
+                    n = (lambda o: len((o.get("h") or {}).get("t") or [])) if fn == "hyperliquid.json" else (lambda o: len(o.get("A") or [])) if fn == "state.json" else (lambda o: len(o.get("d") or {}))
+                    na = n(lies(a))
+                    try: nb = n(lies(b))
+                    except ValueError: nb = -1
+                    if nb < na: shutil.copy2(a, b); out.append(f"{rel}: hatte weniger Einträge ({nb} statt {na})")
+                elif fn.endswith(".jsonl.xz"):
+                    z = lambda p: lzma.open(p).read().count(b"\n")
+                    try: nb = z(b)
+                    except Exception: nb = -1
+                    if nb < z(a): shutil.copy2(a, b); out.append(f"{rel}: hatte weniger Runden")
+            except Exception as e:
+                out.append(f"{rel}: nicht prüfbar ({str(e)[:60]})")
+    return out
+
+
+def hl_quellen(folder):
+    """v155: Was der große Lauf an vergänglichen Daten abgerufen hat (data/sammel.json auf der Seite), an die Tagesdatei hängen – nur wenn es neu ist."""
+    j = prev_json("data/sammel.json")
+    if not isinstance(j, dict) or not j.get("at"): return
+    m = os.path.join(folder, HL_ROH, "quellen-stand.json")
+    try:
+        with open(m, encoding="utf-8") as f: last = json.load(f).get("at") or 0
+    except Exception:
+        last = 0
+    if j["at"] <= last: return
+    global OUT_DIR
+    keep = OUT_DIR; OUT_DIR = folder
+    try:
+        xz_zeile(f"{HL_ROH}/quellen-{datetime.fromtimestamp(j['at'], timezone.utc):%Y-%m-%d}.jsonl.xz", j); save_json(f"{HL_ROH}/quellen-stand.json", {"at": j["at"]})
+    finally:
+        OUT_DIR = keep
+
+
+def hl_archiv(folder, ziel, sh, jetzt=None):
+    """v155: Fertige Tage aus hl-daten in den Zweig „daten“ verschieben. Der wird nur ergänzt, nie überschrieben: Jede Datei wird genau einmal gespeichert,
+    die Git-Historie wächst also nur um die Daten selbst. Erst wenn GitHub den neuen Stand bestätigt hat, werden die Dateien in hl-daten gelöscht."""
+    import lzma, tempfile
+    now = jetzt or time.time(); heute = datetime.fromtimestamp(now, timezone.utc).strftime("%Y-%m-%d"); roh = os.path.join(folder, HL_ROH); J = []      # (Datei hier, Ziel im Archiv, hier löschen?)
+    for fn in sorted(os.listdir(roh)) if os.path.isdir(roh) else []:
+        m = re.search(r"(\d{4}-\d\d-\d\d)|-defekt-", fn)
+        if not m or fn.endswith(".neu"): continue
+        d = (re.search(r"\d{4}-\d\d-\d\d", fn) or [heute])[0]
+        if d >= heute and not fn.startswith("liste-") and "-defekt-" not in fn: continue
+        art = "rangliste" if fn.startswith("liste-") else "quellen" if fn.startswith("quellen-") else "hyperliquid"
+        J.append((os.path.join(roh, fn), f"{art}/{d[:4]}/{fn}", True))
+    vorm = datetime.fromtimestamp(now - 32 * 86400, timezone.utc).strftime("%Y-%m"); hd = os.path.join(folder, "data/hl")
+    for fn in sorted(os.listdir(hd)) if os.path.isdir(hd) else []:
+        m = re.fullmatch(r"h-(\d{4}-\d\d)\.json", fn)
+        if m and m[1] < vorm: J.append((os.path.join(hd, fn), f"stunden/{fn}.xz", True))      # alte Monate; der laufende und der letzte bleiben
+    info_p = os.path.join(hd, "archiv.json")
+    try:
+        with open(info_p, encoding="utf-8") as f: info = json.load(f)
+    except Exception:
+        info = {}
+    tmp = tempfile.mkdtemp(prefix="daten")
+    try:
+        if info.get("stand") != heute:
+            S_ = {}
+            top = set((prev_json("data/sammel.json") or {}).get("top") or [])
+            for k in STAND_DATEIEN:
+                o = prev_json(f"data/{k}.json")
+                if k in ("supply", "livelog") and o:      # Coins, die nur wegen des Depots auf der Seite stehen, nicht dauerhaft ablegen
+                    if not top: continue
+                    if k == "supply": o = {c: v for c, v in o.items() if c in top}
+                    else: o = dict(o, e={c: v for c, v in (o.get("e") or {}).items() if c in top or c in ("TOTAL2", "TOTAL3", "OTHERS")})
+                if o is not None: S_[f"data/{k}.json"] = o
+            if S_:
+                q = os.path.join(tmp, "stand.xz")
+                with open(q, "wb") as f: f.write(lzma.compress(json.dumps(S_, ensure_ascii=False, separators=(",", ":")).encode(), preset=6))
+                J.append((q, f"stand/{heute[:4]}/{heute}.json.xz", False))
+        if not J: return []
+        g = os.path.join(tmp, "g")
+        gibt = bool(sh("git", "ls-remote", "--heads", ziel, "daten").strip())
+        if gibt:
+            sh("git", "clone", "-q", "--depth", "1", "--filter=blob:none", "--no-checkout", "--branch", "daten", ziel, g, timeout=300); sh("git", "reset", "-q", cwd=g)
+        else:
+            sh("git", "init", "-q", "-b", "daten", g); sh("git", "remote", "add", "origin", ziel, cwd=g)
+        da = {}
+        for ln in (sh("git", "ls-tree", "-r", "HEAD", cwd=g) if gibt else "").splitlines():      # nur Namen und Prüfsummen, keine Dateien
+            a, _, p_ = ln.partition("\t"); da[p_.strip('"')] = a.split()[2]
+        neu = []; gr = {}
+        for src, dst, _ in J:
+            with open(src, "rb") as f: b = f.read()
+            if dst.startswith("stunden/"): b = lzma.compress(b, preset=6)
+            k = 1; stamm = dst
+            while dst in da:                       # schon da (z. B. Abbruch zwischen Hochladen und Löschen)? Gleicher Inhalt = fertig, sonst daneben legen
+                h = git_hash(b)
+                if da[dst] == h: break
+                k += 1; dst = re.sub(r"(\.(jsonl|json)\.xz|\.bin)$", rf"-{k}\1", stamm)
+            if dst in da: continue
+            full = os.path.join(g, dst); os.makedirs(os.path.dirname(full), exist_ok=True)
+            with open(full, "wb") as f: f.write(b)
+            neu.append(dst); da[dst] = git_hash(b); gr[dst] = len(b)
+        if neu:
+            for i in range(0, len(neu), 300): sh("git", "add", "--", *neu[i:i + 300], cwd=g)
+            sh("git", "-c", "user.name=daten-archiv", "-c", "user.email=actions@github.com", "commit", "-q", "-m", f"Archiv {heute}", cwd=g)
+            sh("git", "push", "-q", "origin", "daten", cwd=g, timeout=600)
+            if sh("git", "rev-parse", "HEAD", cwd=g).strip() not in sh("git", "ls-remote", "--heads", ziel, "daten"): raise RuntimeError("Archiv: GitHub hat den neuen Stand nicht bestätigt")
+        for src, _, weg in J:
+            if weg: os.remove(src)
+        T_ = sorted(p_[-19:-9] for p_ in da if re.fullmatch(r"hyperliquid/\d{4}/\d{4}-\d\d-\d\d\.jsonl\.xz", p_))
+        info.update(at=int(now), stand=heute, n=len(da), tage=len(T_), von=T_[0] if T_ else None, bis=T_[-1] if T_ else None)
+        for p_, v in gr.items(): x = info.setdefault("teile", {}).setdefault(p_.split("/")[0], [0, 0]); x[0] += 1; x[1] += v
+        info["mb"] = round(sum(x[1] for x in info.get("teile", {}).values()) / 2 ** 20, 2)
+        os.makedirs(hd, exist_ok=True)
+        with open(info_p, "w", encoding="utf-8") as f: json.dump(info, f, separators=(",", ":"))
+        return neu
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def git_hash(b):
+    """Git-Prüfsumme eines Dateiinhalts."""
+    import hashlib
+    return hashlib.sha1(b"blob %d\0" % len(b) + b).hexdigest()
 
 
 def hl_month_file(t):
@@ -5067,7 +5489,7 @@ def hl_month_file(t):
 def hl_collect(prev_old, keep):
     """Ein Lauf (stündlich): Liste der Trader einmal am Tag, dann Positionen aller Trader, Marktdaten, Orderbuch, Druck. Ergebnis:
     (altes Format für den Indikator, Zusammenfassung für die App)."""
-    st = hl_prev("data/hl/state.json") or {}
+    st = hl_prev("data/hl/state.json") or {}; HL_RAW.clear()
     now = int(time.time()); t = now // 3600 * 3600; today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     A = st.get("A") or []; AI = {a: i for i, a in enumerate(A)}
     def idx(a):
@@ -5077,7 +5499,8 @@ def hl_collect(prev_old, keep):
     if st.get("day") != today or not grp or st.get("gv") != HL_GRP_V:
         try:
             lb = http_get("https://stats-data.hyperliquid.xyz/Mainnet/leaderboard", tries=2, timeout=120)
-            g, k40 = hl_gruppen(lb.get("leaderboardRows", lb) if isinstance(lb, dict) else lb)
+            lr_ = lb.get("leaderboardRows", lb) if isinstance(lb, dict) else lb
+            g, k40 = hl_gruppen(lr_); HL_RAW["_liste"] = lr_
             try:
                 vs = http_get("https://stats-data.hyperliquid.xyz/Mainnet/vaults", tries=2, timeout=60) or []
                 vv = []
@@ -5085,7 +5508,7 @@ def hl_collect(prev_old, keep):
                     sm = v.get("summary", v)
                     if sm.get("isClosed"): continue
                     vv.append((float(sm.get("tvl", 0) or 0), sm.get("vaultAddress"), sm.get("name", "")))
-                g["fonds"] = [a for _, a, _ in sorted(vv, reverse=True)[:HL_SIZE["fonds"]] if a]
+                g["fonds"] = [a for _, a, _ in sorted(vv, reverse=True)[:HL_SIZE["fonds"]] if a]; HL_RAW["_fonds"] = [[str(a)[2:12], nm, round(x)] for x, a, nm in vv if x >= 1]
                 st["vname"] = {a: nm for _, a, nm in sorted(vv, reverse=True)[:HL_SIZE["fonds"]] if a}
             except Exception as e:
                 g["fonds"] = ["0xdfc24b077bc1425ad1dea75bcb6f8158e10df303"]; st["vname"] = {"0xdfc24b077bc1425ad1dea75bcb6f8158e10df303": "HLP"}
@@ -5094,7 +5517,7 @@ def hl_collect(prev_old, keep):
             st["i40"] = [idx(a) for a in k40]; grp = {k: [idx(a) for a in v] for k, v in g.items()}
             if st.get("gv") != HL_GRP_V: st["gv"] = HL_GRP_V; st["gt"] = t      # ab hier größere Gruppen – Vergleiche nur ab diesem Zeitpunkt
             st["day"] = today; L_ = st.setdefault("lists", {}); L_[today] = grp
-            for d in sorted(L_)[:-400]: L_.pop(d, None)
+            for d in sorted(L_)[:-400]: HL_RAW.setdefault("alt", {})[f"lists {d}"] = L_.pop(d, None)
             log(f"Hyperliquid: {', '.join(f'{len(v)} {k}' for k, v in grp.items())}")
         except Exception as e:
             log("Hyperliquid-Bestenliste nicht erreichbar:", str(e)[:100])
@@ -5102,6 +5525,7 @@ def hl_collect(prev_old, keep):
     ctx = {}
     try:
         m, cs = hl_post({"type": "metaAndAssetCtxs"}, 30)
+        HL_RAW["markt"] = {u.get("name"): [c.get(k) for k in HL_CTX] for u, c in zip(m.get("universe", []), cs) if c.get("markPx")}
         for u, c in zip(m.get("universe", []), cs):
             nm = str(u.get("name", "")).upper(); nm = nm[1:] if nm.startswith("K") and nm[1:] in keep else nm
             mk = float(c.get("markPx") or 0)
@@ -5122,9 +5546,10 @@ def hl_collect(prev_old, keep):
             if not szi: continue
             lv = p.get("leverage") or {}
             P_[cn] = [szi, float(p.get("entryPx") or 0), abs(float(p.get("positionValue") or 0)), float(p.get("unrealizedPnl") or 0), float(lv.get("value") or 1), float(p.get("liquidationPx") or 0)]
-        return float((j.get("marginSummary") or {}).get("accountValue") or 0), P_
+        return float((j.get("marginSummary") or {}).get("accountValue") or 0), P_, hl_roh_konto(j)
     got = hl_konten(who, A, read)
-    for i in sorted(got): AV[i], POSN[i] = got[i]
+    for i in sorted(got): AV[i], POSN[i] = got[i][:2]
+    HL_RAW["wert"] = {A[i][2:]: got[i][2][0] for i in sorted(got)}; HL_RAW["pos"] = {A[i][2:]: got[i][2][1] for i in sorted(got) if got[i][2][1]}
     if not got and HL_HOURLY[0]:
         raise HLAusfall("keine Positionen gelesen")
     # v151: Wer nur in der Verlierer-Gruppe steht, zählt bei allem Bisherigen nicht mit (Trades, Trefferquote, Kopie, Liquidationen, Nettokäufe bleiben wie vorher)
@@ -5162,6 +5587,7 @@ def hl_collect(prev_old, keep):
                 P_[cn] = n_ + [o[2] if len(o) > 2 else t, o[3] if len(o) > 3 else "?"]
         last[i] = {cn: [v[0], v[1], v[6], v[7]] for cn, v in P_.items()}
     # last speichert [szi, entry, t_open, art]; Trades: [trader, coin, Seite, t_auf, t_zu, Einstieg, Ausstieg, Wert $, Gewinn $, Art]
+    if len(trades) > 60000: HL_RAW.setdefault("alt", {})["trades"] = trades[:-60000]      # v155: nichts wegwerfen – kommt mit ins Archiv
     trades = trades[-60000:]      # v152: doppelt so viel Platz, weil rund fünfmal so viele Konten beobachtet werden
     # je Coin und Gruppe: Long-/Short-Beträge, Anzahl, Ø Hebel, offener Gewinn
     G = {}
@@ -5191,14 +5617,14 @@ def hl_collect(prev_old, keep):
     W, PR = {}, {}
     for cn in ("BTC", "ETH"):
         try:
-            bk = hl_post({"type": "l2Book", "coin": cn, "nSigFigs": 3}); bids, asks = bk["levels"][0], bk["levels"][1]
+            bk = hl_post({"type": "l2Book", "coin": cn, "nSigFigs": 3}); HL_RAW.setdefault("buch", {})[cn] = [[[x["px"], x["sz"], x.get("n")] for x in lv_] for lv_ in bk["levels"]]; bids, asks = bk["levels"][0], bk["levels"][1]
             fb = max(bids, key=lambda x: float(x["px"]) * float(x["sz"])); fa = max(asks, key=lambda x: float(x["px"]) * float(x["sz"]))
             W[cn] = [float(fb["px"]), round(float(fb["px"]) * float(fb["sz"])), float(fa["px"]), round(float(fa["px"]) * float(fa["sz"])),
                      round(sum(float(x["px"]) * float(x["sz"]) for x in bids)), round(sum(float(x["px"]) * float(x["sz"]) for x in asks))]
         except Exception:
             pass
         try:
-            tr = hl_post({"type": "recentTrades", "coin": cn}); b_ = s_ = 0.0; big = [0, 0]
+            tr = hl_post({"type": "recentTrades", "coin": cn}); HL_RAW.setdefault("handel", {})[cn] = [[x.get("time"), x.get("side"), x.get("px"), x.get("sz")] for x in tr]; b_ = s_ = 0.0; big = [0, 0]
             for x in tr:
                 v = float(x["px"]) * float(x["sz"])
                 if x.get("side") == "B": b_ += v; big[0] += v >= 1e5
@@ -5281,7 +5707,9 @@ def hl_collect(prev_old, keep):
     ch = sum(abs(tgt.get(k, 0) - cp["pos"].get(k, 0)) for k in set(tgt) | set(cp["pos"]))
     if ch > eq * 0.01: eq -= ch * 0.0005; cp["tr"] += 1
     cp.update(eq=round(eq, 2), pos={k: round(v, 2) for k, v in tgt.items() if abs(v) > 1}, mk={k: ctx[k][0] for k in tgt if k in ctx}, picks=[A[i][:6] + "…" + A[i][-4:] for i in picks])
-    cp["hist"].append([t, round(eq, 2)]); cp["hist"] = cp["hist"][-24 * 400:]
+    cp["hist"].append([t, round(eq, 2)])
+    if len(cp["hist"]) > 24 * 400: HL_RAW.setdefault("alt", {}).setdefault("hist", []).extend(cp["hist"][:-24 * 400])      # v155: Altes kommt mit ins Archiv
+    cp["hist"] = cp["hist"][-24 * 400:]
     gl = hl_gvl(st.get("gvl"), t, ctx, GV, bool(ctx) and rd(top_ids) and rd(vids))      # v151: neue Papier-Strategie daneben
     # Wie steigen die Großen ein? (Rücksetzer / Ausbruch / Mitte) und was kam dabei heraus
     KD = {}
@@ -6436,6 +6864,11 @@ def run(coins_loader=load_coins, macro_loader=load_macro, html=None):
                 log(f"  Futures-Kennzahlen {sym}: {len(mt['t']) // 24} Tage (+{got} neu)")
         except Exception as e:
             log(f"  Futures-Kennzahlen {sym}: {e}")
+    try:      # v155: Coin-Liste fürs Kursarchiv, Tagesstand der vergänglichen Quellen, Übersicht der Speicher
+        save_json("data/coins.json", [m["sym"] for m, s_, f in sorted(loaded, key=lambda x: x[0]["rank"]) if str(s_).startswith("Binance") and not m.get("idx") and not m.get("bgx")])      # Coins, die nur wegen des Depots da sind, kommen nie in ein Archiv
+        save_json("data/sammel.json", dict(sammel_stand(macro), top=[m["sym"] for m, s_, f in loaded if not m.get("bgx")])); SPEICHER.clear(); SPEICHER.update(speicher_info())
+    except Exception as e:
+        log("Sammeldatei:", str(e)[:100])
     try:
         keep = {m["sym"] for m, s, f in loaded}
         _b = None
@@ -6549,6 +6982,14 @@ def run(coins_loader=load_coins, macro_loader=load_macro, html=None):
             k_ = sorted(int(x) for x in eth_rp["d"]); v_ = np.array([eth_rp["d"][str(x)] for x in k_], dtype=float)
             k_.append(k_[-1] + 21); v_ = np.append(v_, np.nan)      # kommt 3 Wochen lang nichts Neues, endet die Linie
             ovd[ETH_RP_NAME] = (np.array(k_, dtype="int64") * 86400 + 8 * 86400, {"Realized Price": v_, "Realized Price −30 %": 0.7 * v_})
+        if meta["sym"] == "BTC" and ETF_R and frames.get("1d") is not None:      # v155: Zahlen eines Tages kommen am nächsten Morgen – darum erst ab dem Ende des Folgetags zeichnen und testen
+            try:
+                e_ = etf_einstand(ETF_R, frames["1d"][frames["1d"]["t"] + 86400 <= time.time()])
+                if e_:
+                    k_ = [x[0] for x in e_]; v_ = [x[1] for x in e_] + [np.nan]; k_.append(k_[-1] + 14)      # kommt 2 Wochen lang nichts Neues, endet die Linie
+                    ovd[ETF_EIN_NAME] = (np.array(k_, dtype="int64") * 86400 + 2 * 86400, {"ETF-Einstand": np.array(v_, dtype=float)})
+            except Exception as e:
+                log("ETF-Einstand:", str(e)[:80])
         own.update(cl)
         own["_ov"] = ovd
         met = metrics.get(meta["sym"]) or metrics.get("BTC")
@@ -6857,7 +7298,7 @@ def run(coins_loader=load_coins, macro_loader=load_macro, html=None):
                "basew": {m: M["weights"] for m, M in MODES.items()},
                "cal": calib, "mkt": mk, "overall": OVERALL, "overall_k": OVERALL_K,
                "btcc": btc_cycle_points(btc.get("1d") if btc else None), "cycexp": cyc_expected()[0], "fx": fx, "coins": listing,
-               "srcstat": SRC_STATUS, "appver": APP_VERSION, "leadlag": LEADLAG, "baro": BARO, "tvk": TT_K, "pak": PA_K, "bnf": BNF_K, "kls": KLS, "eck": ECKK, "x88": X88K, "hl2": HL2 or None, "vt": VTK or None, "etf": ETF_K or None}
+               "srcstat": SRC_STATUS, "appver": APP_VERSION, "leadlag": LEADLAG, "baro": BARO, "tvk": TT_K, "pak": PA_K, "bnf": BNF_K, "kls": KLS, "eck": ECKK, "x88": X88K, "hl2": HL2 or None, "vt": VTK or None, "etf": ETF_K or None, "sp": SPEICHER or None}
     data = json.dumps(payload, ensure_ascii=False, separators=(",", ":"), default=float).replace("</", "<\\/")
     with open(os.path.join(OUT_DIR, "index.html"), "w", encoding="utf-8") as f:
         _v = re.match(r"(\d+) \((.+)\)", APP_VERSION)      # v151: Anzeige immer aus APP_VERSION, nichts fest im HTML
@@ -6896,7 +7337,7 @@ def live_strat_ok(old, new):
     return None
 
 
-EHR_V = 154       # erhöhen, wenn sich die Rechnung ändert – dann wird sofort neu gerechnet
+EHR_V = 155       # erhöhen, wenn sich die Rechnung ändert – dann wird sofort neu gerechnet
 
 
 def chrome_rechnen(param, max_s):
@@ -6967,6 +7408,7 @@ def live_strat(max_s=300):
             r.raise_for_status(); old = r.json(); break
         except Exception as e:
             log("Live-Mitschrift, alter Stand:", str(e)[:80]); time.sleep(5 * (k + 1))
+    if old is None: old = aus_archiv(P, "alter Stand fehlt")      # v155
     if not isinstance(old, dict) or old.get("v") != 1: old = None
     if old: old.pop("lauf", None); save_json(P, old)
     day = int(time.time()) // 86400 * 86400 - 86400        # letzter abgeschlossener Tag
@@ -7065,6 +7507,10 @@ if len(sys.argv) > 2 and sys.argv[1] == "--hl":
     try:
         _keep = set(_pj_pages("data/hl/keep.json") or [])
         _old, _sm = hl_collect(prev_json("data/hyperliquid.json"), _keep)
+        try:
+            hl_roh_speichern()
+        except Exception as e:
+            print(f"::warning::Hyperliquid-Rohdaten nicht gespeichert: {str(e)[:120]}")
         if not _sm.get("ok") or not _sm.get("ctx"):
             _err = "keine Positionen gelesen" if not _sm.get("ok") else "keine Marktdaten"
         elif _sm["ok"] < 0.7 * _sm["trader"]:
@@ -7082,7 +7528,7 @@ if len(sys.argv) > 2 and sys.argv[1] == "--hl":
     except Exception as e:
         _err = (f"{_err} · " if _err else "") + f"Funding: {e}"[:100]
     _rn = prev_json("data/hl/runs.json") or {}; _rl = (_rn.get("r") or []) + [{"t": int(_t0), "ok": _sm.get("ok") or 0, "n": _sm.get("trader") or 0, "s": round(time.time() - _t0), "n429": HL_N429[0], "err": _err}]
-    save_json("data/hl/runs.json", {"r": _rl[-24 * 14:]})
+    save_json("data/hl/runs.json", {"r": _rl[-24 * 14:]})      # die älteren stehen in den Rohdaten (jede Runde hat dort ihre Zeile)
     if _err: print(f"::warning::Hyperliquid-Stundenlauf: {_err}")
     print(f"Hyperliquid: {_sm.get('ok')} Konten gelesen, {_sm.get('hours_old')} Stunden, {len(HL_ALERTS)} Meldung(en), {HL_N429[0]}× zu viele Anfragen")
     if HL_ALERTS and notify_on("hl"):
@@ -9465,7 +9911,8 @@ function sheetList(){
     `<h4>Score-Bestandteile (4)</h4>${['Score-Teil Lage', 'Score-Teil Wende', 'Score-Teil Markt', 'Score-Teil Zyklus'].map(box).join('')}` +
     `<h4>Zyklen-Fenster (4 Wellen + Ø)</h4>${box('Zyklen')}` +
     ['Lage', 'Wende', 'Markt', 'Zyklus'].map(g => { const l = grp(g);
-      return `<h4>${GNAMES[g]} (${l.length})</h4>` + l.map(box).join(''); }).join('');
+      return `<h4>${GNAMES[g]} (${l.length})</h4>` + l.map(box).join(''); }).join('') +
+    (l => l.length ? `<h4>Weitere Preislinien (${l.length})</h4>` + l.map(box).join('') : '')(((cur && cur.data && cur.data.tf[ctf] || {}).ovn || []).filter(k => !D.info[k]));      // v155: Linien ohne eigenen Indikator (ETF-Einstand, ETH Realized Price)
 }
 $('addp').addEventListener('click', () => { sheetList(); $('sheet').classList.add('open'); });
 $('sheetl').addEventListener('change', e => {
@@ -9850,10 +10297,10 @@ const SIMDEF = {rpB: 0, txH: 0, hhN: 5, hhB: 1, hhH: 0, cyS: 0, gpW: 150, gpT: 0
   rule: 'now', kist: '0', mar: false,
   strat: 'tranche', dPct: 5, pStake: 50, pStop: 3, pAdd: 10, pMax: 3, pRet: 20, slip: 0.05, lsL: 35, lsS: 35, lsT: 5, lsC: 50, trN: 200, tf: false, crv: 0, trB: 2, trF: 50, tsInit: 50, tsAdd: 25, tsPart: 25, re: 0, reAmt: 25, cn: 0, cnBud: 15, cnK: 3, cnF: 1.5, cnR: 50, cnX: 'b', bBase: 'start', bGrow: 1, rbW: 50, rbB: 10, vtT: 60, vtN: 30, fInd: 'Coinbase-Prämie', fTh: 60, fMode: 'in', kCn: 1, kTop: 1, gStep: 3, gN: 10, gRe: 'yes', cyM: 'trend', cyG: 2, cyS: 0, dsS: 50, dsF: 'all', dsRt: 1, dsL: 1, dwK: 15, dwMax: 3, sTp: false,
   goal: 'usd', fr: 0, dEnt: 50, dStep: 20, dGrow: 1.5, dT: 10, dRb: 8, dLev: 3, hPct: 100, hTrig: 'sig', phU: 'hold', phS: 'sig', phD: 'cash', kU: 'hold', kD: 'hedge', kTp: 1};
-const STRATS = {bbr: 'Bollinger-Rückkehr (neu)', rsir: 'RSI-Rücksetzer im Aufwärtstrend (neu)', adxt: 'ADX-Trend (neu)', donv: 'Ausbruch 55 Tage mit Ruhe-Filter (neu)', strd: 'SuperTrend (neu)', rpr: 'Unter Realized Price kaufen, 1 Jahr halten (ETH, neu)', rpe: '200-Tage + Realized Price (ETH, neu)', mmom: 'Mehrheits-Momentum (3 von 5 Längen)', r200t: '200-Tage + RP + Nachlauf-Stop + Warteregel', tilt: 'Neigung 60–100 % (200-Tage + RP)', r200: '200-Tage + Realized Price, Gewinne nach 1 Jahr', sma200: 'Messlatte 200-Tage-Ø (über = investiert)', kiss: 'Einfach-Regel (Treppe)', rtest: 'Ausbruch + Retest (halber Ausstieg)', mrat: 'Muster-Rating (früh ab 70, sonst Retest)', mrat20: 'Muster-Rating, nur Top 20 %', cfm2: 'Bestätigung Tag + Woche', cfm3: 'Bestätigung Tag + Woche + Gesamtmarkt', cashrf: 'Bargeld mit Zins (Messlatte)', trancheV: 'Tranchen (Score mit Zyklus-Verstärker)', comboV: 'Kombi (Score mit Zyklus-Verstärker)', mix: 'Mix der Besten (monatlich)', mixd: 'Mix der Besten (ab 10 % Abweichung)', mixk: 'Mix mit Kombi (monatlich)', hhhl: 'Higher Lows (Marktstruktur)', trendxn: 'Trendfolge Plus ohne Zyklus', lgap: 'Liquiditätslücke', lgapm: 'Liquiditätslücke + Musterausbruch', lgapb: 'BTC halten + Lücken (BTC-Sicherheit)', lgapu: 'BTC halten + Lücken (Short BTC / Long Dollar)', trendx: 'Trendfolge Plus', trendxs: 'Trendfolge Plus Long + Short', anti: 'Antizyklisch (oben Bargeld)', antis: 'Antizyklisch 5× (unbegrenzt neu)', antil: 'Antizyklisch 5× (max. 3 Versuche)', lline: 'Lange Trendlinien', tlr: 'Trendlinien-Retest (voll)', tlrs: 'Trendlinien-Retest (hochskalieren)', rot: 'Rotation Top 10 (geschönt)', carry: 'Funding-Carry (Spot long + Perp short)', phw: 'Phasen-Sieger', tranche: 'Tranchen', dauer: 'Dauer-Tranchen', pyra: 'Pyramide (Futures)', tpyra: 'Trend-Pyramide (Futures)', short: 'Short-Tranchen (Futures)', ls: 'Long + Short (Futures)', hedge: 'Absicherung', dpyra: 'Tief-Pyramide', phase: 'Phasen', combo: 'Kombi',
+const STRATS = {etfe: 'Kurs unter ETF-Einstand (BTC, neu)', bbr: 'Bollinger-Rückkehr (neu)', rsir: 'RSI-Rücksetzer im Aufwärtstrend (neu)', adxt: 'ADX-Trend (neu)', donv: 'Ausbruch 55 Tage mit Ruhe-Filter (neu)', strd: 'SuperTrend (neu)', rpr: 'Unter Realized Price kaufen, 1 Jahr halten (ETH, neu)', rpe: '200-Tage + Realized Price (ETH, neu)', mmom: 'Mehrheits-Momentum (3 von 5 Längen)', r200t: '200-Tage + RP + Nachlauf-Stop + Warteregel', tilt: 'Neigung 60–100 % (200-Tage + RP)', r200: '200-Tage + Realized Price, Gewinne nach 1 Jahr', sma200: 'Messlatte 200-Tage-Ø (über = investiert)', kiss: 'Einfach-Regel (Treppe)', rtest: 'Ausbruch + Retest (halber Ausstieg)', mrat: 'Muster-Rating (früh ab 70, sonst Retest)', mrat20: 'Muster-Rating, nur Top 20 %', cfm2: 'Bestätigung Tag + Woche', cfm3: 'Bestätigung Tag + Woche + Gesamtmarkt', cashrf: 'Bargeld mit Zins (Messlatte)', trancheV: 'Tranchen (Score mit Zyklus-Verstärker)', comboV: 'Kombi (Score mit Zyklus-Verstärker)', mix: 'Mix der Besten (monatlich)', mixd: 'Mix der Besten (ab 10 % Abweichung)', mixk: 'Mix mit Kombi (monatlich)', hhhl: 'Higher Lows (Marktstruktur)', trendxn: 'Trendfolge Plus ohne Zyklus', lgap: 'Liquiditätslücke', lgapm: 'Liquiditätslücke + Musterausbruch', lgapb: 'BTC halten + Lücken (BTC-Sicherheit)', lgapu: 'BTC halten + Lücken (Short BTC / Long Dollar)', trendx: 'Trendfolge Plus', trendxs: 'Trendfolge Plus Long + Short', anti: 'Antizyklisch (oben Bargeld)', antis: 'Antizyklisch 5× (unbegrenzt neu)', antil: 'Antizyklisch 5× (max. 3 Versuche)', lline: 'Lange Trendlinien', tlr: 'Trendlinien-Retest (voll)', tlrs: 'Trendlinien-Retest (hochskalieren)', rot: 'Rotation Top 10 (geschönt)', carry: 'Funding-Carry (Spot long + Perp short)', phw: 'Phasen-Sieger', tranche: 'Tranchen', dauer: 'Dauer-Tranchen', pyra: 'Pyramide (Futures)', tpyra: 'Trend-Pyramide (Futures)', short: 'Short-Tranchen (Futures)', ls: 'Long + Short (Futures)', hedge: 'Absicherung', dpyra: 'Tief-Pyramide', phase: 'Phasen', combo: 'Kombi',
   trend: 'Trendfolge (Durchschnitt)', trendf: 'Trendfolge + Filter', rebal: 'Rebalancing', grid: 'Grid-Trading', cyc: 'Zyklus-Stufen', dual: 'Doppel-Szenario', sbtx: 'Score kaufen, Trend verkaufen', dcaw: 'Sparplan nach Score', volt: 'Schwankungs-Steuerung', trendb: 'Trendfolge mit Puffer', trends: 'Trendfolge + Score', cross: 'Kreuzung zweier Durchschnitte', rand: 'Zufallssignale', dca: 'Sparplan wöchentlich', hold: 'Kaufen & Halten'};
 const BASES = new Set(['trend', 'rand', 'dca', 'hold', 'cashrf']);   // Messlatten
-const EXTRA = new Set(['rot', 'carry', 'phw', 'mix', 'mixd', 'mixk', 'cfm2', 'cfm3', 'mrat', 'mrat20', 'sma200', 'kiss', 'rtest', 'r200', 'r200t', 'tilt', 'bbr', 'rsir', 'adxt', 'donv', 'strd', 'rpr', 'rpe']);              // eigene Rechnung außerhalb der Simulation (nicht „Anwenden“-fähig)
+const EXTRA = new Set(['rot', 'carry', 'phw', 'mix', 'mixd', 'mixk', 'cfm2', 'cfm3', 'mrat', 'mrat20', 'sma200', 'kiss', 'rtest', 'r200', 'r200t', 'tilt', 'bbr', 'rsir', 'adxt', 'donv', 'strd', 'rpr', 'rpe', 'etfe']);              // eigene Rechnung außerhalb der Simulation (nicht „Anwenden“-fähig)
 // § 23 EStG (private Veräußerungsgeschäfte): Krypto direkt und ETPs mit Lieferanspruch – nicht im Reform-Szenario
 const priv23 = P => (P.prod === 'spot' || P.prod === 'etpL') && P.rule !== 'reform';
 // Steuer-Vorgaben nach geltendem Recht (Stand November 2026)
@@ -10835,7 +11282,7 @@ function simulate(){
 const FILTER_CANDS = ['Bodenbildung', 'Coinbase-Prämie', 'Stablecoin-Menge', 'Börsen-Nettozufluss', 'COT: Vermögensverwalter', 'Kerzenmuster', 'Marktstruktur', 'OBV-Divergenz', 'TD Sequential', 'Unterstützung/Widerstand'];
 // v60: kein Hebel in der Rangliste (Pyramiden, Short-Tranchen, Trendlinien-Retest, Liquiditätslücke bleiben in der Simulation wählbar)
 const RANK_S = ['mmom', 'hhhl', 'trendx', 'trendxn', 'trendxs', 'anti', 'trendf', 'combo', 'tranche', 'tranche+', 'hedge', 'hedge+', 'phase', 'sbtx', 'dcaw', 'cyc', 'grid', 'grid+', 'rebal', 'volt', 'volt+', 'trends', 'cross', 'trend', 'rand', 'dca', 'cashrf', 'hold'];
-const RANK_COL = {bbr: '#67e8f9', rsir: '#c4b5fd', adxt: '#fda4af', donv: '#86efac', strd: '#fdba74', rpr: '#93c5fd', rpe: '#f9a8d4', mmom: '#fb7185', r200t: '#f59e0b', tilt: '#4ade80', r200: '#facc15', sma200: '#fbbf24', kiss: '#a3e635', rtest: '#22d3ee', mrat: '#38bdf8', mrat20: '#0ea5e9', cfm2: '#f0abfc', cfm3: '#c026d3', cashrf: '#cbd5e1', mix: '#fde047', mixd: '#facc15', mixk: '#fb7185', hhhl: '#60a5fa', trendxn: '#34d399', lgap: '#14b8a6', lgapm: '#0d9488', lgapb: '#f59e0b', lgapu: '#d97706', trendx: '#10b981', trendxs: '#059669', anti: '#eab308', antis: '#ef4444', antil: '#f97316', lline: '#6366f1', tlr: '#0ea5e9', tlrs: '#a855f7', rot: '#06b6d4', carry: '#d946ef', phw: '#f43f5e', tranche: '#22c55e', dauer: '#38bdf8', pyra: '#c084fc', tpyra: '#e879f9', dpyra: '#f472b6', combo: '#fb923c', trendf: '#2dd4bf', rebal: '#93c5fd', grid: '#a78bfa', cyc: '#f97316', dual: '#14b8a6', sbtx: '#84cc16', dcaw: '#e5e7eb', volt: '#fde047', hedge: '#facc15', phase: '#818cf8', trendb: '#2dd4bf', trends: '#a3e635', cross: '#fb7185', short: '#ef4444', ls: '#f59e0b', trend: '#94a3b8', rand: '#64748b', dca: '#cbd5e1', hold: '#e2e8f0'};
+const RANK_COL = {etfe: '#5eead4', bbr: '#67e8f9', rsir: '#c4b5fd', adxt: '#fda4af', donv: '#86efac', strd: '#fdba74', rpr: '#93c5fd', rpe: '#f9a8d4', mmom: '#fb7185', r200t: '#f59e0b', tilt: '#4ade80', r200: '#facc15', sma200: '#fbbf24', kiss: '#a3e635', rtest: '#22d3ee', mrat: '#38bdf8', mrat20: '#0ea5e9', cfm2: '#f0abfc', cfm3: '#c026d3', cashrf: '#cbd5e1', mix: '#fde047', mixd: '#facc15', mixk: '#fb7185', hhhl: '#60a5fa', trendxn: '#34d399', lgap: '#14b8a6', lgapm: '#0d9488', lgapb: '#f59e0b', lgapu: '#d97706', trendx: '#10b981', trendxs: '#059669', anti: '#eab308', antis: '#ef4444', antil: '#f97316', lline: '#6366f1', tlr: '#0ea5e9', tlrs: '#a855f7', rot: '#06b6d4', carry: '#d946ef', phw: '#f43f5e', tranche: '#22c55e', dauer: '#38bdf8', pyra: '#c084fc', tpyra: '#e879f9', dpyra: '#f472b6', combo: '#fb923c', trendf: '#2dd4bf', rebal: '#93c5fd', grid: '#a78bfa', cyc: '#f97316', dual: '#14b8a6', sbtx: '#84cc16', dcaw: '#e5e7eb', volt: '#fde047', hedge: '#facc15', phase: '#818cf8', trendb: '#2dd4bf', trends: '#a3e635', cross: '#fb7185', short: '#ef4444', ls: '#f59e0b', trend: '#94a3b8', rand: '#64748b', dca: '#cbd5e1', hold: '#e2e8f0'};
 const sBase = st => st.replace('+', '').replace(/V$/, ''), sFlt = st => st.endsWith('+');
 const sName = st => (STRATS[st.replace('+', '')] || STRATS[sBase(st)]) + (sFlt(st) ? ' + Trendfilter' : '');
 const sCol = st => RANK_COL[sBase(st)];
@@ -11162,7 +11609,13 @@ async function reportAll(pk){ pk = pk || 5; const W = (...l) => pk === 5 || l.in
       if (X.d1) { L.push(`Netto aller US-Bitcoin-ETFs, plus = Geld fließt hinein: letzter Tag (${dt_(X.tag)}) ${g(X.d1)} · letzte Woche (7 Tage, ${X.w[2]} Handelstage) ${g(X.w)} · letzter Monat (30 Tage, ${X.m[2]} Handelstage) ${g(X.m)}`);
         L.push(`Serie: ${X.serie[0]} ${X.serie[0] === 1 ? 'abgeschlossene Woche' : 'abgeschlossene Wochen in Folge'} ${X.serie[1] > 0 ? 'Zufluss' : 'Abfluss'}${X.lauf == null ? '' : ` · laufende Woche bisher ${X.lauf > 0 ? '+' : ''}${z(X.lauf)} BTC`} · Daten seit ${dt_(X.von)} (${X.n} Handelstage), Quelle BGeometrics; Dollar = Bitcoin × Tagesschlusskurs`);
         if (X.alt > 5) L.push(`Achtung: letzter Wert ist ${X.alt} Tage alt.`); }
+      if (X.ein) L.push(`Einstandspreis der ETF-Anleger (v155, grobe Schätzung: Zuflüsse × Tageskurs, Abflüsse anteilig): ${X.ein[0].toLocaleString('de-DE')} $ · Bitcoin gerade ${Math.abs((X.ein[3] / X.ein[0] - 1) * 100).toFixed(0)} % ${X.ein[3] < X.ein[0] ? 'darunter – die Käufer sind im Schnitt im Minus' : 'darüber'} · Bestand aus den Flüssen ${z(X.ein[1])} BTC. Die Daten reichen erst ab Januar 2024: Das ist weniger als ein Zyklus, die neue Strategie „Kurs unter ETF-Einstand“ kann im Ehrlichkeits-Check deshalb höchstens „knapp“ erreichen. Nicht enthalten: ältere Bestände, die umgewandelt wurden (vor allem Grayscale).`);
       if (X.err) L.push('Abruf: ' + X.err); out.push(L.join('\n')); }
+    if (W(1) && D.sp) { const X = D.sp, L = [`\n## DATEN SAMMELN: QUELLEN UND SPEICHER (v155)`], f = x => x == null ? '–' : String(x).replace('.', ','), K = X.kurse || {}, A = X.daten;
+      if (X.repo) L.push(`Repo gesamt laut GitHub: ${f(X.repo)} MB (Richtwert höchstens rund 1.000 MB${X.repo > 800 ? ' – ACHTUNG, bald auslagern' : ''})`);
+      L.push(`Zweig kurse: ${f(K.mb)} MB, ${f(K.files)} Dateien, Stand ${K.run || '?'}${K.fertig ? ` · Minutenkurse vollständig bei ${K.fertig} von ${K.coins} Coins${K.more ? ' (wird noch nachgeladen)' : ''}` : ''}${(K.wartet || []).length ? ` · kein Platz mehr für ${K.wartet.length} kleinere Coins – dafür braucht es das eigene Daten-Repo` : ''}${K.err && K.err.length ? ' · Fehler: ' + K.err.slice(0, 3).join(' | ') : ''}`);
+      L.push(A ? `Zweig daten: ${f(A.mb)} MB, ${A.n} Dateien, Stand ${new Date(A.at * 1000).toLocaleString('de-DE', {timeZone: 'Europe/Berlin'})}${A.tage ? ` · Hyperliquid-Rohdaten ${A.von} bis ${A.bis} (${A.tage} Tage)` : ''}` : 'Zweig daten: noch leer (füllt sich nach der ersten Runde des Hyperliquid-Laufs mit Version 155)');
+      L.push('Quelle | später noch abrufbar? | wo gespeichert'); (X.q || []).forEach(q => L.push(q.join(' | '))); out.push(L.join('\n')); }
     if (W(1) && D.vt) { const X = D.vt, f = x => x == null ? '–' : String(x).replace('.', ','), pp = x => x == null ? '–' : `${x > 0 ? '+' : ''}${f(x)} %`, L = [`\n## TESTS AUS DEN VIDEOS (v151, nur Auswertung, keine Strategie; Bitcoin, wo nicht anders genannt)`];
       if (X.err) L.push(X.err);
       else { L.push('Je Zeitraum: Ø / Median / Anteil im Plus / schlechtester Fall (Fälle) gegen Ø / Median / Anteil im Plus ALLER Tage im selben Zeitraum. „Phasen“ = Fälle mit mind. 90 Tagen Abstand; Fälle kurz hintereinander sind kein eigener Beleg. Ohne Kosten und Steuern.');
@@ -11213,9 +11666,9 @@ async function reportAll(pk){ pk = pk || 5; const W = (...l) => pk === 5 || l.in
       const a = x => x && x.n ? `${f(x.r)} R (${x.n}, ${x.win} %)` : '–';
       Object.keys(B.tr).forEach(k => { const t = B.tr[k]; out.push(`${N[k] || k}: ${a(t.alle)} | ${a(t.bulle)} | ${a(t.baer)} | ${a(t.ruhig)} | ${a(t.wild)}`); }); } }
   else if (B && B.err) out.push(`\n## BNF-TEST (v74/v136): ${B.err}`); }
-    if (W(1)) { const IT = D.tvk && D.tvk.itest; if (IT && IT.syms) { const N = {r80: '80-%-Regel (Henrik/Value Area)', rand: 'Rand-Abpraller an der Value Area', aus: 'Ausbruch angenommen (2× 30 Min außerhalb)', rs15: 'Rücksetzer Chris, Ziel 1,5R', rshi: 'Rücksetzer Chris, Ziel Hoch', rsoh: 'Rücksetzer Chris ohne Volumenfilter', rsnv: 'Rücksetzer Chris ohne Value-Area-Bedingung'}, f = x => String(x).replace('.', ','),
+    if (W(1)) for (const lang of [0, 1]) { const IT = D.tvk && (lang ? D.tvk.itest2 : D.tvk.itest); if (IT && IT.syms) { const N = {r80: '80-%-Regel (Henrik/Value Area)', rand: 'Rand-Abpraller an der Value Area', aus: 'Ausbruch angenommen (2× 30 Min außerhalb)', rs15: 'Rücksetzer Chris, Ziel 1,5R', rshi: 'Rücksetzer Chris, Ziel Hoch', rsoh: 'Rücksetzer Chris ohne Volumenfilter', rsnv: 'Rücksetzer Chris ohne Value-Area-Bedingung'}, f = x => String(x).replace('.', ','),
       g = x => x ? `${x.n} Trades (${f(x.py)}/J.), Treffer ${x.hit} %, Ø ${f(x.avgR)} R, PF ${x.pf == null ? '–' : f(x.pf)}, Topf ${f(x.cagr)} % p.a., Rückg. ${f(x.dd)} %` : '–';
-      out.push(`\n## INTRADAY-TEST aus dem Kursarchiv (v73/v134, Regeln aus den Trading-Videos, nur Auswertung, OHNE Steuern) – Stand ${IT.stand || '?'}, Kosten je Seite ${f(IT.kosten)} %, Topf 0,5 % Risiko je Trade`);
+      out.push(lang ? `\n## INTRADAY-TEST: WEITERE COINS AUF LANGER MINUTEN-HISTORIE (v155, gleiche Regeln, zusätzlich zur alten Auswertung, OHNE Steuern) – Stand ${IT.stand || '?'}, Kosten je Seite ${f(IT.kosten)} %` : `\n## INTRADAY-TEST aus dem Kursarchiv (v73/v134, Regeln aus den Trading-Videos, nur Auswertung, OHNE Steuern) – Stand ${IT.stand || '?'}, Kosten je Seite ${f(IT.kosten)} %, Topf 0,5 % Risiko je Trade`);
       Object.keys(IT.syms).forEach(s => { const o = IT.syms[s]; if (o.err) { out.push(`${s}: ${o.err}`); return; }
         out.push(`-- ${s}: ${o.von} bis ${o.bis}, ${o.tage} Tage · Halten ${f(o.halten.all)} % p.a. (1. Hälfte ${f(o.halten.h1)} | 2. Hälfte ${f(o.halten.h2)}) --`);
         Object.keys(N).filter(k => o.s[k]).forEach(k => { const x = o.s[k]; out.push(`${N[k]}: gesamt ${g(x.all)} | 1. Hälfte Ø ${x.h1 ? f(x.h1.avgR) + ' R, ' + f(x.h1.cagr) + ' %' : '–'} | 2. Hälfte Ø ${x.h2 ? f(x.h2.avgR) + ' R, ' + f(x.h2.cagr) + ' %' : '–'} | doppelte Kosten Ø ${x.x2 ? f(x.x2.avgR) + ' R' : '–'}`); }); }); }
@@ -11341,7 +11794,7 @@ const comboTxt = p => `aufwärts ${p.kU === 'pyr' ? 'halten + Nachkauf' : 'halte
 // kurze Zahlen für Achsen: 1.200 → 1,2 Tsd., 3.400.000 → 3,4 Mio.
 const shortNum = v => { const a = Math.abs(v), f = (x, u) => (x >= 100 ? Math.round(x) : x.toFixed(1).replace('.', ',')) + u;
   return a >= 1e12 ? f(v / 1e12, ' Bio.') : a >= 1e9 ? f(v / 1e9, ' Mrd.') : a >= 1e6 ? f(v / 1e6, ' Mio.') : a >= 1e4 ? f(v / 1e3, ' Tsd.') : String(Math.round(v)); };
-const RANK_IN = new Set(['mmom', 'hold', 'cashrf', 'r200t', 'tilt', 'r200', 'sma200', 'trendx', 'trendxn', 'trend', 'mix', 'kiss', 'bbr', 'rsir', 'adxt', 'donv', 'strd', 'rpr', 'rpe']);
+const RANK_IN = new Set(['mmom', 'hold', 'cashrf', 'r200t', 'tilt', 'r200', 'sma200', 'trendx', 'trendxn', 'trend', 'mix', 'kiss', 'bbr', 'rsir', 'adxt', 'donv', 'strd', 'rpr', 'rpe', 'etfe']);
 const toSlotKey = st => { const b = sBase(st); return {r200t: 'fav1', tilt: 'tilt', r200: 'r200', hold: 'hold'}[b] || (EXTRA.has(b) ? null : 'S:' + b); };
 document.addEventListener('change', e => { const s = e.target.closest('[data-tosim]'); if (!s || s.value === '') return; const q = +s.value, k = toSlotKey(s.dataset.tosim); if (!k) return;
   SLOTS[q] = {k, on: true}; slotSave(); slotOpen = q; s.value = ''; try { simulate(); } catch (x) {} try { homeCalcSoon(); } catch (x) {} hint(`✓ ${slotName(k)} liegt jetzt auf Platz ${q + 1}`, 2200); });
@@ -11355,7 +11808,7 @@ document.addEventListener('click', e => { const th = e.target.closest && e.targe
 // Der Rechenteil lsUpdate läuft nur im GitHub-Lauf (dort öffnet sich diese Seite einmal ohne Bildschirm) und speichert nach data/livestrat.json.
 // Die Einstellungen je Strategie werden an ihrem ersten Tag mit den Daten bis dahin gewählt (genau wie in der Rangliste) und danach nie mehr geändert.
 // Je abgeschlossenem Tag kommt ein Wert dazu (100 = Start), alte Werte werden nie überschrieben: a = nach Steuern (wie in der Rangliste), e = vor Steuern.
-const LS_DAY = 86400, LS_START = Date.UTC(2026, 11, 28) / 1000, LS_EX = ['carry', 'sma200', 'r200t', 'tilt', 'r200', 'kiss', 'phw', 'mix', 'mixd', 'mixk', 'bbr', 'rsir', 'adxt', 'donv', 'strd'];
+const LS_DAY = 86400, LS_START = Date.UTC(2026, 11, 28) / 1000, LS_EX = ['carry', 'sma200', 'r200t', 'tilt', 'r200', 'kiss', 'phw', 'mix', 'mixd', 'mixk', 'bbr', 'rsir', 'adxt', 'donv', 'strd', 'etfe'];
 const LS_CALC = location.hostname === '127.0.0.1' && /[?&](livecalc|ehrlich)=1/.test(location.search);
 let LS = null, LS_P = null;
 if (LS_CALC) { const nix = async () => {}; openCoin = nix; show = nix; homeCalc = nix; homeCalcSoon = () => {}; kcCalc = nix; renderRank = () => {}; optimize = nix; simulate = () => {}; }   // im Rechenlauf darf nichts anderes dazwischenfunken
@@ -11445,10 +11898,14 @@ const NS = {
   donv: {p: {n: 55, x: 20, f: 1.5}, g: {n: [40, 55, 70], x: [10, 20]}, nb: [{n: 50}, {n: 60}, {x: 18}, {x: 22}], txt: 'kaufen bei neuem 55-Tage-Hoch, wenn die Schwankung höchstens das 1,5-Fache des Jahresschnitts ist; verkaufen unter dem 20-Tage-Tief'},
   strd: {p: {n: 10, m: 3}, g: {n: [7, 10, 14], m: [2, 3, 4]}, nb: [{n: 9}, {n: 11}, {m: 2.7}, {m: 3.3}], txt: 'SuperTrend (10 Tage, 3 Schwankungsbreiten): investiert, solange der Kurs über der Linie schließt'},
   rpr: {eth: 1, p: {k: 1}, nb: [{k: 0.9}, {k: 1.1}], txt: 'kaufen, wenn Ethereum unter seinem Realized Price schließt; halten bis 1 Jahr nach dem letzten Tag darunter'},
-  rpe: {eth: 1, p: {k: 1, N: 200}, nb: [{N: 180}, {N: 220}, {k: 0.9}, {k: 1.1}], txt: 'wie bei Bitcoin: über dem 200-Tage-Ø investiert, darunter ein Drittel unter dem Realized Price und ein weiteres 30 % darunter; Gewinne erst nach 1 Jahr'}};
-const NS_K = Object.keys(NS), nsFor = sym => NS_K.filter(k => sym === 'ETH' || sym === 'BTC' && !NS[k].eth);
+  rpe: {eth: 1, p: {k: 1, N: 200}, nb: [{N: 180}, {N: 220}, {k: 0.9}, {k: 1.1}], txt: 'wie bei Bitcoin: über dem 200-Tage-Ø investiert, darunter ein Drittel unter dem Realized Price und ein weiteres 30 % darunter; Gewinne erst nach 1 Jahr'},
+  etfe: {btc: 1, kurz: 'erst ab Januar 2024, knapp 3 Jahre Daten', p: {k: 1}, nb: [{k: 0.9}, {k: 1.1}], txt: 'kaufen, wenn Bitcoin unter dem geschätzten Einstandspreis der ETF-Anleger schließt; halten bis 1 Jahr nach dem letzten Tag darunter'}};
+NS.rpr.kurz = NS.rpe.kurz = 'nur rund 4 Jahre Daten';      // kurz = eigene Preislinie mit kurzem Verlauf: nur ein Prüfzeitraum
+const NS_K = Object.keys(NS), nsFor = sym => NS_K.filter(k => sym === 'ETH' ? !NS[k].btc : sym === 'BTC' && !NS[k].eth);
 const wild = (a, n) => { const o = new Array(a.length).fill(null); let s = 0, k = 0; for (let j = 0; j < a.length; j++) { if (a[j] == null) continue; k++; if (k <= n) { s += a[j]; if (k === n) o[j] = s / n; } else o[j] = (o[j - 1] * (n - 1) + a[j]) / n; } return o; };
-function rpEth(T, ind){ const o = ind && ind.ov && ind.ov[ETH_RP], a = o && o['Realized Price']; if (!a) return null; const pre = T.pre || 0, out = new Array(T.c.length).fill(null); let any = 0; a.forEach((v, k) => { const j = k + pre; if (v > 0 && j >= 0 && j < out.length) { out[j] = v; any = 1; } }); return any ? out : null; }
+const ETF_EIN = 'ETF-Einstand (grobe Schätzung)', nsLine = (st, T, ind) => NS[st].eth ? rpEth(T, ind) : NS[st].btc ? ovLine(T, ind, ETF_EIN, 'ETF-Einstand') : null;
+function rpEth(T, ind){ return ovLine(T, ind, ETH_RP, 'Realized Price'); }
+function ovLine(T, ind, grp, lab){ const o = ind && ind.ov && ind.ov[grp], a = o && o[lab]; if (!a) return null; const pre = T.pre || 0, out = new Array(T.c.length).fill(null); let any = 0; a.forEach((v, k) => { const j = k + pre; if (v > 0 && j >= 0 && j < out.length) { out[j] = v; any = 1; } }); return any ? out : null; }
 // Zielanteil je Tag (0 oder 1), nur mit Daten bis zu diesem Tag
 function nsSig(st, c, p, rp){ const n = c.length, w = new Array(n).fill(0); let on = 0;
   const sd = N => { const o = new Array(n).fill(null); let a = 0, b = 0; for (let j = 0; j < n; j++) { const x = c[j][4]; a += x; b += x * x; if (j >= N) { const y = c[j - N][4]; a -= y; b -= y * y; } if (j >= N - 1) o[j] = Math.sqrt(Math.max(0, b / N - (a / N) ** 2)); } return o; };
@@ -11461,7 +11918,7 @@ function nsSig(st, c, p, rp){ const n = c.length, w = new Array(n).fill(0); let 
     else { let up = null, lo = null; for (let j = 0; j < n; j++) { if (A[j] != null) { const mid = (c[j][2] + c[j][3]) / 2, u = mid + p.m * A[j], l = mid - p.m * A[j], pc = c[j - 1][4]; if (up == null) { up = u; lo = l; } else { up = u < up || pc > up ? u : up; lo = l > lo || pc < lo ? l : lo; } on = on ? (c[j][4] < lo ? 0 : 1) : c[j][4] > up ? 1 : 0; } w[j] = on; } } }
   else if (st === 'donv') { const lr = c.map((k, j) => j ? Math.log(k[4] / c[j - 1][4]) : 0), v = new Array(n).fill(null); for (let j = 20; j < n; j++) { let a = 0, b = 0; for (let q = j - 19; q <= j; q++) { a += lr[q]; b += lr[q] * lr[q]; } v[j] = Math.sqrt(Math.max(0, b / 20 - (a / 20) ** 2)); }
     let vs = 0; for (let j = 0; j < n; j++) { if (v[j] != null) vs += v[j]; if (j >= 385) vs -= v[j - 365]; if (j > p.n && j >= 384) { let h = -Infinity, l = Infinity; for (let q = j - p.n; q < j; q++) h = Math.max(h, c[q][2]); for (let q = j - p.x; q < j; q++) l = Math.min(l, c[q][3]); on = on ? (c[j][4] < l ? 0 : 1) : c[j][4] > h && v[j] <= p.f * vs / 365 ? 1 : 0; } w[j] = on; } }
-  else if (st === 'rpr') { let last = -1e9; for (let j = 0; j < n; j++) { if (rp && rp[j] > 0 && c[j][4] < rp[j] * p.k) last = c[j][0]; w[j] = c[j][0] - last < 365 * 86400 ? 1 : 0; } }
+  else if (st === 'rpr' || st === 'etfe') { let last = -1e9; for (let j = 0; j < n; j++) { if (rp && rp[j] > 0 && c[j][4] < rp[j] * p.k) last = c[j][0]; w[j] = c[j][0] - last < 365 * 86400 ? 1 : 0; } }
   return w; }
 // Konto zu einem Zielanteil: Kosten, Zins, Steuer je Jahr (FIFO, über 1 Jahr gehalten = steuerfrei)
 function wSim(c, w, j0, j1, base, rate){ const fee = 0.0015, eq = new Array(c.length).fill(null), wt = new Array(c.length).fill(null); let cash = base, lots = [], yG = 0, yr = null, trades = 0, inv = 0, tg = 0; const U = () => lots.reduce((a, l) => a + l.u, 0);
@@ -11472,7 +11929,7 @@ function wSim(c, w, j0, j1, base, rate){ const fee = 0.0015, eq = new Array(c.le
     const pos = U() * px; eq[j] = cash + pos; wt[j] = eq[j] > 0 ? pos / eq[j] : 0; if (tg) inv++; }
   yEnd(); const px = c[j1][4], t = c[j1][0], open = lots.reduce((a, l) => a + (t - l.t < 365 * 86400 ? l.u * px - l.cost : 0), 0), val = cash + U() * px;
   return {eq, wt, trades, inv: inv / (j1 - j0 + 1) * 100, net: val - (open > 1000 ? open * rate : 0)}; }
-function nsRun(st, T, ind, p, j0, j1, base, rate){ const c = T.c, rp = NS[st].eth ? rpEth(T, ind) : null; if (NS[st].eth && !rp) return null;
+function nsRun(st, T, ind, p, j0, j1, base, rate){ const c = T.c, rp = NS[st].kurz ? nsLine(st, T, ind) : null; if (NS[st].kurz && !rp) return null;
   if (st === 'rpe') { const R = ruleSim(Object.assign({}, T, {c: c.slice(0, j1 + 1)}), ind, '1d', j0, base, {rp: 1, txH: 1, rate, N: p.N, rpArr: rp.map(v => v == null ? null : v * p.k)}); let s = 0, q = 0; for (let j = j0; j <= j1; j++) { s += R.wt[j] || 0; q++; } return {eq: R.eq, wt: R.wt, trades: R.trades, inv: s / q * 100, net: R.net}; }
   return wSim(c, nsSig(st, c, p, rp), j0, j1, base, rate); }
 
@@ -11511,8 +11968,8 @@ async function hcCoin(m, kr){
     const chain = parts => { const e = [], w = []; let net = 1; for (const [R, a, b] of parts) { for (let j = a + 1; j <= b; j++) { const p = j === a + 1 ? B : R.eq[j - 1], q = R.eq[j]; e.push(p > 0 && q > 0 ? Math.log(q / p) : 0); w.push(R.wt[j - 1] || 0); } net *= Math.max(0.0001, R.net / B); } return {e, w, net}; };
     for (const st of HC_MAIN.concat(nsFor(m.s))) { await new Promise(r => setTimeout(r, 0));
       try {
-        if (st === 'mix') continue; const S = def(st), eth = NS[st] && NS[st].eth, note = []; let a0 = A, parts = [], cfg = S.base;
-        if (eth) { const rp = rpEth(T, ind); if (!rp) { out[st] = {err: 'keine Realized-Price-Daten'}; continue; } a0 = rp.findIndex(v => v > 0); parts = [[S.run(cfg, a0, N1), a0, N1]]; }
+        if (st === 'mix') continue; const S = def(st), eth = NS[st] && NS[st].kurz, note = []; let a0 = A, parts = [], cfg = S.base;
+        if (eth) { const rp = nsLine(st, T, ind); if (!rp) { out[st] = {err: NS[st].btc ? 'keine ETF-Daten' : 'keine Realized-Price-Daten'}; continue; } a0 = rp.findIndex(v => v > 0); parts = [[S.run(cfg, a0, N1), a0, N1]]; }
         else for (const [l, a, b] of W) { let best = S.base; if (S.fit) best = await S.fit(l, a); else { let bv = -Infinity; for (const x of S.cand) { const R = S.run(x, l, a); if (R && R.net > bv + 0.01) { bv = R.net; best = x; } } } const p = parts[parts.length - 1]; if (p && JSON.stringify(p[3]) === JSON.stringify(best)) p[2] = b; else parts.push([null, a, b, best]); if (S.fit) cfg = best; }   // gleiche Einstellung wie im Vorjahr: Konto läuft weiter
         parts.forEach(p => { if (!p[0]) p[0] = S.run(p[3], p[1], p[2]); });
         ser[st] = {parts, a0, cfg, S, X: chain(parts)};
@@ -11533,7 +11990,7 @@ async function hcCoin(m, kr){
     let seed = 1; const holdMC = {}; const lo = v => +v.toFixed(3);
     for (const [st, s] of Object.entries(ser)) { await new Promise(r => setTimeout(r, 0)); const {e, w, net} = s.X, o = {}, hold = holdN(s.a0, N1), F = []; seed++;
       // a) Walk-Forward
-      const nW = W.length, win = W.filter(([, a, b]) => { let v = 0; for (let j = a; j < b; j++) v += e[j - A] || 0; return Math.exp(v) > px(b) / px(a); }).length, eth = s.S && NS[st] && NS[st].eth; if (eth) { o.wf = [null, null, 0, lo(net), lo(hold)]; F.push('n'); } else { const g1 = net > hold, g2 = win * 2 >= nW; let r = g1 && g2 ? 'j' : g1 || g2 ? 'k' : 'x'; if (st === 'kiss' && kr.length && r === 'j') { r = 'k'; } o.wf = [win, nW, 1, lo(net), lo(hold)]; F.push(r); }
+      const nW = W.length, win = W.filter(([, a, b]) => { let v = 0; for (let j = a; j < b; j++) v += e[j - A] || 0; return Math.exp(v) > px(b) / px(a); }).length, eth = s.S && NS[st] && NS[st].kurz; if (eth) { o.wf = [null, null, 0, lo(net), lo(hold)]; F.push('n'); } else { const g1 = net > hold, g2 = win * 2 >= nW; let r = g1 && g2 ? 'j' : g1 || g2 ? 'k' : 'x'; if (st === 'kiss' && kr.length && r === 'j') { r = 'k'; } o.wf = [win, nW, 1, lo(net), lo(hold)]; F.push(r); }
       // b) Zufall: die Abschnitte zwischen zwei Trades in zufälliger Reihenfolge – gleich viele Trades, gleiche Haltedauern, andere Tage
       const rp = []; for (let j = s.a0 + 1; j <= N1; j++) rp.push(Math.log(px(j) / px(j - 1))); const seg = []; let a = 0; for (let j = 1; j <= w.length; j++) { const R1 = Math.exp(rp[j - 1]), dr = w[j - 1] * R1 / (1 + w[j - 1] * (R1 - 1)); if (j === w.length || Math.abs(w[j] - dr) > 0.05) { let q = 0; for (let k = a; k < j; k++) q += w[k]; seg.push([j - a, Math.min(1, q / (j - a))]); a = j; } }
       const mw = w.reduce((x, y) => x + y, 0) / w.length, val = L => { let j = 0, v = 0, pw = 0; for (const [len, q] of L) { v += Math.log(1 - 0.0015 * Math.abs(q - pw)); pw = q; for (let k = 0; k < len; k++, j++) v += Math.log(1 + q * (Math.exp(rp[j]) - 1) + (1 - q) * rfs[j]); } return v; }, rfs = rp.map((_, j) => rfd(s.a0 + 1 + j));
@@ -12547,7 +13004,7 @@ function cleanOld(hard){ try { const ks = []; for (let q = 0; q < localStorage.l
   ks.forEach(k => { if (/^rank4\|v/.test(k) && !k.startsWith('rank4|v149|')) localStorage.removeItem(k); });
   if (hard) ks.filter(k => k && k.startsWith('rank4|v149|') && !(k in MEMJ)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
 cleanOld(false);
-const rank1KeyFor = wm => cur ? `rank4|v154|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
+const rank1KeyFor = wm => cur ? `rank4|v155|${wm}${weed ? '~w' : ''}${patW ? '~p' : ''}|${wm === 'man' ? JSON.stringify(manW).length : ''}|${LW}|${linesSig()}|${cur.meta.s}|${trKey()}|${ctf}|${simSig()}` : null;
 let rankBusy = null, rankChart = null, rankHide = new Set();
 let RANK_SER = {};
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-rksw]'); if (!b) return; e.stopPropagation(); e.preventDefault(); const st = b.dataset.rksw;
@@ -13090,8 +13547,8 @@ async function extraStrats(T, res, msg){
       if (!KISS_OK[ctf] && (ctf === '1d' || ctf === '1w')) { try { const K = await kissStair(ctf); if (K) KISS_OK[ctf] = K.rules; } catch (e) {} }
       if (false && ind && ind.pat) { const R2 = rtSim(T, ind, ctf, j0, base, {stop: 'docht', fin: 0.95, lev: 1}); curves.rtest = R2.eq; extraInfo.rtest = {trades: R2.tr.length * 2, fees: 0, inv: null, txt: 'Musterausbruch nach oben, Einstieg beim Retest-Schluss, halbe Position auf halbem Weg zum Ziel, Stop auf Einstieg, Rest bei 95 % – ohne Hebel'}; } } } catch (e) { console.log('kiss', e); }
   // --- v154: neue Teststrategien (nur Tageschart, Bitcoin und Ethereum), nach Steuern; in der Live-Mitschrift vor Steuern wie die anderen eigenen Rechnungen
-  try { if (ctf === '1d' && cur && /^(BTC|ETH)$/.test(cur.meta.s)) { const ind = indCache[cur.meta.f + '_1d']; for (const st of nsFor(cur.meta.s)) { let a = j0; if (NS[st].eth) { const rp = rpEth(T, ind), q = rp ? rp.findIndex(v => v > 0) : -1; if (q < 0) continue; a = Math.max(j0, q); }
-      const R = nsRun(st, T, ind, NS[st].p, a, n - 1, H.curve[a] ?? base, T._ls ? 0 : 0.35); if (!R) continue; curves[st] = R.eq; extraInfo[st] = {trades: R.trades, fees: R.trades * 0.0015, inv: R.inv, txt: NS[st].txt + ' (feste Werte, nach Steuern gerechnet)' + (NS[st].eth ? ' · nur rund 4 Jahre Daten' : '')}; } } } catch (e) { console.log('neu', e); }
+  try { if (ctf === '1d' && cur && /^(BTC|ETH)$/.test(cur.meta.s)) { const ind = indCache[cur.meta.f + '_1d']; for (const st of nsFor(cur.meta.s)) { let a = j0; if (NS[st].kurz) { const rp = nsLine(st, T, ind), q = rp ? rp.findIndex(v => v > 0) : -1; if (q < 0) continue; a = Math.max(j0, q); }
+      const R = nsRun(st, T, ind, NS[st].p, a, n - 1, H.curve[a] ?? base, T._ls ? 0 : 0.35); if (!R) continue; curves[st] = R.eq; extraInfo[st] = {trades: R.trades, fees: R.trades * 0.0015, inv: R.inv, txt: NS[st].txt + ' (feste Werte, nach Steuern gerechnet)' + (NS[st].kurz ? ' · ' + NS[st].kurz : '')}; } } } catch (e) { console.log('neu', e); }
   // --- v63: Muster-Rating (eigene Rechnung)
   try { const ind = cur && indCache[cur.meta.f + '_' + ctf]; if (false && ind && ind.pat) for (const [st, top20] of [['mrat', false], ['mrat20', true]]) {
       const R = mrSim(T, ind, j0, base, {rhi: 70, top20, tf: ctf}); curves[st] = R.eq;
