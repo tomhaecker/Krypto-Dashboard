@@ -1,4 +1,4 @@
-# Krypto-Dashboard – Hyperliquid lesen – Version 1 – 28.12.2026
+# Krypto-Dashboard – Hyperliquid lesen – Version 2 – 28.12.2026
 # Dauerschleife: Ein Lauf bleibt rund 5 Std. 40 Min. wach, liest jede Stunde um :37 Hyperliquid und speichert im Zweig „hl-daten“.
 # Danach startet er seinen Nachfolger. Der stündliche Zeitplan ist nur die Absicherung – GitHub lässt geplante Läufe oft ausfallen.
 # Es läuft immer nur einer, höchstens einer wartet. Kommt ein weiterer dazu, zeigt GitHub den älteren Wartenden als „cancelled“ – das ist normal.
@@ -46,3 +46,47 @@ jobs:
           TELEGRAM_CHAT: ${{ secrets.TELEGRAM_CHAT }}
           GH_TOKEN: ${{ github.token }}
         run: python -u update.py --hlloop hl
+
+  # v155: eigenes Daten-Repo für Minutenkurse, die nicht mehr in den Zweig „kurse“ passen (Richtwert 1 GB je Repo).
+  # Läuft erst, wenn es das öffentliche Repo „Krypto-Kurse“ und hier das Secret DATEN_KEY gibt – sonst ist nach einer Sekunde Schluss.
+  daten-repo:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    continue-on-error: true
+    steps:
+      - name: Gibt es das Daten-Repo?
+        id: da
+        env:
+          KEY: ${{ secrets.DATEN_KEY }}
+        run: |
+          if [ -n "$KEY" ]; then echo "ja=1" >> "$GITHUB_OUTPUT"; else echo "Kein eigenes Daten-Repo eingerichtet – nichts zu tun."; fi
+
+      - name: Code holen
+        if: steps.da.outputs.ja == '1'
+        uses: actions/checkout@v4
+        with:
+          path: code
+
+      - name: Minutenkurse der übrigen Coins sammeln
+        if: steps.da.outputs.ja == '1'
+        env:
+          KEY: ${{ secrets.DATEN_KEY }}
+          ARCHIV_TEIL: "2"
+          ARCHIV_MIN: "180"
+        run: |
+          URL="https://x-access-token:${KEY}@github.com/${GITHUB_REPOSITORY_OWNER}/Krypto-Kurse"
+          BR="$(git ls-remote --heads "$URL" kurse)"
+          if [ -n "$BR" ]; then
+            git clone -q --depth 1 --filter=blob:none --no-checkout --branch kurse "$URL" data
+            git -C data reset -q
+            git -C data ls-tree -r -l HEAD > vorhanden.txt
+            git -C data checkout HEAD -- k1m/status.json || true
+          else
+            git init -q -b kurse data
+            git -C data remote add origin "$URL"
+            : > vorhanden.txt
+          fi
+          git -C data config user.name "Kursarchiv"
+          git -C data config user.email "kursarchiv@users.noreply.github.com"
+          python3 code/update.py --archiv data
