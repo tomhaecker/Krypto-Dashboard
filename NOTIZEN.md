@@ -1,8 +1,8 @@
-# Wunschliste Dashboards – Stand 28.12.2026, Version 156
+# Wunschliste Dashboards – Stand 28.12.2026, Version 157
 
 ## Krypto – nächstes Update
 - ✅ erledigt (v151): Bitcoin-ETF-Flüsse: täglich, wie viel Geld bei BlackRock & Co. rein- oder rausfließt (öffentliche Zahlen) – als Beobachtung im Bericht
-- Idee danach: große Bitcoin-Adressen (über 1.000 BTC) – sammeln oder verkaufen sie?
+- ✅ erledigt (v157): große Bitcoin-Adressen (ab 1.000 BTC) als Karte auf der Übersicht und im Bericht. Nur Beobachtung: als Signal hat es sich im Rückblick nicht bewährt.
 - ✅ erledigt (v151): Kopfzeile zeigt noch „Version 149“, obwohl 150 läuft – Anzeige reparieren
 - ✅ erledigt (v151): Hyperliquid meldet „zu viele Anfragen“ beim Funding – Stundenlauf und großer Lauf kommen sich in die Quere (Abstand / Wiederholung einbauen)
 
@@ -53,7 +53,10 @@
 
 ## Offen von früher
 - ✅ erledigt (Aktien v98): Höhe-Zoom auf dem Handy: zwei Finger übereinander. Nebeneinander messen wie bisher.
-- Preisalarme, Finnhub, Bitvavo-Automatik, Marktanteil
+- ✅ erledigt (v157, Aktien v99, Finanzen v62): Preisalarme für Coins und Aktien
+- ✅ erledigt (v157): Bitvavo-Automatik (braucht die Secrets BV_KEY und BV_SECRET), Marktanteil
+- Finnhub
+- **Fehler, noch offen (gefunden 28.12.2026):** Bei XMR, LIT, BTT und BEAM zeigt der Chart uralte Kerzen. Binance handelt sie unter diesem Kürzel nicht mehr, liefert aber noch die alten Kurse (XMR bis 02/2024, LIT bis 02/2025 und vermutlich ein anderer Coin, BTT bis 01/2022, BEAM bis 01/2023). Abhilfe: Quelle nur nehmen, wenn die letzte Tageskerze frisch ist, sonst weiter zu OKX/KuCoin. Wartet auf Toms Go.
 
 ## Wartet auf Daten
 - Aktien-Paket 3 nach dem Lauf von Version 89
