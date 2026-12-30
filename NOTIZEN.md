@@ -1,4 +1,7 @@
-# Wunschliste Dashboards – Stand 30.12.2026, Version 166
+# Wunschliste Dashboards – Stand 30.12.2026, Version 167
+
+## Krypto v167
+- ✅ erledigt (Toms Wunsch): Beide Long/Short-Verläufe der Trader lassen sich verschieben und zoomen wie die anderen Charts, mit Auswahl 1 Std, 4 Std, 1 Tag und „⟲ Anfang“. Der Kurs reicht weiter zurück als die Aufzeichnung der Trader.
 
 ## Krypto v166
 - ✅ erledigt (Toms Wunsch): breite Prüfung. Statt rund 900 werden alle geprüft, die ab 10.000 $ Konto haben, insgesamt über 5.000 $ im Plus sind und in der letzten Woche gehandelt haben (30.12.2026: 3.844). Läuft in den Pausen des Stundenlaufs (`--hlpruef`), jeder einmal je Woche. Verläufe kommen ins Archiv (`verlauf-…jsonl.xz`).
