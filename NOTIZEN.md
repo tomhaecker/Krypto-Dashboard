@@ -1,4 +1,10 @@
-# Wunschliste Dashboards – Stand 30.12.2026, Version 163
+# Wunschliste Dashboards – Stand 30.12.2026, Version 164
+
+## Krypto v164
+- ✅ erledigt: Trader antippen zeigt eine Tabelle der offenen Positionen mit Richtung, Hebel, Größe und aktuellem Gewinn oder Verlust. Vorher stand dort nur die Größe ohne Überschrift. Hebel kommt aus `st["hb"]` (Stundenlauf).
+- ✅ Fehler behoben: Unter „Rausgefallen“ brach die Karte ab, wenn man in der Rangliste jemanden antippte, der nicht rausgefallen ist.
+- ✅ erledigt: Verlauf je Trader: Kurslinie grün = long, rot = short, grau = ohne Position (Bitcoin oder der gewählte Coin). Lädt beim Antippen seine letzten 2.000 Käufe und Verkäufe direkt von Hyperliquid, davor eigene Aufzeichnungen.
+- ✅ erledigt: „Große Bitcoin-Adressen“ und „Marktanteil“ haben eine farbige Legende mit heutigem Wert über dem Verlauf.
 
 ## Krypto v163
 - ✅ erledigt: Rangliste nach Vertrauens-Note 0–100 aus dem ganzen Kontoverlauf bei Hyperliquid (Abfrage `portfolio`, `hl_note`/`hl_verlauf`, `st["lang"]`). Gewinnfaktor ohne die besten 5 % × Viertel im Plus × (1 − größter Rückgang) × Dauer. „Bewährt“: Note ab 50, ab 1 Jahr, 4 von 4 Vierteln im Plus.
