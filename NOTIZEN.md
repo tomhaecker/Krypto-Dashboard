@@ -1,4 +1,9 @@
-# Wunschliste Dashboards – Stand 30.12.2026, Version 165
+# Wunschliste Dashboards – Stand 30.12.2026, Version 166
+
+## Krypto v166
+- ✅ erledigt (Toms Wunsch): breite Prüfung. Statt rund 900 werden alle geprüft, die ab 10.000 $ Konto haben, insgesamt über 5.000 $ im Plus sind und in der letzten Woche gehandelt haben (30.12.2026: 3.844). Läuft in den Pausen des Stundenlaufs (`--hlpruef`), jeder einmal je Woche. Verläufe kommen ins Archiv (`verlauf-…jsonl.xz`).
+- ✅ Fehler behoben: Größe und Prozent der letzten Trades werden aus dem Einstandswert gerechnet (vorher falsch, wenn der Einstieg vor den letzten 2.000 Ausführungen lag).
+- ✅ erledigt: Gruppe „Konstant gut“ (höchstens 100, `st["pro"]`): ab 4 Monate, 3 von 4 Zeitvierteln im Plus, kein Viertel über 70 % des Gewinns, ohne die besten 5 % der Abschnitte noch Faktor 1,5, Rückgang höchstens 50 %, ab 3 % je Trade. Zählt bei keiner bestehenden Strategie oder Meldung mit.
 
 ## Krypto v165
 - ✅ Fehler behoben: In der Rangliste standen Trader, die gar nicht mehr handeln (Platz 1 hatte seit 29.05.2026 keinen Futures-Trade). Wer 30 Tage stillsteht, fällt aus der Liste (`hl_zuletzt`, 8. Wert in `st["lang"]`).
