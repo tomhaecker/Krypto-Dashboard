@@ -1,4 +1,9 @@
-# Wunschliste Dashboards – Stand 30.12.2026, Version 162
+# Wunschliste Dashboards – Stand 30.12.2026, Version 163
+
+## Krypto v163
+- ✅ erledigt: Rangliste nach Vertrauens-Note 0–100 aus dem ganzen Kontoverlauf bei Hyperliquid (Abfrage `portfolio`, `hl_note`/`hl_verlauf`, `st["lang"]`). Gewinnfaktor ohne die besten 5 % × Viertel im Plus × (1 − größter Rückgang) × Dauer. „Bewährt“: Note ab 50, ab 1 Jahr, 4 von 4 Vierteln im Plus.
+- Je Stundenlauf bis zu 40 Verläufe, reihum, einer je Trader alle 20 Stunden. Der Verlauf selbst kommt alle 25 Tage in die Rohdaten (`verlauf`), weil Hyperliquid ältere Werte ausdünnt.
+- Probe (30.12.2026, Note nur aus alten Daten): 90 Tage danach bestes Fünftel 86 % im Plus, alle 53 % (182 Trader). 180 Tage: 82 % gegen 57 % (166). Die Regel „bewährt“ traf damals nur 5 Trader, alle 5 danach im Plus. Vorbehalt: Trader nach heutigem Erfolg ausgesucht, das beschönigt. In ein paar Monaten mit den gespeicherten Verläufen nachprüfen.
 
 ## Krypto v162
 - ✅ erledigt: Top-Trader-Verlauf mit Null in der Mitte: halb long und halb short = 0, oben 100 % = alle long (grün), unten 100 % = alle short (rot). Gleich im kleinen Verlauf und im großen Chart, beide beschriftet. Gerechnet nach Geldbetrag, nicht nach Zahl der Trader.
