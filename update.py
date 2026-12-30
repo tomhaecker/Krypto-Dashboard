@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Krypto-Dashboard – Version 168 – 30.12.2026 19:01
-APP_VERSION = "168 (30.12.2026 19:01)"
+# Krypto-Dashboard – Version 169 – 30.12.2026 22:05
+APP_VERSION = "169 (30.12.2026 22:05)"
 
 # ------------------------------------------------------------------ Kursarchiv (Minutenkurse) – eigener kleiner Lauf, nur Python-Bordmittel (v62/v130, v63/v131: Alpaca + schlanker Abruf)
 #   Aufruf: python3 update.py --archiv <ordner>   (Steuerdatei .github/workflows/kurse.yml, einmal täglich)
@@ -5272,6 +5272,42 @@ def hl_pro(x):
     u = float(x.get("vlm") or 0); return round(200 * float(x["pnlHistory"][-1][1]) / u, 2) if u >= 1000 and x.get("pnlHistory") else None
 
 
+def hl_provision(a):
+    """v169: Wer einen Fonds verwaltet, bekommt laufend Provision. Hyperliquid zählt sie zum Futures-Gewinn – sie ist aber kein Trading. Ergebnis [[ms, Summe bis dahin], …]"""
+    st, L = 0, []
+    for _ in range(6):
+        j = hl_post({"type": "userNonFundingLedgerUpdates", "user": a, "startTime": st})
+        if not isinstance(j, list): raise RuntimeError("keine Buchungen")
+        L += [(int(x["time"]), float(x["delta"].get("usdc") or 0)) for x in j if (x.get("delta") or {}).get("type") == "vaultLeaderCommission"]
+        if len(j) < 500: break
+        n = max(int(x["time"]) for x in j) + 1
+        if n <= st: break
+        st = n; time.sleep(0.5)
+    su, R = 0.0, []
+    for t, v in sorted(L): su += v; R.append([t, su])
+    return R
+
+
+def hl_kennzahlen(a, j):
+    """Kennzahlen eines Traders aus seinem Kontoverlauf: hl_note + [zuletzt, je Trade %, abgezogene Provision $]. v169: Provision aus eigenen Fonds wird herausgerechnet; geprüft wird das bei jedem mit Note ab 1.
+    Ergebnis (Kennzahlen oder None, Gewinnverlauf ohne Provision)"""
+    p = j["perpAllTime"]; P = p["pnlHistory"]; V = j["allTime"]["accountValueHistory"]
+    def rechne(P):
+        pro = hl_pro({"vlm": p.get("vlm"), "pnlHistory": P}) or 0; k = hl_note(P, V, pro)
+        return k and k + [hl_zuletzt(p["pnlHistory"], (j.get("perpMonth") or {}).get("pnlHistory")), pro]
+    k = rechne(P)
+    if not k or k[0] < 1: return k, P
+    Z = hl_provision(a)
+    if Z:
+        z = np.interp([x[0] for x in P], [Z[0][0] - 1] + [x[0] for x in Z], [0.0] + [x[1] for x in Z]); P = [[x[0], float(x[1]) - float(y)] for x, y in zip(P, z)]; k = rechne(P)
+    return k and k + [round(Z[-1][1]) if Z else 0], P
+
+
+def hl_alt(k):
+    """v169: Kennzahlen mit Note ab 1, bei denen die Provision noch nicht geprüft ist → gleich noch einmal lesen"""
+    return bool(k) and (len(k) < 9 or (k[0] >= 1 and len(k) < 10))
+
+
 def hl_zuletzt(*H):
     """v165: Wann hat sich der Gewinn mit Futures zuletzt bewegt (Sekunden)? 0 = nie. Wer lange stillsteht, handelt nicht mehr."""
     z = 0
@@ -5317,17 +5353,18 @@ def hl_pruefen(folder, sek):
         except FileNotFoundError: return {}
     K = lies("kand.json").get("k") or []; D = lies("pruef.json"); E = D.setdefault("k", {}); end = time.time() + sek; n = 0; feh = 0; roh = {}
     if not K: print("Hyperliquid-Prüfung: noch keine Liste"); return 0
-    for a, _ in sorted(K, key=lambda x: (E.get(x[0]) or [0])[0]):
+    neu_ = lambda x: bool(x) and hl_alt(x[2]) and not (len(x) > 4 and time.time() - x[4] < 6 * 3600)      # nach einem Fehler erst in 6 Stunden wieder, sonst hielte einer alle auf
+    zul = lambda x: 0 if not x or neu_(x) else x[0]
+    for a, _ in sorted(K, key=lambda x: (not neu_(E.get(x[0])), zul(E.get(x[0])))):
         t = time.time(); alt = E.get(a) or [0, 0, None, 1.0]
-        if t > end or feh >= 3 or HL_N429[0] >= 3 or t - alt[0] < 7 * 86400: break
+        if t > end or feh >= 3 or HL_N429[0] >= 3 or t - zul(alt) < 7 * 86400: break
         try:
-            j = dict(hl_post({"type": "portfolio", "user": a})); p = j["perpAllTime"]; pro = hl_pro(p); k = hl_note(p["pnlHistory"], j["allTime"]["accountValueHistory"], pro or 0); al = alt[1]
-            if k: k += [hl_zuletzt(p["pnlHistory"], (j.get("perpMonth") or {}).get("pnlHistory")), pro or 0]
+            j = dict(hl_post({"type": "portfolio", "user": a})); p = j["perpAllTime"]; k, P_ = hl_kennzahlen(a, j); al = alt[1]
             if t - al > 25 * 86400:
                 roh[a[2:]] = dict({q: [[x[0], x[1], y[1]] for x, y in zip(j[q]["pnlHistory"], j[q]["accountValueHistory"])] for q in ("allTime", "perpAllTime")}, umsatz=[j["allTime"].get("vlm"), p.get("vlm")]); al = int(t)
-            E[a] = [int(t), al, k, hl_viertel(p["pnlHistory"])]; n += 1; feh = 0
+            E[a] = [int(t), al, k, hl_viertel(P_)]; n += 1; feh = 0
         except Exception:
-            feh += 1; E[a] = [int(t - 6.5 * 86400), alt[1], alt[2], alt[3]]      # in einem halben Tag noch einmal
+            feh += 1; E[a] = [int(t - 6.5 * 86400), alt[1], alt[2], alt[3], int(t)]      # in einem halben Tag noch einmal
         time.sleep(max(0.0, 1.4 - (time.time() - t)))
     if roh:
         full = pf(f"roh/verlauf-{datetime.now(timezone.utc):%Y-%m-%d}-{int(time.time())}.jsonl.xz"); os.makedirs(os.path.dirname(full), exist_ok=True)
@@ -5353,7 +5390,7 @@ def hl_pro_gruppe(st, idx, t):
 def hl_verlauf(st, A, grp, t, bis):
     """Kontoverläufe reihum lesen: st["lang"] = {Trader: [gelesen, Rohdaten gespeichert, Kennzahlen oder None]}. Alle 25 Tage kommt der Verlauf selbst ins Archiv."""
     LG = st.setdefault("lang", {}); fo = set(grp.get("fonds", [])); vorn = set(st.get("i40") or []); n = 0; roh = {}
-    alt_ = lambda i: (lambda x: 0 if x[2] and len(x[2]) < 9 else x[0])(LG.get(str(i)) or [0, 0, None])      # v165: alte Form ohne „zuletzt“ und „je Trade“ zuerst neu lesen
+    alt_ = lambda i: (lambda x: 0 if hl_alt(x[2]) else x[0])(LG.get(str(i)) or [0, 0, None])      # v165: alte Form ohne „zuletzt“ und „je Trade“ zuerst neu lesen
     for i in sorted((i for i in range(len(A)) if i not in fo), key=lambda i: (alt_(i), i not in vorn, -i))[:HL_LANG_N]:
         alt = LG.get(str(i)) or [0, 0, None]; t0 = time.time()
         if t0 > bis or HL_N429[0] >= 5: break
@@ -5361,8 +5398,7 @@ def hl_verlauf(st, A, grp, t, bis):
         try:
             j = dict(hl_post({"type": "portfolio", "user": A[i]})); al = alt[1]
             if t - al > 25 * 86400: roh[A[i][2:]] = {k: [[x[0], x[1], y[1]] for x, y in zip(j[k]["pnlHistory"], j[k]["accountValueHistory"])] for k in ("allTime", "perpAllTime", "month") if k in j}; roh[A[i][2:]]["umsatz"] = {k: j[k].get("vlm") for k in ("allTime", "perpAllTime", "perpMonth") if k in j}; al = t
-            pro = hl_pro(j["perpAllTime"]); no = hl_note(j["perpAllTime"]["pnlHistory"], j["allTime"]["accountValueHistory"], pro or 0)
-            if no: no.append(hl_zuletzt(j["perpAllTime"]["pnlHistory"], (j.get("perpMonth") or {}).get("pnlHistory"))); no.append(pro or 0)
+            no, _ = hl_kennzahlen(A[i], j)
             LG[str(i)] = [t, al, no]; n += 1
         except Exception:
             LG[str(i)] = [t - 14 * 3600, alt[1], alt[2]]      # in sechs Stunden noch einmal
@@ -16206,8 +16242,8 @@ let ttPAlle = null;
 function ttOffen(S, sel){ if (!sel.p.length) return '<h4>Offene Positionen</h4><p class="mut" style="margin:4px 0">Gerade keine.</p>'; const L = ttPAlle === sel.i ? sel.p : sel.p.slice(0, 12), su = sel.p.reduce((a, y) => a + (y.g || 0), 0), k = v => v == null ? 'mut' : v < 0 ? 'dn' : 'up';
   return `<h4>Offene Positionen (${sel.p.length})</h4>` + ttZ('Gewinn gerade zusammen', ttVz(su), k(su)) + `<table class="ttt"><thead><tr><th>Coin</th><th>Richtung</th><th>Hebel</th><th>Größe</th><th>Gewinn</th></tr></thead><tbody>${L.map(y => `<tr><td>${esc(y.c)}</td><td class="${y.w > 0 ? 'up' : 'dn'}">${y.w > 0 ? 'long' : 'short'}</td><td>${y.h ? y.h.toLocaleString('de-DE') + '×' : '–'}</td><td>${ttM(y.w)}</td><td class="${k(y.g)}">${y.g == null ? '–' : ttVz(y.g) + `<small>${y.q < 0 ? '−' : '+'}${Math.abs(y.q).toLocaleString('de-DE', {maximumFractionDigits: 1})} %</small>`}</td></tr>`).join('')}</tbody></table>` +
     (sel.p.length > L.length ? `<button class="chip sm" data-ttpalle="${sel.i}" style="margin-top:8px">Alle ${sel.p.length} zeigen</button>` : '') + '<p class="mut" style="font-size:12px;margin:6px 0 0">Größe = Wert der ganzen Position mit Hebel. Hebel = so bei der Börse eingestellt. Gewinn = Stand jetzt, noch nicht verkauft. Aktien und Rohstoffe, die es dort auch gibt, fehlen hier. Prozent = Kurs seit seinem Einstieg, ohne Hebel.</p>'; }
-function ttLang(S, i){ const x = ((S.lang || {})[i] || [])[2]; if (!x) return ''; const [note, f, ab, dd, pa, tage, pnl, zul, pro] = x;
-  return `<h4>Ganzes Konto, ${ttJ(tage)}</h4>` + ttZ('Vertrauens-Note', Math.round(note) + ' von 100') + (pro != null ? ttZ('Gewinn je Trade im Schnitt', ttQ(pro), pro >= TTN.pro ? 'up' : pro < 0 ? 'dn' : '') : '') + ttZ('Rendite im Jahr', ttP(pa), pa >= 0 ? 'up' : 'dn') + ttZ('Größter Rückgang', '−' + Math.round(dd * 100) + ' %', 'dn') + ttZ('Gewinnfaktor ohne die besten Abschnitte', ttFt(f), f >= 1 ? 'up' : 'dn') + ttZ('Zeitviertel im Plus', ab + ' von 4'); }
+function ttLang(S, i){ const x = ((S.lang || {})[i] || [])[2]; if (!x) return ''; const [note, f, ab, dd, pa, tage, pnl, zul, pro, prov] = x;
+  return `<h4>Ganzes Konto, ${ttJ(tage)}</h4>` + ttZ('Vertrauens-Note', Math.round(note) + ' von 100') + (pro != null ? ttZ('Gewinn je Trade im Schnitt', ttQ(pro), pro >= TTN.pro ? 'up' : pro < 0 ? 'dn' : '') : '') + ttZ('Rendite im Jahr', ttP(pa), pa >= 0 ? 'up' : 'dn') + ttZ('Größter Rückgang', '−' + Math.round(dd * 100) + ' %', 'dn') + ttZ('Gewinnfaktor ohne die besten Abschnitte', ttFt(f), f >= 1 ? 'up' : 'dn') + ttZ('Zeitviertel im Plus', ab + ' von 4') + (prov > 0 ? ttZ('Provision als Fonds-Verwalter, zählt nicht mit', ttM(prov)) : ''); }
 function ttRangHtml(S){ const R0 = ttRang(S), R = R0.filter(x => !x.still), st = R0.length - R.length, nB = ttRAlle ? R.length : 10, ok = R.filter(x => x.ok).length; if (!R.length) return '<p class="mut" style="font-size:12.5px">Die Kontoverläufe werden gerade gesammelt. Die Rangliste erscheint nach den nächsten Stundenläufen.</p>';
   return `<p class="mut" style="font-size:12.5px;margin:4px 0 6px">${R.length} Trader mit Note, gerechnet aus ihrem ganzen Kontoverlauf, offene Verluste zählen mit. ${ok ? `<b class="up">${ok} bewährt</b> (✅)` : 'Bewährt (✅) hat sich noch keiner'}: Note ab ${TTN.gut}, mindestens 1 Jahr, im Schnitt ab ${TTN.pro} % Gewinn je Trade, alle vier Zeitviertel im Plus.${st ? ` ${st} weitere haben seit ${TTN.still} Tagen nicht mehr gehandelt und stehen deshalb nicht in der Liste.` : ''}${S.pruef ? ` Geprüft sind bisher ${S.pruef[0].toLocaleString('de-DE')} von ${S.pruef[1].toLocaleString('de-DE')} Tradern, die in Frage kommen. ${(S.pro || []).length} davon sind konstant gut.` : ''}</p>` +
     R.slice(0, nB).map((x, q) => `<button class="ttk${ttSel === x.i ? ' sel' : ''}" data-ttr="${x.i}"><b>${q + 1}</b><span>${esc(String((S.A || [])[x.i] || '').slice(0, 6))}…${x.ok ? ' ✅' : ''}<small>${ttP(x.pa)} im Jahr · Rückgang ${Math.round(x.dd * 100)} % · ${ttJ(x.tage)}${x.g ? '' : ' · rausgefallen'}${x.g === 'verl' ? ' · Verlierer-Gruppe' : ''}${(S.pro || []).includes(x.i) ? ' · konstant gut' : ''}${x.neu ? '' : ' · neue Prüfung folgt'}</small></span><span>${Math.round(x.note)}<small>${x.neu ? `Ø ${ttQ(x.pro)} je Trade` : 'Note'}</small></span></button>`).join('') +
@@ -16263,7 +16299,7 @@ function ttRund(F){ const O = {}, out = []; F.filter(x => x.coin[0] !== '@' && !
 let ttTAlle = null;
 function ttDirekt(S, i, F){ const el = $('tttr'); if (!el || !F) return; const T = ttRund(F), Z = F.filter(x => x.coin[0] !== '@' && !x.coin.includes('/')).map(x => x.time), q = (S._q || {})[i], dt = (t, j) => new Date(t).toLocaleDateString('de-DE', Object.assign({day: '2-digit', month: '2-digit'}, j ? {year: 'numeric'} : {})); if (!Z.length) return;
   const l = Math.max(...Z), a = Math.min(...Z), alt = (Date.now() - l) / 864e5 > TTN.still, o = [0, T.length, 0, 0, 0, 0, 0]; T.forEach(x => { o[2] += x.g; if (x.g > 0) { o[0]++; o[3] += x.g; o[5] = Math.max(o[5], x.g); } else { o[4] -= x.g; o[6] = Math.min(o[6], x.g); } }); const n = ttTAlle === i ? 100 : 10;
-  el.innerHTML = (alt ? `<p class="dn" style="margin:10px 0 0"><b>Er handelt nicht mehr.</b> Letzter Trade am ${dt(l, 1)}.</p>` : '') + (T.length ? ttZu(o).replace(/<h4>.*?<\/h4>/, `<h4>Seine Trades vom ${dt(a, 1)} bis ${dt(l, 1)}</h4>` + (u => u ? ttZ('Gewinn je Trade im Schnitt', ttQ(o[2] / u * 100), o[2] < 0 ? 'dn' : 'up') : '')(T.reduce((z, x) => z + x.w, 0)) + ttZ(`Trades ab ${TTN.pro} % Gewinn`, `${T.filter(x => x.w && x.g / x.w * 100 >= TTN.pro).length} von ${T.length}`)) + `<table class="ttt"><thead><tr><th>Ende</th><th>Coin</th><th style="text-align:left">Richtung</th><th>Größe</th><th>Ergebnis</th></tr></thead><tbody>${T.slice(0, n).map(x => `<tr><td>${dt(x.t)}</td><td>${esc(x.c)}</td><td class="${x.d > 0 ? 'up' : 'dn'}" style="text-align:left">${x.d > 0 ? 'long' : 'short'}</td><td>${ttM(x.w)}</td><td class="${x.g < 0 ? 'dn' : 'up'}">${ttVz(x.g)}${x.w ? `<small>${ttQ(x.g / x.w * 100)}</small>` : ''}</td></tr>`).join('')}</tbody></table>${T.length > n && n < 100 ? `<button class="chip sm" data-tttalle="${i}" style="margin-top:8px">${T.length > 100 ? 'Die letzten 100' : 'Alle ' + T.length} zeigen</button>` : ''}<p class="mut" style="font-size:12px;margin:6px 0 0">Direkt von Hyperliquid, nach Gebühren. Größe = Wert beim Einstieg, mit Hebel. Mehr als die letzten 2.000 Käufe und Verkäufe gibt es dort nicht, bei schnellen Tradern sind das nur Stunden oder Tage.</p>` : '<h4>Abgeschlossene Trades</h4><p class="mut" style="margin:4px 0">In seinen letzten 2.000 Käufen und Verkäufen ist keiner ganz abgeschlossen.</p>') + (q && q[1] > T.length ? ttZu(q) : ''); }
+  el.innerHTML = (alt ? `<p class="dn" style="margin:10px 0 0"><b>Er handelt nicht mehr.</b> Letzter Trade am ${dt(l, 1)}.</p>` : '') + (T.length ? ttZu(o).replace(/<h4>.*?<\/h4>/, `<h4>Seine Trades vom ${dt(a, 1)} bis ${dt(l, 1)}</h4>` + ttZ('Abgeschlossene Trades', T.length.toLocaleString('de-DE')) + (u => u ? ttZ('Gewinn je Trade im Schnitt', ttQ(o[2] / u * 100), o[2] < 0 ? 'dn' : 'up') : '')(T.reduce((z, x) => z + x.w, 0)) + ttZ(`Trades ab ${TTN.pro} % Gewinn`, `${T.filter(x => x.w && x.g / x.w * 100 >= TTN.pro).length} von ${T.length}`)) + `<table class="ttt"><thead><tr><th>Ende</th><th>Coin</th><th style="text-align:left">Richtung</th><th>Größe</th><th>Ergebnis</th></tr></thead><tbody>${T.slice(0, n).map(x => `<tr><td>${dt(x.t)}</td><td>${esc(x.c)}</td><td class="${x.d > 0 ? 'up' : 'dn'}" style="text-align:left">${x.d > 0 ? 'long' : 'short'}</td><td>${ttM(x.w)}</td><td class="${x.g < 0 ? 'dn' : 'up'}">${ttVz(x.g)}${x.w ? `<small>${ttQ(x.g / x.w * 100)}</small>` : ''}</td></tr>`).join('')}</tbody></table>${T.length > n && n < 100 ? `<button class="chip sm" data-tttalle="${i}" style="margin-top:8px">${T.length > 100 ? 'Die letzten 100' : 'Alle ' + T.length} zeigen</button>` : ''}<p class="mut" style="font-size:12px;margin:6px 0 0">Direkt von Hyperliquid, nach Gebühren. Größe = Wert beim Einstieg, mit Hebel. Mehr als die letzten 2.000 Käufe und Verkäufe gibt es dort nicht, bei schnellen Tradern sind das nur Stunden oder Tage.</p>` : '<h4>Abgeschlossene Trades</h4><p class="mut" style="margin:4px 0">In seinen letzten 2.000 Käufen und Verkäufen ist keiner ganz abgeschlossen.</p>') + (q && q[1] > T.length ? ttZu(q) : ''); }
 async function ttEiner(S, i, sy){ const rq = ++ttRq2; if (ttCh2) { try { ttCh2.remove(); } catch (e) {} ttCh2 = null; } const m = D.coins.find(x => x.s === sy && !x.dom); let F = null, tf = {};
   await Promise.all([ttFills((S.A || [])[i]).catch(() => new Promise(z => setTimeout(z, 2500)).then(() => ttFills((S.A || [])[i]))).then(x => { F = x; }, () => {}), (async () => { try { if (m) { if (!cache[m.f]) cache[m.f] = await (await fetch('data/' + m.f + '.json?v=' + encodeURIComponent(D.updated))).json(); tf = cache[m.f].tf || {}; } } catch (e) {} })()]);
   const el = $('ttch2'), nt = $('ttn2'); if (rq !== ttRq2 || !el) return; ttDirekt(S, i, F); const w = ttWege(S, i, sy, F), leer = x => { el.style.height = 'auto'; const l = document.querySelector('.ttvl'); if (l) l.hidden = true; nt.textContent = x; };
