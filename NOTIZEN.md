@@ -1,4 +1,4 @@
-# Wunschliste Dashboards – Stand 30.12.2026, Version 158
+# Wunschliste Dashboards – Stand 30.12.2026, Version 159
 
 ## Krypto – nächstes Update
 - ✅ erledigt (v151): Bitcoin-ETF-Flüsse: täglich, wie viel Geld bei BlackRock & Co. rein- oder rausfließt (öffentliche Zahlen) – als Beobachtung im Bericht
@@ -56,6 +56,9 @@
 - ✅ erledigt (v157, Aktien v99, Finanzen v62): Preisalarme für Coins und Aktien
 - ✅ erledigt (v157): Bitvavo-Automatik (braucht die Secrets BV_KEY und BV_SECRET), Marktanteil
 - Finnhub
+- ✅ erledigt (v159): Höhe der Markt-Indizes (Kerzen, die bei Stundenwechsel im Lauf erst wenige Coins haben, zählen nicht), KuCoin-Wochen ab Montag aus Tageskerzen, Bitcoin-Dominanz `BTC.D` als Chart (`dominanz()`, Stützpunkte `data/anteil.json`, ohne Score in der Liste).
+- ✅ erledigt (v159): Steuer-Vergleich in Paket 2 (`smaTax`), „200-Tage-Regel, sofort verkaufen“: Steuer am Jahresende ging verloren, wenn Bitcoin gehalten wurde. Statt +11 % kommen rund −10 % gegen Halten heraus, wie im Regel-Baukasten.
+- **Untersucht 30.12.2026: Zeigt die Bitcoin-Dominanz an, wann Altcoins anziehen?** Echte Marktwerte Juli 2019 bis Dezember 2026 (Coin Metrics, 50 größte Coins je Tag ohne BTC, ETH und Stablecoins, auch abgestürzte). Fallende Dominanz läuft mit dem Anstieg mit, sagt ihn aber nicht voraus: Fiel sie in 30 Tagen um über 2 Punkte, lagen die Altcoins 90 Tage später meist hinter Bitcoin (vorn an 34 % der Tage bis Herbst 2023, danach 13 %). In 8 Schüben (+50 % in 60 Tagen) war sie davor meist gleich oder leicht gestiegen (7 von 8). Regel „Altcoins, wenn Dominanz unter 20-Wochen-Schnitt und Bitcoin über 200-Tage-Linie, sonst Bitcoin oder Bargeld“: erste Hälfte besser, zweite Hälfte schlechter als nur Bitcoin mit 200-Tage-Linie – kein Signal gebaut.
 - ✅ erledigt (v158): XMR, LIT, BTT und BEAM hatten uralte Kurse, weil Binance eingestellte Paare weiter mit alten Kerzen ausliefert. Jetzt zählt eine Quelle nur, wenn die letzte Kerze höchstens 2 Tage alt ist und der Kurs zur Coin-Liste passt. Ersatz: BEAM = `BEAMX` bei Binance (`BINANCE_PAAR`), LIT und BTT = KuCoin, XMR = Hyperliquid-Future (KuCoin hat Monero am 30.11.2026 eingestellt), ältere Kurse davor von KuCoin und Binance.
 
 ## Wartet auf Daten
