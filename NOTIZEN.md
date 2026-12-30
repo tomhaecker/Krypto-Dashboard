@@ -1,4 +1,13 @@
-# Wunschliste Dashboards – Stand 30.12.2026, Version 161
+# Wunschliste Dashboards – Stand 30.12.2026, Version 162
+
+## Krypto v162
+- ✅ erledigt: Top-Trader-Verlauf mit Null in der Mitte: halb long und halb short = 0, oben 100 % = alle long (grün), unten 100 % = alle short (rot). Gleich im kleinen Verlauf und im großen Chart, beide beschriftet. Gerechnet nach Geldbetrag, nicht nach Zahl der Trader.
+- ✅ erledigt: Trader, die aus den Gruppen fallen, werden weiter gelesen und mitgespeichert (Rohdaten und `state.json` „aus“; bis 600 je Stunde, am längsten nicht gelesene zuerst). Neue kommen wie bisher dazu, die täglichen Gruppenlisten bleiben gespeichert. Die Rausgefallenen zählen bei keiner Auswertung mit und haben eine eigene Auswahl in den Kästchen. Lücke: Zwischen Rausfallen und v162 fehlen ihre Positionen.
+- ✅ Fehler behoben (seit v161): Bei „Größte Verlierer“ standen fast alle als „ohne Position“, weil deren Positionen nicht in `last` stehen. Jetzt eigenes Feld „vp“; die Auswahl erscheint, sobald der Stundenlauf es geschrieben hat.
+- ✅ erledigt: Im Kästchen steht die Trefferquote „7 von 10“ = Trades mit Gewinn von allen geschlossenen, alle Coins, seit 25.12.2026. Rausgefallene und Verlierer haben dafür eine eigene Liste (`state.json` „tr2“), damit bestehende Auswertungen gleich bleiben. Grenzen: stündlicher Vergleich, Teilverkäufe zählen nicht, ohne Gebühren.
+- ✅ erledigt: Rangliste der Trader (ab 10 geschlossenen Trades, Ergebnis mit offenen Positionen je gehandeltem Betrag). „Bewährt“ erst nach 14 Tagen, 30 Trades und Gewinn in beiden Hälften. Rausgefallene bleiben in der Liste.
+- Idee von Tom (30.12.2026): den besten Trader irgendwann kopieren, wenn lange genug zugeschaut wurde. Vorher nur Papierdepot (gibt es schon: „Kopie der besten Trader“), kein Echtgeld-Bot.
+- ✅ erledigt: Gewinnfaktor je Trader (Summe der Gewinne ÷ Summe der Verluste, geschlossene Trades) im Kästchen und in der Rangliste. Antippen zeigt guten und schlechten Durchschnitt sowie größten Gewinn und Verlust.
 
 ## Krypto v161
 - ✅ erledigt: Fenster „Ansicht“ und Intervall enden immer über der Menüleiste und lassen sich bis ganz unten scrollen (gemeinsamer Teil, auch Finanzen 63 und Aktien 103).

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Krypto-Dashboard – Version 161 – 30.12.2026 14:45
-APP_VERSION = "161 (30.12.2026 14:45)"
+# Krypto-Dashboard – Version 162 – 30.12.2026 14:45
+APP_VERSION = "162 (30.12.2026 14:45)"
 
 # ------------------------------------------------------------------ Kursarchiv (Minutenkurse) – eigener kleiner Lauf, nur Python-Bordmittel (v62/v130, v63/v131: Alpaca + schlanker Abruf)
 #   Aufruf: python3 update.py --archiv <ordner>   (Steuerdatei .github/workflows/kurse.yml, einmal täglich)
@@ -5209,6 +5209,7 @@ HL_HOURLY = [False]
 HL_PAUSE = [0.0]          # v152: bis dahin fragt niemand an (nach einer 429 warten alle gleichzeitigen Abfragen)
 HL_GRP_V = 152            # v152: ändert sich die Zusammenstellung der Gruppen, wird die Liste einmal außer der Reihe neu geholt
 HL_SIZE = {"mon": 400, "all": 400, "wal": 150, "verl": 100, "fonds": 20}
+HL_RAUS_N = 600           # v162: so viele nicht mehr ausgewählte Trader je Runde weiter lesen (die am längsten nicht gelesenen zuerst)
 HL_MAX_S = 240            # höchstens so lange Konten lesen (Sekunden), der Rest fällt in diesem Lauf aus
 
 
@@ -5223,12 +5224,12 @@ def hl_post(body, timeout=20):
     r.raise_for_status(); return r.json()
 
 
-def hl_konten(ids, A, read):
+def hl_konten(ids, A, read, max_s=HL_MAX_S):
     """v152: Positionen vieler Konten holen – 4 gleichzeitig, aber alle 0,16 s höchstens eine neue Abfrage (≈ 375 je Minute, die Grenze liegt
     bei 600). Reihenfolge = Wichtigkeit: Reicht die Zeit nicht, fehlen die letzten. Ergebnis {Konto: Antwort von read}."""
     import threading
     from concurrent.futures import ThreadPoolExecutor
-    lk = threading.Lock(); nxt = [time.time()]; end = time.time() + HL_MAX_S; out = {}
+    lk = threading.Lock(); nxt = [time.time()]; end = time.time() + max_s; out = {}
     def one(i):
         with lk:
             while True:
@@ -5863,15 +5864,48 @@ def hl_collect(prev_old, keep):
             lv = p.get("leverage") or {}
             P_[cn] = [szi, float(p.get("entryPx") or 0), abs(float(p.get("positionValue") or 0)), float(p.get("unrealizedPnl") or 0), float(lv.get("value") or 1), float(p.get("liquidationPx") or 0)]
         return float((j.get("marginSummary") or {}).get("accountValue") or 0), P_, hl_roh_konto(j)
-    got = hl_konten(who, A, read)
+    _tk = time.time(); got = hl_konten(who, A, read)
     for i in sorted(got): AV[i], POSN[i] = got[i][:2]
     HL_RAW["wert"] = {A[i][2:]: got[i][2][0] for i in sorted(got)}; HL_RAW["pos"] = {A[i][2:]: got[i][2][1] for i in sorted(got) if got[i][2][1]}
     if not got and HL_HOURLY[0]:
         raise HLAusfall("keine Positionen gelesen")
+    # v162: Wer aus den Gruppen fällt, wird weiter gelesen und gespeichert (Rohdaten und state.json „aus“: {Trader: [Zeit, {Coin: [Menge, Einstieg]}]}).
+    # Zählt bei keiner Auswertung mit – Trades, Trefferquote, Kopie und Meldungen bleiben wie vorher. Nur in der Zeit, die von HL_MAX_S übrig ist.
+    kurz = lambda P_: {c: [v[0], v[1]] for c, v in P_.items()}
+    aus0 = st.get("aus") or {}; vp0 = st.get("vp") or {}; drin = set(who); aus = {k: v for k, v in aus0.items() if int(k) not in drin}
+    # Geschlossene Trades der Rausgefallenen und der Verlierer: eigene Liste „tr2“ (gleiches Format wie „trades“), nur für die Trefferquote im Kästchen.
+    # Nur wenn der vorige Stand höchstens 6 Stunden alt ist – sonst wäre der Ausstiegskurs geraten.
+    tr2 = st.get("tr2") or []
+    def zu2(i, alt, neu):
+        if not alt or t - alt[0] > 6 * 3600 or alt[0] >= t: return
+        for cn, o in alt[1].items():
+            mk = (ctx.get(cn) or [0])[0]; n_ = neu.get(cn)
+            if (n_ is None or (n_[0] > 0) != (o[0] > 0)) and mk > 0 and o[1] > 0:
+                sd = 1 if o[0] > 0 else -1; tr2.append([i, cn, sd, 0, t, o[1], mk, round(abs(o[0]) * o[1]), round(sd * (mk - o[1]) * abs(o[0])), "?"])
+    raus = sorted((i for i in range(len(A)) if i not in drin), key=lambda i: ((aus.get(str(i)) or [0])[0], -i))[:HL_RAUS_N]; rest = HL_MAX_S - (time.time() - _tk); gr = {}
+    try:
+        if raus and rest > 5 and HL_N429[0] < 5: gr = hl_konten(raus, A, read, rest)
+        for i in sorted(gr): zu2(i, aus0.get(str(i)) or vp0.get(str(i)), gr[i][1]); aus[str(i)] = [t, kurz(gr[i][1])]; HL_RAW["wert"][A[i][2:]] = gr[i][2][0]
+        HL_RAW["pos"].update({A[i][2:]: gr[i][2][1] for i in sorted(gr) if gr[i][2][1]})
+    except Exception as e:
+        log("Hyperliquid, Rausgefallene:", str(e)[:80])
+    st["aus"] = aus; log(f"Hyperliquid: {len(gr)} von {len(A) - len(drin)} nicht mehr ausgewählten Tradern weiter gelesen")
     # v151: Wer nur in der Verlierer-Gruppe steht, zählt bei allem Bisherigen nicht mit (Trades, Trefferquote, Kopie, Liquidationen, Nettokäufe bleiben wie vorher)
     nur_v = set(grp.get("verl", [])) - set(ids40) - {i for g, v in grp.items() if g != "verl" for i in v}
+    vp = {}      # v162: Verlierer-Gruppe, {Trader: [Zeit, {Coin: [Menge, Einstieg]}]} – nur für die Anzeige
+    for i in sorted(nur_v):
+        k_ = str(i); a_ = vp0.get(k_) or aus0.get(k_)
+        if i in POSN: zu2(i, a_, POSN[i]); vp[k_] = [t, kurz(POSN[i])]
+        elif a_: vp[k_] = a_
+    st["vp"] = vp
+    if len(tr2) > 60000: HL_RAW.setdefault("alt", {})["tr2"] = tr2[:-60000]
+    st["tr2"] = tr2[-60000:]
     # Veränderungen je Trader → Trades (eröffnet, geschlossen, gedreht) mit Einstiegsart
     last = {int(k): v for k, v in (st.get("last") or {}).items()}; trades = st.get("trades") or []; px7 = st.get("px7") or {}
+    for i in who:      # v162: Wer zurückkommt, startet mit dem zuletzt gelesenen Stand statt mit dem von damals (sonst falsche Ausstiegskurse)
+        a_ = aus0.get(str(i)) or vp0.get(str(i))
+        if a_ and i not in nur_v and i in POSN:
+            o_ = last.get(i) or {}; last[i] = {cn: [v[0], v[1]] + (o_[cn][2:4] if cn in o_ and len(o_[cn]) > 3 and (o_[cn][0] > 0) == (v[0] > 0) else [a_[0], "?"]) for cn, v in a_[1].items()}
     for cn, x in ctx.items():
         h = px7.setdefault(cn, []); h.append(round(x[0], 8)); del h[:-168]
     px7 = {k: v for k, v in px7.items() if k in ctx}
@@ -8542,8 +8576,10 @@ h1 .brand{background:var(--grad);-webkit-background-clip:text;background-clip:te
 .ssn{flex-basis:100%;font-size:11px;color:var(--mut);padding:0 4px}
 /* Startseite */
 #ttbox{margin:12px 12px 4px}#ttbox h2{margin:0;font-size:16px}#ttbox summary{list-style-position:inside;font-size:14px}.ttsum{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap;margin:10px 0 6px}.ttbar{display:block;height:8px;border-radius:4px;background:var(--dn,#ef4444);overflow:hidden;margin:4px 0}.ttbar i{display:block;height:100%;background:var(--up,#22c55e)}
-.ttg{display:grid;grid-template-columns:repeat(auto-fill,minmax(30px,1fr));gap:5px;margin:10px 0 0}.ttg.kl{grid-template-columns:repeat(auto-fill,minmax(14px,1fr));gap:3px}.ttg button{aspect-ratio:1;border:0;border-radius:7px;padding:0;background:var(--card2,#232833);color:var(--mut,#8b919c);font:700 12px/1 inherit;font-family:inherit;cursor:pointer}.ttg.kl button{border-radius:3px}
+.ttg{display:grid;grid-template-columns:repeat(auto-fill,minmax(50px,1fr));gap:5px;margin:10px 0 0}.ttg button{height:56px;border:0;border-radius:8px;padding:0;background:var(--card2,#232833);color:var(--mut,#8b919c);font-family:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;line-height:1}.ttg button b{font-size:15px}.ttg button em{font:700 10.5px/1 Inter,sans-serif;font-style:normal;padding-top:1px}.ttg button small{font-size:10.5px;font-weight:600}
 .ttg .l{background:#16a34a;color:#fff}.ttg .s{background:#dc2626;color:#fff}.ttg .m{background:#a16207;color:#fff}.ttg .sel{outline:2px solid var(--txt,#fff);outline-offset:1px}.ttp{margin:10px 0 0;padding:10px 12px;border-radius:12px;background:var(--card2,#1c1f26);font-size:13.5px}.ttp div{display:grid;grid-template-columns:1fr 1fr 1fr;padding:5px 0 0}.ttp div span:last-child{text-align:right}
+.ttl{position:absolute;left:2px;z-index:3;pointer-events:none;font:700 11px/1 Inter,sans-serif;padding:3px 5px;border-radius:5px;color:#fff}.ttl.gr{left:6px}.ttl.l{top:4px;background:#16a34a}.ttl.s{bottom:30px;background:#dc2626}.ttl .ii{display:none}
+.ttk{display:grid;grid-template-columns:28px 1fr auto;gap:8px;align-items:center;width:100%;border:0;border-top:1px solid var(--line);background:none;color:var(--txt);font:inherit;font-size:14px;padding:8px 2px;text-align:left;cursor:pointer}.ttk small{display:block;color:var(--mut);font-size:11.5px;margin-top:2px}.ttk span:last-child{text-align:right;font-weight:700}.ttk span:last-child small{font-weight:500}.ttk.sel{background:var(--card2)}
 .ttr{display:grid;grid-template-columns:64px 1fr 116px;gap:10px;align-items:center;width:100%;border:0;border-top:1px solid var(--line);background:none;color:var(--txt);font:inherit;font-size:13px;padding:8px 2px;text-align:left;cursor:pointer}.ttr small{text-align:right;color:var(--mut)}
 #home{margin:12px 12px 4px}
 .hero{background:var(--grad);color:#fff;border-radius:26px;padding:18px 18px 14px;box-shadow:var(--glow);margin-bottom:12px}
@@ -14734,7 +14770,7 @@ function kbarRender(){ const el = $('kbar'); if (!el) return; const on = id => {
     + vwBtn('kview', 'Ansicht', vwRow('Darstellung', `<span class="seg"><button data-kline="0" class="${lineMode ? '' : 'on'}">Kerzen</button><button data-kline="1" class="${lineMode ? 'on' : ''}">Linie</button></span>`)
       + `<div class="vrow" style="display:block"><div id="kslm">${slMenuHtml()}</div></div>`   // v112: alles aus der alten Schalterleiste hier untereinander
       + vwTog('data-krp="1"', ovs.has(RP_N), 'Einstandspreis der Anleger', 'Realized Price, dazu 30 % darunter; ohne freie Daten grob geschätzt')
-      + vwTog('data-ktt="1"', ttOn, 'Top-Trader: Anteil long', 'Die 40 besten bei Hyperliquid: oben = alle long, unten = alle short')
+      + vwTog('data-ktt="1"', ttOn, 'Top-Trader: long oder short', 'Die 40 besten bei Hyperliquid: Mitte = 0, oben 100 % = alle long, unten 100 % = alle short')
       + vwTog('data-ksb="arr"', showArr, 'Pfeile im Chart') + vwRow('Beschriftung', `<span class="seg">${['wenig', 'viel', 'aus'].map(k => `<button data-klbl="${k}" class="${LBLM === k ? 'on' : ''}">${k}</button>`).join('')}</span>`)
       + vwTog('data-kconf="1"', confOn, 'Starke Unterstützungen & Widerstände', 'Waagerechte Linien, wo mehrere Methoden zusammentreffen (nur Bitcoin, ab Tageskerzen)' + (confOn && window.__kconfInfo ? ' · jetzt: ' + window.__kconfInfo : ''))
       + tg('tgBZ', 'Kaufzone') + tg('tgSZ', 'Verkaufszone') + tg('tgZw', 'Score-Fenster') + tg('tgCyc', '₿-Zyklus') + tg('tgPiv', 'Hochs und Tiefs')
@@ -15110,16 +15146,21 @@ const TTC = '#ffd60a', TTD = {}; let ttOn = store('ttOn') === '1', ttG = store('
 const ttGet = k => { const o = TTD[k]; if (o && Date.now() - o.at < 10 * 60e3) return o.p; const repo = location.pathname.split('/').filter(Boolean)[0] || 'Krypto-Dashboard';
   const p = fetch(`https://raw.githubusercontent.com/${location.hostname.split('.')[0]}/${repo}/hl-daten/data/${k}.json`).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
   TTD[k] = {at: Date.now(), p}; p.then(d => { TTD[k].d = d; }, () => { TTD[k].bad = 1; }); return p; };
-// Verlauf eines Coins: [Zeit, Anteil long in %] – 50 = ausgeglichen
-const ttHist = sym => { const h = (TTD.hyperliquid || {}).d, a = h && h.h && h.h.net[sym]; return a ? h.h.t.map((t, i) => a[i] == null ? null : [t, (1 + a[i]) * 50]).filter(Boolean) : null; };
+// Verlauf eines Coins (v162): [Zeit, Wert] – 0 = halb long, halb short · +100 = alle long · −100 = alle short (nach Geldbetrag)
+const ttHist = sym => { const h = (TTD.hyperliquid || {}).d, a = h && h.h && h.h.net[sym]; return a ? h.h.t.map((t, i) => a[i] == null ? null : [t, a[i] * 100]).filter(Boolean) : null; };
+const ttTxt = v => Math.abs(v) < 0.5 ? 'ausgeglichen' : `${Math.round(Math.abs(v))} % Richtung ${v > 0 ? 'long' : 'short'}`;
+const ttBase = o => Object.assign({baseValue: {type: 'price', price: 0}, topLineColor: '#22c55e', topFillColor1: 'rgba(34,197,94,.30)', topFillColor2: 'rgba(34,197,94,.04)', bottomLineColor: '#ef4444', bottomFillColor1: 'rgba(239,68,68,.04)', bottomFillColor2: 'rgba(239,68,68,.30)',
+  lineWidth: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false, autoscaleInfoProvider: () => ({priceRange: {minValue: -100, maxValue: 100}})}, o);
+function ttLab(el, big_){ if (!el) return; el.querySelectorAll(':scope > .ttl').forEach(x => x.remove()); [['l', big_ ? 'alle long' : 'Long'], ['s', big_ ? 'alle short' : 'Short']].forEach(([k, t]) => { const d = document.createElement('div'); d.className = 'ttl ' + k + (big_ ? ' gr' : ''); d.textContent = t; el.appendChild(d); }); }
 function ttDraw(chart, T){ if (!ttOn || !cur) return ''; const sy = cur.meta.s, bt = x => `<span class="ovc"><span class="ovn"><i style="background:${TTC}"></i>${x}</span><button class="pbt x" data-a="x" data-n="__tt" aria-label="ausblenden">✕</button></span>`;
   const o = TTD.hyperliquid; if (!o || !o.d) { if (!o || !o.bad) ttGet('hyperliquid').then(() => { if (ttOn && cur && cur.meta.s === sy) show(true); }, () => {}); return bt(o && o.bad ? 'Top-Trader: gerade nicht erreichbar' : 'Top-Trader: lädt …'); }
   const H = ttHist(sy); if (!H || !H.length) return bt(`Top-Trader: keine Positionen in ${esc(sy)}`);
-  const ls = chart.addLineSeries({priceScaleId: 'tt', color: TTC, lineWidth: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false, autoscaleInfoProvider: () => ({priceRange: {minValue: 0, maxValue: 100}})});
+  const ls = chart.addBaselineSeries(ttBase({priceScaleId: 'tt', topLineColor: TTC, bottomLineColor: TTC}));
   chart.priceScale('tt').applyOptions({scaleMargins: {top: 0.08, bottom: 0.08}}); let q = 0, v = null; const stp = SEC[ctf] || 86400;
   ls.setData(T.c.map(c => { let neu = false; while (q < H.length && H[q][0] < c[0] + stp) { v = H[q++][1]; neu = true; } return v == null || (!neu && c[0] - H[q - 1][0] > 86400) ? {time: c[0]} : {time: c[0], value: v}; }));
-  ls.createPriceLine({price: 50, color: TTC, lineWidth: 1, lineStyle: 2, axisLabelVisible: false, title: ''});
-  return bt(`Top-Trader: jetzt ${Math.round(H[H.length - 1][1])} % long (oben = alle long, gestrichelt = halb und halb, seit ${new Date(H[0][0] * 1000).toLocaleDateString('de-DE', {day: '2-digit', month: '2-digit'})})`); }
+  ls.createPriceLine({price: 0, color: TTC, lineWidth: 1, lineStyle: 2, axisLabelVisible: false, title: ''});
+  setTimeout(() => ttLab(($('ch0') || {}).parentNode, true), 0);
+  return bt(`Top-Trader: jetzt ${ttTxt(H[H.length - 1][1])} (gestrichelte Mitte = 0, halb long und halb short; seit ${new Date(H[0][0] * 1000).toLocaleDateString('de-DE', {day: '2-digit', month: '2-digit'})})`); }
 // Einstandspreis für Coins ohne freie Daten: gleitend, je Tag rückt er um 0,75/365 Richtung Kurs (an 20 Coins mit echten Daten geeicht)
 function rpGrob(chart, T, prec){ if (cur.meta.dom || /^(TOTAL|OTHERS)/.test(cur.meta.s)) return 'gibt es nur für einzelne Coins'; const d = cur.data.tf['1d'], c = d && d.c || [], a = 0.75 / 365, R = [];
   let l = null; c.forEach((k, i) => { l = l == null ? k[4] : l + a * (k[4] - l); if (i * a >= 0.9) R.push([k[0], l]); }); if (!R.length) return `${esc(cur.meta.s)} ist dafür noch zu jung`;
@@ -15990,30 +16031,46 @@ function mwRender(){ const el = $('mwbox'); if (!el || el.dataset.ok) return; co
       <p class="note">Nur zur Beobachtung. Auch Börsen und Fonds haben solche Adressen, dort verschieben sich oft nur Bestände.${X.alt > 4 ? ` Achtung: Stand ist ${X.alt} Tage alt.` : ''} Quelle: BGeometrics.</p></details>`); }
   el.innerHTML = out.join(''); el.dataset.ok = 1; }
 // v161: Kästchen je Top-Trader (grün = long, rot = short) mit Coin-Auswahl und Verlauf gegen den Kurs
-const TTGN = {i40: ['Die 40 besten', 'im letzten Monat und insgesamt im Gewinn, täglich neu gewählt'], mon: ['Beste des Monats', 'höchster Gewinn im letzten Monat'], all: ['Beste insgesamt', 'höchster Gewinn aller Zeiten'], wal: ['Größte Konten', 'das meiste Geld, insgesamt im Gewinn'], verl: ['Größte Verlierer', 'höchster Verlust im letzten Monat – zum Vergleich']};
-let ttSel = null, ttCh = null, ttRq = 0;
-const ttM = v => { const a = Math.abs(v); return (a >= 1e9 ? (a / 1e9).toFixed(1).replace('.', ',') + ' Mrd. $' : a >= 1e6 ? (a / 1e6).toFixed(a < 1e7 ? 1 : 0).replace('.', ',') + ' Mio. $' : Math.round(a / 1e3) + ' Tsd. $'); };
+const TTGN = {i40: ['Die 40 besten', 'im letzten Monat und insgesamt im Gewinn, täglich neu gewählt'], mon: ['Beste des Monats', 'höchster Gewinn im letzten Monat'], all: ['Beste insgesamt', 'höchster Gewinn aller Zeiten'], wal: ['Größte Konten', 'das meiste Geld, insgesamt im Gewinn'], verl: ['Größte Verlierer', 'höchster Verlust im letzten Monat – zum Vergleich'], raus: ['Rausgefallen', 'waren früher in einer der Gruppen und werden trotzdem weiter gelesen']};
+let ttSel = null, ttCh = null, ttRq = 0, ttAlle = false;
+const ttM = v => { const a = Math.abs(v); return (a >= 1e9 ? (a / 1e9).toFixed(1).replace('.', ',') + ' Mrd. $' : a >= 1e6 ? (a / 1e6).toFixed(a < 1e7 ? 1 : 0).replace('.', ',') + ' Mio. $' : a >= 1e3 ? Math.round(a / 1e3) + ' Tsd. $' : Math.round(a) + ' $'); };
+// Gewinnfaktor = Summe aller Gewinne ÷ Summe aller Verluste (geschlossene Trades). Über 1 = im Plus
+const ttF = (g, v) => !(g > 0) && !(v > 0) ? null : v > 0 ? g / v : Infinity, ttFt = x => x == null ? '–' : x > 99 ? '>99' : x.toLocaleString('de-DE', {minimumFractionDigits: 1, maximumFractionDigits: 1});
+// v162: Rangliste – ab 10 geschlossenen Trades. Ergebnis = geschlossene Gewinne und Verluste plus offene, je 100 $ Handelsbetrag. „Bewährt“ erst nach 14 Tagen, 30 Trades und wenn beide Hälften im Plus sind
+function ttRang(S, px){ if (S._r) return S._r; const T = {}; (S.trades || []).concat(S.tr2 || []).forEach(x => (T[x[0]] = T[x[0]] || []).push(x)); const wer = i => ['i40', 'mon', 'all', 'wal', 'verl'].find(g => (g === 'i40' ? S.i40 : (S.grp || {})[g] || []).includes(i));
+  const out = []; Object.entries(T).forEach(([k, L]) => { const i = +k; if (L.length < 10) return; L.sort((a, b) => a[4] - b[4]); const P = (S.aus || {})[k] ? S.aus[k][1] : ((S.vp || {})[k] || [])[1] || (S.last || {})[k] || {};
+    let of = 0, vo = 0; Object.entries(P).forEach(([c, v]) => { const p = px(c); if (p && v[1]) { of += v[0] * (p - v[1]); vo += Math.abs(v[0]) * v[1]; } }); const g = wer(i), alt = !g && !(S.aus || {})[k]; if (alt) of = vo = 0;
+    const su = A => A.reduce((a, x) => a + x[8], 0), z = su(L), v = L.reduce((a, x) => a + x[7], 0) + vo, h = L.length >> 1, d = (S.at - L[0][4]) / 86400, both = su(L.slice(0, h)) > 0 && su(L.slice(h)) > 0;
+    out.push({i, n: L.length, w: L.filter(x => x[8] > 0).length, f: ttF(L.reduce((a, x) => a + Math.max(0, x[8]), 0), L.reduce((a, x) => a + Math.max(0, -x[8]), 0)), z, of, ret: v ? (z + of) / v * 100 : 0, d, g, ok: d >= 14 && L.length >= 30 && both && z + of > 0}); });
+  return S._r = out.sort((a, b) => b.ok - a.ok || b.ret - a.ret); }
+function ttRangHtml(S, px){ const R = ttRang(S, px), nB = ttRAlle ? R.length : 10, ok = R.filter(x => x.ok).length, sg = v => (v < 0 ? '−' : '+') + ttM(v); if (!R.length) return '<p class="mut">Noch hat niemand 10 geschlossene Trades.</p>';
+  return `<p class="mut" style="font-size:12.5px;margin:4px 0 6px">${R.length} Trader mit mindestens 10 geschlossenen Trades. ${ok ? `<b class="up">${ok} bewährt</b>.` : 'Bewährt hat sich noch keiner.'} Dafür braucht es 14 Tage, 30 Trades und Gewinn in beiden Hälften der Zeit.</p>` +
+    R.slice(0, nB).map((x, q) => `<button class="ttk${ttSel === x.i ? ' sel' : ''}" data-ttr="${x.i}"><b>${q + 1}</b><span>${esc(String((S.A || [])[x.i] || '').slice(0, 6))}…${x.ok ? ' ✅' : ''}<small>${x.w} von ${x.n} im Plus · Faktor ${ttFt(x.f)}${x.g ? '' : ' · rausgefallen'}${x.g === 'verl' ? ' · Verlierer-Gruppe' : ''}</small></span><span class="${x.ret >= 0 ? 'up' : 'dn'}">${x.ret >= 0 ? '+' : '−'}${Math.abs(x.ret).toLocaleString('de-DE', {minimumFractionDigits: 1, maximumFractionDigits: 1})} %<small>${sg(x.z)}${x.of ? ' · offen ' + sg(x.of) : ''}</small></span></button>`).join('') +
+    (R.length > nB ? `<button class="chip sm" data-ttralle="1" style="margin-top:8px">Alle ${R.length} zeigen</button>` : '') + '<p class="note" style="margin:8px 0 0">Prozent = Gewinn mit offenen Positionen, gemessen am gehandelten Betrag, ohne Gebühren. Nach wenigen Tagen ist ein guter Platz oft nur Glück.</p>'; }
+let ttRAlle = false;
 function ttRender(){ const el = $('ttbox'); if (!el) return; const S = (TTD['hl/state'] || {}).d;
   if (!S) { el.innerHTML = '<h2>🐋 Top-Trader</h2><p class="mut">lädt …</p>'; ttGet('hl/state').then(ttRender, () => { el.innerHTML = '<h2>🐋 Top-Trader</h2><p class="mut">Daten gerade nicht erreichbar.</p>'; }); return; }
-  if (!TTGN[ttG]) ttG = 'i40'; const ids = (ttG === 'i40' ? S.i40 : (S.grp || {})[ttG]) || [], px = c => { const a = (S.px7 || {})[c]; return a && a.length ? a[a.length - 1] : 0; };
-  const P = ids.map(i => ({i, p: Object.entries((S.last || {})[i] || {}).map(([c, v]) => ({c, n: v[0], e: v[1], t: v[2], w: v[0] * (px(c) || v[1])})).filter(x => x.n).sort((a, b) => Math.abs(b.w) - Math.abs(a.w))}));
+  const zu = k => (k === 'verl' && !S.vp) || (k === 'raus' && !Object.keys(S.aus || {}).length); if (!TTGN[ttG] || zu(ttG)) ttG = 'i40'; const ids = (ttG === 'i40' ? S.i40 : ttG === 'raus' ? Object.keys(S.aus).map(Number) : (S.grp || {})[ttG]) || [], pos = i => ttG === 'raus' ? S.aus[i][1] : ((S.vp || {})[i] || [])[1] || (S.last || {})[i] || {}, px = c => { const a = (S.px7 || {})[c]; return a && a.length ? a[a.length - 1] : 0; };
+  const P = ids.map(i => ({i, p: Object.entries(pos(i)).map(([c, v]) => ({c, n: v[0], e: v[1], t: v[2], w: v[0] * (px(c) || v[1])})).filter(x => x.n).sort((a, b) => Math.abs(b.w) - Math.abs(a.w))}));
   const C = {}; P.forEach(x => x.p.forEach(y => { const o = C[y.c] = C[y.c] || [0, 0, 0, 0]; o[y.w > 0 ? 0 : 1]++; o[y.w > 0 ? 2 : 3] += Math.abs(y.w); })); const CL = Object.entries(C).sort((a, b) => b[1][0] + b[1][1] - a[1][0] - a[1][1] || b[1][2] + b[1][3] - a[1][2] - a[1][3]);
   if (ttS !== '*' && !C[ttS] && CL.length) C[ttS] = [0, 0, 0, 0];
   const top = CL.slice(0, 7).map(x => x[0]); if (ttS !== '*' && !top.includes(ttS)) top.push(ttS);
   const st = x => { const y = ttS === '*' ? x.p : x.p.filter(z => z.c === ttS), L = y.reduce((a, z) => a + Math.max(0, z.w), 0), K = y.reduce((a, z) => a - Math.min(0, z.w), 0); return {i: x.i, L, K, s: L + K <= 0 ? 0 : (L - K) / (L + K) > 0.1 ? 1 : (L - K) / (L + K) < -0.1 ? -1 : 2}; };
   const B = P.map(st), Z = k => B.filter(b => b.s === k).length, L = B.reduce((a, b) => a + b.L, 0), K = B.reduce((a, b) => a + b.K, 0), pc = L + K ? Math.round(L / (L + K) * 100) : null;
   B.sort((a, b) => ({'1': 0, '2': 1, '-1': 2, '0': 3})[a.s] - ({'1': 0, '2': 1, '-1': 2, '0': 3})[b.s] || (a.s < 0 ? a.K - b.K : b.L - a.L));
-  const kb = B.length > 60, sel = P.find(x => x.i === ttSel), day = t => new Date(t * 1000).toLocaleDateString('de-DE', {day: '2-digit', month: '2-digit'}), hab = c => D.coins.some(x => x.s === c && !x.dom);
+  if (!S._q) { S._q = {}; S._ab = Infinity; (S.trades || []).concat(S.tr2 || []).forEach(x => { const o = S._q[x[0]] = S._q[x[0]] || [0, 0, 0, 0, 0, 0, 0]; o[1]++; if (x[8] > 0) { o[0]++; o[3] += x[8]; o[5] = Math.max(o[5], x[8]); } else { o[4] -= x[8]; o[6] = Math.min(o[6], x[8]); } o[2] += x[8]; S._ab = Math.min(S._ab, x[4]); }); }
+  const Q = i => S._q[i], nB = ttAlle ? B.length : Math.min(60, B.length), sel = P.find(x => x.i === ttSel) || (ttSel == null ? null : {i: ttSel, p: Object.entries((S.aus || {})[ttSel] ? S.aus[ttSel][1] : pos(ttSel)).map(([c, v]) => ({c, w: v[0] * (px(c) || v[1])})).filter(x => x.w).sort((a, b) => Math.abs(b.w) - Math.abs(a.w))}), day = t => new Date(t * 1000).toLocaleDateString('de-DE', {day: '2-digit', month: '2-digit'}), hab = c => D.coins.some(x => x.s === c && !x.dom);
   el.innerHTML = `<h2>🐋 Top-Trader: wer ist long, wer short?</h2><p class="mut" style="margin:2px 0 8px;font-size:12.5px">Börse Hyperliquid, alle Coins, stündlich · Stand ${new Date(S.at * 1000).toLocaleString('de-DE', {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'})}</p>
-    <div class="chips">${Object.entries(TTGN).map(([k, v]) => `<button class="chip sm${ttG === k ? ' on' : ''}" data-ttg="${k}">${v[0]}</button>`).join('')}</div>
+    <div class="chips">${Object.entries(TTGN).filter(([k]) => !zu(k)).map(([k, v]) => `<button class="chip sm${ttG === k ? ' on' : ''}" data-ttg="${k}">${v[0]}</button>`).join('')}</div>
     <div class="chips"><button class="chip sm${ttS === '*' ? ' on' : ''}" data-tts="*">Alle Coins</button>${top.map(c => `<button class="chip sm${ttS === c ? ' on' : ''}" data-tts="${esc(c)}">${esc(c)}</button>`).join('')}</div>
     <div class="ttsum"><b class="up">${Z(1)} long</b><b class="dn">${Z(-1)} short</b>${Z(2) ? `<b>${Z(2)} gemischt</b>` : ''}<span class="mut">${Z(0)} ohne Position</span></div>
     ${pc == null ? '' : `<div class="ttbar"><i style="width:${pc}%"></i></div><div class="mut" style="font-size:12.5px;display:flex;justify-content:space-between"><span>${pc} % long · ${ttM(L)}</span><span>${ttM(K)} · ${100 - pc} % short</span></div>`}
-    <div class="ttg${kb ? ' kl' : ''}">${B.map(b => `<button class="${{'1': 'l', '-1': 's', '2': 'm', '0': ''}[b.s]}${ttSel === b.i ? ' sel' : ''}" data-tti="${b.i}" aria-label="Trader ${b.i}: ${{'1': 'long', '-1': 'short', '2': 'gemischt', '0': 'keine Position'}[b.s]}">${kb ? '' : {'1': 'L', '-1': 'S', '2': '±', '0': '–'}[b.s]}</button>`).join('')}</div>
-    ${sel ? `<div class="ttp"><b>Trader ${esc(String((S.A || [])[sel.i] || '').slice(0, 6))}…</b>${sel.p.length ? sel.p.slice(0, 12).map(y => `<div><span>${esc(y.c)}</span><b class="${y.w > 0 ? 'up' : 'dn'}">${y.w > 0 ? 'long' : 'short'}</b><span>${ttM(y.w)}</span></div>`).join('') + (sel.p.length > 12 ? `<small class="mut">… und ${sel.p.length - 12} weitere Coins</small>` : '') : '<div class="mut">Gerade keine offene Position.</div>'}</div>` : '<p class="mut" style="font-size:12px;margin:6px 0 0">Jedes Kästchen ist ein Trader. Antippen zeigt seine Coins.</p>'}
-    ${ttS === '*' ? '' : `<h3 style="margin:14px 0 2px;font-size:14px">Verlauf ${esc(ttS)}: Anteil long gegen den Kurs</h3><div id="ttch" style="height:200px;position:relative"></div><p class="mut" id="ttn" style="font-size:12.5px;margin:4px 0 0"></p>${hab(ttS) ? `<button class="chip sm" data-ttopen="${esc(ttS)}" style="margin-top:8px">Im großen Chart zeigen</button>` : ''}`}
+    <div class="ttg">${B.slice(0, nB).map(b => { const q = Q(b.i); return `<button class="${{'1': 'l', '-1': 's', '2': 'm', '0': ''}[b.s]}${ttSel === b.i ? ' sel' : ''}" data-tti="${b.i}" aria-label="Trader ${b.i}: ${{'1': 'long', '-1': 'short', '2': 'gemischt', '0': 'keine Position'}[b.s]}${q ? `, ${q[0]} von ${q[1]} Trades mit Gewinn, Gewinnfaktor ${ttFt(ttF(q[3], q[4]))}` : ''}">${q ? `<b>${q[0]}</b><small>von ${q[1]}</small><em>F ${ttFt(ttF(q[3], q[4]))}</em>` : '<small>–</small>'}</button>`; }).join('')}</div>${B.length > nB ? `<button class="chip sm" data-ttalle="1" style="margin-top:8px">Alle ${B.length} zeigen</button>` : ''}
+    ${sel ? `<div class="ttp"><b>Trader ${esc(String((S.A || [])[sel.i] || '').slice(0, 6))}…</b> <a href="https://app.hyperliquid.xyz/explorer/address/${esc(String((S.A || [])[sel.i] || ''))}" target="_blank" rel="noopener" style="float:right;font-size:12.5px;color:var(--acc)">Bei Hyperliquid ansehen</a>${Q(sel.i) ? `<p style="margin:4px 0">${Q(sel.i)[0]} von ${Q(sel.i)[1]} Trades mit Gewinn geschlossen (${Math.round(Q(sel.i)[0] / Q(sel.i)[1] * 100)} %), zusammen ${Q(sel.i)[2] < 0 ? '−' : '+'}${ttM(Q(sel.i)[2])}</p>${(q => `<div><span>Gewinnfaktor</span><b class="${ttF(q[3], q[4]) >= 1 ? 'up' : 'dn'}">${ttFt(ttF(q[3], q[4]))}</b><span>${q[4] > 0 ? '' : 'noch kein Verlust'}</span></div>${q[0] > 1 && q[4] > 0 ? `<div><span>Faktor ohne</span><b class="${ttF(q[3] - q[5], q[4]) >= 1 ? 'up' : 'dn'}">${ttFt(ttF(q[3] - q[5], q[4]))}</b><span class="mut">den besten Trade</span></div>` : ''}<div><span>Gute</span><span>${q[0]}</span><span class="up">${q[0] ? 'Ø +' + ttM(q[3] / q[0]) : '–'}</span></div><div><span>Schlechte</span><span>${q[1] - q[0]}</span><span class="dn">${q[1] > q[0] ? 'Ø −' + ttM(q[4] / (q[1] - q[0])) : '–'}</span></div><div style="margin-bottom:8px"><span>Größte</span><span class="up">+${ttM(q[5])}</span><span class="dn">−${ttM(q[6])}</span></div>`)(Q(sel.i))}` : '<p class="mut" style="margin:4px 0">Noch kein geschlossener Trade beobachtet.</p>'}${sel.p.length ? sel.p.slice(0, 12).map(y => `<div><span>${esc(y.c)}</span><b class="${y.w > 0 ? 'up' : 'dn'}">${y.w > 0 ? 'long' : 'short'}</b><span>${ttM(y.w)}</span></div>`).join('') + (sel.p.length > 12 ? `<small class="mut">… und ${sel.p.length - 12} weitere Coins</small>` : '') : '<div class="mut">Gerade keine offene Position.</div>'}</div>` : `<p class="mut" style="font-size:12px;margin:6px 0 0">Jedes Kästchen ist ein Trader. Farbe: long oder short. Zahl: so viele seiner geschlossenen Trades waren im Plus (alle Coins${isFinite(S._ab) ? ', seit ' + day(S._ab) : ''}). F = Gewinnfaktor: alle Gewinne geteilt durch alle Verluste, über 1 ist gut. Strich: noch kein Trade beobachtet. Antippen zeigt seine Coins.</p>`}
+    ${ttS === '*' ? '' : `<h3 style="margin:14px 0 2px;font-size:14px">Verlauf ${esc(ttS)}: long oder short gegen den Kurs</h3><div id="ttch" style="height:200px;position:relative"></div><p class="mut" id="ttn" style="font-size:12.5px;margin:4px 0 0"></p>${hab(ttS) ? `<button class="chip sm" data-ttopen="${esc(ttS)}" style="margin-top:8px">Im großen Chart zeigen</button>` : ''}`}
+    <details data-k="ttr" style="margin-top:12px"${store('ttRAuf') === '0' ? '' : ' open'}><summary>🏆 Rangliste: wer ist der beste?</summary>${ttRangHtml(S, px)}</details>
     <details data-k="ttc" style="margin-top:12px"${store('ttAuf') === '1' ? ' open' : ''}><summary>Welche Coins sie halten (${CL.length})</summary>${CL.slice(0, 40).map(([c, o]) => { const p = Math.round(o[2] / (o[2] + o[3]) * 100); return `<button class="ttr" data-tts="${esc(c)}"><b>${esc(c)}</b><span class="ttbar"><i style="width:${p}%"></i></span><small>${o[0]} long · ${o[1]} short</small></button>`; }).join('')}</details>
-    <p class="note" style="margin:10px 0 0">${TTGN[ttG][0]}: ${ids.length} Trader, ${TTGN[ttG][1]}. Prozente nach Geldbetrag. Manche sichern mit Shorts nur Coins ab, die sie woanders halten. Nur Info, kein Kauf- oder Verkaufssignal.</p>`;
+    <p class="note" style="margin:10px 0 0">${TTGN[ttG][0]}: ${ids.length} Trader, ${TTGN[ttG][1]}. Prozente nach Geldbetrag. Trades werden stündlich verglichen: ganz kurze fehlen, Gebühren sind nicht abgezogen. Manche sichern mit Shorts nur Coins ab, die sie woanders halten. Nur Info, kein Kauf- oder Verkaufssignal.</p>`;
   if (ttS !== '*') ttVerlauf(ttS); }
 async function ttVerlauf(sy){ const rq = ++ttRq; if (ttCh) { try { ttCh.remove(); } catch (e) {} ttCh = null; } let K = []; const m = D.coins.find(x => x.s === sy && !x.dom);
   try { await ttGet('hyperliquid'); if (m) { if (!cache[m.f]) cache[m.f] = await (await fetch('data/' + m.f + '.json?v=' + encodeURIComponent(D.updated))).json(); K = ((cache[m.f].tf || {})['1h'] || {}).c || []; } } catch (e) {}
@@ -16021,17 +16078,20 @@ async function ttVerlauf(sy){ const rq = ++ttRq; if (ttCh) { try { ttCh.remove()
   const k = K.filter(x => x[0] >= H[0][0] - 3600).map(x => [x[0], x[4]]);
   waitLib(() => { if (rq !== ttRq || !el.isConnected) return; const LW_ = window.LightweightCharts, tx = CHC().txt;
     ttCh = LW_.createChart(el, {autoSize: true, handleScroll: false, handleScale: false, layout: {background: {type: 'solid', color: 'transparent'}, textColor: tx, fontSize: 11}, grid: {vertLines: {visible: false}, horzLines: {color: CHC().grid}}, leftPriceScale: {visible: true, borderVisible: false}, rightPriceScale: {visible: !!k.length, borderVisible: false}, timeScale: {borderVisible: false, minBarSpacing: 0.02}, localization: {locale: 'de-DE'}, crosshair: {horzLine: {visible: false, labelVisible: false}}});
-    const a = ttCh.addLineSeries({priceScaleId: 'left', color: TTC, lineWidth: 2, priceLineVisible: false, lastValueVisible: false, priceFormat: {type: 'custom', formatter: v => v > 100 || v < 0 ? '' : Math.round(v) + ' %', minMove: 1}, autoscaleInfoProvider: () => ({priceRange: {minValue: 0, maxValue: 100}})}); a.setData(H.map(([time, value]) => ({time, value})));
-    a.createPriceLine({price: 50, color: TTC, lineWidth: 1, lineStyle: 2, axisLabelVisible: false, title: ''});
+    ttCh.priceScale('left').applyOptions({scaleMargins: {top: 0.13, bottom: 0.13}}); const a = ttCh.addBaselineSeries(ttBase({priceScaleId: 'left', priceFormat: {type: 'custom', formatter: v => Math.abs(v) > 90 ? '' : Math.round(Math.abs(v)) + (Math.round(v) ? ' %' : ''), minMove: 1}})); a.setData(H.map(([time, value]) => ({time, value})));
+    ttLab(el); a.createPriceLine({price: 0, color: CHC().grey, lineWidth: 1, lineStyle: 2, axisLabelVisible: false, title: ''});
     if (k.length) { const p = k[k.length - 1][1], pr = p >= 1000 ? 0 : p >= 1 ? 2 : p >= 0.01 ? 4 : 8; ttCh.addLineSeries({color: getComputedStyle(document.documentElement).getPropertyValue('--acc').trim() || '#f7931a', lineWidth: 2, priceLineVisible: false, lastValueVisible: false, priceFormat: {type: 'custom', formatter: v => v.toLocaleString('de-DE', {minimumFractionDigits: pr, maximumFractionDigits: pr}), minMove: Math.pow(10, -pr)}}).setData(k.map(([t, v]) => ({time: t, value: cC(v, t)}))); }
     ttCh.timeScale().fitContent(); });
   // Lagen sie richtig? Stand jetzt gegen den Kurs 24 Stunden später, daneben der einfache Vergleich „immer long“ bzw. „immer short“
-  const M_ = new Map(k); let n = 0, ok = 0, up = 0; H.forEach(([t, v]) => { const a = M_.get(t), b = M_.get(t + 86400); if (!a || !b || a === b || v === 50) return; n++; if (b > a) up++; if ((v > 50) === (b > a)) ok++; });
-  nt.innerHTML = `<span style="color:${TTC}">Gelb</span> = Anteil long der 40 besten (links), dazu der Kurs. ` + (n >= 48 ? `In <b>${Math.round(ok / n * 100)} %</b> der Fälle lief der Kurs in den nächsten 24 Stunden in ihre Richtung. Wer einfach immer ${up * 2 >= n ? 'long' : 'short'} war, kam auf ${Math.round(Math.max(up, n - up) / n * 100)} %. Gespeichert wird erst seit ${new Date(H[0][0] * 1000).toLocaleDateString('de-DE', {day: '2-digit', month: '2-digit', year: 'numeric'})}, also noch wenig aussagekräftig.` : 'Für einen Vergleich, ob sie richtig lagen, gibt es noch zu wenig Daten.'); }
-document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('[data-ttg],[data-tts],[data-tti],[data-ttopen]'); if (!t) return; const d = t.dataset;
+  const M_ = new Map(k); let n = 0, ok = 0, up = 0; H.forEach(([t, v]) => { const a = M_.get(t), b = M_.get(t + 86400); if (!a || !b || a === b || v === 0) return; n++; if (b > a) up++; if ((v > 0) === (b > a)) ok++; });
+  nt.innerHTML = `Die 40 besten nach Geldbetrag, links: 0 = halb long, halb short, <span class="up">oben 100 % = alle long</span>, <span class="dn">unten 100 % = alle short</span>. Jetzt <b>${ttTxt(H[H.length - 1][1])}</b>. Orange = Kurs. ` + (n >= 48 ? `In <b>${Math.round(ok / n * 100)} %</b> der Fälle lief der Kurs in den nächsten 24 Stunden in ihre Richtung. Wer einfach immer ${up * 2 >= n ? 'long' : 'short'} war, kam auf ${Math.round(Math.max(up, n - up) / n * 100)} %. Gespeichert wird erst seit ${new Date(H[0][0] * 1000).toLocaleDateString('de-DE', {day: '2-digit', month: '2-digit', year: 'numeric'})}, also noch wenig aussagekräftig.` : 'Für einen Vergleich, ob sie richtig lagen, gibt es noch zu wenig Daten.'); }
+document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('[data-ttg],[data-tts],[data-tti],[data-ttopen],[data-ttalle],[data-ttr],[data-ttralle]'); if (!t) return; const d = t.dataset;
+  if (d.ttralle) { ttRAlle = true; ttRender(); return; }
+  if (d.ttr) { ttSel = ttSel === +d.ttr ? null : +d.ttr; ttRender(); const b = document.querySelector('.ttp'); if (b) b.scrollIntoView({block: 'center', behavior: 'smooth'}); return; }
+  if (d.ttalle) { ttAlle = true; ttRender(); return; }
   if (d.ttopen) { ttOn = true; store('ttOn', '1'); openCoin(d.ttopen); return; }
-  if (d.ttg) { ttG = d.ttg; store('ttG', ttG); ttSel = null; } else if (d.tts) { ttS = d.tts; store('ttS', ttS); } else ttSel = ttSel === +d.tti ? null : +d.tti; ttRender(); });
-document.addEventListener('toggle', e => { if (e.target.dataset && e.target.dataset.k === 'ttc') store('ttAuf', e.target.open ? '1' : '0'); }, true);
+  if (d.ttg) { ttG = d.ttg; store('ttG', ttG); ttSel = null; ttAlle = false; } else if (d.tts) { ttS = d.tts; store('ttS', ttS); } else ttSel = ttSel === +d.tti ? null : +d.tti; ttRender(); });
+document.addEventListener('toggle', e => { if (e.target.dataset && e.target.dataset.k === 'ttc') store('ttAuf', e.target.open ? '1' : '0'); if (e.target.dataset && e.target.dataset.k === 'ttr') store('ttRAuf', e.target.open ? '1' : '0'); }, true);
 { const el = $('ttbox'); if (el) { if (window.IntersectionObserver) { el.innerHTML = '<h2>🐋 Top-Trader</h2>'; const io = new IntersectionObserver(x => { if (x.some(y => y.isIntersecting)) { io.disconnect(); ttRender(); } }, {rootMargin: '400px'}); io.observe(el); } else ttRender(); } }
 function homeRender(){ try { mwRender(); } catch (e) {} const el = $('home'); if (!el) return; const ok = HR && HR.key === hrKey(), budget = +SIM.budget || 10000;
   let hero = '', rank = '';
