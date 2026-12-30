@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Krypto-Dashboard – Version 165 – 30.12.2026 18:15
-APP_VERSION = "165 (30.12.2026 18:15)"
+# Krypto-Dashboard – Version 165 – 30.12.2026 18:30
+APP_VERSION = "165 (30.12.2026 18:30)"
 
 # ------------------------------------------------------------------ Kursarchiv (Minutenkurse) – eigener kleiner Lauf, nur Python-Bordmittel (v62/v130, v63/v131: Alpaca + schlanker Abruf)
 #   Aufruf: python3 update.py --archiv <ordner>   (Steuerdatei .github/workflows/kurse.yml, einmal täglich)
@@ -5248,11 +5248,12 @@ def hl_konten(ids, A, read, max_s=HL_MAX_S):
 
 
 HL_LANG_N = 40           # so viele Kontoverläufe je Runde (die ältesten zuerst) – so ist jeder etwa einmal am Tag dran
-def hl_note(P, V):
+HL_PRO = (0.5, 3.0)       # v165: Gewinn je Trade in %: darunter keine Punkte, darüber volle (Toms Wunsch: kleine Gewinne kann man nicht kopieren)
+def hl_note(P, V, pro=None):
     """Vertrauens-Note 0–100 aus dem ganzen Kontoverlauf (P = Gewinn mit Futures, V = Wert des ganzen Kontos, je [[ms, Wert], …]; so zählt das bloße Halten von Coins nicht als Können). Offene Verluste stecken mit drin.
     Rendite je Abschnitt = Gewinnänderung ÷ Kontowert (Ein- und Auszahlungen zählen nicht). Vier Teile, malgenommen:
-    Gewinnfaktor ohne die besten 5 % der Abschnitte (wenige Abschnitte → näher an 1) · Anteil der vier Zeitviertel im Plus · 1 − größter Rückgang · Dauer (voll ab 1 Jahr).
-    Ergebnis [Note, Faktor, Viertel im Plus, Rückgang, Rendite im Jahr, Tage, Gewinn $] (hl_verlauf hängt „zuletzt gehandelt“ an) oder None (unter 30 Tage oder zu wenige Werte)."""
+    Gewinnfaktor ohne die besten 5 % der Abschnitte (wenige Abschnitte → näher an 1) · Anteil der vier Zeitviertel im Plus · 1 − größter Rückgang · Dauer (voll ab 1 Jahr). Dazu „pro“ = Ø Gewinn je Trade in % der Größe (hl_pro), falls bekannt.
+    Ergebnis [Note, Faktor, Viertel im Plus, Rückgang, Rendite im Jahr, Tage, Gewinn $] (hl_verlauf hängt „zuletzt gehandelt“ und „Gewinn je Trade %“ an) oder None (unter 30 Tage oder zu wenige Werte)."""
     if len(P) < 12 or len(V) < 2: return None
     w = np.interp([a[0] for a in P], [b[0] for b in V], [float(b[1]) for b in V]); X = [(a[0] / 864e5, float(a[1]), float(b)) for a, b in zip(P, w)]
     while X and X[0][2] < 1000: X.pop(0)
@@ -5262,7 +5263,13 @@ def hl_note(P, V):
     m = 5 * np.abs(o).mean(); g, l = o[o > 0].sum() + m, m - o[o < 0].sum(); F = g / l if l > 0 else 1.0
     e = np.cumprod(1 + r); dd = 1 - (e / np.maximum.accumulate(np.r_[1.0, e])[1:]).min(); q = np.minimum(3, ((d[1:] - d[0]) / tage * 4).astype(int)); ab = sum(np.log1p(r[q == k]).sum() > 0 for k in range(4))
     note = 100 * min(1.0, max(0.0, (F - 1) / 2)) * ab / 4 * (1 - dd) * min(1.0, tage / 365)
+    if pro is not None: note *= min(1.0, max(0.0, (pro - HL_PRO[0]) / (HL_PRO[1] - HL_PRO[0])))
     return [round(float(note), 1), round(float(F), 2), int(ab), round(float(dd), 3), round(float(min(99.0, e[-1] ** (365 / tage) - 1)), 3), round(float(tage)), round(float(p[-1]))]
+
+
+def hl_pro(x):
+    """v165: Ø Ergebnis je Trade in % der Größe, Verlierer mitgerechnet: Gewinn ÷ halber Umsatz (jeder Trade zählt beim Kauf und beim Verkauf). None ohne Umsatz."""
+    u = float(x.get("vlm") or 0); return round(200 * float(x["pnlHistory"][-1][1]) / u, 2) if u >= 1000 and x.get("pnlHistory") else None
 
 
 def hl_zuletzt(*H):
@@ -5277,16 +5284,16 @@ def hl_zuletzt(*H):
 def hl_verlauf(st, A, grp, t, bis):
     """Kontoverläufe reihum lesen: st["lang"] = {Trader: [gelesen, Rohdaten gespeichert, Kennzahlen oder None]}. Alle 25 Tage kommt der Verlauf selbst ins Archiv."""
     LG = st.setdefault("lang", {}); fo = set(grp.get("fonds", [])); vorn = set(st.get("i40") or []); n = 0; roh = {}
-    alt_ = lambda i: (lambda x: 0 if x[2] and len(x[2]) < 8 else x[0])(LG.get(str(i)) or [0, 0, None])      # v165: alte Form ohne „zuletzt“ zuerst neu lesen
+    alt_ = lambda i: (lambda x: 0 if x[2] and len(x[2]) < 9 else x[0])(LG.get(str(i)) or [0, 0, None])      # v165: alte Form ohne „zuletzt“ und „je Trade“ zuerst neu lesen
     for i in sorted((i for i in range(len(A)) if i not in fo), key=lambda i: (alt_(i), i not in vorn, -i))[:HL_LANG_N]:
         alt = LG.get(str(i)) or [0, 0, None]; t0 = time.time()
         if t0 > bis or HL_N429[0] >= 5: break
         if t - alt_(i) < 20 * 3600: break
         try:
             j = dict(hl_post({"type": "portfolio", "user": A[i]})); al = alt[1]
-            if t - al > 25 * 86400: roh[A[i][2:]] = {k: [[x[0], x[1], y[1]] for x, y in zip(j[k]["pnlHistory"], j[k]["accountValueHistory"])] for k in ("allTime", "perpAllTime", "month") if k in j}; al = t
-            no = hl_note(j["perpAllTime"]["pnlHistory"], j["allTime"]["accountValueHistory"])
-            if no: no.append(hl_zuletzt(j["perpAllTime"]["pnlHistory"], (j.get("perpMonth") or {}).get("pnlHistory")))
+            if t - al > 25 * 86400: roh[A[i][2:]] = {k: [[x[0], x[1], y[1]] for x, y in zip(j[k]["pnlHistory"], j[k]["accountValueHistory"])] for k in ("allTime", "perpAllTime", "month") if k in j}; roh[A[i][2:]]["umsatz"] = {k: j[k].get("vlm") for k in ("allTime", "perpAllTime", "perpMonth") if k in j}; al = t
+            pro = hl_pro(j["perpAllTime"]); no = hl_note(j["perpAllTime"]["pnlHistory"], j["allTime"]["accountValueHistory"], pro or 0)
+            if no: no.append(hl_zuletzt(j["perpAllTime"]["pnlHistory"], (j.get("perpMonth") or {}).get("pnlHistory"))); no.append(pro or 0)
             LG[str(i)] = [t, al, no]; n += 1
         except Exception:
             LG[str(i)] = [t - 14 * 3600, alt[1], alt[2]]      # in sechs Stunden noch einmal
@@ -16094,10 +16101,11 @@ const ttM = v => { const a = Math.abs(v); return (a >= 1e9 ? (a / 1e9).toFixed(1
 // Gewinnfaktor = Summe aller Gewinne ÷ Summe aller Verluste (geschlossene Trades). Über 1 = im Plus
 const ttF = (g, v) => !(g > 0) && !(v > 0) ? null : v > 0 ? g / v : Infinity, ttFt = x => x == null ? '–' : x > 99 ? '>99' : x.toLocaleString('de-DE', {minimumFractionDigits: 1, maximumFractionDigits: 1});
 // Rangliste nach Vertrauens-Note (rechnet der Stundenlauf aus dem ganzen Kontoverlauf, hl_note in update.py)
-const TTN = {gut: 50, tage: 365, still: 30};
+const TTN = {gut: 50, tage: 365, still: 30, pro: 3};
+const ttQ = v => (v < 0 ? '−' : v > 50 ? '' : '+') + (Math.abs(v) > 50 ? 'über 50' : Math.abs(v).toLocaleString('de-DE', {maximumFractionDigits: Math.abs(v) < 10 ? 1 : 0})) + ' %';
 function ttRang(S){ if (S._r) return S._r; const wer = i => ['i40', 'mon', 'all', 'wal', 'verl'].find(g => (g === 'i40' ? S.i40 : (S.grp || {})[g] || []).includes(i));
-  return S._r = Object.entries(S.lang || {}).filter(x => x[1][2]).map(([k, x]) => { const [note, f, ab, dd, pa, tage, pnl, zul] = x[2], neu = zul != null; return {i: +k, note, f, ab, dd, pa, tage, pnl, neu, still: neu && S.at - zul > TTN.still * 86400, g: wer(+k), ok: neu && note >= TTN.gut && ab === 4 && tage >= TTN.tage}; }).sort((a, b) => b.neu - a.neu || b.note - a.note || b.f - a.f); }
-const ttJ = t => t >= 330 ? (t / 365).toLocaleString('de-DE', {maximumFractionDigits: 1}) + (t / 365 < 1.05 ? ' Jahr' : ' Jahre') : Math.round(t / 30.4) + (t < 46 ? ' Monat' : ' Monate'), ttP = v => (v < 0 ? '−' : '+') + (Math.abs(v) >= 9.99 ? 'über 999' : Math.round(Math.abs(v) * 100)) + ' %';
+  return S._r = Object.entries(S.lang || {}).filter(x => x[1][2]).map(([k, x]) => { const [note, f, ab, dd, pa, tage, pnl, zul, pro] = x[2], neu = pro != null; return {i: +k, note, f, ab, dd, pa, tage, pnl, pro, neu, still: neu && S.at - zul > TTN.still * 86400, g: wer(+k), ok: neu && pro >= TTN.pro && note >= TTN.gut && ab === 4 && tage >= TTN.tage}; }).sort((a, b) => b.neu - a.neu || b.note - a.note || b.f - a.f); }
+const ttJ = t => t >= 330 ? (t / 365).toLocaleString('de-DE', {maximumFractionDigits: 1}) + (t / 365 < 1.05 ? ' Jahr' : ' Jahre') : Math.round(t / 30.4) + (t < 46 ? ' Monat' : ' Monate'), ttP = v => (v < 0 ? '−' : v >= 9.99 ? '' : '+') + (Math.abs(v) >= 9.99 ? 'über 999' : Math.round(Math.abs(v) * 100)) + ' %';
 const ttZ = (a, b, k) => `<div class="ttz"><span>${a}</span><b class="${k || ''}">${b}</b></div>`, ttVz = v => (v < 0 ? '−' : '+') + ttM(v);
 // v164: Positionen eines Traders: Größe w ($, mit Vorzeichen), Gewinn g ($) und Kursänderung seit Einstieg in seine Richtung q (%), Hebel h
 function ttPos(S, i, px){ const k = String(i), P = (S.aus || {})[k] ? S.aus[k][1] : ((S.vp || {})[k] || [])[1] || (S.last || {})[k] || {}, H = (S.hb || {})[k] || {};
@@ -16109,12 +16117,12 @@ let ttPAlle = null;
 function ttOffen(S, sel){ if (!sel.p.length) return '<h4>Offene Positionen</h4><p class="mut" style="margin:4px 0">Gerade keine.</p>'; const L = ttPAlle === sel.i ? sel.p : sel.p.slice(0, 12), su = sel.p.reduce((a, y) => a + (y.g || 0), 0), k = v => v == null ? 'mut' : v < 0 ? 'dn' : 'up';
   return `<h4>Offene Positionen (${sel.p.length})</h4>` + ttZ('Gewinn gerade zusammen', ttVz(su), k(su)) + `<table class="ttt"><thead><tr><th>Coin</th><th>Richtung</th><th>Hebel</th><th>Größe</th><th>Gewinn</th></tr></thead><tbody>${L.map(y => `<tr><td>${esc(y.c)}</td><td class="${y.w > 0 ? 'up' : 'dn'}">${y.w > 0 ? 'long' : 'short'}</td><td>${y.h ? y.h.toLocaleString('de-DE') + '×' : '–'}</td><td>${ttM(y.w)}</td><td class="${k(y.g)}">${y.g == null ? '–' : ttVz(y.g) + `<small>${y.q < 0 ? '−' : '+'}${Math.abs(y.q).toLocaleString('de-DE', {maximumFractionDigits: 1})} %</small>`}</td></tr>`).join('')}</tbody></table>` +
     (sel.p.length > L.length ? `<button class="chip sm" data-ttpalle="${sel.i}" style="margin-top:8px">Alle ${sel.p.length} zeigen</button>` : '') + '<p class="mut" style="font-size:12px;margin:6px 0 0">Größe = Wert der ganzen Position mit Hebel. Hebel = so bei der Börse eingestellt. Gewinn = Stand jetzt, noch nicht verkauft. Aktien und Rohstoffe, die es dort auch gibt, fehlen hier. Prozent = Kurs seit seinem Einstieg, ohne Hebel.</p>'; }
-function ttLang(S, i){ const x = ((S.lang || {})[i] || [])[2]; if (!x) return ''; const [note, f, ab, dd, pa, tage, pnl] = x;
-  return `<h4>Ganzes Konto, ${ttJ(tage)}</h4>` + ttZ('Vertrauens-Note', Math.round(note) + ' von 100') + ttZ('Rendite im Jahr', ttP(pa), pa >= 0 ? 'up' : 'dn') + ttZ('Größter Rückgang', '−' + Math.round(dd * 100) + ' %', 'dn') + ttZ('Gewinnfaktor ohne die besten Abschnitte', ttFt(f), f >= 1 ? 'up' : 'dn') + ttZ('Zeitviertel im Plus', ab + ' von 4'); }
+function ttLang(S, i){ const x = ((S.lang || {})[i] || [])[2]; if (!x) return ''; const [note, f, ab, dd, pa, tage, pnl, zul, pro] = x;
+  return `<h4>Ganzes Konto, ${ttJ(tage)}</h4>` + ttZ('Vertrauens-Note', Math.round(note) + ' von 100') + (pro != null ? ttZ('Gewinn je Trade im Schnitt', ttQ(pro), pro >= TTN.pro ? 'up' : pro < 0 ? 'dn' : '') : '') + ttZ('Rendite im Jahr', ttP(pa), pa >= 0 ? 'up' : 'dn') + ttZ('Größter Rückgang', '−' + Math.round(dd * 100) + ' %', 'dn') + ttZ('Gewinnfaktor ohne die besten Abschnitte', ttFt(f), f >= 1 ? 'up' : 'dn') + ttZ('Zeitviertel im Plus', ab + ' von 4'); }
 function ttRangHtml(S){ const R0 = ttRang(S), R = R0.filter(x => !x.still), st = R0.length - R.length, nB = ttRAlle ? R.length : 10, ok = R.filter(x => x.ok).length; if (!R.length) return '<p class="mut" style="font-size:12.5px">Die Kontoverläufe werden gerade gesammelt. Die Rangliste erscheint nach den nächsten Stundenläufen.</p>';
-  return `<p class="mut" style="font-size:12.5px;margin:4px 0 6px">${R.length} Trader mit Note, gerechnet aus ihrem ganzen Kontoverlauf, offene Verluste zählen mit. ${ok ? `<b class="up">${ok} bewährt</b> (✅)` : 'Bewährt (✅) hat sich noch keiner'}: Note ab ${TTN.gut}, mindestens 1 Jahr, alle vier Zeitviertel im Plus.${st ? ` ${st} weitere haben seit ${TTN.still} Tagen nicht mehr gehandelt und stehen deshalb nicht in der Liste.` : ''}</p>` +
-    R.slice(0, nB).map((x, q) => `<button class="ttk${ttSel === x.i ? ' sel' : ''}" data-ttr="${x.i}"><b>${q + 1}</b><span>${esc(String((S.A || [])[x.i] || '').slice(0, 6))}…${x.ok ? ' ✅' : ''}<small>${ttP(x.pa)} im Jahr · Rückgang ${Math.round(x.dd * 100)} % · ${ttJ(x.tage)}${x.g ? '' : ' · rausgefallen'}${x.g === 'verl' ? ' · Verlierer-Gruppe' : ''}${x.neu ? '' : ' · ob er noch handelt, wird geprüft'}</small></span><span>${Math.round(x.note)}<small>Faktor ${ttFt(x.f)} · ${x.ab}/4</small></span></button>`).join('') +
-    (R.length > nB ? `<button class="chip sm" data-ttralle="1" style="margin-top:8px">Alle ${R.length} zeigen</button>` : '') + '<p class="note" style="margin:8px 0 0">Die Note malt vier Dinge zusammen: Gewinnfaktor ohne die besten Zeitabschnitte (Glückstreffer raus), wie viele der vier Zeitviertel im Plus waren, Abzug für den größten Rückgang, und die Dauer (voll ab 1 Jahr). Ältere Verläufe gibt es nur grob, etwa ein Wert pro Woche, der echte Rückgang kann also größer gewesen sein. Probe vom 30.12.2026 mit 131 damals aktiven Tradern: Note nur aus alten Daten, dann 90 Tage weitergeschaut. Vom besten Fünftel waren 88 % im Plus, von allen 67 %. Mehr Gewinn machte das beste Fünftel aber nicht, es war nur verlässlicher. Die Trader wurden nach heutigem Erfolg ausgesucht, das beschönigt. Eine Garantie ist die Note nicht.</p>'; }
+  return `<p class="mut" style="font-size:12.5px;margin:4px 0 6px">${R.length} Trader mit Note, gerechnet aus ihrem ganzen Kontoverlauf, offene Verluste zählen mit. ${ok ? `<b class="up">${ok} bewährt</b> (✅)` : 'Bewährt (✅) hat sich noch keiner'}: Note ab ${TTN.gut}, mindestens 1 Jahr, im Schnitt ab ${TTN.pro} % Gewinn je Trade, alle vier Zeitviertel im Plus.${st ? ` ${st} weitere haben seit ${TTN.still} Tagen nicht mehr gehandelt und stehen deshalb nicht in der Liste.` : ''}</p>` +
+    R.slice(0, nB).map((x, q) => `<button class="ttk${ttSel === x.i ? ' sel' : ''}" data-ttr="${x.i}"><b>${q + 1}</b><span>${esc(String((S.A || [])[x.i] || '').slice(0, 6))}…${x.ok ? ' ✅' : ''}<small>${ttP(x.pa)} im Jahr · Rückgang ${Math.round(x.dd * 100)} % · ${ttJ(x.tage)}${x.g ? '' : ' · rausgefallen'}${x.g === 'verl' ? ' · Verlierer-Gruppe' : ''}${x.neu ? '' : ' · neue Prüfung folgt'}</small></span><span>${Math.round(x.note)}<small>${x.neu ? `Ø ${ttQ(x.pro)} je Trade` : 'Note'}</small></span></button>`).join('') +
+    (R.length > nB ? `<button class="chip sm" data-ttralle="1" style="margin-top:8px">Alle ${R.length} zeigen</button>` : '') + '<p class="note" style="margin:8px 0 0">Die Note malt fünf Dinge zusammen: Gewinn je Trade (volle Punkte ab 3 % im Schnitt, Verlierer mitgerechnet, unter 0,5 % gibt es null, weil Gebühren und Verzögerung das beim Kopieren auffressen), Gewinnfaktor ohne die besten Zeitabschnitte (Glückstreffer raus), wie viele der vier Zeitviertel im Plus waren, Abzug für den größten Rückgang, und die Dauer (voll ab 1 Jahr). Ältere Verläufe gibt es nur grob, etwa ein Wert pro Woche, der echte Rückgang kann also größer gewesen sein. Probe vom 30.12.2026 (noch ohne den Gewinn je Trade, dafür fehlen alte Daten) mit 131 damals aktiven Tradern: Note nur aus alten Daten, dann 90 Tage weitergeschaut. Vom besten Fünftel waren 88 % im Plus, von allen 67 %. Mehr Gewinn machte das beste Fünftel aber nicht, es war nur verlässlicher. Die Trader wurden nach heutigem Erfolg ausgesucht, das beschönigt. Eine Garantie ist die Note nicht.</p>'; }
 let ttRAlle = false;
 function ttRender(){ const el = $('ttbox'); if (!el) return; const S = (TTD['hl/state'] || {}).d;
   if (!S) { el.innerHTML = '<h2>🐋 Top-Trader</h2><p class="mut">lädt …</p>'; ttGet('hl/state').then(ttRender, () => { el.innerHTML = '<h2>🐋 Top-Trader</h2><p class="mut">Daten gerade nicht erreichbar.</p>'; }); return; }
@@ -16160,7 +16168,7 @@ function ttRund(F){ const O = {}, out = []; F.filter(x => x.coin[0] !== '@' && !
 let ttTAlle = null;
 function ttDirekt(S, i, F){ const el = $('tttr'); if (!el || !F) return; const T = ttRund(F), Z = F.filter(x => x.coin[0] !== '@' && !x.coin.includes('/')).map(x => x.time), q = (S._q || {})[i], dt = (t, j) => new Date(t).toLocaleDateString('de-DE', Object.assign({day: '2-digit', month: '2-digit'}, j ? {year: 'numeric'} : {})); if (!Z.length) return;
   const l = Math.max(...Z), a = Math.min(...Z), alt = (Date.now() - l) / 864e5 > TTN.still, o = [0, T.length, 0, 0, 0, 0, 0]; T.forEach(x => { o[2] += x.g; if (x.g > 0) { o[0]++; o[3] += x.g; o[5] = Math.max(o[5], x.g); } else { o[4] -= x.g; o[6] = Math.min(o[6], x.g); } }); const n = ttTAlle === i ? 100 : 10;
-  el.innerHTML = (alt ? `<p class="dn" style="margin:10px 0 0"><b>Er handelt nicht mehr.</b> Letzter Trade am ${dt(l, 1)}.</p>` : '') + (T.length ? ttZu(o).replace(/<h4>.*?<\/h4>/, `<h4>Seine Trades vom ${dt(a, 1)} bis ${dt(l, 1)}</h4>`) + `<table class="ttt"><thead><tr><th>Ende</th><th>Coin</th><th style="text-align:left">Richtung</th><th>Größe</th><th>Ergebnis</th></tr></thead><tbody>${T.slice(0, n).map(x => `<tr><td>${dt(x.t)}</td><td>${esc(x.c)}</td><td class="${x.d > 0 ? 'up' : 'dn'}" style="text-align:left">${x.d > 0 ? 'long' : 'short'}</td><td>${ttM(x.w)}</td><td class="${x.g < 0 ? 'dn' : 'up'}">${ttVz(x.g)}</td></tr>`).join('')}</tbody></table>${T.length > n && n < 100 ? `<button class="chip sm" data-tttalle="${i}" style="margin-top:8px">${T.length > 100 ? 'Die letzten 100' : 'Alle ' + T.length} zeigen</button>` : ''}<p class="mut" style="font-size:12px;margin:6px 0 0">Direkt von Hyperliquid, nach Gebühren. Mehr als die letzten 2.000 Käufe und Verkäufe gibt es dort nicht, bei schnellen Tradern sind das nur Stunden oder Tage.</p>` : '<h4>Abgeschlossene Trades</h4><p class="mut" style="margin:4px 0">In seinen letzten 2.000 Käufen und Verkäufen ist keiner ganz abgeschlossen.</p>') + (q && q[1] > T.length ? ttZu(q) : ''); }
+  el.innerHTML = (alt ? `<p class="dn" style="margin:10px 0 0"><b>Er handelt nicht mehr.</b> Letzter Trade am ${dt(l, 1)}.</p>` : '') + (T.length ? ttZu(o).replace(/<h4>.*?<\/h4>/, `<h4>Seine Trades vom ${dt(a, 1)} bis ${dt(l, 1)}</h4>` + (u => u ? ttZ('Gewinn je Trade im Schnitt', ttQ(o[2] / u * 100), o[2] < 0 ? 'dn' : 'up') : '')(T.reduce((z, x) => z + x.w, 0)) + ttZ(`Trades ab ${TTN.pro} % Gewinn`, `${T.filter(x => x.w && x.g / x.w * 100 >= TTN.pro).length} von ${T.length}`)) + `<table class="ttt"><thead><tr><th>Ende</th><th>Coin</th><th style="text-align:left">Richtung</th><th>Größe</th><th>Ergebnis</th></tr></thead><tbody>${T.slice(0, n).map(x => `<tr><td>${dt(x.t)}</td><td>${esc(x.c)}</td><td class="${x.d > 0 ? 'up' : 'dn'}" style="text-align:left">${x.d > 0 ? 'long' : 'short'}</td><td>${ttM(x.w)}</td><td class="${x.g < 0 ? 'dn' : 'up'}">${ttVz(x.g)}${x.w ? `<small>${ttQ(x.g / x.w * 100)}</small>` : ''}</td></tr>`).join('')}</tbody></table>${T.length > n && n < 100 ? `<button class="chip sm" data-tttalle="${i}" style="margin-top:8px">${T.length > 100 ? 'Die letzten 100' : 'Alle ' + T.length} zeigen</button>` : ''}<p class="mut" style="font-size:12px;margin:6px 0 0">Direkt von Hyperliquid, nach Gebühren. Mehr als die letzten 2.000 Käufe und Verkäufe gibt es dort nicht, bei schnellen Tradern sind das nur Stunden oder Tage.</p>` : '<h4>Abgeschlossene Trades</h4><p class="mut" style="margin:4px 0">In seinen letzten 2.000 Käufen und Verkäufen ist keiner ganz abgeschlossen.</p>') + (q && q[1] > T.length ? ttZu(q) : ''); }
 async function ttEiner(S, i, sy){ const rq = ++ttRq2; if (ttCh2) { try { ttCh2.remove(); } catch (e) {} ttCh2 = null; } const m = D.coins.find(x => x.s === sy && !x.dom); let F = null, tf = {};
   await Promise.all([ttFills((S.A || [])[i]).catch(() => new Promise(z => setTimeout(z, 2500)).then(() => ttFills((S.A || [])[i]))).then(x => { F = x; }, () => {}), (async () => { try { if (m) { if (!cache[m.f]) cache[m.f] = await (await fetch('data/' + m.f + '.json?v=' + encodeURIComponent(D.updated))).json(); tf = cache[m.f].tf || {}; } } catch (e) {} })()]);
   const el = $('ttch2'), nt = $('ttn2'); if (rq !== ttRq2 || !el) return; ttDirekt(S, i, F); const w = ttWege(S, i, sy, F), leer = x => { el.style.height = 'auto'; const l = document.querySelector('.ttvl'); if (l) l.hidden = true; nt.textContent = x; };

@@ -4,6 +4,7 @@
 - ✅ Fehler behoben: In der Rangliste standen Trader, die gar nicht mehr handeln (Platz 1 hatte seit 29.05.2026 keinen Futures-Trade). Wer 30 Tage stillsteht, fällt aus der Liste (`hl_zuletzt`, 8. Wert in `st["lang"]`).
 - ✅ berichtigt: Die Probe der Note zählte Stillgelegte als „nicht im Plus“ und sah dadurch zu gut aus. Nur aktive (131): 90 Tage danach bestes Fünftel 88 % im Plus, alle 67 %. 180 Tage (119): 91 % gegen 70 %. Der mittlere Gewinn ist dabei nicht höher (6,1 % gegen 6,7 % nach 90 Tagen). Die Note zeigt Verlässlichkeit, nicht mehr Rendite.
 - ✅ erledigt: Trader antippen zeigt seine letzten Trades direkt von Hyperliquid (auch Aktien und Rohstoffe dort), nach Gebühren.
+- ✅ erledigt (Toms Wunsch): Gewinn je Trade zählt in die Note. Ø % je Trade = Gewinn ÷ halber Umsatz (`hl_pro`, 9. Wert in `st["lang"]`), volle Punkte ab 3 %, null unter 0,5 %. „Bewährt“ nur ab 3 %. Umsatz kommt mit ins Archiv, damit sich das später nachprüfen lässt. Einschränkung: Große offene Positionen treiben den Wert hoch.
 
 ## Krypto v164
 - ✅ erledigt: Trader antippen zeigt eine Tabelle der offenen Positionen mit Richtung, Hebel, Größe und aktuellem Gewinn oder Verlust. Vorher stand dort nur die Größe ohne Überschrift. Hebel kommt aus `st["hb"]` (Stundenlauf).
