@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Krypto-Dashboard – Version 160 – 30.12.2026 13:40
-APP_VERSION = "160 (30.12.2026 13:40)"
+# Krypto-Dashboard – Version 161 – 30.12.2026 14:45
+APP_VERSION = "161 (30.12.2026 14:45)"
 
 # ------------------------------------------------------------------ Kursarchiv (Minutenkurse) – eigener kleiner Lauf, nur Python-Bordmittel (v62/v130, v63/v131: Alpaca + schlanker Abruf)
 #   Aufruf: python3 update.py --archiv <ordner>   (Steuerdatei .github/workflows/kurse.yml, einmal täglich)
@@ -8541,6 +8541,10 @@ h1 .brand{background:var(--grad);-webkit-background-clip:text;background-clip:te
 .ssm small{display:block;font-size:11px;color:var(--mut)}
 .ssn{flex-basis:100%;font-size:11px;color:var(--mut);padding:0 4px}
 /* Startseite */
+#ttbox{margin:12px 12px 4px}#ttbox h2{margin:0;font-size:16px}#ttbox summary{list-style-position:inside;font-size:14px}.ttsum{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap;margin:10px 0 6px}.ttbar{display:block;height:8px;border-radius:4px;background:var(--dn,#ef4444);overflow:hidden;margin:4px 0}.ttbar i{display:block;height:100%;background:var(--up,#22c55e)}
+.ttg{display:grid;grid-template-columns:repeat(auto-fill,minmax(30px,1fr));gap:5px;margin:10px 0 0}.ttg.kl{grid-template-columns:repeat(auto-fill,minmax(14px,1fr));gap:3px}.ttg button{aspect-ratio:1;border:0;border-radius:7px;padding:0;background:var(--card2,#232833);color:var(--mut,#8b919c);font:700 12px/1 inherit;font-family:inherit;cursor:pointer}.ttg.kl button{border-radius:3px}
+.ttg .l{background:#16a34a;color:#fff}.ttg .s{background:#dc2626;color:#fff}.ttg .m{background:#a16207;color:#fff}.ttg .sel{outline:2px solid var(--txt,#fff);outline-offset:1px}.ttp{margin:10px 0 0;padding:10px 12px;border-radius:12px;background:var(--card2,#1c1f26);font-size:13.5px}.ttp div{display:grid;grid-template-columns:1fr 1fr 1fr;padding:5px 0 0}.ttp div span:last-child{text-align:right}
+.ttr{display:grid;grid-template-columns:64px 1fr 116px;gap:10px;align-items:center;width:100%;border:0;border-top:1px solid var(--line);background:none;color:var(--txt);font:inherit;font-size:13px;padding:8px 2px;text-align:left;cursor:pointer}.ttr small{text-align:right;color:var(--mut)}
 #home{margin:12px 12px 4px}
 .hero{background:var(--grad);color:#fff;border-radius:26px;padding:18px 18px 14px;box-shadow:var(--glow);margin-bottom:12px}
 .hero small{opacity:.85;font-size:12px}
@@ -9012,7 +9016,7 @@ a#tv-attr-logo,.tv-lightweight-charts a[href*="tradingview"]{display:none!import
 .vwrap{position:relative;display:inline-block}
 .vbtn{border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.06);color:var(--txt,#e6e9ef);font-weight:650;font-size:12.5px;padding:6px 9px;border-radius:11px;cursor:pointer;white-space:nowrap;font-family:inherit}
 .vbtn[aria-expanded=true]{background:color-mix(in srgb,var(--acc,#60a5fa) 24%,transparent)}
-.vpan{position:absolute;right:0;top:calc(100% + 6px);z-index:40;min-width:240px;max-width:86vw;background:var(--card2,#1c1f26);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:6px;box-shadow:0 12px 30px rgba(0,0,0,.5);text-align:left}
+.vpan{position:absolute;right:0;top:calc(100% + 6px);z-index:40;min-width:240px;max-width:86vw;background:var(--card2,#1c1f26);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:6px;box-shadow:0 12px 30px rgba(0,0,0,.5);text-align:left;max-height:70vh;overflow-y:auto;overscroll-behavior:contain}
 .vpan .vrow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 8px;font-size:13.5px;border-radius:9px;color:var(--txt,#e6e9ef)}
 .vpan .vrow+.vrow{border-top:1px solid rgba(255,255,255,.06)}.vpan .vrow.tg{cursor:pointer}.vpan .vrow small{display:block;color:var(--mut,#8b919c);font-size:11.5px}
 .vsw{width:36px;height:21px;border-radius:11px;background:rgba(255,255,255,.16);position:relative;flex:none;display:inline-block}.vsw::after{content:'';position:absolute;top:2px;left:2px;width:17px;height:17px;border-radius:50%;background:#fff;transition:left .15s}
@@ -9026,12 +9030,17 @@ a#tv-attr-logo,.tv-lightweight-charts a[href*="tradingview"]{display:none!import
   // Leiste über dem Chart: links Zeitraum, rechts Intervall und Ansicht
   window.cbarHtml = (left, right, stk) => `<div class="cbar${stk ? ' stk' : ''}">${left || ''}<span class="cbr">${right || ''}</span></div>`;
   // Klappfenster („Ansicht ▾“, „Tag ▾“) – bleibt offen, wenn darin umgeschaltet wird
-  window.vwBtn = (key, label, inner) => { const o = window.__VWO === key; return `<span class="vwrap"><button class="vbtn" data-vw="${key}" aria-expanded="${o}">${label} ▾</button><div class="vpan"${o ? '' : ' hidden'}>${inner}</div></span>`; };
+  window.vwBtn = (key, label, inner) => { const o = window.__VWO === key; return `<span class="vwrap"><button class="vbtn" data-vw="${key}" aria-expanded="${o}">${label} ▾</button><div class="vpan"${o ? (window.__VWH ? ` style="max-height:${window.__VWH}px"` : '') : ' hidden'}>${inner}</div></span>`; };
+  // das offene Fenster endet immer über der Menüleiste unten; ist es länger, lässt es sich in sich scrollen (Stelle bleibt beim Umschalten)
+  const vwFit = () => { const p = document.querySelector('.vpan:not([hidden])'); if (!p) return; const nv = document.querySelector(document.documentElement.dataset.nav || '#nav'), n = nv && nv.getBoundingClientRect(), vh = document.documentElement.clientHeight || innerHeight;
+    const end = n && n.height && n.top > vh / 2 ? n.top : vh; window.__VWH = Math.max(200, Math.floor(end - p.getBoundingClientRect().top - 10)); p.style.maxHeight = window.__VWH + 'px'; };
+  addEventListener('scroll', e => { if (!(e.target.closest && e.target.closest('.vpan'))) vwFit(); }, {capture: true, passive: true}); addEventListener('resize', vwFit);
+  document.addEventListener('click', e => { const p = e.target.closest && e.target.closest('.vpan'), y = p ? p.scrollTop : 0, k = window.__VWO; if (y) [0, 60, 300].forEach(ms => setTimeout(() => { const q = document.querySelector('.vpan:not([hidden])'); if (q && q !== p && window.__VWO === k && !q._y) { q._y = 1; q.scrollTop = y; } }, ms)); }, true);
   window.vwTog = (attr, on, label, sub) => `<div class="vrow tg" ${attr}><span>${label}${sub ? `<small>${sub}</small>` : ''}</span><i class="vsw${on ? ' on' : ''}"></i></div>`;
   window.vwRow = (label, html) => `<div class="vrow"><span>${label}</span>${html}</div>`;
   document.addEventListener('pointerdown', e => { window.__VWDN = e.target.closest && e.target.closest('.vpan') ? Date.now() : 0; }, true);
   document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-vw]');
-    if (b) { const p = b.parentNode.querySelector('.vpan'), op = p.hidden; document.querySelectorAll('.vpan').forEach(x => x.hidden = true); document.querySelectorAll('[data-vw]').forEach(x => x.setAttribute('aria-expanded', 'false')); p.hidden = !op; b.setAttribute('aria-expanded', String(op)); window.__VWO = op ? b.dataset.vw : null; return; }
+    if (b) { const p = b.parentNode.querySelector('.vpan'), op = p.hidden; document.querySelectorAll('.vpan').forEach(x => x.hidden = true); document.querySelectorAll('[data-vw]').forEach(x => x.setAttribute('aria-expanded', 'false')); p.hidden = !op; b.setAttribute('aria-expanded', String(op)); window.__VWO = op ? b.dataset.vw : null; vwFit(); return; }
     // v45/118: nicht schließen, wenn der Finger in der Ansicht aufgesetzt hat (Ansicht wurde zwischendurch neu gezeichnet) oder das Ziel schon weg ist
     if (!document.contains(e.target) || Date.now() - (window.__VWDN || 0) < 900) return;
     if (!(e.target.closest && e.target.closest('.vpan'))) { document.querySelectorAll('.vpan').forEach(x => x.hidden = true); document.querySelectorAll('[data-vw]').forEach(x => x.setAttribute('aria-expanded', 'false')); window.__VWO = null; } }, true);
@@ -9656,6 +9665,7 @@ button:active, .btn:active, .chip:active, .obtn:active, .pic:active, .pbt:active
 <div id="kcards"></div>
 <div id="hpos"></div>
 <ul id="list"></ul>
+<div class="sec" id="ttbox"></div>
 <div id="mwbox"></div>
 <div id="home"></div>
 <div class="stats" id="stats"></div>
@@ -14723,6 +14733,8 @@ function kbarRender(){ const el = $('kbar'); if (!el) return; const on = id => {
     vwBtn('kint', (kint === 'auto' ? '' : '') + (TFL[ctf] || ctf), `<button class="vopt${kint === 'auto' ? ' on' : ''}" data-kint="auto">Automatisch <small class="mut">(passend zum Zeitraum)</small></button>` + CTFS.map(([k, l]) => `<button class="vopt${kint !== 'auto' && ctf === k ? ' on' : ''}" data-kint="${k}">${l}</button>`).join('') + '<p class="note" style="margin:6px 8px">Länge einer Kerze. Score und Signale darunter gelten für dieses Intervall. 1–30 Min: nur Kurs, ohne Score (live von Binance).</p>')
     + vwBtn('kview', 'Ansicht', vwRow('Darstellung', `<span class="seg"><button data-kline="0" class="${lineMode ? '' : 'on'}">Kerzen</button><button data-kline="1" class="${lineMode ? 'on' : ''}">Linie</button></span>`)
       + `<div class="vrow" style="display:block"><div id="kslm">${slMenuHtml()}</div></div>`   // v112: alles aus der alten Schalterleiste hier untereinander
+      + vwTog('data-krp="1"', ovs.has(RP_N), 'Einstandspreis der Anleger', 'Realized Price, dazu 30 % darunter; ohne freie Daten grob geschätzt')
+      + vwTog('data-ktt="1"', ttOn, 'Top-Trader: Anteil long', 'Die 40 besten bei Hyperliquid: oben = alle long, unten = alle short')
       + vwTog('data-ksb="arr"', showArr, 'Pfeile im Chart') + vwRow('Beschriftung', `<span class="seg">${['wenig', 'viel', 'aus'].map(k => `<button data-klbl="${k}" class="${LBLM === k ? 'on' : ''}">${k}</button>`).join('')}</span>`)
       + vwTog('data-kconf="1"', confOn, 'Starke Unterstützungen & Widerstände', 'Waagerechte Linien, wo mehrere Methoden zusammentreffen (nur Bitcoin, ab Tageskerzen)' + (confOn && window.__kconfInfo ? ' · jetzt: ' + window.__kconfInfo : ''))
       + tg('tgBZ', 'Kaufzone') + tg('tgSZ', 'Verkaufszone') + tg('tgZw', 'Score-Fenster') + tg('tgCyc', '₿-Zyklus') + tg('tgPiv', 'Hochs und Tiefs')
@@ -14730,7 +14742,8 @@ function kbarRender(){ const el = $('kbar'); if (!el) return; const on = id => {
       + vwTog('data-kvs="1"', vsOn, 'Vorsprung-Fenster', 'Unter dem Kurs: wie viel % die Strategie vor (über 0) oder hinter (unter 0) einfachem Halten liegt')
       + vwTog('data-kc="tgDraw"', !!(DRW && DRW.on), 'Zeichnen', 'Linien von Hand in den Chart')
       + `<div class="vrow"><button class="vopt" data-kc="addp">＋ Indikator hinzufügen</button></div><div class="vrow"><button class="vopt" data-kgear="1">⚙ Weitere Einstellungen</button></div>`), 0); try { simSwSync(); } catch (e) {} }
-document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('[data-kr],[data-kint],[data-kline],[data-kc],[data-ksb],[data-klbl],[data-kgear],[data-kconf],[data-slexp],[data-ksimln],[data-kvs]'); if (!t) return;
+document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('[data-kr],[data-kint],[data-kline],[data-kc],[data-ksb],[data-klbl],[data-kgear],[data-kconf],[data-slexp],[data-ksimln],[data-kvs],[data-krp],[data-ktt]'); if (!t) return;
+  if (t.dataset.krp || t.dataset.ktt) { const keep = window.__VWO; if (t.dataset.krp) setVis(RP_N, !ovs.has(RP_N)); else { ttOn = !ttOn; store('ttOn', ttOn ? '1' : '0'); show(true); } window.__VWO = keep; setTimeout(kbarRender, 40); return; }
   if (t.dataset.ksimln || t.dataset.kvs) { e.preventDefault(); const keep = window.__VWO; if (t.dataset.ksimln) { simLn = !simLn; try { localStorage.setItem('simLn', simLn ? '1' : '0'); } catch (x) {} } else { vsOn = !vsOn; try { localStorage.setItem('vsOn', vsOn ? '1' : '0'); } catch (x) {} }
     try { show(true); } catch (x) {} window.__VWO = keep; setTimeout(kbarRender, 40); return; }
   if (t.dataset.slexp) { e.preventDefault(); const keep = window.__VWO; slExp = !slExp; store('slexp', slExp ? '1' : '0'); window.__VWO = keep; kbarRender(); return; }
@@ -15092,8 +15105,30 @@ $('tgLine').addEventListener('click', () => { lineMode = !lineMode; store('line'
   hint(lineMode ? 'Linien-Chart: Schlusskurs jeder Kerze (gilt für alle Coins)' : 'Kerzen-Chart (gilt für alle Coins)'); show(true); });
 picSync();
 const OV_COL = ['#e2e8f0', '#38bdf8', '#f472b6', '#facc15', '#4ade80', '#fb923c', '#c084fc', '#2dd4bf'];
-function drawOverlays(chart, T, ind, prec){
-  const rpFehlt = ovs.has(RP_N) && !(T.ovn || []).includes(RP_N) ? `<span class="ovc"><span class="ovn">Realized Price: für ${esc(cur.meta.s)} gibt es keine freien Daten</span><button class="pbt x" data-a="x" data-n="${RP_N}" aria-label="ausblenden">✕</button></span>` : '';
+// v161: Top-Trader (Hyperliquid) – Daten direkt aus dem Stundenlauf (Zweig hl-daten): state.json = Positionen je Trader, hyperliquid.json = Verlauf der 40 Besten
+const TTC = '#ffd60a', TTD = {}; let ttOn = store('ttOn') === '1', ttG = store('ttG') || 'i40', ttS = store('ttS') || 'BTC';
+const ttGet = k => { const o = TTD[k]; if (o && Date.now() - o.at < 10 * 60e3) return o.p; const repo = location.pathname.split('/').filter(Boolean)[0] || 'Krypto-Dashboard';
+  const p = fetch(`https://raw.githubusercontent.com/${location.hostname.split('.')[0]}/${repo}/hl-daten/data/${k}.json`).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+  TTD[k] = {at: Date.now(), p}; p.then(d => { TTD[k].d = d; }, () => { TTD[k].bad = 1; }); return p; };
+// Verlauf eines Coins: [Zeit, Anteil long in %] – 50 = ausgeglichen
+const ttHist = sym => { const h = (TTD.hyperliquid || {}).d, a = h && h.h && h.h.net[sym]; return a ? h.h.t.map((t, i) => a[i] == null ? null : [t, (1 + a[i]) * 50]).filter(Boolean) : null; };
+function ttDraw(chart, T){ if (!ttOn || !cur) return ''; const sy = cur.meta.s, bt = x => `<span class="ovc"><span class="ovn"><i style="background:${TTC}"></i>${x}</span><button class="pbt x" data-a="x" data-n="__tt" aria-label="ausblenden">✕</button></span>`;
+  const o = TTD.hyperliquid; if (!o || !o.d) { if (!o || !o.bad) ttGet('hyperliquid').then(() => { if (ttOn && cur && cur.meta.s === sy) show(true); }, () => {}); return bt(o && o.bad ? 'Top-Trader: gerade nicht erreichbar' : 'Top-Trader: lädt …'); }
+  const H = ttHist(sy); if (!H || !H.length) return bt(`Top-Trader: keine Positionen in ${esc(sy)}`);
+  const ls = chart.addLineSeries({priceScaleId: 'tt', color: TTC, lineWidth: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false, autoscaleInfoProvider: () => ({priceRange: {minValue: 0, maxValue: 100}})});
+  chart.priceScale('tt').applyOptions({scaleMargins: {top: 0.08, bottom: 0.08}}); let q = 0, v = null; const stp = SEC[ctf] || 86400;
+  ls.setData(T.c.map(c => { let neu = false; while (q < H.length && H[q][0] < c[0] + stp) { v = H[q++][1]; neu = true; } return v == null || (!neu && c[0] - H[q - 1][0] > 86400) ? {time: c[0]} : {time: c[0], value: v}; }));
+  ls.createPriceLine({price: 50, color: TTC, lineWidth: 1, lineStyle: 2, axisLabelVisible: false, title: ''});
+  return bt(`Top-Trader: jetzt ${Math.round(H[H.length - 1][1])} % long (oben = alle long, gestrichelt = halb und halb, seit ${new Date(H[0][0] * 1000).toLocaleDateString('de-DE', {day: '2-digit', month: '2-digit'})})`); }
+// Einstandspreis für Coins ohne freie Daten: gleitend, je Tag rückt er um 0,75/365 Richtung Kurs (an 20 Coins mit echten Daten geeicht)
+function rpGrob(chart, T, prec){ if (cur.meta.dom || /^(TOTAL|OTHERS)/.test(cur.meta.s)) return 'gibt es nur für einzelne Coins'; const d = cur.data.tf['1d'], c = d && d.c || [], a = 0.75 / 365, R = [];
+  let l = null; c.forEach((k, i) => { l = l == null ? k[4] : l + a * (k[4] - l); if (i * a >= 0.9) R.push([k[0], l]); }); if (!R.length) return `${esc(cur.meta.s)} ist dafür noch zu jung`;
+  for (const m of [1, 0.7]) { const ls = chart.addLineSeries({color: OV_COL[m < 1 ? 1 : 0], lineWidth: 1.5, lineStyle: 2, priceLineVisible: false, title: m < 1 ? 'geschätzt −30 %' : 'geschätzt', lastValueVisible: true, crosshairMarkerVisible: false, priceFormat: {type: 'price', precision: prec, minMove: Math.pow(10, -prec)}});
+    let q = 0, v = null; const stp = SEC[ctf] || 86400; ls.setData(T.c.map(k => { while (q < R.length && R[q][0] + 86400 <= k[0] + stp) v = R[q++][1]; return v == null ? {time: k[0]} : {time: k[0], value: cC(v * m, k[0])}; })); }
+  return ''; }
+function drawOverlays(chart, T, ind, prec){ let tt = ''; try { tt = ttDraw(chart, T); } catch (e) { console.log('tt', e); }
+  let rg = null; if (ovs.has(RP_N) && !(T.ovn || []).includes(RP_N)) { try { rg = rpGrob(chart, T, prec); } catch (e) { rg = 'nicht berechenbar'; } }
+  const rpFehlt = tt + (rg == null ? '' : `<span class="ovc"><span class="ovn">${rg ? '' : `<i style="background:${OV_COL[0]}"></i><i style="background:${OV_COL[1]}"></i>`}Realized Price: ${rg || 'grob geschätzt nur aus dem Kurs (liegt im Mittel 17 % daneben)'}</span><button class="pbt x" data-a="x" data-n="${RP_N}" aria-label="ausblenden">✕</button></span>`);
   if (!ind || !ind.ov || !T.ovn) return rpFehlt;
   const pre = T.pre || 0; let q = 0, leg = rpFehlt ? [rpFehlt] : [];
   T.ovn.filter(k => ovs.has(k) && ovGet(ind, k)).forEach(k => {
@@ -15127,6 +15162,7 @@ $('cwrap').addEventListener('click', e => {
   if (e.target.id === 'fcx') { showFC = false; store('fc', '0'); syncOpts(); view = null; show(true); return; }
   const b = e.target.closest('.pbt'); if (!b || b.disabled) return; e.stopPropagation();
   const n = b.dataset.n, a = b.dataset.a;
+  if (a === 'x' && n === '__tt') { ttOn = false; store('ttOn', '0'); show(true); try { kbarRender(); } catch (x) {} return; }
   if (a === 'x' && n && n.startsWith('__ma_')) { mas = mas.filter(x => x !== n.slice(5)); store('mas', JSON.stringify(mas)); try { syncOpts(); } catch (x) {} show(true); return; }
   if (a === 'x') { if (b.closest('#ph0')) return setVis(n, false);
     panes = panes.filter(x => x !== n); store('panes', JSON.stringify(panes)); show(true); return; }
@@ -15457,7 +15493,7 @@ function draw(T, ind){
   activePanes().forEach(name => { if (name === 'Zyklen' ? cycFits().length : ind && ind.v && ind.v[name]) list.push({kind: 'ind', name}); });
   const H = heights(list.length - 1 - (low ? 1 : 0), low);
   if (focus) { H.pane = Math.max(H.pane, desktop() ? 260 : landscape() ? H.pane : 210); if (!landscape()) H.price = Math.min(H.price, 260); }
-  const ovList = (T.ovn || []).filter(k => ovs.has(k) && ovGet(ind, k)); if (ovs.has(RP_N) && !ovList.includes(RP_N)) ovList.push(RP_N);
+  const ovList = (T.ovn || []).filter(k => ovs.has(k) && ovGet(ind, k)); if (ovs.has(RP_N) && !ovList.includes(RP_N)) ovList.push(RP_N); if (ttOn) ovList.push('__tt');
   const indNames = list.filter(p => p.kind === 'ind').map(p => p.name);
   wrap.innerHTML = list.map((p, i) => {
     const h = (p.kind === 'price' ? H.price : p.kind === 'score' || p.kind === 'vs' ? H.score : H.pane) + (i === list.length - 1 ? AXH() : 0);
@@ -15953,6 +15989,50 @@ function mwRender(){ const el = $('mwbox'); if (!el || el.dataset.ok) return; co
       ${R ? `<p class="note"><b>Taugt das als Signal? Bisher nicht.</b> Bitcoin in den 30 Tagen, nachdem die Großen gesammelt hatten: im Schnitt ${mwS(R.mehr[0][1] || 0, 1)} % in der ersten Hälfte der Daten, ${mwS(R.mehr[1][1] || 0, 1)} % in der zweiten. Alle Tage zusammen: ${mwS(R.alle[0][1] || 0, 1)} % und ${mwS(R.alle[1][1] || 0, 1)} %.</p>` : ''}
       <p class="note">Nur zur Beobachtung. Auch Börsen und Fonds haben solche Adressen, dort verschieben sich oft nur Bestände.${X.alt > 4 ? ` Achtung: Stand ist ${X.alt} Tage alt.` : ''} Quelle: BGeometrics.</p></details>`); }
   el.innerHTML = out.join(''); el.dataset.ok = 1; }
+// v161: Kästchen je Top-Trader (grün = long, rot = short) mit Coin-Auswahl und Verlauf gegen den Kurs
+const TTGN = {i40: ['Die 40 besten', 'im letzten Monat und insgesamt im Gewinn, täglich neu gewählt'], mon: ['Beste des Monats', 'höchster Gewinn im letzten Monat'], all: ['Beste insgesamt', 'höchster Gewinn aller Zeiten'], wal: ['Größte Konten', 'das meiste Geld, insgesamt im Gewinn'], verl: ['Größte Verlierer', 'höchster Verlust im letzten Monat – zum Vergleich']};
+let ttSel = null, ttCh = null, ttRq = 0;
+const ttM = v => { const a = Math.abs(v); return (a >= 1e9 ? (a / 1e9).toFixed(1).replace('.', ',') + ' Mrd. $' : a >= 1e6 ? (a / 1e6).toFixed(a < 1e7 ? 1 : 0).replace('.', ',') + ' Mio. $' : Math.round(a / 1e3) + ' Tsd. $'); };
+function ttRender(){ const el = $('ttbox'); if (!el) return; const S = (TTD['hl/state'] || {}).d;
+  if (!S) { el.innerHTML = '<h2>🐋 Top-Trader</h2><p class="mut">lädt …</p>'; ttGet('hl/state').then(ttRender, () => { el.innerHTML = '<h2>🐋 Top-Trader</h2><p class="mut">Daten gerade nicht erreichbar.</p>'; }); return; }
+  if (!TTGN[ttG]) ttG = 'i40'; const ids = (ttG === 'i40' ? S.i40 : (S.grp || {})[ttG]) || [], px = c => { const a = (S.px7 || {})[c]; return a && a.length ? a[a.length - 1] : 0; };
+  const P = ids.map(i => ({i, p: Object.entries((S.last || {})[i] || {}).map(([c, v]) => ({c, n: v[0], e: v[1], t: v[2], w: v[0] * (px(c) || v[1])})).filter(x => x.n).sort((a, b) => Math.abs(b.w) - Math.abs(a.w))}));
+  const C = {}; P.forEach(x => x.p.forEach(y => { const o = C[y.c] = C[y.c] || [0, 0, 0, 0]; o[y.w > 0 ? 0 : 1]++; o[y.w > 0 ? 2 : 3] += Math.abs(y.w); })); const CL = Object.entries(C).sort((a, b) => b[1][0] + b[1][1] - a[1][0] - a[1][1] || b[1][2] + b[1][3] - a[1][2] - a[1][3]);
+  if (ttS !== '*' && !C[ttS] && CL.length) C[ttS] = [0, 0, 0, 0];
+  const top = CL.slice(0, 7).map(x => x[0]); if (ttS !== '*' && !top.includes(ttS)) top.push(ttS);
+  const st = x => { const y = ttS === '*' ? x.p : x.p.filter(z => z.c === ttS), L = y.reduce((a, z) => a + Math.max(0, z.w), 0), K = y.reduce((a, z) => a - Math.min(0, z.w), 0); return {i: x.i, L, K, s: L + K <= 0 ? 0 : (L - K) / (L + K) > 0.1 ? 1 : (L - K) / (L + K) < -0.1 ? -1 : 2}; };
+  const B = P.map(st), Z = k => B.filter(b => b.s === k).length, L = B.reduce((a, b) => a + b.L, 0), K = B.reduce((a, b) => a + b.K, 0), pc = L + K ? Math.round(L / (L + K) * 100) : null;
+  B.sort((a, b) => ({'1': 0, '2': 1, '-1': 2, '0': 3})[a.s] - ({'1': 0, '2': 1, '-1': 2, '0': 3})[b.s] || (a.s < 0 ? a.K - b.K : b.L - a.L));
+  const kb = B.length > 60, sel = P.find(x => x.i === ttSel), day = t => new Date(t * 1000).toLocaleDateString('de-DE', {day: '2-digit', month: '2-digit'}), hab = c => D.coins.some(x => x.s === c && !x.dom);
+  el.innerHTML = `<h2>🐋 Top-Trader: wer ist long, wer short?</h2><p class="mut" style="margin:2px 0 8px;font-size:12.5px">Börse Hyperliquid, alle Coins, stündlich · Stand ${new Date(S.at * 1000).toLocaleString('de-DE', {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'})}</p>
+    <div class="chips">${Object.entries(TTGN).map(([k, v]) => `<button class="chip sm${ttG === k ? ' on' : ''}" data-ttg="${k}">${v[0]}</button>`).join('')}</div>
+    <div class="chips"><button class="chip sm${ttS === '*' ? ' on' : ''}" data-tts="*">Alle Coins</button>${top.map(c => `<button class="chip sm${ttS === c ? ' on' : ''}" data-tts="${esc(c)}">${esc(c)}</button>`).join('')}</div>
+    <div class="ttsum"><b class="up">${Z(1)} long</b><b class="dn">${Z(-1)} short</b>${Z(2) ? `<b>${Z(2)} gemischt</b>` : ''}<span class="mut">${Z(0)} ohne Position</span></div>
+    ${pc == null ? '' : `<div class="ttbar"><i style="width:${pc}%"></i></div><div class="mut" style="font-size:12.5px;display:flex;justify-content:space-between"><span>${pc} % long · ${ttM(L)}</span><span>${ttM(K)} · ${100 - pc} % short</span></div>`}
+    <div class="ttg${kb ? ' kl' : ''}">${B.map(b => `<button class="${{'1': 'l', '-1': 's', '2': 'm', '0': ''}[b.s]}${ttSel === b.i ? ' sel' : ''}" data-tti="${b.i}" aria-label="Trader ${b.i}: ${{'1': 'long', '-1': 'short', '2': 'gemischt', '0': 'keine Position'}[b.s]}">${kb ? '' : {'1': 'L', '-1': 'S', '2': '±', '0': '–'}[b.s]}</button>`).join('')}</div>
+    ${sel ? `<div class="ttp"><b>Trader ${esc(String((S.A || [])[sel.i] || '').slice(0, 6))}…</b>${sel.p.length ? sel.p.slice(0, 12).map(y => `<div><span>${esc(y.c)}</span><b class="${y.w > 0 ? 'up' : 'dn'}">${y.w > 0 ? 'long' : 'short'}</b><span>${ttM(y.w)}</span></div>`).join('') + (sel.p.length > 12 ? `<small class="mut">… und ${sel.p.length - 12} weitere Coins</small>` : '') : '<div class="mut">Gerade keine offene Position.</div>'}</div>` : '<p class="mut" style="font-size:12px;margin:6px 0 0">Jedes Kästchen ist ein Trader. Antippen zeigt seine Coins.</p>'}
+    ${ttS === '*' ? '' : `<h3 style="margin:14px 0 2px;font-size:14px">Verlauf ${esc(ttS)}: Anteil long gegen den Kurs</h3><div id="ttch" style="height:200px;position:relative"></div><p class="mut" id="ttn" style="font-size:12.5px;margin:4px 0 0"></p>${hab(ttS) ? `<button class="chip sm" data-ttopen="${esc(ttS)}" style="margin-top:8px">Im großen Chart zeigen</button>` : ''}`}
+    <details data-k="ttc" style="margin-top:12px"${store('ttAuf') === '1' ? ' open' : ''}><summary>Welche Coins sie halten (${CL.length})</summary>${CL.slice(0, 40).map(([c, o]) => { const p = Math.round(o[2] / (o[2] + o[3]) * 100); return `<button class="ttr" data-tts="${esc(c)}"><b>${esc(c)}</b><span class="ttbar"><i style="width:${p}%"></i></span><small>${o[0]} long · ${o[1]} short</small></button>`; }).join('')}</details>
+    <p class="note" style="margin:10px 0 0">${TTGN[ttG][0]}: ${ids.length} Trader, ${TTGN[ttG][1]}. Prozente nach Geldbetrag. Manche sichern mit Shorts nur Coins ab, die sie woanders halten. Nur Info, kein Kauf- oder Verkaufssignal.</p>`;
+  if (ttS !== '*') ttVerlauf(ttS); }
+async function ttVerlauf(sy){ const rq = ++ttRq; if (ttCh) { try { ttCh.remove(); } catch (e) {} ttCh = null; } let K = []; const m = D.coins.find(x => x.s === sy && !x.dom);
+  try { await ttGet('hyperliquid'); if (m) { if (!cache[m.f]) cache[m.f] = await (await fetch('data/' + m.f + '.json?v=' + encodeURIComponent(D.updated))).json(); K = ((cache[m.f].tf || {})['1h'] || {}).c || []; } } catch (e) {}
+  if (rq !== ttRq || !$('ttch')) return; const H = ttHist(sy), el = $('ttch'), nt = $('ttn'); if (!H || H.length < 2) { el.style.height = 'auto'; nt.textContent = `Für ${sy} gibt es bei den 40 besten Tradern noch keinen Verlauf.`; return; }
+  const k = K.filter(x => x[0] >= H[0][0] - 3600).map(x => [x[0], x[4]]);
+  waitLib(() => { if (rq !== ttRq || !el.isConnected) return; const LW_ = window.LightweightCharts, tx = CHC().txt;
+    ttCh = LW_.createChart(el, {autoSize: true, handleScroll: false, handleScale: false, layout: {background: {type: 'solid', color: 'transparent'}, textColor: tx, fontSize: 11}, grid: {vertLines: {visible: false}, horzLines: {color: CHC().grid}}, leftPriceScale: {visible: true, borderVisible: false}, rightPriceScale: {visible: !!k.length, borderVisible: false}, timeScale: {borderVisible: false, minBarSpacing: 0.02}, localization: {locale: 'de-DE'}, crosshair: {horzLine: {visible: false, labelVisible: false}}});
+    const a = ttCh.addLineSeries({priceScaleId: 'left', color: TTC, lineWidth: 2, priceLineVisible: false, lastValueVisible: false, priceFormat: {type: 'custom', formatter: v => v > 100 || v < 0 ? '' : Math.round(v) + ' %', minMove: 1}, autoscaleInfoProvider: () => ({priceRange: {minValue: 0, maxValue: 100}})}); a.setData(H.map(([time, value]) => ({time, value})));
+    a.createPriceLine({price: 50, color: TTC, lineWidth: 1, lineStyle: 2, axisLabelVisible: false, title: ''});
+    if (k.length) { const p = k[k.length - 1][1], pr = p >= 1000 ? 0 : p >= 1 ? 2 : p >= 0.01 ? 4 : 8; ttCh.addLineSeries({color: getComputedStyle(document.documentElement).getPropertyValue('--acc').trim() || '#f7931a', lineWidth: 2, priceLineVisible: false, lastValueVisible: false, priceFormat: {type: 'custom', formatter: v => v.toLocaleString('de-DE', {minimumFractionDigits: pr, maximumFractionDigits: pr}), minMove: Math.pow(10, -pr)}}).setData(k.map(([t, v]) => ({time: t, value: cC(v, t)}))); }
+    ttCh.timeScale().fitContent(); });
+  // Lagen sie richtig? Stand jetzt gegen den Kurs 24 Stunden später, daneben der einfache Vergleich „immer long“ bzw. „immer short“
+  const M_ = new Map(k); let n = 0, ok = 0, up = 0; H.forEach(([t, v]) => { const a = M_.get(t), b = M_.get(t + 86400); if (!a || !b || a === b || v === 50) return; n++; if (b > a) up++; if ((v > 50) === (b > a)) ok++; });
+  nt.innerHTML = `<span style="color:${TTC}">Gelb</span> = Anteil long der 40 besten (links), dazu der Kurs. ` + (n >= 48 ? `In <b>${Math.round(ok / n * 100)} %</b> der Fälle lief der Kurs in den nächsten 24 Stunden in ihre Richtung. Wer einfach immer ${up * 2 >= n ? 'long' : 'short'} war, kam auf ${Math.round(Math.max(up, n - up) / n * 100)} %. Gespeichert wird erst seit ${new Date(H[0][0] * 1000).toLocaleDateString('de-DE', {day: '2-digit', month: '2-digit', year: 'numeric'})}, also noch wenig aussagekräftig.` : 'Für einen Vergleich, ob sie richtig lagen, gibt es noch zu wenig Daten.'); }
+document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('[data-ttg],[data-tts],[data-tti],[data-ttopen]'); if (!t) return; const d = t.dataset;
+  if (d.ttopen) { ttOn = true; store('ttOn', '1'); openCoin(d.ttopen); return; }
+  if (d.ttg) { ttG = d.ttg; store('ttG', ttG); ttSel = null; } else if (d.tts) { ttS = d.tts; store('ttS', ttS); } else ttSel = ttSel === +d.tti ? null : +d.tti; ttRender(); });
+document.addEventListener('toggle', e => { if (e.target.dataset && e.target.dataset.k === 'ttc') store('ttAuf', e.target.open ? '1' : '0'); }, true);
+{ const el = $('ttbox'); if (el) { if (window.IntersectionObserver) { el.innerHTML = '<h2>🐋 Top-Trader</h2>'; const io = new IntersectionObserver(x => { if (x.some(y => y.isIntersecting)) { io.disconnect(); ttRender(); } }, {rootMargin: '400px'}); io.observe(el); } else ttRender(); } }
 function homeRender(){ try { mwRender(); } catch (e) {} const el = $('home'); if (!el) return; const ok = HR && HR.key === hrKey(), budget = +SIM.budget || 10000;
   let hero = '', rank = '';
   if (ok && HR.coins.BTC) { const B = HR.coins.BTC, best = B.r.map((x, q) => x ? [q, x] : null).filter(Boolean).sort((a, b) => b[1][0] - a[1][0])[0];
