@@ -1,5 +1,21 @@
 # Wunschliste Dashboards – Stand 30.12.2026, Version 170
 
+## Sammelliste für Krypto v171 (Stand 31.12.2026, gebaut wird erst auf Toms Go)
+1. Fehler: Neue Noten kommen zu spät in die Rangliste (`hl_verlauf` liest 40 je Stunde, nie Gelesene zuerst; 0xa38044 stand mit 98 statt 0 weiter oben). Ergebnis aus `pruef.json` sofort übernehmen, auch wenn der Trader nicht mehr in „pro“ ist.
+2. Trader-Seite aufräumen: Tabelle ganz oben, nach Vertrauen sortiert, jede Spalte sortierbar: Note, Trades und davon im Plus, Gewinn je Trade, Rendite im Jahr, größter Rückgang, Haltedauer. Filter kombinierbar: bewährt, genug Trades (ab 30), hält länger (ab 3 Tagen), kleiner Rückgang (bis 20 %), gerade aktiv (7 Tage). Kästchen und gemeinsame Charts eingeklappt darunter. Zahl der Trades soll in die Note.
+3. Eigene Seite je Trader (aus Tabelle und Kästchen), „Zurück“ an dieselbe Stelle: Zahlen, Gewinnkurve, offene Positionen, abgeschlossene Trades, sein Long/Short je Coin. Der gemeinsame Verlauf der 40 besten gehört nicht dorthin.
+4. Rendite im Jahr = Gewinn gemessen am durchschnittlichen Kontostand (verkettet täuscht: 0x8bae35 rund 2.100 % statt 270 %). Zahlen voll ausschreiben, kein „über 999 %“ oder „über 50 %“.
+5. Gewinnkurve bedienen wie einen Kurschart: verschieben, zoomen, ablesen, messen in Prozent und Dollar, Zeiträume, Vollbild, Umschalter Dollar/Prozent.
+6. Vergleichskurven „gekauft und gehalten“: Bitcoin, All-World, Korb aus dem, was er gehandelt hat.
+7. Wie gut lässt er sich kopieren (Kosten der Verzögerung). Hinweis in der App bei starkem Verlust oder neuem Stil. Keine Meldung aufs Handy.
+8. Einem Trader mit Spielgeld folgen, wie ein eigenes Konto, mit Verzögerung, Gebühren und Bremsen.
+9. Wie er bei steigendem und fallendem Markt lief.
+10. Zwei Trader vergleichen: Knopf „Vergleichen“, zweiten wählen, Kurven und Zahlen nebeneinander.
+11. Haltedauer und Gruppe „Hält länger“; anzeigen, worin sie sich einig ist, und mitschreiben, ob es stimmte.
+12. Strategie „Realized Price in fünf Stufen, ab 30 % Plus Hebel 2, Stop auf Einstieg“ als Spielgeld.
+- Vorschlag, noch nicht bestätigt: Spielgeld-Korb „Trend + Farbwechsel“ (Monat: kaufen, wenn das MACD-Histogramm unter null dreht oder der Kurs über den 10-Monats-Schnitt steigt; verkaufen darunter). Farbwechsel allein war in der Probe (20 Werte) schlechter als Halten.
+- Zukunft, nicht jetzt: getrenntes Konto, das automatisch kopiert, nur mit Geld, das weg sein darf. Erst zeigen, dass es mit Spielgeld klappt.
+
 ## Krypto v170
 - ✅ erledigt (Toms Wunsch): eigener Reiter „Trader“ unten in der Leiste, die Top-Trader stehen nicht mehr auf der Startseite (`KV = 'tt'`, Klasse `kv-tt`).
 - ✅ erledigt (Toms Wunsch): Gewinnkurve je Trader (`ttKurve`), nur Futures, ohne Ein- und Auszahlungen, Fonds-Provision abgezogen.
