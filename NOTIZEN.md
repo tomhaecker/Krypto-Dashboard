@@ -7,6 +7,7 @@
 - ✅ erledigt: Im Kästchen steht die Trefferquote „7 von 10“ = Trades mit Gewinn von allen geschlossenen, alle Coins, seit 25.12.2026. Rausgefallene und Verlierer haben dafür eine eigene Liste (`state.json` „tr2“), damit bestehende Auswertungen gleich bleiben. Grenzen: stündlicher Vergleich, Teilverkäufe zählen nicht, ohne Gebühren.
 - ✅ erledigt: Rangliste der Trader (ab 10 geschlossenen Trades, Ergebnis mit offenen Positionen je gehandeltem Betrag). „Bewährt“ erst nach 14 Tagen, 30 Trades und Gewinn in beiden Hälften. Rausgefallene bleiben in der Liste.
 - Idee von Tom (30.12.2026): den besten Trader irgendwann kopieren, wenn lange genug zugeschaut wurde. Vorher nur Papierdepot (gibt es schon: „Kopie der besten Trader“), kein Echtgeld-Bot.
+- ✅ erledigt: Gewinnfaktor je Trader (Summe der Gewinne ÷ Summe der Verluste, geschlossene Trades) im Kästchen und in der Rangliste. Antippen zeigt guten und schlechten Durchschnitt sowie größten Gewinn und Verlust.
 
 ## Krypto v161
 - ✅ erledigt: Fenster „Ansicht“ und Intervall enden immer über der Menüleiste und lassen sich bis ganz unten scrollen (gemeinsamer Teil, auch Finanzen 63 und Aktien 103).
