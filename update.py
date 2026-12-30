@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Krypto-Dashboard – Version 157 – 28.12.2026 22:43
-APP_VERSION = "157 (28.12.2026 22:43)"
+# Krypto-Dashboard – Version 158 – 30.12.2026 09:47
+APP_VERSION = "158 (30.12.2026 09:47)"
 
 # ------------------------------------------------------------------ Kursarchiv (Minutenkurse) – eigener kleiner Lauf, nur Python-Bordmittel (v62/v130, v63/v131: Alpaca + schlanker Abruf)
 #   Aufruf: python3 update.py --archiv <ordner>   (Steuerdatei .github/workflows/kurse.yml, einmal täglich)
@@ -1053,8 +1053,14 @@ def to_df(rows):
     return df.astype({"t": "int64", "o": float, "h": float, "l": float, "c": float, "v": float})
 
 
+# v158: Coins, die Binance unter einem anderen Kürzel führt. Unter dem alten Kürzel liefert Binance nur noch eingefrorene Kurse von früher.
+#   BitTorrent (BTTC) fehlt hier mit Absicht: Dort hat der Kurs nur noch zwei Stellen, das ergibt Stufen statt Kerzen → KuCoin.
+BINANCE_PAAR = {"BEAM": "BEAMX"}
+
+
 def binance(base):
     def fetch(sym, tf):
+        sym = BINANCE_PAAR.get(sym, sym)
         if tf in FULL_HISTORY:   # komplette Historie seitenweise laden
             rows, start = [], 0
             for _ in range(12):
@@ -1113,9 +1119,24 @@ def kucoin(sym, tf):
     return to_df([(int(k[0]), k[1], k[3], k[4], k[2], k[5]) for k in data["data"]])
 
 
+def hl_kerzen(sym, iv, von, bis):
+    """Kerzen vom Hyperliquid-Future (höchstens die letzten 5000)"""
+    r = hl_post({"type": "candleSnapshot", "req": {"coin": sym, "interval": iv, "startTime": int(von) * 1000, "endTime": int(bis) * 1000}})
+    return [(int(k["t"]) // 1000, k["o"], k["h"], k["l"], k["c"], k["v"]) for k in r or []]
+
+
+def hyperliquid(sym, tf):
+    if tf in ("1w", "1M"):      # dort beginnen Wochen donnerstags und Monate alle 30 Tage – darum aus Tageskerzen; die erste ist angebrochen
+        return regroup(hyperliquid(sym, "1d"), "w" if tf == "1w" else "m").iloc[1:].reset_index(drop=True)
+    now = int(time.time()); rows = hl_kerzen(sym, tf, max(1, now - 4900 * TF_SEC[tf]), now)
+    if not rows: raise NotFound("leer")
+    return to_df(rows)
+
+
 SOURCES = [("Binance", binance("https://data-api.binance.vision")),
            ("Binance", binance("https://api.binance.com")),
-           ("OKX", okx), ("KuCoin", kucoin)]
+           ("OKX", okx), ("KuCoin", kucoin),
+           ("Hyperliquid", hyperliquid)]      # v158: nur für Coins, die eine der Börsen davor eingestellt hat (z. B. Monero)
 DEAD = set()
 
 
@@ -1248,7 +1269,15 @@ def regroup(daily, how):
                          "c": g["c"].last(), "v": g["v"].sum(min_count=1)}).reset_index(drop=True)
 
 
-def extend_history(sym, rank, frames):
+def quelle_ok(df, price=None, now=None):
+    """v158: Sind die Kerzen frisch und passt der Kurs zur Coin-Liste? Binance liefert für eingestellte Paare weiter uralte Kerzen, teils von einem anderen Coin mit demselben Kürzel."""
+    if (now or time.time()) - int(df["t"].iloc[-1]) > 2 * 86400: return "letzte Kerze " + datetime.fromtimestamp(int(df["t"].iloc[-1]), timezone.utc).strftime("%d.%m.%Y")
+    c = float(df["c"].iloc[-1])
+    if price and not 0.5 < c / float(price) < 2: return f"Kurs passt nicht ({c:g} statt {float(price):g})"
+    return ""
+
+
+def extend_history(sym, rank, frames, alt=None):
     """Verlängert Tages-, Wochen- und Monatskerzen um ältere Daten anderer Quellen."""
     d = frames.get("1d")
     if d is None or d.empty:
@@ -1262,7 +1291,11 @@ def extend_history(sym, rank, frames):
             d, n = splice(d, blockchain_daily(), need_overlap=True)
             if n:
                 used.append(f"Blockchain.com ({n} Tage)")
-        elif rank <= EXTEND_RANK and int(d["t"].iloc[0]) < 1577836800:    # nur ältere Coins (auf Binance vor 2020)
+        for nm, a in sorted(alt or [], key=lambda x: -int(x[1]["t"].iloc[-1])):      # v158: ältere Kerzen von Börsen, die den Coin nicht mehr führen – nur, wenn sich beide überlappen und die Kurse gleich sind
+            d, n = splice(d, a, need_overlap=True)
+            if n:
+                used.append(f"{nm} ({n} Tage)")
+        if sym != "BTC" and rank <= EXTEND_RANK and int(d["t"].iloc[0]) < 1577836800:    # nur ältere Coins (auf Binance vor 2020)
             d, n = splice(d, bitfinex_daily(sym), need_overlap=True)
             if n:
                 used.append(f"Bitfinex ({n} Tage)")
@@ -1516,13 +1549,21 @@ def tg_krypto(d1, mv):
 
 
 
-def load_all(sym, rank=9999):
+def load_all(sym, rank=9999, price=None):
+    alt = []; weg = ""
     for i, (name, fetch) in enumerate(SOURCES):
-        if i in DEAD:
+        if i in DEAD or (name == "Hyperliquid" and not weg):
             continue
         try:
             base = fetch(sym, "4h")
             if len(base) < SCORE_MIN:
+                continue
+            w = quelle_ok(base, price)
+            if w:
+                weg = w; log(f"  {sym}: {name} übersprungen, {w}")
+                if rank <= EXTEND_RANK and name not in [x[0] for x in alt]:
+                    try: alt.append((name, fetch(sym, "1d")))
+                    except Exception: pass
                 continue
         except Blocked as e:
             log(f"  {name} (Quelle {i}) gesperrt ({e}) – übersprungen")
@@ -1537,7 +1578,7 @@ def load_all(sym, rank=9999):
                 frames[tf] = fetch(sym, tf)
             except Exception:
                 pass
-        extra = extend_history(sym, rank, frames)
+        extra = extend_history(sym, rank, frames, alt)
         if extra:
             name = name + " + " + " + ".join(extra)
         if "1d" in frames:
@@ -3905,7 +3946,7 @@ def fetch_4h_full(sym):
     """4-Stunden-Kerzen seit Handelsbeginn (Binance, öffentliches Daten-Archiv), seitenweise."""
     rows, start = [], 0
     for _ in range(40):
-        data = http_get("https://data-api.binance.vision/api/v3/klines", {"symbol": f"{sym}USDT", "interval": "4h",
+        data = http_get("https://data-api.binance.vision/api/v3/klines", {"symbol": f"{BINANCE_PAAR.get(sym, sym)}USDT", "interval": "4h",
                                                                           "limit": 1000, "startTime": start}, tries=2)
         rows += data
         if len(data) < 1000:
@@ -5003,7 +5044,7 @@ def binance_metrics(sym, prev):
     """Open Interest und Long/Short-Verhältnisse (Top-Trader, alle Konten) als Stundenwerte.
     Quelle: das öffentliche Binance-Archiv (data.binance.vision, Tagesdateien seit Ende 2021) – je Lauf werden einige
     fehlende Tage nachgeladen, neueste zuerst; dazu die letzten 30 Tage live (falls die Futures-API erreichbar ist)."""
-    pair = f"{sym}USDT"
+    pair = f"{BINANCE_PAAR.get(sym, sym)}USDT"
     rows = {}
     if prev and prev.get("t"):
         for k, t in enumerate(prev["t"]):
@@ -5401,6 +5442,10 @@ def alarm_kurse(a, sym, seit, now):
         if not j:      # bei Binance nicht (mehr) gehandelt
             von = min(von, now - 3600); k = alarm_json("https://api.kucoin.com/api/v1/market/candles", {"type": "1min" if sek == 60 else "15min", "symbol": sym + "-USDT", "startAt": von, "endAt": now + 60})
             j = sorted((int(x[0]), float(x[3]), float(x[4]), float(x[2])) for x in k.get("data") or [])
+            if not j:      # v158: z. B. Monero
+                try: j = sorted((x[0], float(x[2]), float(x[3]), float(x[4])) for x in hl_kerzen(sym, iv, von, now))
+                except requests.HTTPError as e:
+                    if e.response is None or e.response.status_code != 500: raise      # 500 = Coin gibt es dort nicht
         if not j or j[-1][0] < now - 7200: raise LookupError("kein Kurs")
         return [x[:3] for x in j], j[-1][3], j[-1][0] + sek, "USD"
     j = (alarm_json("https://query1.finance.yahoo.com/v8/finance/chart/" + requests.utils.quote(sym), {"range": "5d", "interval": "5m", "includePrePost": "false"}).get("chart") or {}).get("result")
@@ -6990,7 +7035,7 @@ def run(coins_loader=load_coins, macro_loader=load_macro, html=None):
         sym = meta["sym"]
         if not sym or sym in seen:
             continue
-        src, frames = load_all(sym, meta.get("rank") or 9999)
+        src, frames = load_all(sym, meta.get("rank") or 9999, meta.get("price"))
         if frames:
             check_jumps(sym, frames)
         if not frames:
@@ -7008,7 +7053,7 @@ def run(coins_loader=load_coins, macro_loader=load_macro, html=None):
         meta["mcap"] = 0.0   # zählt nicht in Marktindizes und Gesamtmarkt
         meta["bgx"] = True
         try:
-            src, frames = load_all(sym, meta.get("rank") or 999)
+            src, frames = load_all(sym, meta.get("rank") or 999, meta.get("price"))
         except Exception as e:
             log(f"  {sym} (Bitget): {e}")
             continue
@@ -7061,6 +7106,8 @@ def run(coins_loader=load_coins, macro_loader=load_macro, html=None):
         pdoc = prev_json("data/patlong.json") or {}
         if pdoc.get("v") != POOL_V:
             pdoc = {"v": POOL_V, "coins": {}}
+        for x in ("XMR", "LIT", "BTT", "BEAM"):      # v158: Auswertung aus den eingefrorenen Kursen verwerfen, wird neu gerechnet
+            if pdoc["coins"].get(x, {}).get("t", 0) < 1798800000: pdoc["coins"].pop(x, None)      # 01.01.2027
         t_l, now_ = time.time(), int(time.time())
         todo = [(m, s_, f_) for m, s_, f_ in loaded if not m.get("idx") and now_ - pdoc["coins"].get(m["sym"], {}).get("t", 0) > LONG_REFRESH]
         todo.sort(key=lambda x: pdoc["coins"].get(x[0]["sym"], {}).get("t", 0))
@@ -7095,7 +7142,7 @@ def run(coins_loader=load_coins, macro_loader=load_macro, html=None):
         except Exception as e:
             log(f"  Futures-Kennzahlen {sym}: {e}")
     try:      # v155: Coin-Liste fürs Kursarchiv, Tagesstand der vergänglichen Quellen, Übersicht der Speicher
-        save_json("data/coins.json", [m["sym"] for m, s_, f in sorted(loaded, key=lambda x: x[0]["rank"]) if str(s_).startswith("Binance") and not m.get("idx") and not m.get("bgx")])      # Coins, die nur wegen des Depots da sind, kommen nie in ein Archiv
+        save_json("data/coins.json", [m["sym"] for m, s_, f in sorted(loaded, key=lambda x: x[0]["rank"]) if str(s_).startswith("Binance") and m["sym"] not in BINANCE_PAAR and not m.get("idx") and not m.get("bgx")])      # Coins, die nur wegen des Depots da sind, kommen nie in ein Archiv
         save_json("data/sammel.json", dict(sammel_stand(macro), top=[m["sym"] for m, s_, f in loaded if not m.get("bgx")])); SPEICHER.clear(); SPEICHER.update(speicher_info())
     except Exception as e:
         log("Sammeldatei:", str(e)[:100])
@@ -7472,7 +7519,7 @@ def run(coins_loader=load_coins, macro_loader=load_macro, html=None):
             json.dump({"s": meta["sym"], "src": src, "tf": tfs, "cyc": fits_of.get(id(cc), [])}, f, separators=(",", ":"))
         far = np.array([2 ** 40])
         g_now = {mode: overall_at(far, mode, scores[mode])[0] for mode in MODES}
-        listing.append({"s": meta["sym"], "n": meta["name"], "r": meta["rank"], "f": fname, "src": src, "idx": 1 if meta.get("idx") else 0,
+        listing.append({"s": meta["sym"], "n": meta["name"], "r": meta["rank"], "f": fname, "src": src, **({"bs": BINANCE_PAAR[meta["sym"]]} if meta["sym"] in BINANCE_PAAR and str(src).startswith("Binance") else {}), "idx": 1 if meta.get("idx") else 0,
                         "p": sig(meta["price"] or frames["4h"]["c"].iloc[-1]),
                         "ch": None if meta["chg"] is None else round(float(meta["chg"]), 2),
                         "g": None if np.isnan(g_now["short"]) else round(float(g_now["short"]), 1),
@@ -10135,6 +10182,8 @@ async function bget(path){
   }
   throw new Error(err);
 }
+// v158: Paar für Live-Kurse; leer, wenn der Coin nicht von Binance kommt (dort gibt es unter manchem Kürzel nur noch eingefrorene Kurse)
+const bpair = m => m && String(m.src || '').startsWith('Binance') ? (m.bs || m.s) + 'USDT' : '';
 async function refresh(){
   const btns = [$('ref'), $('ref2')]; btns.forEach(b => b.classList.add('spin'));
   try {
@@ -10144,7 +10193,7 @@ async function refresh(){
     } catch (e) {}
     const all = await bget('/api/v3/ticker/24hr?type=MINI');
     liveMap = {}; all.forEach(t => liveMap[t.symbol] = t);
-    D.coins.forEach(c => { const t = liveMap[c.s + 'USDT']; if (!t) return;
+    D.coins.forEach(c => { const t = liveMap[bpair(c)]; if (!t || t.closeTime < Date.now() - 864e5) return;
       const last = +t.lastPrice, open = +t.openPrice; c.p = last; if (open) c.ch = (last / open - 1) * 100; });
     liveTs = Date.now(); freshness(); render();
     if (cur && cur.data) await liveChart();
@@ -10159,7 +10208,7 @@ $('ref2').addEventListener('click', refresh);
 let vsOn = (() => { try { return localStorage.getItem('vsOn') === '1'; } catch (e) { return false; } })(), simLn = (() => { try { return localStorage.getItem('simLn') !== '0'; } catch (e) { return true; } })();
 const NATIVE = ['1m', '5m', '15m', '30m', '1h', '4h', '1d', '1w', '1M'];
 async function loadIntraK(tf){   // v134: kurze Kerzen für den Chart, nur Kurs (kein Score)
-  const sym = cur.meta.s + 'USDT';
+  const sym = bpair(cur.meta); if (!sym) return false;
   try { const k = await bget(`/api/v3/klines?symbol=${sym}&interval=${tf}&limit=1000`); const rows = k.map(r => [Math.floor(r[0] / 1000), +r[1], +r[2], +r[3], +r[4]]); if (rows.length && cur && cur.data) cur.data.tf[tf] = {c: rows, intra: 1}; return rows.length > 0; }
   catch (e) { return false; }
 }
@@ -10173,8 +10222,9 @@ function mergeRows(T, rows){
 }
 async function liveChart(){
   const meta = cur.meta, T = cur.data.tf[ctf]; if (!T) return;
-  const sym = meta.s + 'USDT', atEnd = view && view.to >= T.c.length - 2;
+  const sym = bpair(meta), atEnd = view && view.to >= T.c.length - 2;
   try {
+    if (!sym) throw 0;
     if (NATIVE.includes(ctf)){
       const k = await bget(`/api/v3/klines?symbol=${sym}&interval=${ctf}&limit=6`);
       mergeRows(T, k.map(r => [Math.floor(r[0] / 1000), +r[1], +r[2], +r[3], +r[4]]));
@@ -10195,7 +10245,7 @@ async function loadOlder(){
   loadingOld = true; $('mres').innerHTML = '<span style="color:var(--acc)">Lade ältere Kerzen…</span>';
   try {
     const first = T.c[0][0];
-    const k = await bget(`/api/v3/klines?symbol=${cur.meta.s}USDT&interval=${ctf}&endTime=${first * 1000 - 1}&limit=1000`);
+    const k = await bget(`/api/v3/klines?symbol=${bpair(cur.meta) || '-'}&interval=${ctf}&endTime=${first * 1000 - 1}&limit=1000`);
     const rows = k.map(r => [Math.floor(r[0] / 1000), +r[1], +r[2], +r[3], +r[4]]).filter(r => r[0] < first);
     if (!rows.length) T.noMore = true;
     else {
@@ -14990,7 +15040,8 @@ function srcLine(T){
 }
 const TV_IDX = {TOTAL2: 'CRYPTOCAP:TOTAL2', TOTAL3: 'CRYPTOCAP:TOTAL3', OTHERS: 'CRYPTOCAP:OTHERS'};
 const tvUrl = sym => { sym = sym || cur.meta.s; if (TV_IDX[sym]) return 'https://www.tradingview.com/chart/?symbol=' + encodeURIComponent(TV_IDX[sym]); const src = String(cur && cur.data ? cur.data.src : '').split(' ')[0].toUpperCase();
-  const ex = sym === 'BTC' ? 'BITSTAMP:BTCUSD' : (['BINANCE', 'OKX', 'KUCOIN'].includes(src) ? src : 'BINANCE') + ':' + sym + 'USDT';
+  if (src === 'HYPERLIQUID') return 'https://www.tradingview.com/chart/?symbol=' + encodeURIComponent('CRYPTO:' + sym + 'USD');
+  const ex = sym === 'BTC' ? 'BITSTAMP:BTCUSD' : (['BINANCE', 'OKX', 'KUCOIN'].includes(src) ? src : 'BINANCE') + ':' + ((D.coins.find(c => c.s === sym) || {}).bs || sym) + 'USDT';
   return 'https://www.tradingview.com/chart/?symbol=' + encodeURIComponent(ex); };
 const LINKS = {
   'Fear & Greed': 'https://alternative.me/crypto/fear-and-greed-index/',
@@ -16511,7 +16562,7 @@ function trEval(e, px, sig, idx, sellFirst){ const taxP = (+SIM.taxP || 35) / 10
   if (!out && e.ty === 'spot' && free && free !== 'frei' && gain > 0) tip += ` · steuerfrei ab ${dDE(free)}`;
   return {qty, cost, gain, val, gp, tax, free, liq, ldist, tip, cls, p0}; }
 // v157: Preisalarm – das Fenster dazu steckt im gemeinsamen Teil (OPS_ALARM)
-document.addEventListener('click', e => { if (!e.target.closest('[data-alk]') || !cur || !cur.meta || !window.OPS_ALARM) return; const m = cur.meta; OPS_ALARM({a: 'K', s: m.s, n: m.n || m.s, px: toC(m.p), cc: ccy === 'EUR' ? 'EUR' : 'USD', no: m.idx ? 'Für einen Index gibt es keinen laufenden Kurs. Ein Alarm geht hier nicht.' : ''}); });
+document.addEventListener('click', e => { if (!e.target.closest('[data-alk]') || !cur || !cur.meta || !window.OPS_ALARM) return; const m = cur.meta; OPS_ALARM({a: 'K', s: m.bs || m.s, n: m.n || m.s, px: toC(m.p), cc: ccy === 'EUR' ? 'EUR' : 'USD', no: m.idx ? 'Für einen Index gibt es keinen laufenden Kurs. Ein Alarm geht hier nicht.' : ''}); });
 function posRender(){ const el = $('posbox'); if (!el || !cur || !cur.meta) return; const sym = cur.meta.s, L = POS[sym] || [], px = pxNowOf(sym), sg = KSIG[sym];
   const order = L.map((e, i) => [e, i]).sort((a, b) => (a[0].d || '9999') < (b[0].d || '9999') ? -1 : (a[0].d || '9999') > (b[0].d || '9999') ? 1 : a[1] - b[1]);
   let firstSell = {etp: true, spot: true}; const R = order.map(([e, i]) => { const fs = e.ty !== 'fut' && firstSell[e.ty]; if (e.ty !== 'fut') firstSell[e.ty] = false; return [e, i, trEval(e, px, sg && sg.s, i, fs)]; });

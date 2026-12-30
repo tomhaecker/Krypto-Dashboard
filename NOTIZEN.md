@@ -1,4 +1,4 @@
-# Wunschliste Dashboards – Stand 28.12.2026, Version 157
+# Wunschliste Dashboards – Stand 30.12.2026, Version 158
 
 ## Krypto – nächstes Update
 - ✅ erledigt (v151): Bitcoin-ETF-Flüsse: täglich, wie viel Geld bei BlackRock & Co. rein- oder rausfließt (öffentliche Zahlen) – als Beobachtung im Bericht
@@ -56,7 +56,7 @@
 - ✅ erledigt (v157, Aktien v99, Finanzen v62): Preisalarme für Coins und Aktien
 - ✅ erledigt (v157): Bitvavo-Automatik (braucht die Secrets BV_KEY und BV_SECRET), Marktanteil
 - Finnhub
-- **Fehler, noch offen (gefunden 28.12.2026):** Bei XMR, LIT, BTT und BEAM zeigt der Chart uralte Kerzen. Binance handelt sie unter diesem Kürzel nicht mehr, liefert aber noch die alten Kurse (XMR bis 02/2024, LIT bis 02/2025 und vermutlich ein anderer Coin, BTT bis 01/2022, BEAM bis 01/2023). Abhilfe: Quelle nur nehmen, wenn die letzte Tageskerze frisch ist, sonst weiter zu OKX/KuCoin. Wartet auf Toms Go.
+- ✅ erledigt (v158): XMR, LIT, BTT und BEAM hatten uralte Kurse, weil Binance eingestellte Paare weiter mit alten Kerzen ausliefert. Jetzt zählt eine Quelle nur, wenn die letzte Kerze höchstens 2 Tage alt ist und der Kurs zur Coin-Liste passt. Ersatz: BEAM = `BEAMX` bei Binance (`BINANCE_PAAR`), LIT und BTT = KuCoin, XMR = Hyperliquid-Future (KuCoin hat Monero am 30.11.2026 eingestellt), ältere Kurse davor von KuCoin und Binance.
 
 ## Wartet auf Daten
 - Aktien-Paket 3 nach dem Lauf von Version 89
