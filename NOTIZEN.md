@@ -1,4 +1,9 @@
-# Wunschliste Dashboards – Stand 30.12.2026, Version 168
+# Wunschliste Dashboards – Stand 30.12.2026, Version 169
+
+## Krypto v169
+- ✅ Fehler behoben: Wer einen Fonds verwaltet, bekam die laufende Provision als Trading-Gewinn angerechnet. Ein Trader stand so mit Note 98 auf Platz 1, obwohl seine eigenen Trades im Minus sind. Die Provision wird jetzt herausgerechnet; alle mit Note ab 1 werden dafür zuerst neu geprüft.
+- ✅ erledigt (Toms Frage): Beim Trader steht jetzt „Abgeschlossene Trades“ als eigene Zeile.
+- 💡 Idee, noch ohne Bau-Freigabe: Strategie „Realized Price in fünf Stufen, ab 30 % Plus Hebel 2, Stop auf Einstieg“ als Spielgeld neben „in Stufen kaufen und halten“. Tom sammelt erst weitere Ideen.
 
 ## Krypto v168
 - ✅ erledigt (Toms Wunsch): Die breite Trader-Prüfung wartet nicht mehr auf den Tageswechsel. Fehlt die Kandidatenliste, holt sie der nächste Stundenlauf.
