@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Krypto-Dashboard – Version 167 – 30.12.2026 18:50
-APP_VERSION = "167 (30.12.2026 18:50)"
+# Krypto-Dashboard – Version 168 – 30.12.2026 19:01
+APP_VERSION = "168 (30.12.2026 19:01)"
 
 # ------------------------------------------------------------------ Kursarchiv (Minutenkurse) – eigener kleiner Lauf, nur Python-Bordmittel (v62/v130, v63/v131: Alpaca + schlanker Abruf)
 #   Aufruf: python3 update.py --archiv <ordner>   (Steuerdatei .github/workflows/kurse.yml, einmal täglich)
@@ -5943,6 +5943,11 @@ def hl_collect(prev_old, keep):
         if a not in AI: AI[a] = len(A); A.append(a)
         return AI[a]
     grp = st.get("grp") or {}
+    if st.get("day") == today and not (prev_json("data/hl/kand.json") or {}).get("k"):      # v168: fehlt die Kandidatenliste, nicht bis zum Tageswechsel warten
+        try:
+            lb = http_get("https://stats-data.hyperliquid.xyz/Mainnet/leaderboard", tries=2, timeout=120)
+            save_json("data/hl/kand.json", {"at": t, "k": hl_kandidaten(lb.get("leaderboardRows", lb) if isinstance(lb, dict) else lb)})
+        except Exception as e: log("Hyperliquid-Kandidaten:", str(e)[:80])
     if st.get("day") != today or not grp or st.get("gv") != HL_GRP_V:
         try:
             lb = http_get("https://stats-data.hyperliquid.xyz/Mainnet/leaderboard", tries=2, timeout=120)
