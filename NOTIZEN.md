@@ -1,4 +1,13 @@
-# Wunschliste Dashboards – Stand 30.12.2026, Version 169
+# Wunschliste Dashboards – Stand 30.12.2026, Version 170
+
+## Krypto v170
+- ✅ erledigt (Toms Wunsch): eigener Reiter „Trader“ unten in der Leiste, die Top-Trader stehen nicht mehr auf der Startseite (`KV = 'tt'`, Klasse `kv-tt`).
+- ✅ erledigt (Toms Wunsch): Gewinnkurve je Trader (`ttKurve`), nur Futures, ohne Ein- und Auszahlungen, Fonds-Provision abgezogen.
+- ✅ Fehler behoben: Die App zeigte nur Trades aus den letzten 2.000 Käufen und Verkäufen. Hyperliquid gibt über `userFillsByTime` bis zu 10.000 heraus (`ttAlt`).
+- ✅ Fehler behoben: 1 Std, 4 Std und 1 Tag zeigten in den Trader-Verläufen immer denselben Zeitraum und sahen deshalb gleich aus. Jetzt jeweils die letzten 120 Kerzen.
+- ✅ erledigt (Toms Wunsch): Beim Antippen eines Traders kommen seine offenen Positionen live von der Börse, von allen Handelsplätzen dort, also auch Aktien und Rohstoffe, mit Datum der Eröffnung (`ttLive`, `ttSeit`). Der Stundenlauf und die Kästchen zählen weiter nur Coins: 11 Abfragen je Trader wären dort zu viel.
+- 💡 Ideen, noch ohne Bau-Freigabe: typische Haltedauer je Trader und Gruppe „Hält länger“ (ab 3 Tagen); anzeigen, worin sich diese Gruppe einig ist, und mitschreiben, ob es stimmte.
+- Probe dazu (01.10. bis 30.12.2026, 18 Langzeit-Halter, die schon am 01.10. gut waren): folgen, wenn mindestens 3 im selben Coin und 75 % einig sind: −26 %, Bitcoin −43 %, alle Coins −51 %. Neue Signale nach 7 Tagen 50 % Treffer, mehr Einigkeit half nicht. Wenige Trader, nur fallender Markt.
 
 ## Krypto v169
 - ✅ Fehler behoben: Wer einen Fonds verwaltet, bekam die laufende Provision als Trading-Gewinn angerechnet. Ein Trader stand so mit Note 98 auf Platz 1, obwohl seine eigenen Trades im Minus sind. Die Provision wird jetzt herausgerechnet; alle mit Note ab 1 werden dafür zuerst neu geprüft.
