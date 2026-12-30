@@ -1,4 +1,10 @@
-# Wunschliste Dashboards – Stand 30.12.2026, Version 160
+# Wunschliste Dashboards – Stand 30.12.2026, Version 161
+
+## Krypto v161
+- ✅ erledigt: Fenster „Ansicht“ und Intervall enden immer über der Menüleiste und lassen sich bis ganz unten scrollen (gemeinsamer Teil, auch Finanzen 63 und Aktien 103).
+- ✅ erledigt: Top-Trader auf der Übersicht: ein Kästchen je Trader (long, short, gemischt, keine Position), Auswahl nach Gruppe und Coin, Antippen zeigt seine Coins, Verlauf „Anteil long“ gegen den Kurs. Die Seite liest direkt aus `hl-daten` (`data/hl/state.json`, `data/hyperliquid.json`), ist also stündlich frisch. Verlauf nur für die 40 Besten, seit 30.11.2026.
+- ✅ erledigt: „Top-Trader: Anteil long“ und „Einstandspreis der Anleger“ im Menü „Ansicht“ jedes Coins einblendbar. Coins ohne freie Daten bekommen eine grobe Schätzung nur aus dem Kurs (je Tag 0,75/365 Richtung Kurs; an 20 Coins geeicht, im Mittel 17 % Abweichung, in 85 % der Tage auf der richtigen Seite). Nur Anzeige, keine Strategie nutzt sie.
+- Offen: Ob die Top-Trader richtig lagen, lässt sich erst mit mehr Verlauf sagen (Bitcoin im Dezember: 62 % in ihre Richtung, „immer short“ ebenfalls 62 %).
 
 ## Krypto v160
 - ✅ erledigt (v160): Realized Price liegt bei allen Coins direkt im Kurs-Chart. Vorher erschien er bei Ethereum & Co. als Fenster darunter und zeigte dort den Wert von Bitcoin.
