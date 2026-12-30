@@ -1,4 +1,7 @@
-# Wunschliste Dashboards – Stand 30.12.2026, Version 167
+# Wunschliste Dashboards – Stand 30.12.2026, Version 168
+
+## Krypto v168
+- ✅ erledigt (Toms Wunsch): Die breite Trader-Prüfung wartet nicht mehr auf den Tageswechsel. Fehlt die Kandidatenliste, holt sie der nächste Stundenlauf.
 
 ## Krypto v167
 - ✅ erledigt (Toms Wunsch): Beide Long/Short-Verläufe der Trader lassen sich verschieben und zoomen wie die anderen Charts, mit Auswahl 1 Std, 4 Std, 1 Tag und „⟲ Anfang“. Der Kurs reicht weiter zurück als die Aufzeichnung der Trader.
