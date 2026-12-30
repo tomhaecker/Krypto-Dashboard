@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Krypto-Dashboard – Version 159 – 30.12.2026 12:50
-APP_VERSION = "159 (30.12.2026 12:50)"
+# Krypto-Dashboard – Version 160 – 30.12.2026 13:40
+APP_VERSION = "160 (30.12.2026 13:40)"
 
 # ------------------------------------------------------------------ Kursarchiv (Minutenkurse) – eigener kleiner Lauf, nur Python-Bordmittel (v62/v130, v63/v131: Alpaca + schlanker Abruf)
 #   Aufruf: python3 update.py --archiv <ordner>   (Steuerdatei .github/workflows/kurse.yml, einmal täglich)
@@ -746,7 +746,7 @@ MODES = {
                       "wz": [0.0, 0.8]}},
 }
 IND_INFO = {
-    "Realized Price": "Einstandspreis aller Bitcoin (realisierter Wert / Menge, Coin Metrics). Fällt der Kurs darunter, sitzt der Markt im Schnitt auf Verlust – bisher meist nahe am Zyklusboden; die Linie −30 % markierte frühere Tiefpunkte. Darunter starkes Kaufsignal (im Score doppelt gewichtet), darüber neutral. Wenige Zyklen – Orientierung, keine Garantie; Kauf besser in Tranchen.",
+    "Realized Price": "Einstandspreis aller Bitcoin (realisierter Wert / Menge, Coin Metrics). Fällt der Kurs darunter, sitzt der Markt im Schnitt auf Verlust – bisher meist nahe am Zyklusboden; die Linie −30 % markierte frühere Tiefpunkte. Darunter starkes Kaufsignal (im Score doppelt gewichtet), darüber neutral. Wenige Zyklen – Orientierung, keine Garantie; Kauf besser in Tranchen. Die Linien liegen direkt im Kurs-Chart; bei anderen Coins ist es deren eigener Einstandspreis, wo es freie Daten gibt. Der Teil-Score bleibt der von Bitcoin.",
     "Marktstruktur": "Höhere Hochs und höhere Tiefs = Aufwärtsstruktur (leicht Kauf), tiefere = Abwärtsstruktur (leicht Verkauf). Schließt der Kurs in einer Abwärtsstruktur über dem letzten Hoch (Strukturbruch, „Change of Character“), ist das ein starkes Kaufsignal, das über 10 Kerzen abklingt – umgekehrt ein Verkaufssignal. Nur bestätigte Wendepunkte (5 Kerzen links/rechts).",
     "Fibonacci": "Wie weit ist der Kurs im letzten großen Schub (mindestens 4 ATR, Wendepunkte mit 10 Kerzen links/rechts) zurückgelaufen? Nach einem Aufwärtsschub ist ein Rücksetzer in die Zone 50–78,6 % (am stärksten bei 61,8 %, „goldene Tasche“) ein Kaufsignal, nach einem Abwärtsschub eine Erholung in diese Zone ein Verkaufssignal. Die Trefferquote zeigt, ob die Fibonacci-Zahlen hier wirklich etwas taugen.",
     "Runde Zahlen": "Psychologische Marken wie 50.000 oder 60.000 (Schritt nach Größenordnung, halbe Schritte schwächer). Knapp darunter wirken sie oft als Widerstand (leicht Verkauf), knapp darüber als Unterstützung (leicht Kauf). Nur innerhalb von 1,5 ATR.",
@@ -1987,6 +1987,42 @@ def eth_realized(now=None):
             doc["err"] = str(e).replace(tok, "***")[:100] if tok else str(e)[:100]
         log(f"Ethereum Realized Price: {len(doc['d'])} Tage" + (f" · {doc['err']}" if doc["err"] else ""))
     save_json(P, doc); return doc
+
+
+# v160: eigener Realized Price weiterer Coins (Kurs / MVRV, Coin Metrics, kostenlos) – nur zum Anzeigen im Kurs-Chart.
+# Weggelassen, weil veraltet oder nicht passend: BNB, DOT, XTZ, BSV (Daten enden), CRO, VET (nur der alte Ethereum-Token), POL (Bruch beim Umtausch).
+COIN_RP = {**{s: s.lower() for s in ("ETH", "XRP", "ZEC", "DOGE", "LINK", "ADA", "XLM", "BCH", "LTC", "UNI", "QNT", "AAVE", "ALGO", "ICP", "ETC", "DASH", "CRV", "LDO", "GNO")}, "SHIB": "shib_eth"}
+COIN_RP_OV = "Realized Price (eigener Coin)"      # eigener Name in den Daten, damit keine bestehende Strategie die Linie versehentlich benutzt
+
+
+def coin_realized(syms, now=None):
+    """{Coin: {Tag: Realized Price}} – höchstens ein Abruf am Tag, danach nur die letzten 30 Tage. Klappt nichts, bleibt der alte Stand."""
+    P = "data/rpc.json"; now = now or time.time(); doc = prev_json(P)
+    if not isinstance(doc, dict) or not isinstance(doc.get("d"), dict): doc = {"d": {}}
+    want = [s for s in syms if s in COIN_RP]
+    voll = [s for s in want if len(doc["d"].get(s) or {}) < 100]; kurz = [s for s in want if s not in voll]
+    if int(doc.get("at") or 0) // 86400 == int(now) // 86400: kurz = []
+    doc["err"] = None; back = {v: k for k, v in COIN_RP.items()}
+    for grp, start in ((voll, None), (kurz, now - 30 * 86400)):
+        if not grp: continue
+        try:
+            url, params = "https://community-api.coinmetrics.io/v4/timeseries/asset-metrics", \
+                {"assets": ",".join(COIN_RP[s] for s in grp), "metrics": "CapMVRVCur,PriceUSD", "frequency": "1d", "page_size": 10000, "ignore_unsupported_errors": "true"}
+            if start: params["start_time"] = datetime.fromtimestamp(start, timezone.utc).strftime("%Y-%m-%d")
+            for _ in range(20):
+                d = http_get(url, params, tries=2, timeout=40)
+                for x in d.get("data", []):
+                    mv, px = float(x.get("CapMVRVCur") or 0), float(x.get("PriceUSD") or 0)
+                    if mv > 0 and px > 0: doc["d"].setdefault(back[x["asset"]], {})[str(int(pd.Timestamp(x["time"]).timestamp()) // 86400)] = float(f"{px / mv:.6g}")
+                url, params = d.get("next_page_url"), None
+                if not url: break
+                time.sleep(0.7)
+            if grp is kurz: doc["at"] = int(now)
+        except Exception as e:
+            doc["err"] = str(e)[:100]
+    if voll and not kurz and not doc["err"]: doc["at"] = int(now)
+    log(f"Realized Price eigener Coins: {len(doc['d'])} Coins" + (f" · {doc['err']}" if doc["err"] else ""))
+    save_json(P, doc); return doc["d"]
 
 
 SRC_STATUS = {}      # Abruf-Ergebnis je Datenquelle (für den Bericht auf der Seite)
@@ -7289,6 +7325,11 @@ def run(coins_loader=load_coins, macro_loader=load_macro, html=None):
         eth_rp = eth_realized()
     except Exception as e:
         log("Ethereum Realized Price:", str(e)[:100])
+    coin_rp = {}
+    try:
+        coin_rp = coin_realized([m_["sym"] for m_, _, _ in loaded])
+    except Exception as e:
+        log("Realized Price eigener Coins:", str(e)[:100])
     # 3) Indikatoren aller Coins
     comps, coin_fits = [], []
     for meta, src, frames in loaded:
@@ -7303,6 +7344,10 @@ def run(coins_loader=load_coins, macro_loader=load_macro, html=None):
             k_ = sorted(int(x) for x in eth_rp["d"]); v_ = np.array([eth_rp["d"][str(x)] for x in k_], dtype=float)
             k_.append(k_[-1] + 21); v_ = np.append(v_, np.nan)      # kommt 3 Wochen lang nichts Neues, endet die Linie
             ovd[ETH_RP_NAME] = (np.array(k_, dtype="int64") * 86400 + 8 * 86400, {"Realized Price": v_, "Realized Price −30 %": 0.7 * v_})
+        if coin_rp.get(meta["sym"]) and not meta.get("idx"):      # v160: wie bei Bitcoin – der Wert eines Tages gilt ab dem Folgetag
+            k_ = sorted(int(x) for x in coin_rp[meta["sym"]]); v_ = np.array([coin_rp[meta["sym"]][str(x)] for x in k_] + [np.nan], dtype=float)
+            k_.append(k_[-1] + 21)      # kommt 3 Wochen lang nichts Neues, endet die Linie
+            ovd[COIN_RP_OV] = (np.array(k_, dtype="int64") * 86400 + 86400, {"Realized Price": v_, "Realized Price −30 %": 0.7 * v_})
         if meta["sym"] == "BTC" and ETF_R and frames.get("1d") is not None:      # v155: Zahlen eines Tages kommen am nächsten Morgen – darum erst ab dem Ende des Folgetags zeichnen und testen
             try:
                 e_ = etf_einstand(ETF_R, frames["1d"][frames["1d"]["t"] + 86400 <= time.time()])
@@ -7530,7 +7575,7 @@ def run(coins_loader=load_coins, macro_loader=load_macro, html=None):
                           for k, v in lines.items() if np.isfinite(np.asarray(v, dtype=float)).any()}
                     if ll:
                         ovo[oname] = ll
-                extra["ovn"] = sorted(ovo)
+                extra["ovn"] = sorted("Realized Price" if k == COIN_RP_OV else k for k in ovo)
                 with open(os.path.join(OUT_DIR, "data", "ind", f"{safe_name(meta['sym'])}_{tf}.json"), "w") as f:
                     json.dump({"t0": int(df["t"].iloc[0]), "v": pane, "s": psub, "x": xx, "ov": ovo,
                                "pat": [[int(e[0]), e[1], int(e[2]), float(f"{e[3]:.6g}"),
@@ -14200,7 +14245,9 @@ async function ensureInd(T){
   if (!T.ind || !cur) return null;
   const key = cur.meta.f + '_' + ctf;
   if (!indCache[key]) { try { const r = await fetch('data/ind/' + key + '.json?v=' + encodeURIComponent(D.updated)); indCache[key] = r.ok ? await r.json() : {v: {}}; } catch (e) { indCache[key] = {v: {}}; } }
-  const ind = indCache[key]; if (!ind.ov) setTimeout(() => { if (indCache[key] === ind) delete indCache[key]; }, 15000);   // v121: Ladefehler nicht für immer merken try { patTP(ind, cur.data.tf[ctf]); } catch (e) {} MCTX = Object.assign({}, MCTX, {ind, pre: T.pre || 0}); return ind;
+  const ind = indCache[key]; if (!ind.ov) setTimeout(() => { if (indCache[key] === ind) delete indCache[key]; }, 15000);   // v121: Ladefehler nicht für immer merken
+  try { patTP(ind, cur.data.tf[ctf]); } catch (e) {}      // v160: stand seit v121 versehentlich hinter dem Kommentar
+  MCTX = Object.assign({}, MCTX, {ind, pre: T.pre || 0}); return ind;
 }
 const PYRA_GRID = {pStake: [25, 50, 75, 100], pStop: [1, 2, 3, 5, 8], pAdd: [5, 10, 20, 40], pMax: [0, 1, 2, 3, 5], pRet: [5, 10, 20, 40], lev: [2, 3, 5]};
 const DAUER_GRID = {dPct: [2, 3, 5, 10, 15, 25]};
@@ -15007,7 +15054,11 @@ function recompute(T, ind){
 }
 // ---------------- Indikatoren im Chart: Linien in Kurs-Einheiten direkt im Kurs-Chart, alle anderen als Fenster
 let ovs = new Set(); try { ovs = new Set(JSON.parse(store('ovs') || '[]') || []); } catch (e) {}
-const isOv = k => { const T = cur && cur.data && cur.data.tf[ctf]; return !!(T && T.ovn && T.ovn.includes(k)); };
+// v160: Realized Price liegt bei jedem Coin im Kurs-Chart, nie als Fenster darunter (dort stand bei anderen Coins der Wert von Bitcoin)
+const RP_N = 'Realized Price', RP_C = 'Realized Price (eigener Coin)', ovGet = (ind, k) => ind && ind.ov && (ind.ov[k] || (k === RP_N ? ind.ov[RP_C] : null)) || null;
+function rpUmzug(){ if (!panes.includes(RP_N)) return; panes = panes.filter(x => x !== RP_N); ovs.add(RP_N); store('panes', JSON.stringify(panes)); store('ovs', JSON.stringify([...ovs])); }
+rpUmzug();
+const isOv = k => { if (k === RP_N) return true; const T = cur && cur.data && cur.data.tf[ctf]; return !!(T && T.ovn && T.ovn.includes(k)); };
 const isVis = k => isOv(k) ? ovs.has(k) : panes.includes(k);
 const ovActive = T => !!(T && T.ovn && T.ovn.some(k => ovs.has(k)));
 function setVis(k, on){
@@ -15042,9 +15093,10 @@ $('tgLine').addEventListener('click', () => { lineMode = !lineMode; store('line'
 picSync();
 const OV_COL = ['#e2e8f0', '#38bdf8', '#f472b6', '#facc15', '#4ade80', '#fb923c', '#c084fc', '#2dd4bf'];
 function drawOverlays(chart, T, ind, prec){
-  if (!ind || !ind.ov || !T.ovn) return '';
-  const pre = T.pre || 0; let q = 0, leg = [];
-  T.ovn.filter(k => ovs.has(k) && ind.ov[k]).forEach(k => {
+  const rpFehlt = ovs.has(RP_N) && !(T.ovn || []).includes(RP_N) ? `<span class="ovc"><span class="ovn">Realized Price: für ${esc(cur.meta.s)} gibt es keine freien Daten</span><button class="pbt x" data-a="x" data-n="${RP_N}" aria-label="ausblenden">✕</button></span>` : '';
+  if (!ind || !ind.ov || !T.ovn) return rpFehlt;
+  const pre = T.pre || 0; let q = 0, leg = rpFehlt ? [rpFehlt] : [];
+  T.ovn.filter(k => ovs.has(k) && ovGet(ind, k)).forEach(k => {
     if (k === 'Chartmuster') { leg.push(`<span class="ovc"><span class="ovn"><i style="background:#4ade80"></i><i style="background:#f87171"></i>Chartmuster mit Kursziel (gestrichelt)</span><button class="pbt x" data-a="x" data-n="${esc(k)}" aria-label="ausblenden">✕</button></span>`); return; }
     // v55: Unterstützung/Widerstand als gerade Linien (waagerechte Marken bis zum Bruch, Trendlinien durch zwei Wendepunkte)
     if (k === 'Unterstützung/Widerstand' && ind.srl) { const SC = {W: '#f87171', U: '#4ade80', TW: '#fb923c', TU: '#38bdf8', LU: '#a855f7', LW: '#e879f9', LUp: 'rgba(168,85,247,.55)'};
@@ -15056,7 +15108,7 @@ function drawOverlays(chart, T, ind, prec){
         ls.setData([{time: T.c[j0][0], value: cC(y0, T.c[j0][0])}, {time: T.c[j1][0], value: cC(y1, T.c[j1][0])}]); });
       leg.push(`<span class="ovc"><span class="ovn"><i style="background:#f87171"></i><i style="background:#4ade80"></i><i style="background:#fb923c"></i><i style="background:#38bdf8"></i><i style="background:#a855f7"></i>Widerstand · Unterstützung · Trendlinien · lange Linien über Jahre (dick, lila; gestrichelt = gebrochen)${hasProv ? ' · blass gestrichelt: vorläufiges Zyklustief (' + esc(cycCount()) + ')' : ''}</span><button class="pbt x" data-a="x" data-n="${esc(k)}" aria-label="ausblenden">✕</button></span>`); return; }
     const cols = [];
-    Object.entries(ind.ov[k]).forEach(([lab, arr]) => { const col = OV_COL[q++ % OV_COL.length]; cols.push(col);
+    Object.entries(ovGet(ind, k)).forEach(([lab, arr]) => { const col = OV_COL[q++ % OV_COL.length]; cols.push(col);
       const ls = chart.addLineSeries({color: col, lineWidth: 1.5, lineStyle: /Band|σ|×/.test(lab) ? 2 : 0, priceLineVisible: false, title: lab.length > 14 ? lab.slice(0, 13) + '…' : lab,
         lastValueVisible: true, crosshairMarkerVisible: false, priceFormat: {type: 'price', precision: prec, minMove: Math.pow(10, -prec)}});
       ls.setData(T.c.map((c, j) => { const v = arr[j - pre]; return v == null || j - pre < 0 ? {time: c[0]} : {time: c[0], value: cC(v, c[0])}; })); });
@@ -15201,7 +15253,7 @@ let wprof = {}; try { wprof = JSON.parse(store('wprof') || '{}') || {}; } catch 
 $('exbar').addEventListener('change', e => {
   if (e.target.id === 'visAll') {
     if (!e.target.checked) { store('visSaved', JSON.stringify({panes, ovs: [...ovs]})); panes = []; ovs = new Set(); }
-    else { try { const v = JSON.parse(store('visSaved') || 'null'); if (v) { panes = v.panes || []; ovs = new Set(v.ovs || []); } } catch (x) {} }
+    else { try { const v = JSON.parse(store('visSaved') || 'null'); if (v) { panes = v.panes || []; ovs = new Set(v.ovs || []); rpUmzug(); } } catch (x) {} }
     store('panes', JSON.stringify(panes)); store('ovs', JSON.stringify([...ovs])); show(true); return;
   } if (e.target.id === 'exAll' && e.target.checked) { excl.clear(); saveExcl(); show(true); } else if (e.target.id === 'exAll') e.target.checked = true; });
 const fmtDays = d => d >= 60 ? Math.round(d / 30) + ' Mon.' : d >= 14 ? Math.round(d / 7) + ' Wo.' : d + ' T';
@@ -15405,7 +15457,7 @@ function draw(T, ind){
   activePanes().forEach(name => { if (name === 'Zyklen' ? cycFits().length : ind && ind.v && ind.v[name]) list.push({kind: 'ind', name}); });
   const H = heights(list.length - 1 - (low ? 1 : 0), low);
   if (focus) { H.pane = Math.max(H.pane, desktop() ? 260 : landscape() ? H.pane : 210); if (!landscape()) H.price = Math.min(H.price, 260); }
-  const ovList = (T.ovn || []).filter(k => ovs.has(k) && ind && ind.ov && ind.ov[k]);
+  const ovList = (T.ovn || []).filter(k => ovs.has(k) && ovGet(ind, k)); if (ovs.has(RP_N) && !ovList.includes(RP_N)) ovList.push(RP_N);
   const indNames = list.filter(p => p.kind === 'ind').map(p => p.name);
   wrap.innerHTML = list.map((p, i) => {
     const h = (p.kind === 'price' ? H.price : p.kind === 'score' || p.kind === 'vs' ? H.score : H.pane) + (i === list.length - 1 ? AXH() : 0);

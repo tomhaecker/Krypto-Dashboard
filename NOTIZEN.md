@@ -1,4 +1,10 @@
-# Wunschliste Dashboards – Stand 30.12.2026, Version 159
+# Wunschliste Dashboards – Stand 30.12.2026, Version 160
+
+## Krypto v160
+- ✅ erledigt (v160): Realized Price liegt bei allen Coins direkt im Kurs-Chart. Vorher erschien er bei Ethereum & Co. als Fenster darunter und zeigte dort den Wert von Bitcoin.
+- ✅ erledigt (v160): eigener Realized Price für 20 weitere Coins (Coin Metrics, frei, Liste `COIN_RP`). Nur Anzeige, keine Strategie nutzt ihn. Coins ohne freie Daten zeigen einen kurzen Hinweis.
+- Die Ethereum-Strategien rechnen weiter mit der Linie von BGeometrics („1 Woche Verzug“). Beide Quellen rechnen verschieden (im Dezember 2026 rund 1.900 gegen 2.180 Dollar).
+- ✅ erledigt (v160): „ensureInd“ lädt der Rangliste wieder alle Zusatzdaten. Dadurch können sich Rückblick-Werte ändern.
 
 ## Krypto – nächstes Update
 - ✅ erledigt (v151): Bitcoin-ETF-Flüsse: täglich, wie viel Geld bei BlackRock & Co. rein- oder rausfließt (öffentliche Zahlen) – als Beobachtung im Bericht
@@ -43,7 +49,6 @@
 
 ## Neu aufgefallen (v152)
 - Der gemeinsame Teil „Update einspielen“ (Lauf-Anzeige, Restzeit) muss genauso noch in Aktien und Finanzen; die Live-Mitschrift noch in Aktien.
-- Rangliste (schon seit v121): In „ensureInd“ steht Code versehentlich hinter einem Kommentar. Dadurch fehlen der Rangliste auf manchen Geräten Zusatzdaten (z. B. Realized Price). Nicht angefasst, weil sich sonst Rückblick-Werte ändern – Tom entscheiden lassen.
 - Rangliste auf dem Handy: Das Schild „im Papierdepot“ liegt bei langen Namen über dem Text.
 
 ## Neu aufgefallen (v151)
