@@ -1,4 +1,9 @@
-# Wunschliste Dashboards – Stand 31.12.2026, Version 171
+# Wunschliste Dashboards – Stand 31.12.2026, Version 172
+
+## Krypto v172 (Tom, 31.12.2026: „da kommt nix“ und „ganz oben … da gehört das irgendwo mit rein“)
+- ✅ Seite eines Traders: Kästchen „Nachmachen, 30 Tage“ oben bei Vertrauen und Rendite, wird beim Öffnen von selbst gerechnet, Antippen springt zum Abschnitt „Lohnt sich Nachmachen?“ (`ttKoKa`, `ttKoRech`).
+- ✅ Fehler behoben: Ein Tipp auf einen Zeitraum während einer laufenden Rechnung wurde verschluckt. Jetzt kommt eins nach dem anderen dran, bei Fehlern ein zweiter Versuch.
+- ✅ Schneller: Alte Trades werden nur geladen, wenn der Zeitraum sie braucht.
 
 ## Krypto v171 (alles aus Toms Sammelliste, Freigabe 31.12.2026: „dann bau das mal alles ein“)
 - ✅ Fehler behoben: Neue Noten kamen zu spät in die Rangliste (0xa38044 stand mit 98 statt 0 oben). `hl_pro_gruppe` übernimmt jetzt jede neuere Note aus `pruef.json`, beobachtete Trader werden täglich statt wöchentlich geprüft.
