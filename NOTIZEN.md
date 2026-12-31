@@ -1,4 +1,7 @@
-# Wunschliste Dashboards – Stand 31.12.2026, Version 173
+# Wunschliste Dashboards – Stand 31.12.2026, Version 174
+
+## Krypto v174 (gemeinsamer Teil, 31.12.2026)
+- ✅ Benachrichtigungen der Aktien-App heißen in den Einstellungen „günstiger als sonst“ und „teurer als sonst“ statt „Kaufzone“ und „Verkaufszone“ (wortgleich in allen drei Apps).
 
 ## Krypto v173 (Tom, 31.12.2026: Linie für den Realized Price nur bei Bitcoin)
 - ✅ Fehler behoben: Der Knopf „Im Chart zeigen: Realized Price / RP −30 %“ bei den Simulationen zeichnete nur bei Bitcoin. Jetzt nimmt er den eigenen Wert des Coins, ohne freie Daten die grobe Schätzung (`rpWerte`). Gibt es nichts, kommt ein Hinweis. Nur Anzeige, die Simulationen rechnen unverändert.
