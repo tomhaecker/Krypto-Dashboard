@@ -1,5 +1,14 @@
 # Wunschliste Dashboards – Stand 31.12.2026, Version 174
 
+## Krypto – untersucht 31.12.2026: Börsen-Ausreißer (Tom: „rechne doch da mal ein bisschen was durch, was uns Gewinn bringt“)
+- Anlass: Der Trader 0x8bae… (Note 88) lässt sich nicht nachmachen. 65 % seines Gewinns kommen aus 56 Käufen, bei denen ein Coin auf Hyperliquid plötzlich 5 bis 15 % unter Binance lag (95 % im Plus). Er reagiert in derselben Sekunde.
+- Regel im Test: Kauf-Auftrag x % unter dem Binance-Kurs, nur wenn der Abstand am Ende der Kerze davor höchstens 2 % war. Verkauf, sobald Hyperliquid wieder am Binance-Kurs ist (−0,5 %), spätestens nach 24 Std. 0,2 % Kosten je Trade, vor Steuer. 149 Coins, 208 Tage Stundenkerzen.
+- 5 %: 116 Trades, 92 % im Plus, Ø +3,6 %. 6 %: 77, 94 %, +4,8 %. 8 %: 32, 97 %, +7,5 %. 10 %: 20, alle, +10,7 %. Beide Hälften im Plus, die zweite schwächer.
+- Liegen gleichzeitig Aufträge bei allen 149 Coins, wird das Geld dünn verteilt: bei 5 % Abstand in 208 Tagen +5,7 % (Aufträge zusammen 2× Konto) bzw. +14,8 % (5× Konto).
+- Ohne Schutz gegen dauerhaften Abstand (INIT, ACE, SYRUP, MEME) bei 6 % nur noch Ø +1,2 %, schlechtester Trade −31 %.
+- Nicht geprüft: ob eigene Aufträge wirklich voll ausgeführt werden, Finanzierungskosten, inzwischen gelöschte Coins (fehlen).
+- 💡 Idee, noch ohne Bau-Freigabe: Test mit Spielgeld. Braucht ein dauernd laufendes Programm, die stündlichen Läufe reichen dafür nicht.
+
 ## Krypto v174 (gemeinsamer Teil, 31.12.2026)
 - ✅ Benachrichtigungen der Aktien-App heißen in den Einstellungen „günstiger als sonst“ und „teurer als sonst“ statt „Kaufzone“ und „Verkaufszone“ (wortgleich in allen drei Apps).
 
