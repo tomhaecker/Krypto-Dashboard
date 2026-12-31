@@ -7,7 +7,8 @@
 - Liegen gleichzeitig Aufträge bei allen 149 Coins, wird das Geld dünn verteilt: bei 5 % Abstand in 208 Tagen +5,7 % (Aufträge zusammen 2× Konto) bzw. +14,8 % (5× Konto).
 - Ohne Schutz gegen dauerhaften Abstand (INIT, ACE, SYRUP, MEME) bei 6 % nur noch Ø +1,2 %, schlechtester Trade −31 %.
 - Nicht geprüft: ob eigene Aufträge wirklich voll ausgeführt werden, Finanzierungskosten, inzwischen gelöschte Coins (fehlen).
-- 💡 Idee, noch ohne Bau-Freigabe: Test mit Spielgeld. Braucht ein dauernd laufendes Programm, die stündlichen Läufe reichen dafür nicht.
+- ⏸ Zurückgestellt (Tom, 01.01.2027): Test mit Spielgeld auf einem Raspberry Pi, den er gerade noch nicht bei sich hat. Die stündlichen Läufe reichen dafür nicht.
+- Größe je Auftrag in der Rechnung: 1,3 % vom Konto (Aufträge zusammen 2× Konto) bzw. 3,4 % (5×). Mit 10 % je Auftrag wären es +50 % gewesen, das wären aber zusammen rund 15× Konto.
 
 ## Krypto v174 (gemeinsamer Teil, 31.12.2026)
 - ✅ Benachrichtigungen der Aktien-App heißen in den Einstellungen „günstiger als sonst“ und „teurer als sonst“ statt „Kaufzone“ und „Verkaufszone“ (wortgleich in allen drei Apps).
