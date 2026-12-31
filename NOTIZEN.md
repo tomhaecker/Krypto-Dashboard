@@ -1,4 +1,9 @@
-# Wunschliste Dashboards – Stand 31.12.2026, Version 172
+# Wunschliste Dashboards – Stand 31.12.2026, Version 173
+
+## Krypto v173 (Tom, 31.12.2026: Linie für den Realized Price nur bei Bitcoin)
+- ✅ Fehler behoben: Der Knopf „Im Chart zeigen: Realized Price / RP −30 %“ bei den Simulationen zeichnete nur bei Bitcoin. Jetzt nimmt er den eigenen Wert des Coins, ohne freie Daten die grobe Schätzung (`rpWerte`). Gibt es nichts, kommt ein Hinweis. Nur Anzeige, die Simulationen rechnen unverändert.
+- ✅ Fehler behoben: Bei Kerzen unter 1 Stunde sowie Halbjahr und Jahr stand überall die grobe Schätzung, obwohl echte Tageswerte da sind.
+- ✅ Bei Minutenkerzen liegt die Linie meist außerhalb des Bildes (darum sah Tom sie nur bei Tageskerzen). Wert und Abstand zum Kurs stehen jetzt in der Zeile über dem Chart (`rpText`). Die Kerzen werden dafür nicht zusammengestaucht.
 
 ## Krypto v172 (Tom, 31.12.2026: „da kommt nix“ und „ganz oben … da gehört das irgendwo mit rein“)
 - ✅ Seite eines Traders: Kästchen „Nachmachen, 30 Tage“ oben bei Vertrauen und Rendite, wird beim Öffnen von selbst gerechnet, Antippen springt zum Abschnitt „Lohnt sich Nachmachen?“ (`ttKoKa`, `ttKoRech`).

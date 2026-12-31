@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Krypto-Dashboard – Version 172 – 31.12.2026 14:37
-APP_VERSION = "172 (31.12.2026 14:37)"
+# Krypto-Dashboard – Version 173 – 31.12.2026 22:13
+APP_VERSION = "173 (31.12.2026 22:13)"
 
 # ------------------------------------------------------------------ Kursarchiv (Minutenkurse) – eigener kleiner Lauf, nur Python-Bordmittel (v62/v130, v63/v131: Alpaca + schlanker Abruf)
 #   Aufruf: python3 update.py --archiv <ordner>   (Steuerdatei .github/workflows/kurse.yml, einmal täglich)
@@ -15468,14 +15468,30 @@ function ttDraw(chart, T){ if (!ttOn || !cur) return ''; const sy = cur.meta.s, 
   setTimeout(() => ttLab(($('ch0') || {}).parentNode, true), 0);
   return bt(`Top-Trader: jetzt ${ttTxt(H[H.length - 1][1])} (gestrichelte Mitte = 0, halb long und halb short; seit ${new Date(H[0][0] * 1000).toLocaleDateString('de-DE', {day: '2-digit', month: '2-digit'})})`); }
 // Einstandspreis für Coins ohne freie Daten: gleitend, je Tag rückt er um 0,75/365 Richtung Kurs (an 20 Coins mit echten Daten geeicht)
-function rpGrob(chart, T, prec){ if (cur.meta.dom || /^(TOTAL|OTHERS)/.test(cur.meta.s)) return 'gibt es nur für einzelne Coins'; const d = cur.data.tf['1d'], c = d && d.c || [], a = 0.75 / 365, R = [];
-  let l = null; c.forEach((k, i) => { l = l == null ? k[4] : l + a * (k[4] - l); if (i * a >= 0.9) R.push([k[0], l]); }); if (!R.length) return `${esc(cur.meta.s)} ist dafür noch zu jung`;
-  for (const m of [1, 0.7]) { const ls = chart.addLineSeries({color: OV_COL[m < 1 ? 1 : 0], lineWidth: 1.5, lineStyle: 2, priceLineVisible: false, title: m < 1 ? 'geschätzt −30 %' : 'geschätzt', lastValueVisible: true, crosshairMarkerVisible: false, priceFormat: {type: 'price', precision: prec, minMove: Math.pow(10, -prec)}});
-    let q = 0, v = null; const stp = SEC[ctf] || 86400; ls.setData(T.c.map(k => { while (q < R.length && R[q][0] + 86400 <= k[0] + stp) v = R[q++][1]; return v == null ? {time: k[0]} : {time: k[0], value: cC(v * m, k[0])}; })); }
-  return ''; }
+// v173: Werte des Realized Price je Kerze – echte Werte dieses Intervalls, sonst die echten Tageswerte (Kerzen unter 1 Std, Halbjahr, Jahr), sonst grobe Schätzung nur aus dem Kurs.
+//       Nur zum Anzeigen: Die Strategien lesen weiter allein die Bitcoin-Reihe.
+const RP_LAD = {};
+function rpWerte(T, ind){ const s = cur.meta.s; if (cur.meta.dom || /^(TOTAL|OTHERS)/.test(s)) return {err: 'gibt es nur für einzelne Coins'};
+  const o = ovGet(ind, RP_N), a0 = o && o[RP_N], pre = T.pre || 0; if (a0) return {v: T.c.map((k, j) => j < pre ? null : a0[j - pre] ?? null)};
+  const d = cur.data.tf['1d'], c = d && d.c || [], stp = SEC[ctf] || 86400, R = []; let grob = true;
+  if (T !== d && (d && d.ovn || []).includes(RP_N)) { const key = cur.meta.f + '_1d', I = indCache[key], q = ovGet(I, RP_N), a = q && q[RP_N];
+    if (a) { grob = false; c.forEach((k, i) => { const v = a[i - (d.pre || 0)]; if (v > 0) R.push([k[0] - 86400, v]); }); }
+    else if (RP_LAD[key] !== 'fehlt') { if (!RP_LAD[key]) { RP_LAD[key] = 1; fetch('data/ind/' + key + '.json?v=' + encodeURIComponent(D.updated)).then(r => r.json()).then(j => { if (!indCache[key] || !ovGet(indCache[key], RP_N)) indCache[key] = j; RP_LAD[key] = ovGet(j, RP_N) ? 0 : 'fehlt'; }).catch(() => { RP_LAD[key] = 'fehlt'; setTimeout(() => { RP_LAD[key] = 0; }, 60000); }).then(() => { if (cur && cur.meta.f + '_1d' === key && cur.data.tf[ctf] === T) show(true); }); }
+      return {err: 'wird geladen …'}; } }
+  if (grob) { const al = 0.75 / 365; let l = null; c.forEach((k, i) => { l = l == null ? k[4] : l + al * (k[4] - l); if (i * al >= 0.9) R.push([k[0], l]); }); }
+  if (!R.length) return {err: `${s} ist dafür noch zu jung`};
+  let q = 0, v = null; return {grob, v: T.c.map(k => { while (q < R.length && R[q][0] + 86400 <= k[0] + (grob ? stp : Math.max(0, stp - 86400))) v = R[q++][1]; return v; })}; }
+// Wert und Abstand für die Zeile über dem Chart – bei Minutenkerzen liegt die Linie meist außerhalb des Bildes
+function rpText(T, v){ const n = T.c.length - 1, k = T.c[n]; let x = null; for (let j = n; j >= 0 && x == null; j--) x = v[j] > 0 ? v[j] : null; if (!(x > 0) || !k) return '';
+  const px = k[4], a = (px / x - 1) * 100, L = T.c.slice(-120), raus = (SEC[ctf] || 86400) < 3600 && (x > Math.max(...L.map(q => q[2])) || x < Math.min(...L.map(q => q[3])));
+  return ` ${price(toC(x, k[0]))} · Kurs ${Math.abs(a).toFixed(0)} % ${a < 0 ? 'darunter' : 'darüber'}${raus ? ' · Linie liegt außerhalb des Bildes' : ''}`; }
+function rpGrob(chart, T, prec){ const W = rpWerte(T, null); if (W.err) return W; const g = W.grob;
+  for (const m of [1, 0.7]) { const ls = chart.addLineSeries({color: OV_COL[m < 1 ? 1 : 0], lineWidth: 1.5, lineStyle: g ? 2 : 0, priceLineVisible: false, title: g ? (m < 1 ? 'geschätzt −30 %' : 'geschätzt') : m < 1 ? 'Realized −30 %' : RP_N, lastValueVisible: true, crosshairMarkerVisible: false, priceFormat: {type: 'price', precision: prec, minMove: Math.pow(10, -prec)}});
+    ls.setData(T.c.map((k, j) => W.v[j] == null ? {time: k[0]} : {time: k[0], value: cC(W.v[j] * m, k[0])})); }
+  return W; }
 function drawOverlays(chart, T, ind, prec){ let tt = ''; try { tt = ttDraw(chart, T); } catch (e) { console.log('tt', e); }
-  let rg = null; if (ovs.has(RP_N) && !(T.ovn || []).includes(RP_N)) { try { rg = rpGrob(chart, T, prec); } catch (e) { rg = 'nicht berechenbar'; } }
-  const rpFehlt = tt + (rg == null ? '' : `<span class="ovc"><span class="ovn">${rg ? '' : `<i style="background:${OV_COL[0]}"></i><i style="background:${OV_COL[1]}"></i>`}Realized Price: ${rg || 'grob geschätzt nur aus dem Kurs (liegt im Mittel 17 % daneben)'}</span><button class="pbt x" data-a="x" data-n="${RP_N}" aria-label="ausblenden">✕</button></span>`);
+  let rg = null; if (ovs.has(RP_N) && !(T.ovn || []).includes(RP_N)) { try { rg = rpGrob(chart, T, prec); } catch (e) { rg = {err: 'nicht berechenbar'}; } }
+  const rpFehlt = tt + (rg == null ? '' : `<span class="ovc"><span class="ovn">${rg.err ? '' : `<i style="background:${OV_COL[0]}"></i><i style="background:${OV_COL[1]}"></i>`}Realized Price${rg.err ? ': ' + rg.err : rg.grob ? ': grob geschätzt nur aus dem Kurs (liegt im Mittel 17 % daneben)' : ''}${rg.err ? '' : (rg.grob ? ' ·' : '') + rpText(T, rg.v)}</span><button class="pbt x" data-a="x" data-n="${RP_N}" aria-label="ausblenden">✕</button></span>`);
   if (!ind || !ind.ov || !T.ovn) return rpFehlt;
   const pre = T.pre || 0; let q = 0, leg = rpFehlt ? [rpFehlt] : [];
   T.ovn.filter(k => ovs.has(k) && ovGet(ind, k)).forEach(k => {
@@ -15494,7 +15510,7 @@ function drawOverlays(chart, T, ind, prec){ let tt = ''; try { tt = ttDraw(chart
       const ls = chart.addLineSeries({color: col, lineWidth: 1.5, lineStyle: /Band|σ|×/.test(lab) ? 2 : 0, priceLineVisible: false, title: lab.length > 14 ? lab.slice(0, 13) + '…' : lab,
         lastValueVisible: true, crosshairMarkerVisible: false, priceFormat: {type: 'price', precision: prec, minMove: Math.pow(10, -prec)}});
       ls.setData(T.c.map((c, j) => { const v = arr[j - pre]; return v == null || j - pre < 0 ? {time: c[0]} : {time: c[0], value: cC(v, c[0])}; })); });
-    leg.push(`<span class="ovc"><span class="ovn">${cols.map(c => `<i style="background:${c}"></i>`).join('')}${esc(k)}</span><button class="pbt x" data-a="x" data-n="${esc(k)}" aria-label="ausblenden">✕</button></span>`);
+    leg.push(`<span class="ovc"><span class="ovn">${cols.map(c => `<i style="background:${c}"></i>`).join('')}${esc(k)}${k === RP_N ? rpText(T, T.c.map((c, j) => j < pre ? null : (ovGet(ind, k)[RP_N] || [])[j - pre])) : ''}</span><button class="pbt x" data-a="x" data-n="${esc(k)}" aria-label="ausblenden">✕</button></span>`);
   });
   return leg.join('');
 }
@@ -16254,16 +16270,17 @@ let SIND = (() => { try { return JSON.parse(localStorage.getItem('sind') || '{}'
 function sindVals(nm){ if (!G || !G.T) return null; const T = G.T, c = T.c, ind = G.ind || (cur && indCache[cur.meta.f + '_' + ctf]), pre = T.pre || 0;
   const ovS = (g, labs, m) => c.map((k, j) => { const v = ovAt(ind, pre, g, labs, j); return v ? cC(v * (m || 1), k[0]) : null; });
   if (nm === '200-Tage-Ø') return smaN(c, barsOf(200)); if (nm === '100-Tage-Ø') return smaN(c, barsOf(100)); if (nm === '30-Wochen-Ø') return smaN(c, barsOf(210));
-  if (nm === 'Realized Price') return ovS('Realized Price', ['Realized Price']); if (nm === 'RP −30 %') return ovS('Realized Price', ['Realized Price'], 0.7);
+  if (nm === RP_N || nm === 'RP −30 %') { const W = rpWerte(T, ind); return W.err ? null : Object.assign(W.v.map((v, j) => v == null ? null : cC(v * (nm === RP_N ? 1 : 0.7), c[j][0])), {grob: W.grob}); }   // v173: jeder Coin mit seinem eigenen Wert
   if (nm === '200-Wochen-Ø') return ovS('BTC 200-Wochen-Ø', ['200-Wochen-Ø', 'BTC 200-Wochen-Ø']); if (nm === 'Stop-Linie') return stopLine(c, smaN(c, barsOf(200)), G.slotI0 || 0); return null; }
 function sindPaint(){ if (!G || !G.pc) return; (G.sindS || []).forEach(x => { try { G.pc.removeSeries(x); } catch (e) {} }); G.sindS = []; if (!simOn) return;
   SLOTS.forEach((s, q) => { if (!s.on) return; const L = (SIND[q] || []).filter(nm => (SIND_L[s.k] || []).includes(nm)); L.forEach((nm, z) => { const v = sindVals(nm); if (!v || !v.some(x => x != null)) return;
-    const ls = G.pc.addLineSeries({color: SLOT_COL[q], lineWidth: 1, lineStyle: [2, 1, 3, 4, 0][z % 5], priceLineVisible: false, lastValueVisible: true, crosshairMarkerVisible: false, title: ''});
+    const ls = G.pc.addLineSeries({color: SLOT_COL[q], lineWidth: 1, lineStyle: [2, 1, 3, 4, 0][z % 5], priceLineVisible: false, lastValueVisible: true, crosshairMarkerVisible: false, title: v.grob ? 'geschätzt' : ''});
     ls.setData(G.T.c.map((k, j) => v[j] == null ? {time: k[0]} : {time: k[0], value: v[j]})); G.sindS.push(ls); }); }); }
 function sindHtml(k, q){ const L = SIND_L[k]; if (!L) return ''; const on = SIND[q] || [];
   return `<div class="pbk sind"><span class="lbl">Im Chart zeigen:</span>${L.map(nm => `<button class="chip sm${on.includes(nm) ? ' on' : ''}" data-sind="${q}|${esc(nm)}" style="--c:${SLOT_COL[q]}">${esc(nm)}</button>`).join('')}</div>`; }
 document.addEventListener('click', e => { const b = e.target.closest('[data-sind]'); if (!b) return; const [q, nm] = b.dataset.sind.split('|'), a = SIND[q] = SIND[q] || [];
-  const i = a.indexOf(nm); if (i >= 0) a.splice(i, 1); else a.push(nm); try { localStorage.setItem('sind', JSON.stringify(SIND)); } catch (x) {} b.classList.toggle('on', i < 0); sindPaint(); });
+  const i = a.indexOf(nm); if (i >= 0) a.splice(i, 1); else a.push(nm); try { localStorage.setItem('sind', JSON.stringify(SIND)); } catch (x) {} b.classList.toggle('on', i < 0); sindPaint();
+  if (i < 0) { const v = sindVals(nm); if (!v || !v.some(x => x != null)) { const W = (nm === RP_N || nm === 'RP −30 %') && cur && G ? rpWerte(G.T, G.ind) : null; hint(`${nm}: ${W && W.err || 'gibt es für ' + (cur ? cur.meta.s : 'diesen Wert') + ' nicht'}`); } } });
 // Kurz-Einstellungen der Simulation: Startbetrag, Steuerregel, Steuersatz
 function simQuick(){ const ref = SIM.rule === 'reform';
   return `<div class="sq"><label>Startbetrag<input type="number" inputmode="decimal" data-sq="budget" value="${+SIM.budget || 10000}" min="100" step="100"></label>
