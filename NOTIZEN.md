@@ -1,4 +1,18 @@
-# Wunschliste Dashboards – Stand 30.12.2026, Version 170
+# Wunschliste Dashboards – Stand 31.12.2026, Version 171
+
+## Krypto v171 (alles aus Toms Sammelliste, Freigabe 31.12.2026: „dann bau das mal alles ein“)
+- ✅ Fehler behoben: Neue Noten kamen zu spät in die Rangliste (0xa38044 stand mit 98 statt 0 oben). `hl_pro_gruppe` übernimmt jetzt jede neuere Note aus `pruef.json`, beobachtete Trader werden täglich statt wöchentlich geprüft.
+- ✅ Tabelle oben mit Note, Trades, Anteil im Plus, Gewinn je Trade, Haltedauer, Rendite im Jahr und Rückgang, sortierbar und filterbar (`ttTab`). Die Zahl der Trades zählt in der Note mit (Wurzel aus Trades ÷ 30, höchstens 1; nur in der App, die Gruppe „Konstant gut“ bleibt wie sie war). „Bewährt“ verlangt jetzt auch 30 Trades.
+- ✅ Eigene Seite je Trader (`ttSeite`), Zurück-Taste führt an dieselbe Stelle (`TT_POP`). Der gemeinsame Verlauf der 40 besten steht nur noch auf der Übersicht.
+- ✅ Rendite im Jahr = Gewinn im Jahr ÷ durchschnittlicher Kontostand (`hl_rendite`, 11. Wert der Kennzahlen). Zahlen werden ausgeschrieben.
+- ✅ Gewinnkurve wie ein Kurschart: ablesen, messen, verschieben, zoomen, Zeiträume, Vollbild, Prozent oder Dollar (`ttKurve`, `ttMess`). Vergleiche: Bitcoin, All-World (`data/hl/welt.json`, ETF „VT“ in Dollar), sein Korb (8 Werte nach Umsatz), zweiter Trader.
+- ✅ Trades zählen im Hintergrund: `data/hl/trades.json` (`hl_trades_lauf`, höchstens 10.000 Käufe und Verkäufe je Trader, alle drei Tage neu).
+- ✅ Gruppe „Hält länger“ und ihre Einigkeit mit Mitschrift: `data/hl/einig.json` (`hl_lange`, `hl_einig`; Note ab 10, ab 30 Trades, Haltedauer ab 3 Tagen: beim Bau 8 Trader).
+- ✅ Nachmachen (`ttKopie`): bis zu eine Stunde später, gleiche Anteile, höchstens 2-faches Konto, 0,1 % je Order, Notbremse bei 30 % Rückgang, ohne Finanzierungskosten. Folgen mit Spielgeld speichert nur auf dem Gerät (`ttFo`, höchstens 5). Hinweise auf starken Verlust oder anderen Stil nur in der App (`ttWarn`).
+- ✅ Bei steigendem und fallendem Markt (`ttMarkt`, ganze Monate).
+- ✅ Neue Strategie `rps`: Realized Price in fünf Stufen, ab 30 % Plus Hebel 2, Stop auf Einstieg, Verkauf beim 2,5-Fachen. Ehrlichkeits-Check beim Bau: knapp. In den Prüfjahren seit 2015 besser als Halten, über den ganzen Verlauf seit 2011 schlechter, mit leicht anderen Werten teils schlechter, und die Strafe für viele Versuche besteht sie nicht.
+- 💡 Noch nicht bestätigt: Spielgeld-Korb „Trend + Farbwechsel“ (Monat: kaufen, wenn das MACD-Histogramm unter null dreht oder der Kurs über den 10-Monats-Schnitt steigt; verkaufen darunter). Farbwechsel allein war in der Probe (20 Werte) schlechter als Halten.
+- 💡 Zukunft, nicht jetzt: getrenntes Konto, das automatisch kopiert, nur mit Geld, das weg sein darf. Erst zeigen, dass es mit Spielgeld klappt.
 
 ## Krypto v170
 - ✅ erledigt (Toms Wunsch): eigener Reiter „Trader“ unten in der Leiste, die Top-Trader stehen nicht mehr auf der Startseite (`KV = 'tt'`, Klasse `kv-tt`).
