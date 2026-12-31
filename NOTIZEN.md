@@ -4,11 +4,13 @@
 - Anlass: Der Trader 0x8bae… (Note 88) lässt sich nicht nachmachen. 65 % seines Gewinns kommen aus 56 Käufen, bei denen ein Coin auf Hyperliquid plötzlich 5 bis 15 % unter Binance lag (95 % im Plus). Er reagiert in derselben Sekunde.
 - Regel im Test: Kauf-Auftrag x % unter dem Binance-Kurs, nur wenn der Abstand am Ende der Kerze davor höchstens 2 % war. Verkauf, sobald Hyperliquid wieder am Binance-Kurs ist (−0,5 %), spätestens nach 24 Std. 0,2 % Kosten je Trade, vor Steuer. 149 Coins, 208 Tage Stundenkerzen.
 - 5 %: 116 Trades, 92 % im Plus, Ø +3,6 %. 6 %: 77, 94 %, +4,8 %. 8 %: 32, 97 %, +7,5 %. 10 %: 20, alle, +10,7 %. Beide Hälften im Plus, die zweite schwächer.
-- Liegen gleichzeitig Aufträge bei allen 149 Coins, wird das Geld dünn verteilt: bei 5 % Abstand in 208 Tagen +5,7 % (Aufträge zusammen 2× Konto) bzw. +14,8 % (5× Konto).
+- Liegen gleichzeitig Aufträge bei allen 149 Coins, wird das Geld dünn verteilt: bei 5 % Abstand in 208 Tagen +5,7 % (Aufträge zusammen 2× Konto) bzw. +12,6 % (4,3× Konto, mehr lässt die Börse bei allen 149 nicht zu).
 - Ohne Schutz gegen dauerhaften Abstand (INIT, ACE, SYRUP, MEME) bei 6 % nur noch Ø +1,2 %, schlechtester Trade −31 %.
 - Nicht geprüft: ob eigene Aufträge wirklich voll ausgeführt werden, Finanzierungskosten, inzwischen gelöschte Coins (fehlen).
 - ⏸ Zurückgestellt (Tom, 01.01.2027): Test mit Spielgeld auf einem Raspberry Pi, den er gerade noch nicht bei sich hat. Die stündlichen Läufe reichen dafür nicht.
-- Größe je Auftrag in der Rechnung: 1,3 % vom Konto (Aufträge zusammen 2× Konto) bzw. 3,4 % (5×). Mit 10 % je Auftrag wären es +50 % gewesen, das wären aber zusammen rund 15× Konto.
+- Größe je Auftrag in der Rechnung: 1,3 % vom Konto (Aufträge zusammen 2× Konto) bzw. 2,9 % (4,3×). 10 % je Auftrag bei allen Coins geht nicht (zusammen 15× Konto).
+- Geprüft 01.01.2027: Hyperliquid hält für wartende Aufträge Sicherheit zurück (Konto ohne Position mit 843 Tsd. $, nur 128 Tsd. frei). Höchsthebel je Coin 3 bis 40, bei 64 der 149 nur 3.
+- Nur diese 64 Coins mit Höchsthebel 3, 5 % Abstand: 75 Trades, 2× Konto +8,2 %, 3× Konto (Grenze) +12,5 %. Höchstens 7 zugleich, bei allen 149 Coins bis zu 21.
 
 ## Krypto v174 (gemeinsamer Teil, 31.12.2026)
 - ✅ Benachrichtigungen der Aktien-App heißen in den Einstellungen „günstiger als sonst“ und „teurer als sonst“ statt „Kaufzone“ und „Verkaufszone“ (wortgleich in allen drei Apps).
