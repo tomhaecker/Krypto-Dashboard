@@ -1,4 +1,10 @@
-# Wunschliste Dashboards – Stand 01.01.2027, Version 176
+# Wunschliste Dashboards – Stand 01.01.2027, Version 177
+
+## Krypto v177
+- ✅ erledigt (Toms Idee und „Ja“ vom 01.01.2027): zwei weitere Spielgeld-Konten mit Gewichtung nach der Marktlage, höchstens 60 zu 40 (`korb_gewichtet`, `korb_neigung`, `D["gw"]`). Maßstab: Anteil der Coins über ihrem 50-Tage-Durchschnitt. Die drei alten Konten sind unverändert (1.461 Tage nachgerechnet, identisch).
+- Prüfung 2023 bis 2026, Schnitt über alle 7 Wochentage: Zins-Korb 20 → 25 % im Jahr, Gesamtkonto 50 → 52 %, Absturz 22 → 23 %. Gegen 98 Läufe mit verschobenem Zeitpunkt: Korb besser als 100 %, Gesamtkonto besser als 99 %. 70 zu 30 bringt zu viel Absturz.
+- Verworfen: Bitcoin gegen vor 30 Tagen (+58 %, aber 26 % Absturz; 14 und 90 Tage schlechter als ohne), Gier-Maß über die Zinsen.
+- ✅ Fehler behoben: Spanne nach Wochentag war falsch (+49 bis +62 %, ohne Zinsen auf BTC/ETH gerechnet). Richtig: +45 bis +56 %.
 
 ## Krypto v176
 - ✅ erledigt (Toms „Ja“ vom 01.01.2027): „Realized Price in fünf Stufen“ läuft als Spielgeld im Papierdepot, einmal mit Hebel 2, Stop und Verkauf (`rps`), einmal nur kaufen und halten (`rpsh`). Start 01.01.2027 ohne Rückblick (`PAPER_RPS`, `PAPER_RPS0`).
