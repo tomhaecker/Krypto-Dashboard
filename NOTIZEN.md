@@ -6,7 +6,11 @@
 - 5 %: 116 Trades, 92 % im Plus, Ø +3,6 %. 6 %: 77, 94 %, +4,8 %. 8 %: 32, 97 %, +7,5 %. 10 %: 20, alle, +10,7 %. Beide Hälften im Plus, die zweite schwächer.
 - Liegen gleichzeitig Aufträge bei allen 149 Coins, wird das Geld dünn verteilt: bei 5 % Abstand in 208 Tagen +5,7 % (Aufträge zusammen 2× Konto) bzw. +12,6 % (4,3× Konto, mehr lässt die Börse bei allen 149 nicht zu).
 - Ohne Schutz gegen dauerhaften Abstand (INIT, ACE, SYRUP, MEME) bei 6 % nur noch Ø +1,2 %, schlechtester Trade −31 %.
-- Nicht geprüft: ob eigene Aufträge wirklich voll ausgeführt werden, Finanzierungskosten, inzwischen gelöschte Coins (fehlen).
+- Nicht geprüft: Finanzierungskosten, inzwischen gelöschte Coins (fehlen).
+- Gegenprobe 830 Tage (4-Stunden-Kerzen, 148 Coins, Aufträge zusammen 2× Konto, vor Steuer): 5 % Abstand 389 Trades, +12,7 % im Jahr; nur Coins mit Höchsthebel 3: 192 Trades, +13,9 %. Jedes Halbjahr im Plus, aber der 10.10.2025 (42 Käufe zugleich, Ø +16 %) macht rund ein Drittel aus. Ohne ihn grob 8 bzw. 11 %. Schlechteste Trades: ARB −34 % (10.10.2025), SOPH −21 %.
+- Gestaffelte Aufträge (Tom, 01.01.2027: alle Stufen, je tiefer desto mehr) bei gleichem Geld schlechter: 5/8/12 % gleich verteilt +7,7 %, sechs Stufen mit mehr Geld unten +4,7 %.
+- Coin-Auswahl nur aus der ersten Hälfte, Ergebnis in der zweiten: alle +7,2 % im Jahr, Höchsthebel 3 +10,8 %, 40 mit kleinstem Umsatz +13,2 %, 40 Gewinner von vorher +8,8 %.
+- Ausführung: Fällt der Kurs unter den eigenen Auftrag, wurde er vorher bedient (bester Preis zuerst). Offen bleibt das rechtzeitige Nachziehen an den Binance-Kurs.
 - ⏸ Zurückgestellt (Tom, 01.01.2027): Test mit Spielgeld auf einem Raspberry Pi, den er gerade noch nicht bei sich hat. Die stündlichen Läufe reichen dafür nicht.
 - Größe je Auftrag in der Rechnung: 1,3 % vom Konto (Aufträge zusammen 2× Konto) bzw. 2,9 % (4,3×). 10 % je Auftrag bei allen Coins geht nicht (zusammen 15× Konto).
 - Geprüft 01.01.2027: Hyperliquid hält für wartende Aufträge Sicherheit zurück (Konto ohne Position mit 843 Tsd. $, nur 128 Tsd. frei). Höchsthebel je Coin 3 bis 40, bei 64 der 149 nur 3.
