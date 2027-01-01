@@ -11,6 +11,12 @@
 - Gestaffelte Aufträge (Tom, 01.01.2027: alle Stufen, je tiefer desto mehr) bei gleichem Geld schlechter: 5/8/12 % gleich verteilt +7,7 %, sechs Stufen mit mehr Geld unten +4,7 %.
 - Coin-Auswahl nur aus der ersten Hälfte, Ergebnis in der zweiten: alle +7,2 % im Jahr, Höchsthebel 3 +10,8 %, 40 mit kleinstem Umsatz +13,2 %, 40 Gewinner von vorher +8,8 %.
 - Ausführung: Fällt der Kurs unter den eigenen Auftrag, wurde er vorher bedient (bester Preis zuerst). Offen bleibt das rechtzeitige Nachziehen an den Binance-Kurs.
+- Schutzregeln (Tom, 01.01.2027; 830 Tage, 64 Coins mit Höchsthebel 3, 5 % Abstand, 2× Konto; ohne Schutz +13,9 % im Jahr):
+  - Stop-Loss an der Börse, Abstand zum Kaufpreis: 3 % −6,7 %, 5 % −1,8 %, 10 % +3,2 %, 15 % +4,8 %, 20 % +5,5 %. Er löst in der kurzen Spitze aus, auch der Konto-Rückgang wird größer (0,7 → 4,5 bis 8,6 %).
+  - Notbremse nach dem Binance-Kurs (nur am Kerzenende geprüft): kostet fast nichts (+13,8 %), verhinderte aber auch den schlechtesten Trade nicht.
+  - Höchstens 5 Käufe am Tag +11,8 %, höchstens 5 offen +11,3 %, Pause bei Bitcoin −7 % in 24 Std. +9,8 %. Spätester Verkauf nach 4 bis 72 Std. macht kaum einen Unterschied.
+  - Erst beim Absturz kaufen, 10 % vom Konto je Trade, 5 am Tag, 5 offen, Bitcoin-Pause, Binance-Notbremse: +34 % im Jahr, vorsichtig gerechnet +23 %, Rückgang 2 bis 5 %. Setzt Reaktion binnen etwa einer Sekunde voraus.
+- Kaufpreis ist eine Annahme (5 % unter der Mitte der Binance-Kerze). Vom Kerzenanfang gerechnet bleiben nur +4,4 % (64 Coins) bzw. +0,6 % (alle). Vergleich mit 15-Minuten-Kerzen bei denselben 20 Trades: Ø +3,6 % gegen +2,8 % (Mitte) und +0,2 % (Kerzenanfang), die Mitte ist also eher realistisch.
 - ⏸ Zurückgestellt (Tom, 01.01.2027): Test mit Spielgeld auf einem Raspberry Pi, den er gerade noch nicht bei sich hat. Die stündlichen Läufe reichen dafür nicht.
 - Größe je Auftrag in der Rechnung: 1,3 % vom Konto (Aufträge zusammen 2× Konto) bzw. 2,9 % (4,3×). 10 % je Auftrag bei allen Coins geht nicht (zusammen 15× Konto).
 - Geprüft 01.01.2027: Hyperliquid hält für wartende Aufträge Sicherheit zurück (Konto ohne Position mit 843 Tsd. $, nur 128 Tsd. frei). Höchsthebel je Coin 3 bis 40, bei 64 der 149 nur 3.
