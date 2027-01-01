@@ -17,6 +17,12 @@
   - Höchstens 5 Käufe am Tag +11,8 %, höchstens 5 offen +11,3 %, Pause bei Bitcoin −7 % in 24 Std. +9,8 %. Spätester Verkauf nach 4 bis 72 Std. macht kaum einen Unterschied.
   - Erst beim Absturz kaufen, 10 % vom Konto je Trade, 5 am Tag, 5 offen, Bitcoin-Pause, Binance-Notbremse: +34 % im Jahr, vorsichtig gerechnet +23 %, Rückgang 2 bis 5 %. Setzt Reaktion binnen etwa einer Sekunde voraus.
 - Kaufpreis ist eine Annahme (5 % unter der Mitte der Binance-Kerze). Vom Kerzenanfang gerechnet bleiben nur +4,4 % (64 Coins) bzw. +0,6 % (alle). Vergleich mit 15-Minuten-Kerzen bei denselben 20 Trades: Ø +3,6 % gegen +2,8 % (Mitte) und +0,2 % (Kerzenanfang), die Mitte ist also eher realistisch.
+- Mehrgleisig mit einem Konto (Tom, 01.01.2027, auch länger gehaltene Strategien; 830 Tage, 64 Coins, vor Steuer):
+  - Bausteine allein: Kaufen beim Absturz mit 10 % je Trade +42 % im Jahr (vorsichtig +21 %), Aufträge vorab 2× Konto +11,6 %. Bitcoin-Trend (200-Tage-Linie ±3 %) mit halbem Konto +4,1 %, Rückgang 12 %. Seit 2018 mit ganzem Konto +27 % gegen +18 % beim Halten, Rückgang 52 statt 77 %.
+  - Zusammen: Aufträge vorab + halbes Konto Bitcoin-Trend +16,2 %, Rückgang 12 %. Gleichlauf der Tagesergebnisse −0,13.
+  - Trick nach oben (Leerverkauf 5 % über Binance): 86 Trades, 90 % im Plus, +4,0 % im Jahr, vorsichtig +1,4 %. Seltener, schlechtester −16 %.
+  - Bitcoin kaufen und gleich viel leerverkaufen (Zinsen der Börse): letzte 4 Halbjahre 8,4 / 3,2 / 11,2 / 10,0 % im Jahr auf den Betrag, Gebühren und gebundenes Geld noch nicht abgezogen.
+  - Gewinner kaufen, Verlierer leerverkaufen (wöchentlich): erste Hälfte stark, zweite −25 bis −67 % im Jahr, verworfen.
 - ⏸ Zurückgestellt (Tom, 01.01.2027): Test mit Spielgeld auf einem Raspberry Pi, den er gerade noch nicht bei sich hat. Die stündlichen Läufe reichen dafür nicht.
 - Größe je Auftrag in der Rechnung: 1,3 % vom Konto (Aufträge zusammen 2× Konto) bzw. 2,9 % (4,3×). 10 % je Auftrag bei allen Coins geht nicht (zusammen 15× Konto).
 - Geprüft 01.01.2027: Hyperliquid hält für wartende Aufträge Sicherheit zurück (Konto ohne Position mit 843 Tsd. $, nur 128 Tsd. frei). Höchsthebel je Coin 3 bis 40, bei 64 der 149 nur 3.
