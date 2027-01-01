@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Krypto-Dashboard – Version 176 – 01.01.2027 23:04
-APP_VERSION = "176 (01.01.2027 23:04)"
+# Krypto-Dashboard – Version 177 – 01.01.2027 23:16
+APP_VERSION = "177 (01.01.2027 23:16)"
 
 # ------------------------------------------------------------------ Kursarchiv (Minutenkurse) – eigener kleiner Lauf, nur Python-Bordmittel (v62/v130, v63/v131: Alpaca + schlanker Abruf)
 #   Aufruf: python3 update.py --archiv <ordner>   (Steuerdatei .github/workflows/kurse.yml, einmal täglich)
@@ -5862,7 +5862,7 @@ def hl_gvl(cp, t, ctx, GV, ok):
 
 
 # ------------------------------------------------------------------ v175: eigene Strategie „Trend + Zins-Korb“ (Spielgeld)
-#   Drei Spielgeld-Konten mit je 10.000 $, Stand in data/hl/korb.json (Zweig hl-daten), eine Runde je Stunde:
+#   Drei Spielgeld-Konten (ab v177 zwei weitere mit Gewichtung, D["gw"]) mit je 10.000 $, Stand in data/hl/korb.json (Zweig hl-daten), eine Runde je Stunde:
 #   c = Trend: Bitcoin, Ethereum und Nasdaq nur über ihren Durchschnitten (50/100/200 Tage, Größe nach Schwankung), dazu Gold. Höchstens 2× Konto, eigene Bremse.
 #   k = Zins-Korb: einmal je Woche Coins mit niedrigem Binance-Funding kaufen und Coins mit hohem leerverkaufen, beide Seiten gleich groß.
 #   m = zusammen: Trend 1× + Zins-Korb 1,5×, gemeinsame Bremse nach Rückstand vom Höchststand.
@@ -5974,6 +5974,38 @@ def korb_rueck(b):
     b["hw"] = max(b["hw"], b["eq"]); b["hw"] += (b["eq"] - b["hw"]) * 0.002; return 1 - b["eq"] / b["hw"]
 
 
+def korb_neigung(CL, tag):
+    """v177: −0,2 bis +0,2 nach dem Anteil der Coins über ihrem 50-Tage-Durchschnitt. +0,2 = 60 % gekauft und 40 % dagegen, −0,2 umgekehrt."""
+    o = []
+    for cl in CL.values():
+        x = [cl[d] for d in range(tag - 49, tag + 1) if d in cl]
+        if tag in cl and len(x) >= 40: o.append(cl[tag] > sum(x) / len(x))
+    return 0.2 * (2 * sum(o) / len(o) - 1) if len(o) >= 20 else None
+
+
+def korb_gewichtet(D, now, px, fund, offen, hol_zins, neu_c):
+    """v177: zwei weitere Konten: kg = Zins-Korb mit Gewichtung, g = Trend + 1,5× kg. Rührt c, k und m nicht an."""
+    tag = int(now) // 86400 - 1; wo = (tag - KORB_TAG0) // 7; G = D.get("gw")
+    if not G: G = D["gw"] = {"t0": int(now) // 3600 * 3600, "t": int(now), "g": korb_konto(0), "kg": korb_konto(0), "f": 1.0, "fa": None, "px0": px.get("BTC")}
+    std = max(0, (now - G["t"]) / 3600); g, k, C = G["g"], G["kg"], D["c"]; G["t"] = int(now); neu = False; G["err"] = None
+    for b in (g, k): korb_bewerten(b, px, fund, std)
+    if G.get("wo") != wo:
+        try:
+            FU, CL = hol_zins(tag); z = korb_ziel_zins(FU, CL, tag); x = korb_neigung(CL, tag)
+        except Exception as e: z = x = None; G["err"] = f"Gewichtung: {type(e).__name__}: {e}"[:120]
+        if z and x is not None:
+            korb_handeln(k, {**{c: 0 for c in k["pos"]}, **{c: v * (1 + x if v > 0 else 1 - x) for c, v in z.items()}}, px, True); G["wo"] = wo; G["x"] = round(x, 3); neu = True
+        elif not G["err"]: G["err"] = "Gewichtung: zu wenige Daten"
+    if neu_c: G["f"] = min(1, max(0.15, 1 - korb_rueck(g) / 0.35))
+    if offen and g["warte"]: korb_handeln(g, dict(g["warte"]), px, True)
+    if "wo" in G and (neu or neu_c):
+        f = G["f"]; a = korb_anteil(C); a.update(C["warte"]); q = korb_anteil(k); z = {c: f * (a.get(c, 0) + 1.5 * q.get(c, 0)) for c in set(a) | set(q) | set(g["pos"])}; h = korb_anteil(g); h.update(g["warte"])
+        voll = neu or G["fa"] is None or abs(f - G["fa"]) > 0.1
+        if not voll: z = {c: v for c, v in z.items() if c in a and abs(v - h.get(c, 0)) > 0.02 + 0.1 * abs(h.get(c, 0))}
+        if z: korb_handeln(g, z, px, offen)
+        if voll: G["fa"] = f
+
+
 def korb_runde(D, now, px, fund, offen, hol_trend, hol_zins):
     """Eine Runde. hol_trend() / hol_zins() liefern die Tageskurse erst, wenn sie gebraucht werden (Trend täglich, Korb wöchentlich)."""
     t = int(now) // 3600 * 3600; tag = int(now) // 86400 - 1
@@ -5985,7 +6017,7 @@ def korb_runde(D, now, px, fund, offen, hol_trend, hol_zins):
     D["t"] = int(now); wo = (tag - KORB_TAG0) // 7; neu_k = neu_c = False
     D["err"] = None
     if D.get("wo") != wo:
-        try: FU, CL = hol_zins(tag); z = korb_ziel_zins(FU, CL, tag)
+        try: FU, CL = D["_z"] = hol_zins(tag); z = korb_ziel_zins(FU, CL, tag)
         except Exception as e: z = None; D["err"] = f"Zins-Korb: {type(e).__name__}: {e}"[:120]
         if z:
             korb_handeln(K, {**{c: 0 for c in K["pos"]}, **z}, px, True); D["wo"] = wo; D["wt"] = int(now); neu_k = True; D["fa"] = None; D["zins"] = {c: round(sum(FU[c].get(d, 0) for d in range(tag - 13, tag + 1)) / max(1, sum(d in FU[c] for d in range(tag - 13, tag + 1))) * 36500, 1) for c in z}
@@ -6006,6 +6038,14 @@ def korb_runde(D, now, px, fund, offen, hol_trend, hol_zins):
         if z: korb_handeln(M, z, px, offen)
         if voll and q: D["fa"] = f
     D["hist"].append([t, round(M["eq"], 2), round(C["eq"], 2), round(K["eq"], 2), px.get("BTC"), px.get("VT")])
+    try:
+        sp = {}      # Kurse einer Runde nur einmal holen
+        def zins1(t_):
+            if "x" not in sp: sp["x"] = D.pop("_z", None) or hol_zins(t_)
+            return sp["x"]
+        korb_gewichtet(D, now, px, fund, offen, zins1, neu_c); D["hist"][-1] += [round(D["gw"]["g"]["eq"], 2), round(D["gw"]["kg"]["eq"], 2)]
+    except Exception as e: D["gwerr"] = f"{type(e).__name__}: {e}"[:120]
+    D.pop("_z", None)
     if len(D["hist"]) > 24 * 400: HL_RAW.setdefault("alt", {})["korb"] = D["hist"][:-24 * 400]; D["hist"] = D["hist"][-24 * 400:]      # Altes kommt mit ins Archiv
     return D
 
@@ -6092,7 +6132,7 @@ def korb_lauf():
         o = {}
         for c in KORB_COINS:
             if c not in px: continue
-            try: o[c] = korb_kerzen(c, 32, tag)
+            try: o[c] = korb_kerzen(c, 52, tag)      # v177: 50 Tage für die Gewichtung
             except Exception: pass
             time.sleep(0.8)
         return korb_fu_tage(D), o
@@ -13494,7 +13534,9 @@ const KB_N = {QQQ: 'Nasdaq', GLD: 'Gold', BTC: 'Bitcoin', ETH: 'Ethereum'}, kbN 
 // Rückrechnung mit genau diesem Programm (01.01.2023 bis 31.12.2026): [Name, % im Jahr, größter Absturz, je Jahr]
 const KB_ALT = [['Zusammen', 49, 20, [109, 53, 40, 10]], ['nur Trend', 24, 27, [70, 44, 11, -12]], ['nur Zins-Korb', 21, 23, [23, 14, 24, 23]], ['All-World', 17, 17, null]];
 function kbDaten(K){ if (!K || !K.v || !(K.hist || []).length) return null; const h = K.hist, l = h[h.length - 1], x = i => { const a = h.find(z => z[i]), b = [...h].reverse().find(z => z[i]); return a && b ? (b[i] / a[i] - 1) * 100 : null; };
-  return {l, tage: (l[0] - K.t0) / 86400, alt: Date.now() / 1000 - K.t, btc: x(4), welt: x(5), R: [['Zusammen', K.m], ['nur Trend', K.c], ['nur Zins-Korb', K.k]].map(([n, b]) => ({n, v: b.eq, p: b.eq / 100 - 100, dd: b.dd * 100, tr: b.tr, ko: b.ko, fu: b.fu, st: b.eq > 1e4 ? (b.eq / 100 - 100) * 0.73625 : b.eq / 100 - 100})),
+  const gw = K.gw && K.gw.wo != null ? K.gw : null, zl = (n, b) => ({n, v: b.eq, p: b.eq / 100 - 100, dd: b.dd * 100, tr: b.tr, ko: b.ko, fu: b.fu, st: b.eq > 1e4 ? (b.eq / 100 - 100) * 0.73625 : b.eq / 100 - 100});
+  const gh = gw ? h.filter(z => z[6]) : [], g0 = gh[0], g1 = gh[gh.length - 1], nur = (i) => g0 ? (g1[i] / g0[i] - 1) * 100 : null;
+  return {gw, GR: gw ? [zl('Zusammen', gw.g), zl('Zins-Korb', gw.kg)] : [], gv: [nur(1), nur(3)], l, tage: (l[0] - K.t0) / 86400, alt: Date.now() / 1000 - K.t, btc: x(4), welt: x(5), R: [['Zusammen', K.m], ['nur Trend', K.c], ['nur Zins-Korb', K.k]].map(([n, b]) => ({n, v: b.eq, p: b.eq / 100 - 100, dd: b.dd * 100, tr: b.tr, ko: b.ko, fu: b.fu, st: b.eq > 1e4 ? (b.eq / 100 - 100) * 0.73625 : b.eq / 100 - 100})),
     L: Object.entries(K.m.pos).sort((a, b) => b[1] - a[1]), w: Object.entries(K.m.warte || {}), nx: ((Math.floor((Math.floor(K.t / 86400) - 1 - 18262) / 7) + 1) * 7 + 18262 + 1) * 86400}; }
 function kbKurve(h){ if (h.length < 3) return ''; const st = Math.max(1, Math.floor(h.length / 300)), a = h.filter((_, i) => i % st === 0 || i === h.length - 1), al = a.flatMap(x => [x[1], x[2], x[3]]), lo = Math.min(...al), hi = Math.max(...al), t0 = a[0][0], t1 = a[a.length - 1][0], X = t => 4 + (t - t0) / (t1 - t0 || 1) * 312, Y = v => 104 - (v - lo) / (hi - lo || 1) * 98;
   return `<svg viewBox="0 0 320 110" style="width:100%;height:auto;max-height:220px;display:block;margin:6px 0" role="img" aria-label="Verlauf der drei Spielgeld-Konten">${lo <= 1e4 && hi >= 1e4 ? `<line x1="4" x2="316" y1="${Y(1e4)}" y2="${Y(1e4)}" stroke="#64748b" stroke-width=".7" stroke-dasharray="3 3"/>` : ''}${[[2, '#38bdf8', 1.2], [3, '#c084fc', 1.2], [1, '#facc15', 2.2]].map(([i, c, w]) => `<polyline points="${a.map(x => X(x[0]).toFixed(1) + ',' + Y(x[i]).toFixed(1)).join(' ')}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round"/>`).join('')}</svg><p class="note" style="margin:0 0 6px"><b style="color:#facc15">━</b> Zusammen &nbsp; <b style="color:#38bdf8">━</b> nur Trend &nbsp; <b style="color:#c084fc">━</b> nur Zins-Korb</p>`; }
@@ -13503,12 +13545,13 @@ function korbHtml(K){ const d = kbDaten(K); if (!d) return '<p class="note">Star
   return `<p class="note">Start ${fmtDate(K.t0)}, je Konto 10.000 $ Spielgeld, nach Gebühren und Zinsen. Kein echtes Geld.${d.alt > 3 * 3600 ? ' <b class="dn">Letzter Stand ist älter als 3 Stunden.</b>' : ''}</p>
   <div class="tradew"><table class="mem"><tr class="ih"><th>Konto</th><th class="v">Wert</th><th class="v">seit Start</th><th class="v">nach Steuer</th><th class="v">größter Absturz</th></tr>${d.R.map(r => `<tr><td>${r.n}</td><td class="v">${kbZ(r.v)} $</td><td class="v"><b class="${col(r.p)}">${kbP(r.p)}</b></td><td class="v">${kbP(r.st)}</td><td class="v">${r.dd.toFixed(1).replace('.', ',')} %</td></tr>`).join('')}
   <tr><td>Bitcoin halten</td><td class="v"></td><td class="v">${kbP(d.btc)}</td><td></td><td></td></tr><tr><td>All-World halten</td><td class="v"></td><td class="v">${kbP(d.welt)}</td><td></td><td></td></tr></table></div>${kbKurve(K.hist)}
+  ${d.gw ? `<h3 style="font-size:15px;margin:12px 0 4px">Mit Gewichtung nach der Marktlage</h3><div class="tradew"><table class="mem"><tr class="ih"><th>Konto</th><th class="v">Wert</th><th class="v">seit Start</th><th class="v">ohne Gewichtung</th><th class="v">größter Absturz</th></tr>${d.GR.map((r, i) => `<tr><td>${r.n}</td><td class="v">${kbZ(r.v)} $</td><td class="v"><b class="${col(r.p)}">${kbP(r.p)}</b></td><td class="v">${kbP(d.gv[i])}</td><td class="v">${r.dd.toFixed(1).replace('.', ',')} %</td></tr>`).join('')}</table></div><p class="note">Start ${fmtDate(d.gw.t0)}, je 10.000 $. Gerade ${Math.round(50 + 50 * d.gw.x)} % gekauft und ${Math.round(50 - 50 * d.gw.x)} % dagegen gewettet. Je mehr Coins über ihrem 50-Tage-Durchschnitt liegen, desto mehr wird gekauft, höchstens 60 zu 40. In der Rückrechnung stieg der Zins-Korb dadurch im Schnitt von 20 auf 25 % im Jahr, das Gesamtkonto nur von 50 auf 52 %. Ob das hält, muss sich zeigen.</p>` : ''}
   <details class="pwhy"><summary>Was gerade gehalten wird (Konto „Zusammen“)</summary><p class="note"><b class="up">Gekauft:</b> ${liste(d.L.filter(x => x[1] > 0))}</p><p class="note"><b class="dn">Dagegen gewettet:</b> ${liste(d.L.filter(x => x[1] < 0).reverse())}</p>${d.w.length ? `<p class="note">Wartet auf die US-Börse: ${d.w.map(([c, w]) => `${esc(kbN(c))} ${Math.round(w * 100)} %`).join(' · ')}</p>` : ''}<p class="note">Nächste Umschichtung im Zins-Korb: ${fmtDate(d.nx)}. Trend wird jeden Tag geprüft. Bremse: ${K.f >= 0.995 ? 'aus (voller Einsatz)' : `Einsatz auf ${Math.round(K.f * 100)} % verkleinert`}.</p></details>
   <details class="pwhy"><summary>Wie funktioniert das?</summary><p class="note"><b>Trend:</b> Bitcoin, Ethereum und Nasdaq werden nur gehalten, wenn der Kurs über seinen Durchschnitten der letzten 50, 100 und 200 Tage liegt. Dazu immer etwas Gold.</p><p class="note"><b>Zins-Korb:</b> Bei Krypto-Kontrakten zahlen Händler laufend Zinsen. Einmal je Woche werden Coins mit niedrigem Zins gekauft. Gegen Coins mit hohem Zins wird gleich viel gewettet. Steigt oder fällt der ganze Markt, gleicht sich das meist aus. In der Rückrechnung kam etwa die Hälfte des Gewinns aus den Zinsen. Die andere Hälfte kam daher, dass Coins mit hohem Zins danach oft schwächer liefen.</p><p class="note"><b>Zusammen:</b> Trend einfach, Zins-Korb anderthalbfach. Liegt das Konto zurück, wird der Einsatz kleiner.</p></details>
-  <details class="pwhy"><summary>Ehrlich geprüft (Rückrechnung 2023 bis 2026)</summary><div class="tradew"><table class="mem"><tr class="ih"><th></th><th class="v">im Jahr</th><th class="v">gr. Absturz</th><th>2023 / 24 / 25 / 26</th></tr>${KB_ALT.map(a => `<tr><td>${a[0]}</td><td class="v">${kbP(a[1]).replace(',0', '')}</td><td class="v">${a[2]} %</td><td>${a[3] ? a[3].map(x => (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x)).join(' / ') : '–'}</td></tr>`).join('')}</table></div><p class="note"><b>Urteil: knapp, noch nicht bewiesen.</b> Die Regel „nur Coins, die es Ende 2022 schon gab“ kam erst dazu, nachdem der Korb mit ganz jungen Coins schlecht lief (6 bis 20 % im Jahr, bis 39 % Absturz). Die Zahlen sind deshalb eher zu schön. Je nach Wochentag der Umschichtung kamen zusammen +49 bis +62 % heraus, hier steht der niedrigste Wert. Besser als alle 200 Zufallskörbe war der Zins-Korb trotzdem. Was stimmt, zeigt erst das Spielgeld-Konto über viele Monate.</p></details>${K.err ? `<p class="note">Hinweis vom letzten Lauf: ${esc(K.err)}</p>` : ''}`; }
+  <details class="pwhy"><summary>Ehrlich geprüft (Rückrechnung 2023 bis 2026)</summary><div class="tradew"><table class="mem"><tr class="ih"><th></th><th class="v">im Jahr</th><th class="v">gr. Absturz</th><th>2023 / 24 / 25 / 26</th></tr>${KB_ALT.map(a => `<tr><td>${a[0]}</td><td class="v">${kbP(a[1]).replace(',0', '')}</td><td class="v">${a[2]} %</td><td>${a[3] ? a[3].map(x => (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x)).join(' / ') : '–'}</td></tr>`).join('')}</table></div><p class="note"><b>Urteil: knapp, noch nicht bewiesen.</b> Die Regel „nur Coins, die es Ende 2022 schon gab“ kam erst dazu, nachdem der Korb mit ganz jungen Coins schlecht lief (6 bis 20 % im Jahr, bis 39 % Absturz). Die Zahlen sind deshalb eher zu schön. Je nach Wochentag der Umschichtung kamen zusammen +45 bis +56 % heraus, hier steht der Wert für den Tag, den das Programm wirklich nutzt. Besser als alle 200 Zufallskörbe war der Zins-Korb trotzdem. Was stimmt, zeigt erst das Spielgeld-Konto über viele Monate.</p></details>${[K.err, (K.gw || {}).err, K.gwerr].filter(Boolean).map(x => `<p class="note">Hinweis vom letzten Lauf: ${esc(x)}</p>`).join('')}`; }
 function korbTxt(K){ const d = kbDaten(K); if (!d) return 'startet mit dem nächsten Stundenlauf' + (K && K.err ? ' · ' + K.err : ''); const s = v => Math.round(v * 100) / 100;
   return `Start ${fmtDate(K.t0)}, ${d.tage.toFixed(1)} Tage, je 10.000 $ · Bitcoin ${kbP(d.btc)} · All-World ${kbP(d.welt)}\n` + d.R.map(r => `${r.n}: ${kbZ(r.v)} $ (${kbP(r.p)}, nach Steuer ${kbP(r.st)}) · größter Absturz ${s(r.dd)} % · ${r.tr} Umschichtungen · Kosten ${s(r.ko)} $ · Funding/Zinsen ${s(r.fu)} $`).join('\n')
-    + `\nPositionen zusammen: ${d.L.map(([c, v]) => `${kbN(c)} ${kbZ(v)} $`).join(', ') || 'keine'}${d.w.length ? ' · wartet auf US-Börse: ' + d.w.map(x => kbN(x[0])).join(', ') : ''} · Einsatz ${Math.round(K.f * 100)} %\nRückrechnung 2023–2026 mit demselben Programm: ${KB_ALT.map(a => `${a[0]} ${a[1]} % im Jahr / Absturz ${a[2]} %`).join(' · ')} · Urteil: knapp, Coin-Auswahl teils im Nachhinein festgelegt${K.err ? '\nHinweis: ' + K.err : ''}`; }
+    + (d.gw ? `\nMit Gewichtung (v177, Start ${fmtDate(d.gw.t0)}, gerade ${Math.round(50 + 50 * d.gw.x)} zu ${Math.round(50 - 50 * d.gw.x)}): ` + d.GR.map((r, i) => `${r.n} ${kbZ(r.v)} $ (${kbP(r.p)}, ohne Gewichtung im selben Zeitraum ${kbP(d.gv[i])}) · größter Absturz ${s(r.dd)} %`).join(' · ') : '') + `\nPositionen zusammen: ${d.L.map(([c, v]) => `${kbN(c)} ${kbZ(v)} $`).join(', ') || 'keine'}${d.w.length ? ' · wartet auf US-Börse: ' + d.w.map(x => kbN(x[0])).join(', ') : ''} · Einsatz ${Math.round(K.f * 100)} %\nRückrechnung 2023–2026 mit demselben Programm: ${KB_ALT.map(a => `${a[0]} ${a[1]} % im Jahr / Absturz ${a[2]} %`).join(' · ')} · Urteil: knapp, Coin-Auswahl teils im Nachhinein festgelegt${K.err ? '\nHinweis: ' + K.err : ''}`; }
 async function korbRender(){ const b = $('korbx'); if (!b) return; try { b.innerHTML = korbHtml(await ttGet('hl/korb')); } catch (e) { b.innerHTML = korbHtml(null); } }
 async function paperRender(){ korbRender(); const b = $('paper'); if (!b) return; b.innerHTML = '<span class="mut">rechnet …</span>'; try { b.innerHTML = paperTable(await paperCalc(), false); } catch (e) { b.innerHTML = '<span class="mut">Fehler: ' + esc(String(e)) + '</span>'; } }
 // ---- v54: Langzeit-Auswertung der Muster über alle Coins (Server). Es zählen nur Muster mit ≥ 20 Fällen und ≥ 10 Punkten über Zufall.
