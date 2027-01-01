@@ -1,4 +1,51 @@
-# Wunschliste Dashboards – Stand 31.12.2026, Version 174
+# Wunschliste Dashboards – Stand 01.01.2027, Version 175
+
+## Krypto – untersucht 31.12.2026: Börsen-Ausreißer (Tom: „rechne doch da mal ein bisschen was durch, was uns Gewinn bringt“)
+- Anlass: Der Trader 0x8bae… (Note 88) lässt sich nicht nachmachen. 65 % seines Gewinns kommen aus 56 Käufen, bei denen ein Coin auf Hyperliquid plötzlich 5 bis 15 % unter Binance lag (95 % im Plus). Er reagiert in derselben Sekunde.
+- Regel im Test: Kauf-Auftrag x % unter dem Binance-Kurs, nur wenn der Abstand am Ende der Kerze davor höchstens 2 % war. Verkauf, sobald Hyperliquid wieder am Binance-Kurs ist (−0,5 %), spätestens nach 24 Std. 0,2 % Kosten je Trade, vor Steuer. 149 Coins, 208 Tage Stundenkerzen.
+- 5 %: 116 Trades, 92 % im Plus, Ø +3,6 %. 6 %: 77, 94 %, +4,8 %. 8 %: 32, 97 %, +7,5 %. 10 %: 20, alle, +10,7 %. Beide Hälften im Plus, die zweite schwächer.
+- Liegen gleichzeitig Aufträge bei allen 149 Coins, wird das Geld dünn verteilt: bei 5 % Abstand in 208 Tagen +5,7 % (Aufträge zusammen 2× Konto) bzw. +12,6 % (4,3× Konto, mehr lässt die Börse bei allen 149 nicht zu).
+- Ohne Schutz gegen dauerhaften Abstand (INIT, ACE, SYRUP, MEME) bei 6 % nur noch Ø +1,2 %, schlechtester Trade −31 %.
+- Nicht geprüft: Finanzierungskosten, inzwischen gelöschte Coins (fehlen).
+- Gegenprobe 830 Tage (4-Stunden-Kerzen, 148 Coins, Aufträge zusammen 2× Konto, vor Steuer): 5 % Abstand 389 Trades, +12,7 % im Jahr; nur Coins mit Höchsthebel 3: 192 Trades, +13,9 %. Jedes Halbjahr im Plus, aber der 10.10.2025 (42 Käufe zugleich, Ø +16 %) macht rund ein Drittel aus. Ohne ihn grob 8 bzw. 11 %. Schlechteste Trades: ARB −34 % (10.10.2025), SOPH −21 %.
+- Gestaffelte Aufträge (Tom, 01.01.2027: alle Stufen, je tiefer desto mehr) bei gleichem Geld schlechter: 5/8/12 % gleich verteilt +7,7 %, sechs Stufen mit mehr Geld unten +4,7 %.
+- Coin-Auswahl nur aus der ersten Hälfte, Ergebnis in der zweiten: alle +7,2 % im Jahr, Höchsthebel 3 +10,8 %, 40 mit kleinstem Umsatz +13,2 %, 40 Gewinner von vorher +8,8 %.
+- Ausführung: Fällt der Kurs unter den eigenen Auftrag, wurde er vorher bedient (bester Preis zuerst). Offen bleibt das rechtzeitige Nachziehen an den Binance-Kurs.
+- Schutzregeln (Tom, 01.01.2027; 830 Tage, 64 Coins mit Höchsthebel 3, 5 % Abstand, 2× Konto; ohne Schutz +13,9 % im Jahr):
+  - Stop-Loss an der Börse, Abstand zum Kaufpreis: 3 % −6,7 %, 5 % −1,8 %, 10 % +3,2 %, 15 % +4,8 %, 20 % +5,5 %. Er löst in der kurzen Spitze aus, auch der Konto-Rückgang wird größer (0,7 → 4,5 bis 8,6 %).
+  - Notbremse nach dem Binance-Kurs (nur am Kerzenende geprüft): kostet fast nichts (+13,8 %), verhinderte aber auch den schlechtesten Trade nicht.
+  - Höchstens 5 Käufe am Tag +11,8 %, höchstens 5 offen +11,3 %, Pause bei Bitcoin −7 % in 24 Std. +9,8 %. Spätester Verkauf nach 4 bis 72 Std. macht kaum einen Unterschied.
+  - Erst beim Absturz kaufen, 10 % vom Konto je Trade, 5 am Tag, 5 offen, Bitcoin-Pause, Binance-Notbremse: +34 % im Jahr, vorsichtig gerechnet +23 %, Rückgang 2 bis 5 %. Setzt Reaktion binnen etwa einer Sekunde voraus.
+- Kaufpreis ist eine Annahme (5 % unter der Mitte der Binance-Kerze). Vom Kerzenanfang gerechnet bleiben nur +4,4 % (64 Coins) bzw. +0,6 % (alle). Vergleich mit 15-Minuten-Kerzen bei denselben 20 Trades: Ø +3,6 % gegen +2,8 % (Mitte) und +0,2 % (Kerzenanfang), die Mitte ist also eher realistisch.
+- Mehrgleisig mit einem Konto (Tom, 01.01.2027, auch länger gehaltene Strategien; 830 Tage, 64 Coins, vor Steuer):
+  - Bausteine allein: Kaufen beim Absturz mit 10 % je Trade +42 % im Jahr (vorsichtig +21 %), Aufträge vorab 2× Konto +11,6 %. Bitcoin-Trend (200-Tage-Linie ±3 %) mit halbem Konto +4,1 %, Rückgang 12 %. Seit 2018 mit ganzem Konto +27 % gegen +18 % beim Halten, Rückgang 52 statt 77 %.
+  - Zusammen: Aufträge vorab + halbes Konto Bitcoin-Trend +16,2 %, Rückgang 12 %. Gleichlauf der Tagesergebnisse −0,13.
+  - Trick nach oben (Leerverkauf 5 % über Binance): 86 Trades, 90 % im Plus, +4,0 % im Jahr, vorsichtig +1,4 %. Seltener, schlechtester −16 %.
+  - Bitcoin kaufen und gleich viel leerverkaufen (Zinsen der Börse): letzte 4 Halbjahre 8,4 / 3,2 / 11,2 / 10,0 % im Jahr auf den Betrag, Gebühren und gebundenes Geld noch nicht abgezogen.
+  - Gewinner kaufen, Verlierer leerverkaufen (wöchentlich): erste Hälfte stark, zweite −25 bis −67 % im Jahr, verworfen.
+- Eigene Strategie „Dauerteil“ (Tom, 01.01.2027: Ziel 100 % im Jahr). Entwickelt nur mit Daten 07/2018 bis 2022, dann eingefroren und einmal 2023 bis 2026 geprüft. 💡 noch ohne Bau-Freigabe.
+  - Regel: Bitcoin und Ethereum, je Coin Anteil der drei Durchschnitte 50/100/200 Tage, über denen der Kurs liegt, mal 40 % ÷ Schwankung im Jahr (40 Tage) ÷ √2, zusammen höchstens 100 %. Nur kaufen. Umgeschichtet wird erst ab spürbarer Abweichung (2 Punkte + 15 %). Davon das halbe Konto („halber Kern“), freies Geld je zur Hälfte Nasdaq und Gold. 0,1 % Kosten, vor Steuer.
+  - Prüfzeit im Jahr: halber Kern + Nasdaq/Gold +33,8 % (Rückgang 23 %), ganzer Kern + Nasdaq/Gold +42,4 % (30 %), ganzer Kern allein +35,0 % (34 %). Zum Vergleich Bitcoin +31,4 % (65 %), Nasdaq +26,3 % (23 %), Welt-Aktien +17,0 % (17 %), halb Nasdaq halb Gold +23,0 % (20 %). Jahre halber Kern: 65 / 53 / 31 / −3 %.
+  - Ertrag je Risiko kaum besser als halb Nasdaq, halb Gold (1,38 gegen 1,36). Lernzeit +31,9 % (Rückgang 38 %). Beim ganzen Kern ändern andere Durchschnitte oder ein Tag Verspätung wenig (35 bis 40 % statt 42 %).
+  - 100 % im Jahr (829 Tage, Trick vorsichtig 10 % je Trade + Dauerteil mit halbem Konto): ohne Hebel +33 %, Hebel 2 +66 %, Hebel 3 +101 % bei 37 % Rückgang; im Zufallstest über 3 Jahre nur in 51 % der Fälle erreicht. Bringt der Trick nur die Hälfte: Hebel 3 +54 %, Ziel in 13 % der Fälle. Dauerteil allein mit Hebel 3: in 67 % der Fälle mehr als halbiert.
+- ⚠️ Korrektur (01.01.2027, abends): Die Variante „kauft erst beim Absturz“ (sofortige Reaktion, 10 bis 30 % je Trade, auch Grundlage der 100-%-Rechnung oben) ist nicht belegt. Ihr Vorbild 0x8bae… taugt nicht als Vorlage: seine Blitz-Käufe liegen fast immer genau am Kerzentief und wirken, als könnte ein Fremder sie nicht nachmachen. Warum, ist von außen nicht beweisbar. Ohne seine Käufe:
+  - Trick mit vorab liegenden Aufträgen (64 Coins, 2×): je nach Kaufpreis-Annahme +1,8 bis +11,3 % im Jahr. Mit Aufträgen, die nur alle 5 bzw. 15 Min. oder stündlich nachgezogen werden, bleibt bei 5 % Abstand nichts übrig (72 Käufe in 17 Tagen, Schnitt +0,3 %; 15 Min. und 1 Std. im Minus).
+- ✅ erledigt (v175, Toms „Ja“ vom 01.01.2027): „Trend + Zins-Korb“ läuft als Spielgeld-Strategie im Stundenlauf (`korb_lauf`, Stand in `hl-daten:data/hl/korb.json`), drei Konten zu je 10.000 $ (zusammen, nur Trend, nur Zins-Korb). Anzeige unter „Papier“ ganz oben (`korbRender`), eigener Abschnitt im Bericht Paket 1.
+  - Gegenprobe mit genau diesem Programm, 2023 bis 2026: zusammen +49 % im Jahr, Absturz 20 % (Jahre +109/+53/+40/+10), Trend +24/−27, Zins-Korb +21/−23. Weniger als die +60 % unten, weil Bitcoin und Ether hier laufende Zinsen kosten. Je nach Wochentag der Umschichtung +49 bis +62 %.
+  - Der Ehrlichkeits-Check der Rangliste kann nur Strategien mit einem einzelnen Coin rechnen. Geprüft wurde deshalb von Hand (Lernzeit bis 2022, Prüfzeit ab 2023, 200 Zufallskörbe, Wochentage, dreifache Kosten). Urteil in der App: knapp.
+  - Regeln sind eingefroren. Erste Auswertung frühestens nach 3 Monaten.
+- Eigene Strategie „Depot C + Zins-Korb“ (Untersuchung 01.01.2027):
+  - Depot C: BTC-Trend 0,6 + ETH-Trend 0,6 + Nasdaq-Trend 0,6 (Durchschnitte 50/100/200 Tage, Größe nach Schwankung) + Gold 0,3, höchstens 2× Konto, Kontobremse. Allein 2023 bis 2026 +32 % im Jahr, Absturz 26 %, aber 2026 −11 %.
+  - Zins-Korb: jede Woche Coins mit niedrigem Funding-Zins kaufen und Coins mit hohem leerverkaufen, beide Seiten gleich groß, Größe nach Schwankung (Mittel aus 7/14/30 Tagen Zins und 12/20/33 % der Coins). Quelle: öffentliches Binance-Archiv, 943 Kontrakte inkl. eingestellter.
+  - Korb allein 2023 bis 2026 (60 Coins: Ende 2022 schon gehandelt und heute auf Hyperliquid): +18,9 % im Jahr, Absturz 16 %, jedes Jahr im Plus. Alle 141 Coins von Ende 2022 inkl. gestorbener: +17,5 % / 14 %. 200 Zufallskörbe: Mitte −4,8 %, bester +15,7 %. Am 10.10.2025 zwischendurch nur −1,4 %.
+  - Das Signal muss der Binance-Zins sein: mit Hyperliquid-Zins als Signal (19 Coins, ab 2024) nur +9 statt +29 % im Jahr. Auswahl nach Binance, Zinsen bezahlt auf Hyperliquid (soweit bekannt): +18,7 %. Hyperliquid liefert den aktuellen Binance-Zins kostenlos mit (predictedFundings).
+  - Schwachstelle: Mit den jeweils 25 bis 100 meistgehandelten Coins (auch ganz junge) nur +6 bis +20 % im Jahr bei 36 bis 39 % Absturz, 2026 im Minus. Die Regel „nur Coins, die es Ende 2022 schon gab“ kam erst nach diesem Ergebnis dazu.
+  - Zusammen (C 1× + Korb 1,5×, Gesamtbremse), 2023 bis Nov. 2026: +60 % im Jahr, Absturz 20 % (Jahre +91/+103/+55/+6), nach Steuer ca. +45 %. Dreifache Kosten +49/−21. Korb nur halb so gut +40/−23. Zufallstest 3 Jahre: Mitte +55 %, schlechtes Zehntel +19 %, Absturz über 30 % in 5 %, 100 % im Jahr in 10 % der Läufe. Korb 3× ohne Bremse: +120 %, aber Absturz 40 %.
+  - Verworfen: schnellerer Trend auf Stunden, Gewinner gegen Verlierer (Lernzeit +20, Prüfzeit −20 % im Jahr), Kaufaufträge 10 bis 40 % unter Kurs (Prüfzeit nur +4 bis +13 %, am 10.10.2025 bis −50 %).
+- ⏸ Zurückgestellt (Tom, 01.01.2027): Test mit Spielgeld auf einem Raspberry Pi, den er gerade noch nicht bei sich hat. Die stündlichen Läufe reichen dafür nicht.
+- Größe je Auftrag in der Rechnung: 1,3 % vom Konto (Aufträge zusammen 2× Konto) bzw. 2,9 % (4,3×). 10 % je Auftrag bei allen Coins geht nicht (zusammen 15× Konto).
+- Geprüft 01.01.2027: Hyperliquid hält für wartende Aufträge Sicherheit zurück (Konto ohne Position mit 843 Tsd. $, nur 128 Tsd. frei). Höchsthebel je Coin 3 bis 40, bei 64 der 149 nur 3.
+- Nur diese 64 Coins mit Höchsthebel 3, 5 % Abstand: 75 Trades, 2× Konto +8,2 %, 3× Konto (Grenze) +12,5 %. Höchstens 7 zugleich, bei allen 149 Coins bis zu 21.
 
 ## Krypto v174 (gemeinsamer Teil, 31.12.2026)
 - ✅ Benachrichtigungen der Aktien-App heißen in den Einstellungen „günstiger als sonst“ und „teurer als sonst“ statt „Kaufzone“ und „Verkaufszone“ (wortgleich in allen drei Apps).
