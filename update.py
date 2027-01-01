@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Krypto-Dashboard – Version 174 – 31.12.2026 22:31
-APP_VERSION = "174 (31.12.2026 22:31)"
+# Krypto-Dashboard – Version 175 – 01.01.2027 20:26
+APP_VERSION = "175 (01.01.2027 20:26)"
 
 # ------------------------------------------------------------------ Kursarchiv (Minutenkurse) – eigener kleiner Lauf, nur Python-Bordmittel (v62/v130, v63/v131: Alpaca + schlanker Abruf)
 #   Aufruf: python3 update.py --archiv <ordner>   (Steuerdatei .github/workflows/kurse.yml, einmal täglich)
@@ -646,7 +646,7 @@ import re
 import shutil
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 import numpy as np
@@ -5861,6 +5861,251 @@ def hl_gvl(cp, t, ctx, GV, ok):
     return cp
 
 
+# ------------------------------------------------------------------ v175: eigene Strategie „Trend + Zins-Korb“ (Spielgeld)
+#   Drei Spielgeld-Konten mit je 10.000 $, Stand in data/hl/korb.json (Zweig hl-daten), eine Runde je Stunde:
+#   c = Trend: Bitcoin, Ethereum und Nasdaq nur über ihren Durchschnitten (50/100/200 Tage, Größe nach Schwankung), dazu Gold. Höchstens 2× Konto, eigene Bremse.
+#   k = Zins-Korb: einmal je Woche Coins mit niedrigem Binance-Funding kaufen und Coins mit hohem leerverkaufen, beide Seiten gleich groß.
+#   m = zusammen: Trend 1× + Zins-Korb 1,5×, gemeinsame Bremse nach Rückstand vom Höchststand.
+#   Kosten je Umschichtung: 0,1 % (Trend-Werte) und 0,07 % (übrige Coins). Funding wie auf Hyperliquid, 5 % Zinsen im Jahr auf Nasdaq und Gold.
+#   Regeln eingefroren am 01.01.2027 (Untersuchung in NOTIZEN.md). Nichts daran ändern – neue Ideen als neue Strategie daneben.
+KORB_P = "data/hl/korb.json"
+# Alle Coins, die es Ende 2022 als Binance-Kontrakt gab und die Hyperliquid noch führt (ohne LIT: das Kürzel gehört dort inzwischen einem anderen Coin)
+KORB_COINS = ("kLUNC kSHIB AAVE ADA ALGO APE APT AR ATOM AVAX AXS BCH BNB BTC CELO COMP CRV DASH DOGE DOT DYDX ENS ETC ETH FIL GALA GMT HBAR ICP IMX INJ IOTA LDO LINK "
+              "LTC NEAR NEO OP PEOPLE RSR RUNE SAND SNX SOL SUSHI TRB TRX UNI XLM XMR XRP ZEC ZEN").split()
+KORB_TREND = {"BTC": (0.6, 0.4, 1.0), "ETH": (0.6, 0.4, 1.0), "QQQ": (0.6, 0.2, 1.5)}      # Anteil, Ziel-Schwankung im Jahr, höchstens
+KORB_GOLD = 0.3
+KORB_BOERSE = ("QQQ", "GLD")
+KORB_TAG0 = 18262                       # 01.01.2020: ab hier zählen die Wochen
+
+
+def korb_tage(cl, bis):
+    """{Tag: Schlusskurs} → lückenlose Reihe bis Tag „bis“ (Wochenende = letzter Kurs)."""
+    d0 = min(cl); out = []; v = None
+    for d in range(d0, bis + 1):
+        v = cl.get(d, v); out.append(v)
+    return np.array(out, dtype=float)
+
+
+def korb_trend(x, ziel, hoechst, boerse):
+    """Anteil nach Trend (über 50/100/200 Tagen) und Schwankung (40 Tage). Kleine Änderungen unter 0,1 bleiben liegen."""
+    n = len(x)
+    if n < 201: return None
+    c = np.cumsum(np.r_[0, x]); s = np.zeros(n)
+    for m in (50, 100, 200): s[m - 1:] += x[m - 1:] > (c[m:] - c[:-m]) / m
+    r2 = np.cumsum(np.r_[0, 0, (x[1:] / x[:-1] - 1) ** 2]); v = np.full(n, np.inf); v[40:] = np.sqrt((r2[41:] - r2[1:-40]) / 40 * 365) * ((365 / 252) ** 0.5 * 0.83 if boerse else 1)
+    w = np.where(v > 0.03, np.minimum(hoechst, s / 3 * ziel / v), 0); h = 0.0
+    for z in w[200:]:
+        if abs(z - h) > 0.1 or (z == 0 and h != 0): h = float(z)
+    return h
+
+
+def korb_ziel_trend(CL, tag):
+    """Anteile des Trend-Teils aus Schlusskursen bis einschließlich „tag“, zusammen höchstens 2× Konto."""
+    w = {}
+    for c, (an, ziel, hoechst) in KORB_TREND.items():
+        t = korb_trend(korb_tage(CL[c], tag), ziel, hoechst, c in KORB_BOERSE)
+        if t is None: return None
+        w[c] = an * t
+    w["GLD"] = KORB_GOLD; g = sum(w.values())
+    return {c: v * min(1, 2 / g) for c, v in w.items()}
+
+
+def korb_ziel_zins(FU, CL, tag):
+    """Anteile des Zins-Korbs: Mittel aus 9 Ranglisten (Zins der letzten 7/14/30 Tage × 12/20/33 % der Coins), je Seite zusammen 0,5× Konto."""
+    G = {}
+    vol = {}
+    for c, cl in CL.items():
+        x = [cl.get(d) for d in range(tag - 30, tag + 1)]
+        if all(x): r = np.diff(x) / np.array(x[:-1]); vol[c] = max(0.01, float(np.sqrt((r ** 2).mean())))
+    for n in (7, 14, 30):
+        z = {}
+        for c in vol:
+            a = [FU[c][d] for d in range(tag - n + 1, tag + 1) if d in FU.get(c, {})]
+            if len(a) >= 0.8 * n: z[c] = sum(a) / len(a)
+        if len(z) < 20: return None
+        o = sorted(z, key=lambda c: (z[c], c))
+        for an in (0.12, 0.2, 0.33):
+            m = max(3, int(len(o) * an))
+            for seite, L in ((1, o[:m]), (-1, o[-m:])):
+                s = sum(1 / vol[c] for c in L)
+                for c in L: G[c] = G.get(c, 0) + seite * 0.5 / vol[c] / s / 9
+    return G
+
+
+def korb_konto(t):
+    return {"eq": 10000.0, "pos": {}, "mk": {}, "hw": 10000.0, "top": 10000.0, "dd": 0.0, "tr": 0, "ko": 0.0, "fu": 0.0, "warte": {}}
+
+
+def korb_bewerten(b, px, fund, std):
+    """Kursgewinne, Funding und Zinsen seit der letzten Runde. Fehlt ein Kurs, bleibt der alte stehen."""
+    g = f = 0.0
+    for c, v in list(b["pos"].items()):
+        z = v * (fund.get(c, 0) if c not in KORB_BOERSE else 0.05 / 8760) * std; f -= z
+        if px.get(c) and b["mk"].get(c):
+            d = v * (px[c] / b["mk"][c] - 1); g += d; b["pos"][c] = v + d; b["mk"][c] = px[c]
+    b["fu"] += f; b["eq"] += g + f
+    if b["eq"] <= 0: b.update(eq=0.0, pos={}, mk={}, warte={})
+    b["top"] = max(b["top"], b["eq"]); b["dd"] = max(b["dd"], 1 - b["eq"] / b["top"])
+
+
+def korb_handeln(b, ziel, px, offen):
+    """Anteile auf die Zielwerte bringen. Nasdaq und Gold nur bei offener Börse, sonst wartet der Auftrag."""
+    if b["eq"] <= 0: return 0
+    um = 0.0; eq = b["eq"]
+    for c, w in ziel.items():
+        if c in KORB_BOERSE and not offen: b["warte"][c] = w; continue
+        b["warte"].pop(c, None); d = w * eq - b["pos"].get(c, 0)
+        if not px.get(c):
+            if w == 0 and c in b["pos"]: d = -b["pos"][c]      # nicht mehr gelistet: zum letzten bekannten Kurs raus
+            else: continue
+        if abs(d) < 1e-6 * eq: continue
+        k = abs(d) * (0.001 if c in KORB_TREND or c == "GLD" else 0.0007); b["ko"] += k; b["eq"] -= k; um += abs(d)
+        if w == 0: b["pos"].pop(c, None); b["mk"].pop(c, None)
+        else: b["pos"][c] = w * eq; b["mk"][c] = px[c]
+    if um: b["tr"] += 1
+    return um / eq
+
+
+def korb_anteil(b): return {c: v / b["eq"] for c, v in b["pos"].items()} if b["eq"] > 0 else {}
+
+
+def korb_rueck(b):
+    """Rückstand vom Höchststand; der Höchststand gleitet je Tag 0,2 % des Abstands nach, damit es nach langen Flauten weitergeht."""
+    b["hw"] = max(b["hw"], b["eq"]); b["hw"] += (b["eq"] - b["hw"]) * 0.002; return 1 - b["eq"] / b["hw"]
+
+
+def korb_runde(D, now, px, fund, offen, hol_trend, hol_zins):
+    """Eine Runde. hol_trend() / hol_zins() liefern die Tageskurse erst, wenn sie gebraucht werden (Trend täglich, Korb wöchentlich)."""
+    t = int(now) // 3600 * 3600; tag = int(now) // 86400 - 1
+    if not D.get("v"): D.update(v=1, t0=t, t=int(now), px0={c: px[c] for c in ("BTC", "QQQ", "VT") if px.get(c)}, hist=[], f=1.0, fa=None, log=[], **{k: korb_konto(t) for k in "ckm"})
+    std = max(0, (now - D["t"]) / 3600); C, K, M = D["c"], D["k"], D["m"]
+    for c in ("QQQ", "VT"):
+        if px.get(c): D["px0"].setdefault(c, px[c])
+    for b in (C, K, M): korb_bewerten(b, px, fund, std)
+    D["t"] = int(now); wo = (tag - KORB_TAG0) // 7; neu_k = neu_c = False
+    D["err"] = None
+    if D.get("wo") != wo:
+        try: FU, CL = hol_zins(tag); z = korb_ziel_zins(FU, CL, tag)
+        except Exception as e: z = None; D["err"] = f"Zins-Korb: {type(e).__name__}: {e}"[:120]
+        if z:
+            korb_handeln(K, {**{c: 0 for c in K["pos"]}, **z}, px, True); D["wo"] = wo; D["wt"] = int(now); neu_k = True; D["fa"] = None; D["zins"] = {c: round(sum(FU[c].get(d, 0) for d in range(tag - 13, tag + 1)) / max(1, sum(d in FU[c] for d in range(tag - 13, tag + 1))) * 36500, 1) for c in z}
+    if D.get("dt") != tag:
+        try: w = korb_ziel_trend(hol_trend(tag), tag)
+        except Exception as e: w = None; D["err"] = f"Trend: {type(e).__name__}: {e}"[:120]
+        if w:
+            r = korb_rueck(C); f = 0.15 if r > 0.20 else 0.35 if r > 0.14 else 0.6 if r > 0.08 else 1; h = korb_anteil(C); h.update(C["warte"])
+            w = {c: v * f for c, v in w.items()}; w = {c: v for c, v in w.items() if (v == 0 and h.get(c)) or abs(v - h.get(c, 0)) > 0.02 + 0.1 * abs(h.get(c, 0))}
+            if w: korb_handeln(C, w, px, offen)
+            D["dt"] = tag; D["fc"] = f; neu_c = True; D["f"] = min(1, max(0.15, 1 - korb_rueck(M) / 0.35))
+    for b in (C, M):
+        if offen and b["warte"]: korb_handeln(b, dict(b["warte"]), px, True)
+    if neu_k or neu_c:
+        f = D["f"]; a = korb_anteil(C); a.update(C["warte"]); q = korb_anteil(K); z = {c: f * (a.get(c, 0) + 1.5 * q.get(c, 0)) for c in set(a) | set(q) | set(M["pos"])}; h = korb_anteil(M); h.update(M["warte"])
+        voll = neu_k or D.get("fa") is None or abs(f - D["fa"]) > 0.1
+        if not voll: z = {c: v for c, v in z.items() if c in a and abs(v - h.get(c, 0)) > 0.02 + 0.1 * abs(h.get(c, 0))}
+        if z: korb_handeln(M, z, px, offen)
+        if voll and q: D["fa"] = f
+    D["hist"].append([t, round(M["eq"], 2), round(C["eq"], 2), round(K["eq"], 2), px.get("BTC"), px.get("VT")])
+    if len(D["hist"]) > 24 * 400: HL_RAW.setdefault("alt", {})["korb"] = D["hist"][:-24 * 400]; D["hist"] = D["hist"][-24 * 400:]      # Altes kommt mit ins Archiv
+    return D
+
+
+def korb_bin_archiv(c, mon):
+    """Ein Monat Binance-Funding aus dem öffentlichen Archiv: {Tag: Summe des Tages}. None = noch nicht da."""
+    import io, zipfile
+    s = ("1000" + c[1:] if c[0] == "k" else c) + "USDT"; pf = f"data/futures/um/monthly/fundingRate/{s}/{s}-fundingRate-{mon}.zip"; r = None
+    for h in ("https://data.binance.vision/", "https://s3-ap-northeast-1.amazonaws.com/data.binance.vision/"):
+        try:
+            r = SESSION.get(h + pf, timeout=25)
+            if r.status_code in (200, 404): break
+        except Exception: r = None
+    if r is None or r.status_code != 200: return None
+    z = zipfile.ZipFile(io.BytesIO(r.content)); o = {}
+    for ln in z.read(z.namelist()[0]).decode().splitlines():
+        a = ln.split(",")
+        if a[0].isdigit(): d = int(a[0]) // 86400000; o[d] = o.get(d, 0) + float(a[2])
+    return o
+
+
+def korb_funding(D, now, pred):
+    """Binance-Funding mitschreiben: je Coin zählt der letzte Stand vor jeder Abrechnung. Ist ein Monat im Archiv, ersetzt er die eigene Mitschrift."""
+    from concurrent.futures import ThreadPoolExecutor
+    F = D.setdefault("fu", {}); P = D.setdefault("nx", {}); tag = int(now) // 86400
+    for c, x in pred.items():
+        rate, nft, iv = x; a = P.get(c)
+        if a and a[1] != nft and a[1] <= now * 1000:
+            b = F.setdefault(c, {}).setdefault(str(a[1] // 86400000), [0.0, 0, 24 / a[2]])
+            if b[2]: b[0] += a[0]; b[1] += 1
+        P[c] = [rate, nft, iv]
+    m1 = datetime.fromtimestamp(now, timezone.utc).replace(day=1); m2 = (m1 - timedelta(days=1)).replace(day=1); m3 = (m2 - timedelta(days=1)).replace(day=1)
+    for m in (f"{m3:%Y-%m}", f"{m2:%Y-%m}"):
+        if m in D.setdefault("arch", []) or D.get("av", {}).get(m) == tag: continue
+        with ThreadPoolExecutor(6) as ex: R = dict(zip(KORB_COINS, ex.map(lambda c: korb_bin_archiv(c, m), KORB_COINS)))
+        for c, o in R.items():
+            for d, v in (o or {}).items(): F.setdefault(c, {})[str(d)] = [v, 1, 0]      # 0 = aus dem Archiv, vollständig
+        if sum(1 for o in R.values() if o) >= 0.9 * len(KORB_COINS): D["arch"].append(m)
+        else: D.setdefault("av", {})[m] = tag                                            # morgen wieder nachsehen
+    for c in F: F[c] = {d: v for d, v in F[c].items() if int(d) >= tag - 75}
+    D["arch"] = D["arch"][-4:]; D["av"] = {k: v for k, v in D.get("av", {}).items() if v >= tag - 40}
+
+
+def korb_fu_tage(D):
+    """Mitschrift → {Coin: {Tag: Summe}}; fehlen einzelne Abrechnungen, wird auf den ganzen Tag hochgerechnet."""
+    return {c: {int(d): (v[0] if not v[2] else v[0] / v[1] * v[2]) for d, v in o.items() if not v[2] or v[1] >= v[2] / 2} for c, o in D.get("fu", {}).items()}
+
+
+def korb_kerzen(c, tage, bis):
+    j = hl_post({"type": "candleSnapshot", "req": {"coin": c, "interval": "1d", "startTime": (bis - tage) * 86400000, "endTime": (bis + 1) * 86400000 - 1}}, 20)
+    return {int(k["t"]) // 86400000: float(k["c"]) for k in j or [] if int(k["t"]) // 86400000 <= bis}
+
+
+def korb_yahoo(sym):
+    """(Kurs, Zeit) eines US-Papiers – None, wenn Yahoo nicht antwortet."""
+    try:
+        m = alarm_json("https://query1.finance.yahoo.com/v8/finance/chart/" + sym, {"range": "1d", "interval": "5m", "includePrePost": "false"})["chart"]["result"][0]["meta"]
+        return float(m["regularMarketPrice"]), int(m["regularMarketTime"])
+    except Exception:
+        return None
+
+
+def korb_lauf():
+    """Stündlich nach hl_collect: Kurse aus derselben Marktabfrage, dazu Binance-Funding (liefert Hyperliquid mit), Nasdaq, Gold und All-World von Yahoo."""
+    D = prev_json(KORB_P) or {}; now = time.time(); MK = HL_RAW.get("markt") or {}; px = {}; fund = {}
+    for c in KORB_COINS:
+        x = MK.get(c)
+        if x and x[0]: px[c] = float(x[0]); fund[c] = float(x[3] or 0)
+    if len(px) < 30: raise RuntimeError("zu wenige Kurse")
+    pred = {}
+    for c, L in hl_post({"type": "predictedFundings"}, 30):
+        b = dict(L).get("BinPerp") if c in KORB_COINS else None
+        if b and b.get("fundingIntervalHours"): pred[c] = (float(b["fundingRate"]), int(b["nextFundingTime"]), int(b["fundingIntervalHours"]))
+    Y = {s: korb_yahoo(s) for s in ("QQQ", "GLD", "VT")}; px.update({s: y[0] for s, y in Y.items() if y}); offen = all(Y[s] and now - Y[s][1] < 1500 for s in KORB_BOERSE)
+    korb_funding(D, now, pred)
+
+    def trend(tag):
+        o = {c: korb_kerzen(c, 420, tag) for c in ("BTC", "ETH")}
+        s = yahoo_daily("QQQ"); o["QQQ"] = {int(a) // 86400: float(v) for a, v in s.items() if tag - 600 <= int(a) // 86400 <= tag}
+        if tag not in o["BTC"] or tag not in o["ETH"] or max(o["QQQ"]) < tag - 5: raise RuntimeError("Tageskurse noch nicht fertig")
+        return o
+
+    def zins(tag):
+        o = {}
+        for c in KORB_COINS:
+            if c not in px: continue
+            try: o[c] = korb_kerzen(c, 32, tag)
+            except Exception: pass
+            time.sleep(0.8)
+        return korb_fu_tage(D), o
+    try:
+        korb_runde(D, now, px, fund, offen, trend, zins)
+    except Exception as e:
+        D["err"] = f"{type(e).__name__}: {e}"[:120]
+    if D.get("err"): print("::warning::Trend + Zins-Korb:", D["err"])
+    if D.get("v"): save_json(KORB_P, D)
+    else: save_json(KORB_P, {k: D[k] for k in ("fu", "nx", "arch", "av", "err") if k in D})
+    return D
+
+
 # ------------------------------------------------------------------ v155: Rohdaten jeder Runde aufheben
 #   Je Tag eine gepackte Datei data/hl/roh/JJJJ-MM-TT.jsonl.xz (eine Zeile = eine Runde): alle Coins mit Kurs, Funding, Open Interest …, alle Positionen
 #   der beobachteten Konten mit Einstieg, Hebel und Liquidationskurs, Orderbuch und letzte Trades. Dazu einmal am Tag die Bestenliste.
@@ -5944,8 +6189,8 @@ def hl_vergleich(vor, folder):
                     if len(M) > len(rb):
                         with open(b, "w", encoding="utf-8") as f: json.dump({"rows": [M[k] for k in sorted(M)]}, f, separators=(",", ":"))
                         out.append(f"{rel}: {len(M) - len(rb)} Stunden zurückgeholt")
-                elif rel.endswith("data/hyperliquid.json") or rel == "hyperliquid.json" or fn in ("state.json", "fund.json"):
-                    n = (lambda o: len((o.get("h") or {}).get("t") or [])) if fn == "hyperliquid.json" else (lambda o: len(o.get("A") or [])) if fn == "state.json" else (lambda o: len(o.get("d") or {}))
+                elif rel.endswith("data/hyperliquid.json") or rel == "hyperliquid.json" or fn in ("state.json", "fund.json", "korb.json"):
+                    n = (lambda o: len((o.get("h") or {}).get("t") or [])) if fn == "hyperliquid.json" else (lambda o: len(o.get("A") or [])) if fn == "state.json" else (lambda o: len(o.get("hist") or [])) if fn == "korb.json" else (lambda o: len(o.get("d") or {}))
                     na = n(lies(a))
                     try: nb = n(lies(b))
                     except ValueError: nb = -1
@@ -8191,6 +8436,10 @@ if len(sys.argv) > 2 and sys.argv[1] == "--hl":
         _keep = set(_pj_pages("data/hl/keep.json") or [])
         _old, _sm = hl_collect(prev_json("data/hyperliquid.json"), _keep)
         try:
+            korb_lauf()                 # v175: eigene Strategie – Fehler hier dürfen die Runde nicht stören
+        except Exception as e:
+            print(f"::warning::Trend + Zins-Korb: {type(e).__name__}: {str(e)[:100]}")
+        try:
             hl_roh_speichern()
         except Exception as e:
             print(f"::warning::Hyperliquid-Rohdaten nicht gespeichert: {str(e)[:120]}")
@@ -10015,7 +10264,7 @@ button:active, .btn:active, .chip:active, .obtn:active, .pic:active, .pbt:active
   <div class="sumcard" id="sumcard"></div>
   <div class="sec" id="posbox"></div>
   <div id="depbox"></div>
-  <div class="sec" id="paperbox"><details data-k="paper" open><summary>Papierdepot – so laufen die Strategien live (Bitcoin, je 10.000, ohne Rückblick)</summary><div id="paper"><span class="mut">Öffnen zum Berechnen.</span></div></details></div>
+  <div class="sec" id="paperbox"><details data-k="korb" open><summary>Eigene Strategie: Trend + Zins-Korb (Spielgeld)</summary><div id="korbx"><span class="mut">lädt …</span></div></details><details data-k="paper" open><summary>Papierdepot – so laufen die Strategien live (Bitcoin, je 10.000, ohne Rückblick)</summary><div id="paper"><span class="mut">Öffnen zum Berechnen.</span></div></details></div>
   <div class="slotsum" id="slotsum"></div>
   <div class="box"><h3><div class="seg sseg" id="sseg"><button data-s="L">Haupt</button><button data-s="T">Zeitrahmen</button></div>
     <span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="pic" id="tgPat" aria-label="Chartmuster und Trendlinien" title="Chartmuster und Trendlinien"><svg viewBox="0 0 24 24" width="18" height="18"><polyline points="2,17 7,9 11,14 16,5 22,11" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><line x1="2" y1="21" x2="22" y2="13" stroke="#c084fc" stroke-width="1.8" stroke-dasharray="3 2"/></svg></button><button class="pic" id="tgLine" aria-label="Kerzen oder Linie" title="Kerzen oder Linie"><svg viewBox="0 0 24 24" width="18" height="18" id="icLine"></svg></button><button class="pic" id="tgZov" aria-label="Score über den Kurs legen" title="Score über den Kurs legen"><svg viewBox="0 0 24 24" width="18" height="18"><polyline points="2,16 7,10 12,13 17,6 22,9" fill="none" stroke="#e2e8f0" stroke-width="1.6"/><polyline points="2,8 7,14 12,11 17,18 22,15" fill="none" stroke="#ef4444" stroke-width="1.6" stroke-dasharray="2 2"/></svg></button><button class="pic" id="tgMeas" aria-label="Messen" title="Messen"><svg viewBox="0 0 24 24" width="18" height="18"><rect x="2" y="8" width="20" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6 8v4M10 8v3M14 8v4M18 8v3" stroke="currentColor" stroke-width="1.4"/></svg></button><button class="pic" id="tgAuto" aria-label="Preisskala automatisch" title="Preisskala automatisch" style="display:none;width:auto;padding:0 6px;font-size:11px">↕ Auto</button><button class="pic" id="tgDraw" aria-label="Linien zeichnen" title="Linien zeichnen"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M4 20l4-1 11-11-3-3L5 16z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></button><button class="addb" id="addp">+ Indikator</button><button class="chip sm" id="now">Jetzt ⇥</button></span></h3>
@@ -12532,6 +12781,7 @@ async function reportAll(pk){ pk = pk || 5; const W = (...l) => pk === 5 || l.in
     try { await lsLoad(); out.push('\n' + lsReport()); } catch (e) { out.push('\nLive-Mitschrift: ' + e); }
     try { await hcLoad(); out.push('\n' + hcReport()); } catch (e) { out.push('\nEhrlichkeits-Check: ' + e); }
     if (W(1)) try { out.push('\n\n## Papierdepot (feste Strategien und Sparpläne, Bitcoin Tages- und Wochenchart, ohne Rückblick)\n' + paperTable(await paperCalc(), true)); } catch (e) { out.push('\nPapierdepot: ' + e); }
+    if (W(1)) { let K = null; try { K = await ttGet('hl/korb'); } catch (e) {} out.push('\n\n## Eigene Strategie „Trend + Zins-Korb“ (v175, Spielgeld, stündlich auf Hyperliquid-Kursen)\n' + korbTxt(K)); }
     if (W(3)) try { if (D.rpstats && D.rpstats.length) out.push('\n\n## Realized Price – frühere Unterschreitungen (nach mind. 90 Tagen darüber)\nDatum | Ereignis | Kurs | nach 90 Tagen | nach 1 Jahr | tiefster Kurs im Jahr danach\n' +
         D.rpstats.map(([t, nm, p, r90, r365, mn]) => `${fmtDate(t)} | ${nm} | ${price(p)} | ${r90 == null ? '–' : (r90 >= 0 ? '+' : '') + Math.round(r90 * 100) + ' %'} | ${r365 == null ? '–' : (r365 >= 0 ? '+' : '') + Math.round(r365 * 100) + ' %'} | ${mn == null ? '–' : Math.round(mn * 100) + ' %'}`).join('\n')); } catch (e) {}
     if (W(3)) say('Harte Prüfung der Favoriten …'); if (W(3))
@@ -13134,7 +13384,7 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-ll]'
 document.addEventListener('toggle', e => { if (e.target && e.target.dataset && e.target.dataset.k === 'll' && e.target.open) llRender(); }, true);
 document.addEventListener('toggle', e => { if (e.target && e.target.dataset && e.target.dataset.k === 'pool' && e.target.open) { const b = $('pool'); if (b) b.innerHTML = poolHtml(); } }, true);
 document.addEventListener('toggle', e => { if (e.target && e.target.dataset && e.target.dataset.k === 'live' && e.target.open) liveRender(); }, true);
-document.addEventListener('toggle', e => { if (e.target && e.target.dataset && e.target.dataset.k === 'paper' && e.target.open) paperRender(); }, true);
+document.addEventListener('toggle', e => { if (e.target && e.target.dataset && /^(paper|korb)$/.test(e.target.dataset.k) && e.target.open) paperRender(); }, true);
 // ---- v60: Papierdepot – sechs feste Strategien laufen ab dem ersten gespeicherten Live-Score (Bitcoin, Tageschart) mit,
 // mit FESTEN Einstellungen (nicht nachträglich optimiert). Die Kombi nutzt nur die Scores, die der Server damals wirklich ausgegeben hat.
 // v61: Trendfolge mit Realized-Price-Baustein; zusätzlich Trendfolge Plus auf dem Wochenchart (dort hielt sie auch ohne Zyklus)
@@ -13228,7 +13478,29 @@ function paperTable(o, txt){
   if (txt) return head + '\n' + o.res.map(r => `${r.nm}: ${f(r.v)} · ${r.btc == null ? '' : 'gegen Halten ' + g(r.btc) + ' BTC'}${r.tr != null ? ` · ${r.tr} Buchungen` : ''}${r.rows && r.rows.length ? ' · zuletzt: ' + r.rows.map(x => `${fmtDate(x[0])} ${x[1]}`).join('; ') : ''}${r.note ? ' · ' + r.note : ''}${r.err ? ' · Fehler: ' + r.err : ''}`).join('\n');
   return `<p class="note">${head}</p><div class="tradew"><table class="mem"><tr class="ih"><th>Strategie</th><th class="v">Wert</th><th class="v">gegen Halten (BTC)</th><th>zuletzt</th></tr>` +
     o.res.map(r => `<tr><td><details class="pwhy"><summary>${esc(r.nm)}</summary><small class="mut">${esc(r.add ? `Stand am ${fmtDate(Date.parse(r.add.since + 'T00:00:00Z') / 1000)} unter den Top 5 der Rangliste (Bitcoin, Tageschart) und lief noch nicht mit – läuft ab da ohne Rückblick, um zu prüfen, ob der Rückblick-Erfolg hält.` : PAPER_WHY[r.st] || '')}</small></details></td><td class="v">${f(r.v)}</td><td class="v"><b class="${(r.btc || 0) > 0 ? 'up' : (r.btc || 0) < 0 ? 'dn' : ''}">${g(r.btc)}</b></td><td>${r.rows && r.rows.length ? esc(r.rows.map(x => `${fmtDate(x[0])}: ${x[1]}`).join(' · ')) : esc(r.note || r.err || '–')}</td></tr>`).join('') + '</table></div>'; }
-async function paperRender(){ const b = $('paper'); if (!b) return; b.innerHTML = '<span class="mut">rechnet …</span>'; try { b.innerHTML = paperTable(await paperCalc(), false); } catch (e) { b.innerHTML = '<span class="mut">Fehler: ' + esc(String(e)) + '</span>'; } }
+// v175: eigene Strategie „Trend + Zins-Korb“ – gerechnet wird im Stundenlauf (korb_lauf), hier nur die Anzeige. hist = [Zeit, zusammen, Trend, Zins-Korb, Bitcoin, All-World]
+const KB_N = {QQQ: 'Nasdaq', GLD: 'Gold', BTC: 'Bitcoin', ETH: 'Ethereum'}, kbN = c => KB_N[c] || (c[0] === 'k' ? c.slice(1) : c), kbZ = v => Math.round(v).toLocaleString('de-DE'),
+  kbP = v => v == null || !isFinite(v) ? '–' : (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(1).replace('.', ',') + ' %';
+// Rückrechnung mit genau diesem Programm (01.01.2023 bis 31.12.2026): [Name, % im Jahr, größter Absturz, je Jahr]
+const KB_ALT = [['Zusammen', 49, 20, [109, 53, 40, 10]], ['nur Trend', 24, 27, [70, 44, 11, -12]], ['nur Zins-Korb', 21, 23, [23, 14, 24, 23]], ['All-World', 17, 17, null]];
+function kbDaten(K){ if (!K || !K.v || !(K.hist || []).length) return null; const h = K.hist, l = h[h.length - 1], x = i => { const a = h.find(z => z[i]), b = [...h].reverse().find(z => z[i]); return a && b ? (b[i] / a[i] - 1) * 100 : null; };
+  return {l, tage: (l[0] - K.t0) / 86400, alt: Date.now() / 1000 - K.t, btc: x(4), welt: x(5), R: [['Zusammen', K.m], ['nur Trend', K.c], ['nur Zins-Korb', K.k]].map(([n, b]) => ({n, v: b.eq, p: b.eq / 100 - 100, dd: b.dd * 100, tr: b.tr, ko: b.ko, fu: b.fu, st: b.eq > 1e4 ? (b.eq / 100 - 100) * 0.73625 : b.eq / 100 - 100})),
+    L: Object.entries(K.m.pos).sort((a, b) => b[1] - a[1]), w: Object.entries(K.m.warte || {}), nx: ((Math.floor((Math.floor(K.t / 86400) - 1 - 18262) / 7) + 1) * 7 + 18262 + 1) * 86400}; }
+function kbKurve(h){ if (h.length < 3) return ''; const st = Math.max(1, Math.floor(h.length / 300)), a = h.filter((_, i) => i % st === 0 || i === h.length - 1), al = a.flatMap(x => [x[1], x[2], x[3]]), lo = Math.min(...al), hi = Math.max(...al), t0 = a[0][0], t1 = a[a.length - 1][0], X = t => 4 + (t - t0) / (t1 - t0 || 1) * 312, Y = v => 104 - (v - lo) / (hi - lo || 1) * 98;
+  return `<svg viewBox="0 0 320 110" style="width:100%;height:auto;max-height:220px;display:block;margin:6px 0" role="img" aria-label="Verlauf der drei Spielgeld-Konten">${lo <= 1e4 && hi >= 1e4 ? `<line x1="4" x2="316" y1="${Y(1e4)}" y2="${Y(1e4)}" stroke="#64748b" stroke-width=".7" stroke-dasharray="3 3"/>` : ''}${[[2, '#38bdf8', 1.2], [3, '#c084fc', 1.2], [1, '#facc15', 2.2]].map(([i, c, w]) => `<polyline points="${a.map(x => X(x[0]).toFixed(1) + ',' + Y(x[i]).toFixed(1)).join(' ')}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round"/>`).join('')}</svg><p class="note" style="margin:0 0 6px"><b style="color:#facc15">━</b> Zusammen &nbsp; <b style="color:#38bdf8">━</b> nur Trend &nbsp; <b style="color:#c084fc">━</b> nur Zins-Korb</p>`; }
+function korbHtml(K){ const d = kbDaten(K); if (!d) return '<p class="note">Startet mit dem nächsten Stundenlauf (jede Stunde um :37).' + (K && K.err ? ' Hinweis: ' + esc(K.err) : '') + '</p>';
+  const col = v => v > 0 ? 'up' : v < 0 ? 'dn' : '', liste = L => L.map(([c, v]) => `<span style="white-space:nowrap">${esc(kbN(c))} <b>${kbZ(Math.abs(v))} $</b></span>`).join(' · ') || 'keine';
+  return `<p class="note">Start ${fmtDate(K.t0)}, je Konto 10.000 $ Spielgeld, nach Gebühren und Zinsen. Kein echtes Geld.${d.alt > 3 * 3600 ? ' <b class="dn">Letzter Stand ist älter als 3 Stunden.</b>' : ''}</p>
+  <div class="tradew"><table class="mem"><tr class="ih"><th>Konto</th><th class="v">Wert</th><th class="v">seit Start</th><th class="v">nach Steuer</th><th class="v">größter Absturz</th></tr>${d.R.map(r => `<tr><td>${r.n}</td><td class="v">${kbZ(r.v)} $</td><td class="v"><b class="${col(r.p)}">${kbP(r.p)}</b></td><td class="v">${kbP(r.st)}</td><td class="v">${r.dd.toFixed(1).replace('.', ',')} %</td></tr>`).join('')}
+  <tr><td>Bitcoin halten</td><td class="v"></td><td class="v">${kbP(d.btc)}</td><td></td><td></td></tr><tr><td>All-World halten</td><td class="v"></td><td class="v">${kbP(d.welt)}</td><td></td><td></td></tr></table></div>${kbKurve(K.hist)}
+  <details class="pwhy"><summary>Was gerade gehalten wird (Konto „Zusammen“)</summary><p class="note"><b class="up">Gekauft:</b> ${liste(d.L.filter(x => x[1] > 0))}</p><p class="note"><b class="dn">Dagegen gewettet:</b> ${liste(d.L.filter(x => x[1] < 0).reverse())}</p>${d.w.length ? `<p class="note">Wartet auf die US-Börse: ${d.w.map(([c, w]) => `${esc(kbN(c))} ${Math.round(w * 100)} %`).join(' · ')}</p>` : ''}<p class="note">Nächste Umschichtung im Zins-Korb: ${fmtDate(d.nx)}. Trend wird jeden Tag geprüft. Bremse: ${K.f >= 0.995 ? 'aus (voller Einsatz)' : `Einsatz auf ${Math.round(K.f * 100)} % verkleinert`}.</p></details>
+  <details class="pwhy"><summary>Wie funktioniert das?</summary><p class="note"><b>Trend:</b> Bitcoin, Ethereum und Nasdaq werden nur gehalten, wenn der Kurs über seinen Durchschnitten der letzten 50, 100 und 200 Tage liegt. Dazu immer etwas Gold.</p><p class="note"><b>Zins-Korb:</b> Bei Krypto-Kontrakten zahlen Händler laufend Zinsen. Einmal je Woche werden Coins mit niedrigem Zins gekauft. Gegen Coins mit hohem Zins wird gleich viel gewettet. Steigt oder fällt der ganze Markt, gleicht sich das meist aus. In der Rückrechnung kam etwa die Hälfte des Gewinns aus den Zinsen. Die andere Hälfte kam daher, dass Coins mit hohem Zins danach oft schwächer liefen.</p><p class="note"><b>Zusammen:</b> Trend einfach, Zins-Korb anderthalbfach. Liegt das Konto zurück, wird der Einsatz kleiner.</p></details>
+  <details class="pwhy"><summary>Ehrlich geprüft (Rückrechnung 2023 bis 2026)</summary><div class="tradew"><table class="mem"><tr class="ih"><th></th><th class="v">im Jahr</th><th class="v">gr. Absturz</th><th>2023 / 24 / 25 / 26</th></tr>${KB_ALT.map(a => `<tr><td>${a[0]}</td><td class="v">${kbP(a[1]).replace(',0', '')}</td><td class="v">${a[2]} %</td><td>${a[3] ? a[3].map(x => (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x)).join(' / ') : '–'}</td></tr>`).join('')}</table></div><p class="note"><b>Urteil: knapp, noch nicht bewiesen.</b> Die Regel „nur Coins, die es Ende 2022 schon gab“ kam erst dazu, nachdem der Korb mit ganz jungen Coins schlecht lief (6 bis 20 % im Jahr, bis 39 % Absturz). Die Zahlen sind deshalb eher zu schön. Je nach Wochentag der Umschichtung kamen zusammen +49 bis +62 % heraus, hier steht der niedrigste Wert. Besser als alle 200 Zufallskörbe war der Zins-Korb trotzdem. Was stimmt, zeigt erst das Spielgeld-Konto über viele Monate.</p></details>${K.err ? `<p class="note">Hinweis vom letzten Lauf: ${esc(K.err)}</p>` : ''}`; }
+function korbTxt(K){ const d = kbDaten(K); if (!d) return 'startet mit dem nächsten Stundenlauf' + (K && K.err ? ' · ' + K.err : ''); const s = v => Math.round(v * 100) / 100;
+  return `Start ${fmtDate(K.t0)}, ${d.tage.toFixed(1)} Tage, je 10.000 $ · Bitcoin ${kbP(d.btc)} · All-World ${kbP(d.welt)}\n` + d.R.map(r => `${r.n}: ${kbZ(r.v)} $ (${kbP(r.p)}, nach Steuer ${kbP(r.st)}) · größter Absturz ${s(r.dd)} % · ${r.tr} Umschichtungen · Kosten ${s(r.ko)} $ · Funding/Zinsen ${s(r.fu)} $`).join('\n')
+    + `\nPositionen zusammen: ${d.L.map(([c, v]) => `${kbN(c)} ${kbZ(v)} $`).join(', ') || 'keine'}${d.w.length ? ' · wartet auf US-Börse: ' + d.w.map(x => kbN(x[0])).join(', ') : ''} · Einsatz ${Math.round(K.f * 100)} %\nRückrechnung 2023–2026 mit demselben Programm: ${KB_ALT.map(a => `${a[0]} ${a[1]} % im Jahr / Absturz ${a[2]} %`).join(' · ')} · Urteil: knapp, Coin-Auswahl teils im Nachhinein festgelegt${K.err ? '\nHinweis: ' + K.err : ''}`; }
+async function korbRender(){ const b = $('korbx'); if (!b) return; try { b.innerHTML = korbHtml(await ttGet('hl/korb')); } catch (e) { b.innerHTML = korbHtml(null); } }
+async function paperRender(){ korbRender(); const b = $('paper'); if (!b) return; b.innerHTML = '<span class="mut">rechnet …</span>'; try { b.innerHTML = paperTable(await paperCalc(), false); } catch (e) { b.innerHTML = '<span class="mut">Fehler: ' + esc(String(e)) + '</span>'; } }
 // ---- v54: Langzeit-Auswertung der Muster über alle Coins (Server). Es zählen nur Muster mit ≥ 20 Fällen und ≥ 10 Punkten über Zufall.
 const AMP_L = {tf: k => TFL[k] || k, qb: k => ({0: 'klein', 1: 'mittel', 2: 'groß'})[k] || k, tb: k => k === '5' ? '5+ Berührungen' : k + ' Berührungen'};
 function poolRows(kind){ const P = D.patpool, NM = kind === 'C' ? D.cdlnames || {} : D.patnames || {}; if (!P || !P[kind]) return [];
@@ -16681,7 +16953,7 @@ function homeRender(){ try { mwRender(); } catch (e) {} const el = $('home'); if
       `<small class="mut">Gesamtnote 0–100 aus drei gleich gewichteten Teilen: bei wie vielen Coins die Strategie Halten schlägt, typischer Vorsprung (Median) und typischer größter Rückgang. Nur heutige Top-Coins – abgestürzte frühere Coins fehlen, das schönt etwas.</small></div>`; }
   el.innerHTML = `${periodBar()}${hero || ''}${rank || `<div class="hrank"><b>Welche Strategie läuft am besten?</b><p class="note" id="hrprog">${hrBusy ? 'rechnet …' : 'wird berechnet …'}</p></div>`}`;
   if (!ok) homeCalcSoon();
-  if (!window._pp) { window._pp = 1; setTimeout(() => { try { const d = document.querySelector('#paperbox details'); if (d && d.open) paperRender(); } catch (e) {} }, 400); } }
+  if (!window._pp) { window._pp = 1; setTimeout(() => { try { if (document.querySelector('#paperbox details[open]')) paperRender(); } catch (e) {} }, 400); } }
 const hrBest = s => { if (!HR || HR.key !== hrKey() || !HR.coins[s]) return ''; const r = HR.coins[s].r.map((x, q) => x ? [q, x[0]] : null).filter(Boolean).sort((a, b) => b[1] - a[1])[0];
   return r ? `<div class="hbest"><i style="background:${SLOT_COL[r[0]]}"></i>${esc(slotShort(SLOTS[r[0]].k))} <b class="${r[1] >= 0 ? 'up' : 'dn'}">${pcS(r[1])}</b> gegen Halten</div>` : ''; };
 

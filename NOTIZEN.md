@@ -1,4 +1,4 @@
-# Wunschliste Dashboards – Stand 31.12.2026, Version 174
+# Wunschliste Dashboards – Stand 01.01.2027, Version 175
 
 ## Krypto – untersucht 31.12.2026: Börsen-Ausreißer (Tom: „rechne doch da mal ein bisschen was durch, was uns Gewinn bringt“)
 - Anlass: Der Trader 0x8bae… (Note 88) lässt sich nicht nachmachen. 65 % seines Gewinns kommen aus 56 Käufen, bei denen ein Coin auf Hyperliquid plötzlich 5 bis 15 % unter Binance lag (95 % im Plus). Er reagiert in derselben Sekunde.
@@ -30,7 +30,11 @@
   - 100 % im Jahr (829 Tage, Trick vorsichtig 10 % je Trade + Dauerteil mit halbem Konto): ohne Hebel +33 %, Hebel 2 +66 %, Hebel 3 +101 % bei 37 % Rückgang; im Zufallstest über 3 Jahre nur in 51 % der Fälle erreicht. Bringt der Trick nur die Hälfte: Hebel 3 +54 %, Ziel in 13 % der Fälle. Dauerteil allein mit Hebel 3: in 67 % der Fälle mehr als halbiert.
 - ⚠️ Korrektur (01.01.2027, abends): Die Variante „kauft erst beim Absturz“ (sofortige Reaktion, 10 bis 30 % je Trade, auch Grundlage der 100-%-Rechnung oben) ist nicht belegt. Ihr Vorbild 0x8bae… taugt nicht als Vorlage: seine Blitz-Käufe liegen fast immer genau am Kerzentief und wirken, als könnte ein Fremder sie nicht nachmachen. Warum, ist von außen nicht beweisbar. Ohne seine Käufe:
   - Trick mit vorab liegenden Aufträgen (64 Coins, 2×): je nach Kaufpreis-Annahme +1,8 bis +11,3 % im Jahr. Mit Aufträgen, die nur alle 5 bzw. 15 Min. oder stündlich nachgezogen werden, bleibt bei 5 % Abstand nichts übrig (72 Käufe in 17 Tagen, Schnitt +0,3 %; 15 Min. und 1 Std. im Minus).
-- Eigene Strategie „Depot C + Zins-Korb“ (01.01.2027, 💡 ohne Bau-Freigabe):
+- ✅ erledigt (v175, Toms „Ja“ vom 01.01.2027): „Trend + Zins-Korb“ läuft als Spielgeld-Strategie im Stundenlauf (`korb_lauf`, Stand in `hl-daten:data/hl/korb.json`), drei Konten zu je 10.000 $ (zusammen, nur Trend, nur Zins-Korb). Anzeige unter „Papier“ ganz oben (`korbRender`), eigener Abschnitt im Bericht Paket 1.
+  - Gegenprobe mit genau diesem Programm, 2023 bis 2026: zusammen +49 % im Jahr, Absturz 20 % (Jahre +109/+53/+40/+10), Trend +24/−27, Zins-Korb +21/−23. Weniger als die +60 % unten, weil Bitcoin und Ether hier laufende Zinsen kosten. Je nach Wochentag der Umschichtung +49 bis +62 %.
+  - Der Ehrlichkeits-Check der Rangliste kann nur Strategien mit einem einzelnen Coin rechnen. Geprüft wurde deshalb von Hand (Lernzeit bis 2022, Prüfzeit ab 2023, 200 Zufallskörbe, Wochentage, dreifache Kosten). Urteil in der App: knapp.
+  - Regeln sind eingefroren. Erste Auswertung frühestens nach 3 Monaten.
+- Eigene Strategie „Depot C + Zins-Korb“ (Untersuchung 01.01.2027):
   - Depot C: BTC-Trend 0,6 + ETH-Trend 0,6 + Nasdaq-Trend 0,6 (Durchschnitte 50/100/200 Tage, Größe nach Schwankung) + Gold 0,3, höchstens 2× Konto, Kontobremse. Allein 2023 bis 2026 +32 % im Jahr, Absturz 26 %, aber 2026 −11 %.
   - Zins-Korb: jede Woche Coins mit niedrigem Funding-Zins kaufen und Coins mit hohem leerverkaufen, beide Seiten gleich groß, Größe nach Schwankung (Mittel aus 7/14/30 Tagen Zins und 12/20/33 % der Coins). Quelle: öffentliches Binance-Archiv, 943 Kontrakte inkl. eingestellter.
   - Korb allein 2023 bis 2026 (60 Coins: Ende 2022 schon gehandelt und heute auf Hyperliquid): +18,9 % im Jahr, Absturz 16 %, jedes Jahr im Plus. Alle 141 Coins von Ende 2022 inkl. gestorbener: +17,5 % / 14 %. 200 Zufallskörbe: Mitte −4,8 %, bester +15,7 %. Am 10.10.2025 zwischendurch nur −1,4 %.
