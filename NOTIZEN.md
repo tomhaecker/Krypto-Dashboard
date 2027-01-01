@@ -1,4 +1,9 @@
-# Wunschliste Dashboards – Stand 01.01.2027, Version 175
+# Wunschliste Dashboards – Stand 01.01.2027, Version 176
+
+## Krypto v176
+- ✅ erledigt (Toms „Ja“ vom 01.01.2027): „Realized Price in fünf Stufen“ läuft als Spielgeld im Papierdepot, einmal mit Hebel 2, Stop und Verkauf (`rps`), einmal nur kaufen und halten (`rpsh`). Start 01.01.2027 ohne Rückblick (`PAPER_RPS`, `PAPER_RPS0`).
+- ✅ Fehler behoben: Strategien mit eigener Rechnung (`EXTRA`), die aus der Rangliste ins Papierdepot nachrückten, liefen dort in `simCore`, das sie nicht kennt. Jetzt rechnet `paperEigen` sie richtig, oder sie werden gar nicht erst aufgenommen (`paperKann`).
+- „Trader, die länger halten“ war schon seit v171 fertig (Haltedauer, Filter, Gruppe, Einigkeit samt Mitschrift `einig.json`). Nichts Neues gebaut.
 
 ## Krypto – untersucht 31.12.2026: Börsen-Ausreißer (Tom: „rechne doch da mal ein bisschen was durch, was uns Gewinn bringt“)
 - Anlass: Der Trader 0x8bae… (Note 88) lässt sich nicht nachmachen. 65 % seines Gewinns kommen aus 56 Käufen, bei denen ein Coin auf Hyperliquid plötzlich 5 bis 15 % unter Binance lag (95 % im Plus). Er reagiert in derselben Sekunde.
@@ -80,13 +85,13 @@
 - ✅ Fehler behoben: Die App zeigte nur Trades aus den letzten 2.000 Käufen und Verkäufen. Hyperliquid gibt über `userFillsByTime` bis zu 10.000 heraus (`ttAlt`).
 - ✅ Fehler behoben: 1 Std, 4 Std und 1 Tag zeigten in den Trader-Verläufen immer denselben Zeitraum und sahen deshalb gleich aus. Jetzt jeweils die letzten 120 Kerzen.
 - ✅ erledigt (Toms Wunsch): Beim Antippen eines Traders kommen seine offenen Positionen live von der Börse, von allen Handelsplätzen dort, also auch Aktien und Rohstoffe, mit Datum der Eröffnung (`ttLive`, `ttSeit`). Der Stundenlauf und die Kästchen zählen weiter nur Coins: 11 Abfragen je Trader wären dort zu viel.
-- 💡 Ideen, noch ohne Bau-Freigabe: typische Haltedauer je Trader und Gruppe „Hält länger“ (ab 3 Tagen); anzeigen, worin sich diese Gruppe einig ist, und mitschreiben, ob es stimmte.
+- ✅ erledigt (v171): typische Haltedauer je Trader und Gruppe „Hält länger“ (ab 3 Tagen); anzeigen, worin sich diese Gruppe einig ist, und mitschreiben, ob es stimmte.
 - Probe dazu (01.10. bis 30.12.2026, 18 Langzeit-Halter, die schon am 01.10. gut waren): folgen, wenn mindestens 3 im selben Coin und 75 % einig sind: −26 %, Bitcoin −43 %, alle Coins −51 %. Neue Signale nach 7 Tagen 50 % Treffer, mehr Einigkeit half nicht. Wenige Trader, nur fallender Markt.
 
 ## Krypto v169
 - ✅ Fehler behoben: Wer einen Fonds verwaltet, bekam die laufende Provision als Trading-Gewinn angerechnet. Ein Trader stand so mit Note 98 auf Platz 1, obwohl seine eigenen Trades im Minus sind. Die Provision wird jetzt herausgerechnet; alle mit Note ab 1 werden dafür zuerst neu geprüft.
 - ✅ erledigt (Toms Frage): Beim Trader steht jetzt „Abgeschlossene Trades“ als eigene Zeile.
-- 💡 Idee, noch ohne Bau-Freigabe: Strategie „Realized Price in fünf Stufen, ab 30 % Plus Hebel 2, Stop auf Einstieg“ als Spielgeld neben „in Stufen kaufen und halten“. Tom sammelt erst weitere Ideen.
+- ✅ erledigt (v171 Rangliste, v176 Spielgeld): Strategie „Realized Price in fünf Stufen, ab 30 % Plus Hebel 2, Stop auf Einstieg“ neben „in Stufen kaufen und halten“.
 
 ## Krypto v168
 - ✅ erledigt (Toms Wunsch): Die breite Trader-Prüfung wartet nicht mehr auf den Tageswechsel. Fehlt die Kandidatenliste, holt sie der nächste Stundenlauf.
